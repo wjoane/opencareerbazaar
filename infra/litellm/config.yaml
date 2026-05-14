@@ -1,0 +1,14 @@
+model_list:
+  - model_name: ollama/llama3.1
+    litellm_params:
+      model: ollama/llama3.1
+      api_base: ${OLLAMA_BASE_URL}
+
+  - model_name: vllm/local
+    litellm_params:
+      model: openai/${VLLM_MODEL}
+      api_base: ${VLLM_BASE_URL}
+      api_key: dummy
+
+general_settings:
+  master_key: ${LITELLM_MASTER_KEY}

@@ -1,0 +1,121 @@
+name: jobfitengine
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    depends_on:
+      - postgres
+      - redis
+      - qdrant
+      - minio
+      - litellm
+    networks:
+      - jobfitengine
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    command: celery -A app.workers.celery_app worker --loglevel=INFO
+    depends_on:
+      - api
+      - redis
+      - postgres
+    networks:
+      - jobfitengine
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    command: celery -A app.workers.celery_app beat --loglevel=INFO
+    depends_on:
+      - redis
+      - postgres
+    networks:
+      - jobfitengine
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    env_file: .env
+    depends_on:
+      - api
+    networks:
+      - jobfitengine
+
+  postgres:
+    image: postgres:18-alpine
+    env_file: .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - jobfitengine
+
+  redis:
+    image: redis:8.6.2-alpine
+    volumes:
+      - redis_data:/data
+    networks:
+      - jobfitengine
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - jobfitengine
+
+  minio:
+    image: minio/minio:latest
+    env_file: .env
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - jobfitengine
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    env_file: .env
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./infra/litellm/config.yaml:/app/config.yaml:ro
+    depends_on:
+      - ollama
+    networks:
+      - jobfitengine
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - jobfitengine
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:latest
+    env_file: .env
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root /mlflow/artifacts
+    volumes:
+      - mlflow_data:/mlflow
+    networks:
+      - jobfitengine
+
+networks:
+  jobfitengine:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  qdrant_data:
+  minio_data:
+  ollama_data:
+  mlflow_data:

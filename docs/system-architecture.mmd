@@ -1,0 +1,16 @@
+flowchart TD
+    Web[Next.js Web App] --> API[FastAPI API]
+    API --> PG[(PostgreSQL)]
+    API --> QD[(Qdrant)]
+    API --> Redis[(Redis)]
+    API --> MinIO[(MinIO)]
+    API --> AI[AI Services]
+    AI --> LG[LangGraph]
+    LG --> Lite[LiteLLM]
+    Lite --> Ollama[Ollama]
+    Lite --> VLLM[vLLM]
+    Scheduler[Scheduler] --> Worker[Celery Workers]
+    Worker --> PG
+    Worker --> QD
+    Worker --> MinIO
+    Worker --> MLflow[(MLflow)]

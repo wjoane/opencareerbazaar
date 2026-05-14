@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Worker
+    participant LabelGraph as LangGraph Labeling Workflow
+    participant ProfileRetriever
+    participant JobRetriever
+    participant LLMGateway
+    participant Postgres
+    Worker->>LabelGraph: label(profile_id, job_id)
+    LabelGraph->>ProfileRetriever: retrieve resume evidence
+    ProfileRetriever-->>LabelGraph: profile chunks
+    LabelGraph->>JobRetriever: retrieve job evidence
+    JobRetriever-->>LabelGraph: job chunks
+    LabelGraph->>LLMGateway: structured label request
+    LLMGateway-->>LabelGraph: validated JSON label
+    LabelGraph->>Postgres: store match label

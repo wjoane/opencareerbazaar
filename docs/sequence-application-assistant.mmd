@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant User
+    participant Web
+    participant API
+    participant AssistantGraph as Application Workflow
+    participant Retriever
+    participant LLMGateway
+    participant Storage
+    User->>Web: generate application package
+    Web->>API: POST /applications/{id}/generate
+    API->>AssistantGraph: start workflow
+    AssistantGraph->>Retriever: retrieve evidence
+    AssistantGraph->>LLMGateway: generate and audit drafts
+    AssistantGraph->>Storage: store documents
+    API-->>Web: status
