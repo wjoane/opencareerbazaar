@@ -1,0 +1,296 @@
+# Job normalization
+
+> **Status: design + plan complete, implementation not yet started.**
+> The relational schema, pipeline contract, idempotency rules, and a
+> 25-task TDD implementation plan are committed; the worker, package,
+> and migrations themselves will be built on a feature branch.
+>
+> - **Design spec:** [`docs/superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md`](../../superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md)
+> - **Implementation plan:** [`docs/superpowers/plans/2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md)
+
+## Role
+
+Consume raw scraped envelopes produced by [ingestion](../ingestion/README.md) and emit canonical, query-ready job records into Postgres. Deterministic-first: JSON path → HTML → regex → enum mapping → heuristic, with LLM enrichment explicitly deferred to a later iteration.
+
+This component is the downstream consumer of the `normalizer_jobs` outbox written by the ingestion subsystem. It produces the relational records every other downstream component (matching, dedup, RAG indexing, UI search) reads from.
+
+## Boundary
+
+```text
+raw_listing_snapshots (ingestion)
+  -> normalizer_jobs (outbox)
+  -> NormalizationPipeline           (packages/normalization, SQLAlchemy-free)
+  -> NormalizedJobVersion (Pydantic)
+  -> NormalizationService            (apps/api/app/services/normalization, SQLAlchemy)
+  -> companies / jobs / job_versions / job_locations / job_languages
+```
+
+The package-level orchestrator (`NormalizationPipeline`) is SQLAlchemy-free. Persistence is the API layer's responsibility, mirroring the iteration-10 split established by ingestion.
+
+## Per-portal configuration
+
+The pipeline is configured per portal via a new `normalization:` block sibling to the existing `scraping:` block, inside each portal entry of `config/portals.example.yml`. Sketch:
+
+```yaml
+portals:
+  - id: lever-palantir
+    name: Lever - Palantir
+    base_url: https://jobs.lever.co
+    default_driver: json_api
+    scraping:   # existing — owned by ingestion
+      driver: json_api
+      fields: { ... }
+    normalization:                              # new — this component
+      fields:
+        title:           [{strategy: jsonpath, path: raw.title}]
+        company_name:    [{strategy: jsonpath, path: raw.company}]
+        description_html:[{strategy: jsonpath, path: raw.description_html}]
+        posted_at:       [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location:[{strategy: jsonpath, path: raw.location}]
+        employment_type: [{strategy: enum_mapping, path: raw.commitment}]
+      enum_mappings:
+        employment_type:
+          Full-time: full_time
+          Part-time: part_time
+```
+
+Each entry in `fields` is an ordered fallback list — the pipeline tries strategies in order and stops on the first that returns a value (spec §8). Fuzzy enum matching is on by default (rapidfuzz, threshold 90), configurable per field.
+
+## Extractor strategies
+
+| Strategy | Use case | When to reach for it |
+|---|---|---|
+| `jsonpath` | Structured fields in `json_api` and `rss_feed` envelopes | First choice; deterministic and fast |
+| `html_to_markdown` | Sanitized HTML → markdown description | Description bodies |
+| `regex` | Embedded values in free text | Salary in body text, IDs, locale dates |
+| `css_selector` | Specific DOM fragments in HTML blobs | Tables, sibling-of-label patterns |
+| `enum_mapping` | Map portal-specific strings to canonical enums (with fuzzy fallback) | `employment_type`, `remote_policy`, `contract_term` |
+| `literal` | Always returns the configured value | "this portal is always full-time" |
+| `heuristic` | First email, first external URL, etc. | Last-mile deterministic rules |
+| `llm` | Free-text → structured (deferred) | Stub today; raises clear "not implemented" |
+
+LLM extraction stays a stub for MVP — the spec explicitly defers it (§4.6 of the spec).
+
+## Normalizers
+
+| Normalizer | Handles |
+|---|---|
+| `date` | ISO 8601, RFC 2822 (RSS pubDate), epoch milliseconds (Lever), bare ISO dates, and French-locale dates ("Créé le 16 mai 2026" — Actiris) |
+| `salary` | Ashby `compensation.compensationTiers[]` multi-currency tiers, plus regex-extracted hourly wages (e.g. Actiris "€18,68/u") |
+| `boolean` | `true`/`yes`/`1`/`enabled`/`offered` → True; `false`/`no`/`0`/`disabled`/`not_offered` → False; unrecognized → None |
+| `location` | "Anywhere in the World", "City, ST" (US heuristic), multi-country strings (Remotive), "Remote - US", and postal-prefixed forms ("9000 - Gand", Actiris) — produces `NormalizedLocation` rows with `country_iso2`, `region`, `city` |
+| `language` | Parses Actiris CEFR breakdowns into per-skill ratings (`{understand,write,read,speak}` × CEFR level) with overall level = `min(skill levels)` |
+
+## Canonical schema (additions)
+
+The migration adds five tables and 14 native ENUM types. Highlights:
+
+```text
+companies
+└─ jobs   (1:1 with source_listing_refs from ingestion)
+   └─ job_versions   (one per content-hash change of the raw snapshot)
+      ├─ job_locations
+      └─ job_languages
+```
+
+Key columns on `job_versions`:
+
+| Group | Columns |
+|---|---|
+| Identity & lineage | `job_id`, `raw_snapshot_uid`, `normalizer_job_uid`, `content_hash`, `is_current`, `normalization_status`, `normalizer_version` |
+| Display | `title`, `description_markdown`, `description_plain`, `apply_url`, `posted_at`, `valid_through`, `source_url`, `language_of_listing` |
+| Employment shape | `employment_type`, `contract_term`, `seniority`, `category`, `job_team`, `job_department` |
+| Location flexibility | `remote_policy`, `work_from_anywhere`, `wfa_days_per_year`, `timezone_overlap_hours`, `relocation_offered`, `visa_sponsorship` |
+| Compensation | `salary_min`, `salary_max`, `salary_currency`, `salary_period`, `salary_equity`, `salary_commission`, `salary_tiers_raw` (jsonb) |
+| Experience & skills | `experience_min_years`, `experience_max_years`, `education_min`, `skills_raw`, `skills` (text[]) |
+| Provenance & errors | `extraction_metadata` (jsonb), `extraction_errors` (jsonb), `partial`, `fingerprint_hash` |
+
+Two conventions, documented as project-wide design rules:
+
+- **Postgres native ENUM types** (`CREATE TYPE ... AS ENUM`) over TEXT+CHECK. Pydantic `StrEnum` is the single source of truth, imported by both Alembic migrations and SQLAlchemy models.
+- **NULL means unknown / missing — no `unspecified` enum sentinels.** `NULL` carries SQL's well-defined "unknown" semantics and lets queries distinguish "we didn't try" from "we tried and got no signal" using `extraction_errors`.
+
+Full DDL with constraints + indexes is in the design spec; the SQLAlchemy column-by-column catalog is in the implementation plan (Tasks 4–5).
+
+## Idempotency & versioning
+
+- `(job_id, content_hash)` is `UNIQUE` on `job_versions`. Re-running the same `normalizer_jobs` row is a no-op.
+- `is_current = true` is enforced on at most one version per job via a partial unique index.
+- `companies` and `jobs` are upserted; child rows (`job_locations`, `job_languages`) are wiped-and-rewritten per version (cheaper than diffing, FK'd to the version not the job, so history is preserved).
+- Per-field extraction failures append to `extraction_errors`, set `partial = true`, and the version still inserts (spec §10).
+- Pipeline-level failures still write a `job_versions` row with `normalization_status = 'failed'` for audit; downstream consumers filter on `is_current AND normalization_status = 'completed'`.
+- Bumping the `NORMALIZER_VERSION` constant and re-queuing all `normalizer_jobs` produces a new version row per snapshot **only if the output changes** — the `(job_id, content_hash)` uniqueness gate makes output-stable reprocessing a no-op.
+
+## Provenance (`extraction_metadata`)
+
+Every successfully extracted field gets a JSONB entry on the version row, shape per spec §9:
+
+```json
+{
+  "salary_min": {
+    "raw_value": "€18,68/u",
+    "normalized_value": 18.68,
+    "strategy": "regex",
+    "source_path": "regex:€\\s*([\\d.,]+)\\s*/\\s*u on raw.body_text",
+    "validation_status": "valid",
+    "processed_at": "2026-05-16T13:25:14Z"
+  }
+}
+```
+
+A `_meta.normalizer_version` key carries the pipeline version that produced the row, redundant with the column for cheap filter queries ("re-normalize everything older than v1.2") while keeping the JSONB blob self-contained.
+
+A GIN index on `extraction_metadata jsonb_path_ops` powers quality analytics like "which fields fall back to regex most often" without scanning the table.
+
+## Developer workflow (target state)
+
+```bash
+# 1. Scrape raw data
+make ingest-demo
+
+# 2. Normalize every artifact on disk to data/processed/normalization/
+make normalize-demo
+
+# 3. Inspect per-portal summary (strategy histograms, validation-failure histograms)
+cat data/processed/normalization/_summary.json | jq .
+
+# 4. Tests (no DB, no Docker)
+make test-normalization
+
+# 5. End-to-end (Postgres + MinIO compose stack)
+NORMALIZATION_INTEGRATION_TEST=1 make test-integration
+```
+
+`make normalize-demo` mirrors `make ingest-demo`: host Python, no Postgres dependency. Both produce parallel directory trees under `data/raw/ingestion/` and `data/processed/normalization/` for easy diffing.
+
+## Implementation Plan
+
+The 25-task plan is committed at [`docs/superpowers/plans/2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md). Each task is TDD-style (write failing test → minimal impl → green → commit). Milestone roll-up:
+
+| Step | What                                                                                              | Status |
+|------|---------------------------------------------------------------------------------------------------|--------|
+| M0   | Design spec + 25-task implementation plan committed (2026-05-16)                                  | done   |
+| M1   | `packages/normalization` package scaffold + pyproject + smoke test                                | planned |
+| M2   | Enum catalog (`StrEnum` mirror of every Postgres enum, single source of truth)                    | planned |
+| M3   | Pydantic contracts: `NormalizedJobVersion`, `NormalizedCompany`, `NormalizedLocation`, `NormalizedLanguage`, `ExtractionError` | planned |
+| M4   | SQLAlchemy 2 canonical models (companies / jobs / job_versions / job_locations / job_languages)   | planned |
+| M5   | Alembic migration `0002_canonical_schema`: extensions + native enums + tables + partial indexes   | planned |
+| M6   | `FieldMappingConfig` Pydantic + per-portal config loader                                          | planned |
+| M7   | Extractor base protocol + `ExtractionResult` value type                                           | planned |
+| M8   | `jsonpath` extractor (delegates to ingestion's restricted dot-path)                               | planned |
+| M9   | `regex` + `literal` + `heuristic` extractors + `llm` stub                                         | planned |
+| M10  | `html_to_markdown` + `css_selector` extractors                                                    | planned |
+| M11  | `enum_mapping` extractor with rapidfuzz fallback                                                   | planned |
+| M12  | Transformers (`string_cleanup`, `url_normalize`) + `fingerprint` helper                            | planned |
+| M13  | Date normalizer (ISO / RFC 2822 / epoch-ms / FR locale)                                            | planned |
+| M14  | Salary normalizer (Ashby multi-tier + regex extraction)                                            | planned |
+| M15  | Boolean / location / language normalizers                                                          | planned |
+| M16  | Format + range validators                                                                          | planned |
+| M17  | Per-portal field-mapping YAML for the seven demo portals                                           | planned |
+| M18  | `NormalizationPipeline` orchestrator (extract → transform → normalize → validate → assemble)       | planned |
+| M19  | Per-portal fixture pipeline tests (parametrized over the 7 portals)                                | planned |
+| M20  | `NormalizationService` (SQLAlchemy persistence layer with upserts + `is_current` flip)             | planned |
+| M21  | Celery task wrapper (`normalize_listing`) + worker registration                                    | planned |
+| M22  | `scripts/run_normalization_demo.py` demo script                                                    | planned |
+| M23  | Makefile targets (`normalize-demo`, `ingest-demo`, `test-normalization`, `lint-normalization`)     | planned |
+| M24  | End-to-end integration test against Postgres + MinIO                                               | planned |
+| M25  | Component README cross-links + `docs/database-schema.md` + `TREE.md` refresh                       | planned |
+
+Implementation will land on a feature branch one milestone at a time; progress is visible in `git log --oneline | grep "Normalization (M"`.
+
+## File Placement (target)
+
+```text
+packages/normalization/                                  # NEW (M1)
+  src/jobfitengine_normalization/
+    __init__.py            # public surface
+    enums.py               # StrEnum mirror of every Postgres enum (M2)
+    contracts.py           # NormalizedJobVersion + children (M3)
+    config.py              # FieldMappingConfig + loader (M6)
+    fingerprint.py         # sha256-of-canonical-fields (M12)
+    extractors/            # M7–M11
+      base.py
+      jsonpath.py
+      regex.py
+      html_to_markdown.py
+      css_selector.py
+      enum_mapping.py
+      literal.py
+      heuristic.py
+      llm.py               # stub
+    transformers/          # M12
+      string_cleanup.py
+      url_normalize.py
+    normalizers/           # M13–M15
+      date.py
+      salary.py
+      boolean.py
+      location.py
+      language.py
+    validators/            # M16
+      format_check.py
+      range_check.py
+    pipeline.py            # NormalizationPipeline (M18)
+
+apps/api/                                                # EXTENDED
+  app/
+    models/
+      canonical.py         # Company, Job, JobVersion, JobLocation, JobLanguage (M4)
+    services/
+      normalization/
+        service.py         # NormalizationService (M20)
+    workers/
+      normalization_tasks.py  # Celery wrapper (M21)
+  alembic/versions/
+    0002_canonical_schema.py  # extensions + enums + tables + indexes (M5)
+
+tests/integration/
+  test_normalization_e2e.py  # Postgres + MinIO E2E (M24)
+
+scripts/
+  run_normalization_demo.py  # host-Python demo (M22)
+
+config/
+  portals.example.yml         # extended with `normalization:` blocks (M17)
+
+docs/components/normalization/
+  README.md                   # this file
+```
+
+## Definition of Done
+
+Per the design spec §13, this component is ready when:
+
+- The new Alembic migration applies cleanly forward and backward on both Postgres and SQLite.
+- All Pydantic contracts validate cleanly against fixtures for every configured portal.
+- The seven sample raw artifacts each normalize to a valid `job_versions` row (modulo declared `extraction_errors`).
+- `make normalize-demo` exits 0 against the current `data/raw/ingestion/` snapshot.
+- `make test-normalization` and `make lint-normalization` pass.
+- `docs/components/normalization/README.md` and `packages/normalization/README.md` are updated.
+- Public configuration changes are reflected in `config/portals.example.yml`.
+- No unit test contacts a real LLM provider.
+
+## Non-goals (per design spec §11)
+
+Out of scope for MVP; revisit only after the deterministic pipeline stabilizes:
+
+- Autonomous schema discovery
+- Embedding-based semantic mapping
+- ML-trained extraction models
+- Active-learning systems
+- Human-review workflows
+- Ontology management systems
+- Self-healing extractors
+- Distributed processing infrastructure
+
+## Deferred (tracked separately)
+
+- **Taxonomy canonicalization** for `job_versions.category`, `skills`, `job_team`, `job_department`. Free text / lowercased token arrays until a taxonomy lands. Likely feeds into the deduplication and matching components.
+- **Postgres FTS / `tsvector`** on `job_versions` for non-RAG keyword search. RAG already covers semantic; revisit when an admin console or exact-phrase filter needs Postgres-side matching.
+- **LLM fallback extractor** beyond the stub. Lands once the LLM gateway in `packages/ai/llm_gateway` is implemented.
+
+## Related
+
+- [Ingestion component](../ingestion/README.md) — produces the `normalizer_jobs` outbox this component drains.
+- [Deduplication component](../deduplication/README.md) — downstream consumer; will collapse jobs across portals using `fingerprint_hash`.
+- [`docs/database-schema.md`](../../database-schema.md) — top-level relational schema (will be extended once this component ships).

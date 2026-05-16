@@ -1,5 +1,15 @@
 # Job ingestion
 
+> **Status: implementation complete (M1–M12 shipped, 2026-05-14 → 2026-05-15).**
+> The component is live: discovery, scraping, raw artifact storage,
+> Postgres state, Celery wiring, MinIO storage, Playwright support, and
+> the crawler safety policy are all merged. See the iteration-by-iteration
+> notes in the [Status](#status) section and the
+> [Implementation Plan](#implementation-plan) table.
+>
+> Downstream consumer: the [normalization component](../normalization/README.md)
+> (design + plan committed; implementation pending).
+
 ## Role
 
 Collect job ads from administrator-configured career portals, discover active listing URLs,
@@ -469,8 +479,7 @@ safe outside Docker.
 
 ## Implementation Plan
 
-Status as of 2026-05-15 (steps 1–11 complete; see the status notes
-above for what each iteration added):
+Status as of 2026-05-15: **all 12 steps complete**. See the iteration-by-iteration notes in the [Status](#status) section above for what each iteration added.
 
 | Step | What                                                                                              | Status |
 |------|---------------------------------------------------------------------------------------------------|--------|

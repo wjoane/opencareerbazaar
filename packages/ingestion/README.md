@@ -1,5 +1,9 @@
 # Ingestion package
 
+> **Status: implementation complete (M1–M12 shipped, 2026-05-14 → 2026-05-15).**
+> See the component README for milestone-by-milestone iteration notes:
+> [`docs/components/ingestion/README.md`](../../docs/components/ingestion/README.md).
+
 Reusable crawl, scrape, raw-artifact, mapping, and hashing logic for job source ingestion.
 
 This package should not know about FastAPI routes, Celery task decorators, SQLAlchemy sessions, or
@@ -159,10 +163,6 @@ pip install jobfitengine-ingestion[s3]
 Callers can also inject any duck-typed S3 client implementing the
 `S3Client` protocol; that is what the unit tests do, so neither `boto3`
 nor `moto` is a test-time dependency.
-
-Deferred items (tracked in
-[`docs/components/ingestion/README.md`](../../docs/components/ingestion/README.md)):
-Postgres / Alembic state tables, Celery wiring.
 
 `PolicyHttpClient` enforces the documented per-portal rate limit
 (`rate_limit.requests_per_minute`) and `CRAWLER_RESPECT_ROBOTS_TXT`
