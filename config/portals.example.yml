@@ -1,0 +1,451 @@
+# Example portals.yml for the jobfitengine ingestion component.
+#
+# Real deployments mount a sibling file as `portals.yml` (path controlled by
+# the `PORTALS_CONFIG_PATH` setting). This example documents the supported
+# shape and provides a few working portals for the CLI demo:
+#
+#   scripts/run_ingestion_demo.py
+#
+# `${VAR}` placeholders are resolved against the OS environment at load time.
+
+version: 1
+portals:
+  # -------------------------------------------------------------------------
+  # Lever-hosted board
+  # API:   https://api.lever.co/v0/postings/{site}?mode=json
+  # Note:  https://www.lever.co/ itself is a marketing site; listings live on
+  #        per-tenant boards at jobs.lever.co/{site}. This example points at
+  #        an active tenant board served by the same public posting API.
+  # -------------------------------------------------------------------------
+  - id: lever-palantir
+    name: Lever board (Palantir)
+    enabled: true
+    base_url: https://api.lever.co
+    default_driver: json_api
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 30
+      concurrency: 1
+    discovery:
+      full:
+        start_urls:
+          - "/v0/postings/palantir?mode=json"
+        items_path: "$"
+        external_id_path: "id"
+        listing_url_path: "hostedUrl"
+        posted_at_path: "createdAt"
+      incremental:
+        interval_minutes: 60
+        start_urls:
+          - "/v0/postings/palantir?mode=json"
+        items_path: "$"
+        external_id_path: "id"
+        listing_url_path: "hostedUrl"
+        posted_at_path: "createdAt"
+        stop_when_seen: true
+    scraping:
+      driver: json_api
+      detail_url_template: "/v0/postings/palantir/{external_id}?mode=json"
+      fields:
+        title: "text"
+        company: { literal: "Palantir" }
+        location: "categories.location"
+        team: "categories.team"
+        commitment: "categories.commitment"
+        description_html: "description"
+        description_plain: "descriptionPlain"
+        apply_url: "applyUrl"
+        hosted_url: "hostedUrl"
+        posted_at: "createdAt"
+
+  # -------------------------------------------------------------------------
+  # Ashby (the ATS vendor's own public board)
+  # API:   https://api.ashbyhq.com/posting-api/job-board/{org}?includeCompensation=true
+  # Note:  the marketing site at https://www.ashbyhq.com/ exposes the listings
+  #        through jobs.ashbyhq.com/{org}, backed by the public posting API.
+  #        The full board JSON already includes per-posting content, so the
+  #        scraper reuses the discovery fetch via `detail_select`.
+  # -------------------------------------------------------------------------
+  - id: ashby-demo
+    name: Ashby (own board)
+    enabled: true
+    base_url: https://api.ashbyhq.com
+    default_driver: json_api
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 30
+      concurrency: 1
+    discovery:
+      full:
+        start_urls:
+          - "/posting-api/job-board/ashby?includeCompensation=true"
+        items_path: "jobs"
+        external_id_path: "id"
+        listing_url_path: "jobUrl"
+        posted_at_path: "publishedAt"
+      incremental:
+        interval_minutes: 60
+        start_urls:
+          - "/posting-api/job-board/ashby?includeCompensation=true"
+        items_path: "jobs"
+        external_id_path: "id"
+        listing_url_path: "jobUrl"
+        posted_at_path: "publishedAt"
+        stop_when_seen: true
+    scraping:
+      driver: json_api
+      detail_url_template: "/posting-api/job-board/ashby?includeCompensation=true"
+      detail_select:
+        by: external_id
+        items_path: "jobs"
+        id_path: "id"
+      fields:
+        title: "title"
+        company: { literal: "Ashby" }
+        location: "location"
+        department: "department"
+        team: "team"
+        employment_type: "employmentType"
+        description_html: "descriptionHtml"
+        description_plain: "descriptionPlain"
+        apply_url: "applyUrl"
+        hosted_url: "jobUrl"
+        posted_at: "publishedAt"
+        compensation: "compensation"
+
+  # -------------------------------------------------------------------------
+  # Real Work From Anywhere — static HTML board, JobPosting JSON-LD on every
+  # detail page. The listing index renders ~80 job links per page.
+  # -------------------------------------------------------------------------
+  - id: realworkfromanywhere
+    name: Real Work From Anywhere
+    enabled: true
+    base_url: https://www.realworkfromanywhere.com
+    default_driver: html
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 30
+      concurrency: 1
+    discovery:
+      full:
+        start_urls:
+          - "/"
+        listing_links:
+          selector: "a[href^='/jobs/']"
+          href_attribute: "href"
+          external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
+        pagination:
+          strategy: page_param
+          url_template: "/page/{page}"
+          start_page: 2
+          # realworkfromanywhere.com returns 404 around /page/19; cap defensively.
+          max_pages: 20
+          stop_when_empty: true
+    scraping:
+      driver: html
+      detail_url_template: "/jobs/{external_id}"
+      fields:
+        title:
+          selector: "h1"
+          value: text
+        company:
+          json_ld: { type: JobPosting, path: "hiringOrganization.name" }
+        company_logo:
+          json_ld: { type: JobPosting, path: "hiringOrganization.logo" }
+        description_html:
+          json_ld: { type: JobPosting, path: "description" }
+        employment_type:
+          json_ld: { type: JobPosting, path: "employmentType" }
+        job_location_type:
+          json_ld: { type: JobPosting, path: "jobLocationType" }
+        valid_through:
+          json_ld: { type: JobPosting, path: "validThrough" }
+        posted_at:
+          json_ld: { type: JobPosting, path: "datePosted" }
+        identifier:
+          json_ld: { type: JobPosting, path: "identifier" }
+        source:
+          literal: "realworkfromanywhere.com"
+
+  # -------------------------------------------------------------------------
+  # Workew — WordPress-based remote job board, JobPosting JSON-LD on every
+  # detail page. The homepage links each job under https://workew.com/job/.
+  #
+  # The board uses a "Load more listings" button (a.load_more_jobs) that
+  # POSTs to /jm-ajax/get_listings/ and appends additional listings to the
+  # bottom of the page without changing the URL. Discovery therefore uses
+  # Playwright (click_button + count-grew wait), but per-listing scraping
+  # continues to use the plain httpx-based html driver since the detail
+  # pages are statically rendered.
+  # -------------------------------------------------------------------------
+  - id: workew
+    name: Workew
+    enabled: true
+    base_url: https://workew.com
+    default_driver: html
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 30
+      concurrency: 1
+    discovery:
+      full:
+        start_urls:
+          - "/"
+        listing_links:
+          selector: "a[href*='workew.com/job/']"
+          href_attribute: "href"
+          external_id_pattern: "/job/(?P<id>[^/?#]+)"
+        browser:
+          # The load-more click handler is bound during page hydration, so
+          # we must wait until the network is idle before the first click.
+          wait_for_selector: "a.load_more_jobs"
+          wait_until: networkidle
+          navigation_timeout_ms: 30000
+        pagination:
+          strategy: click_button
+          next_selector: "a.load_more_jobs"
+          # On click, the URL does not change; new listings get appended.
+          # click_next watches this selector's match count grow before
+          # re-extracting, which is the reliable signal that the AJAX
+          # response has applied.
+          wait_for_selector: "a[href*='workew.com/job/']"
+          max_pages: 5
+          stop_when_empty: true
+        # Cap for the demo. Remove for a full crawl.
+        ##max_listings: 60
+    scraping:
+      driver: html
+      detail_url_template: "/job/{external_id}/"
+      fields:
+        title:
+          selector: "h1.page-title"
+          value: text
+        company:
+          json_ld: { type: JobPosting, path: "hiringOrganization.name" }
+        company_logo:
+          json_ld: { type: JobPosting, path: "hiringOrganization.logo" }
+        location:
+          json_ld: { type: JobPosting, path: "jobLocation.address" }
+        description_html:
+          json_ld: { type: JobPosting, path: "description" }
+        valid_through:
+          json_ld: { type: JobPosting, path: "validThrough" }
+        posted_at:
+          json_ld: { type: JobPosting, path: "datePosted" }
+        identifier:
+          json_ld: { type: JobPosting, path: "identifier" }
+        industry:
+          json_ld: { type: JobPosting, path: "industry" }
+        source:
+          literal: "workew.com"
+
+  # -------------------------------------------------------------------------
+  # Actiris Brussels — Brussels region public employment service.
+  # The job-search UI at /citoyens/offres-d-emploi/ is a JS-rendered SPA,
+  # so discovery boots Playwright to navigate and click through results.
+  # The per-offer detail pages, however, are server-rendered (the SPA only
+  # mounts on the listings UI), so scraping uses the plain httpx-based
+  # html driver — fast, no browser cost. The next-page button is
+  # identified by its descendant `icon-angleRight`; the disabled
+  # prev/first buttons share the same `.icon-button` class so the
+  # selector is intentionally specific.
+  # -------------------------------------------------------------------------
+  - id: actiris-brussels
+    name: Actiris Brussels
+    enabled: true
+    base_url: https://www.actiris.brussels
+    default_driver: html
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 30
+      concurrency: 1
+    discovery:
+      full:
+        start_urls:
+          - "/fr/citoyens/offres-d-emploi/?localisation=Tout&page=1&keywordSearchType=Partout"
+        listing_links:
+          selector: "a[href*='detail-offre-d-emploi']"
+          href_attribute: "href"
+          external_id_pattern: "reference=(?P<id>\\d+)"
+        browser:
+          wait_for_selector: "a[href*='detail-offre-d-emploi']"
+          wait_until: domcontentloaded
+          navigation_timeout_ms: 30000
+        pagination:
+          strategy: click_button
+          # Pagination uses the SPA's "next page" button. The button is
+          # disabled at the last page and click_button halts cleanly.
+          next_selector: "button:has(i.icon-angleRight)"
+          wait_for_selector: "a[href*='detail-offre-d-emploi']"
+          # Demo cap on pages. Remove or raise for a real run; the board
+          # has ~900 pages of 10 listings each.
+          max_pages: 3
+        # Demo cap on total listings. Remove for a real run.
+        ##max_listings: 60
+    scraping:
+      driver: html
+      detail_url_template: "/fr/citoyens/detail-offre-d-emploi/?reference={external_id}"
+      fields:
+        title:
+          selector: "h1"
+          value: text
+        info_block:
+          selector: ".info-under-title"
+          value: text
+        body_html:
+          # actiris renders the offer body inside a direct .container child
+          # of <main>, separate from the header chrome.
+          selector: "main > .container"
+          value: html
+        body_text:
+          selector: "main > .container"
+          value: text
+        page_title:
+          selector: "title"
+          value: text
+        source:
+          literal: "actiris.brussels"
+
+  # -------------------------------------------------------------------------
+  # We Work Remotely — RSS feed of every active posting.
+  # The feed at /remote-jobs.rss already contains the title, description
+  # (HTML inside CDATA), region/country/skills/category, type, and the
+  # link to the full posting. We use the rss_items discovery mode plus
+  # the new rss_feed scraping driver, so one HTTP request is enough to
+  # discover + scrape every listing.
+  # -------------------------------------------------------------------------
+  - id: weworkremotely
+    name: We Work Remotely
+    enabled: true
+    base_url: https://weworkremotely.com
+    default_driver: rss_feed
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 30
+      concurrency: 1
+    discovery:
+      full:
+        start_urls:
+          - "/remote-jobs.rss"
+        rss_items:
+          items_selector: "item"
+          link_selector: "link"
+          link_value: text
+          external_id_selector: "link"
+          external_id_pattern: "/remote-jobs/(?P<id>[^/?#]+)"
+          posted_at_selector: "pubDate"
+    scraping:
+      driver: rss_feed
+      detail_url_template: "/remote-jobs.rss"
+      feed:
+        items_selector: "item"
+        id_selector: "link"
+        id_value: text
+        id_pattern: "/remote-jobs/(?P<id>[^/?#]+)"
+      fields:
+        title:
+          selector: "title"
+          value: text
+        description_html:
+          selector: "description"
+          value: text
+        link:
+          selector: "link"
+          value: text
+        posted_at:
+          selector: "pubDate"
+          value: text
+        expires_at:
+          selector: "expires_at"
+          value: text
+        region:
+          selector: "region"
+          value: text
+        country:
+          selector: "country"
+          value: text
+        skills:
+          selector: "skills"
+          value: text
+        category:
+          selector: "category"
+          value: text
+        employment_type:
+          selector: "type"
+          value: text
+        source:
+          literal: "weworkremotely.com"
+
+  # -------------------------------------------------------------------------
+  # Remotive — RSS feed of curated remote-tech jobs.
+  # Items carry their own <jobId>, <company>, <location>, <type>, and
+  # <category> elements, plus a description in HTML. We deliberately
+  # use the URL-trailing numeric id (matches the discovery regex below)
+  # rather than <jobId>, so the discovery and scraper agree on the same
+  # identifier scheme.
+  # -------------------------------------------------------------------------
+  - id: remotive
+    name: Remotive
+    enabled: true
+    base_url: https://remotive.com
+    default_driver: rss_feed
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 30
+      concurrency: 1
+    discovery:
+      full:
+        start_urls:
+          - "/remote-jobs/feed"
+        rss_items:
+          items_selector: "item"
+          link_selector: "link"
+          link_value: text
+          external_id_selector: "link"
+          external_id_pattern: "-(?P<id>\\d+)$"
+          posted_at_selector: "pubDate"
+    scraping:
+      driver: rss_feed
+      detail_url_template: "/remote-jobs/feed"
+      feed:
+        items_selector: "item"
+        id_selector: "link"
+        id_value: text
+        id_pattern: "-(?P<id>\\d+)$"
+      fields:
+        title:
+          selector: "title"
+          value: text
+        company:
+          selector: "company"
+          value: text
+        location:
+          selector: "location"
+          value: text
+        employment_type:
+          selector: "type"
+          value: text
+        category:
+          selector: "category"
+          value: text
+        description_html:
+          selector: "description"
+          value: text
+        link:
+          selector: "link"
+          value: text
+        posted_at:
+          selector: "pubDate"
+          value: text
+        creator:
+          selector: "creator"
+          value: text
+        source:
+          literal: "remotive.com"

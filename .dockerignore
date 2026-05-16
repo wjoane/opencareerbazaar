@@ -1,0 +1,42 @@
+# Defense-in-depth: the API Dockerfile copies config/portals.example.yml
+# by name, but if a future edit goes back to ``COPY config /app/config``
+# this ensures an admin-supplied ``portals.yml`` is still excluded from
+# the build context. Same rationale as the .gitignore entry — the live
+# file is gitignored but Docker would otherwise pick it up off the host
+# filesystem and bake it into the image.
+config/portals.yml
+
+# Local secrets and developer-only files that should never enter an
+# image. ``.env*`` is copied via env_file in compose at runtime, not
+# baked in.
+.env
+.env.*
+!.env-example
+
+# Generated / volatile state.
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+.coverage
+htmlcov/
+node_modules/
+.next/
+dist/
+build/
+.DS_Store
+*.log
+*.sqlite3
+
+# Local service data — these are mounted as docker volumes, not COPY'd.
+.minio/
+.qdrant/
+.postgres/
+.redis/
+
+# IDE / VCS bookkeeping.
+.idea/
+.history/
+.git/

@@ -1,0 +1,35 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "ash-aaaa",
+      "title": "Staff Software Engineer",
+      "department": "Engineering",
+      "team": "Core",
+      "employmentType": "FullTime",
+      "location": "San Francisco, CA",
+      "publishedAt": "2026-04-30T10:00:00Z",
+      "isListed": true,
+      "compensation": {"summary": "$210k-$260k"},
+      "descriptionHtml": "<p>Own the platform.</p>",
+      "descriptionPlain": "Own the platform.",
+      "jobUrl": "https://jobs.ashbyhq.com/ashby/ash-aaaa",
+      "applyUrl": "https://jobs.ashbyhq.com/ashby/ash-aaaa/application"
+    },
+    {
+      "id": "ash-bbbb",
+      "title": "Engineering Manager",
+      "department": "Engineering",
+      "team": "Growth",
+      "employmentType": "FullTime",
+      "location": "Remote, US",
+      "publishedAt": "2026-05-02T08:00:00Z",
+      "isListed": true,
+      "compensation": {"summary": "$240k-$290k"},
+      "descriptionHtml": "<p>Lead an EM team.</p>",
+      "descriptionPlain": "Lead an EM team.",
+      "jobUrl": "https://jobs.ashbyhq.com/ashby/ash-bbbb",
+      "applyUrl": "https://jobs.ashbyhq.com/ashby/ash-bbbb/application"
+    }
+  ]
+}

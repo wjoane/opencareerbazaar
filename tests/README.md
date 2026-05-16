@@ -30,3 +30,19 @@ make test-integration
 ```
 
 Integration tests may use PostgreSQL, Redis, Qdrant, MinIO, and the API container. They should not call real external LLM providers by default.
+
+## Opting in
+
+Integration tests skip unless `INGESTION_INTEGRATION_TEST=1` is set
+*and* the required services are reachable. `make test-integration`
+already sets that flag inside the API container, so the standard
+workflow is:
+
+```bash
+make dev-up
+make db-migrate     # applies the ingestion-state migration
+make test-integration
+```
+
+Outside Docker, the same tests will skip cleanly — `pytest
+tests/integration/` from the repo root is safe to run anywhere.

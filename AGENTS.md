@@ -86,6 +86,11 @@ This file defines implementation guidance for AI coding agents working on `jobfi
 - Add regression tests for deduplication and ranking changes.
 - Add security tests for document upload validation.
 
+## Comments
+- Avoid using inline comments if not absolutely necessary.
+- Write code that documents itself. Method and variable namings should be meaningful and self-explanatory.
+- Prefer writing comments as summarized class or method docs instead of inline comments.
+
 ## Security conventions
 
 - Treat resumes as sensitive personal data.

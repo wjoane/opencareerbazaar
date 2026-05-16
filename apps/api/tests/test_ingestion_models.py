@@ -1,0 +1,302 @@
+"""Unit tests for ingestion SQLAlchemy models + Alembic migration.
+
+These tests run against an in-memory SQLite database. They verify
+schema integrity (the migration applies cleanly, every model can be
+created, unique constraints fire) without requiring a live Postgres.
+A separate Docker-based integration suite covers Postgres-specific
+behaviour.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, inspect
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db.base import Base
+from app.models import (
+    IngestionPortal,
+    IngestionRun,
+    NormalizerJob,
+    RawListingSnapshot,
+    ScrapeJob,
+    SourceListingRef,
+)
+
+
+def _utc(year: int = 2026, month: int = 5, day: int = 15) -> datetime:
+    return datetime(year, month, day, 12, 0, tzinfo=timezone.utc)
+
+
+def _build_engine() -> Engine:
+    # in-memory SQLite is per-engine, not per-connection, so we share a
+    # connection across sessions in this test by using a file URI with
+    # a shared cache. ``StaticPool`` keeps the same in-memory DB alive
+    # across multiple connections opened by the engine.
+    from sqlalchemy.pool import StaticPool
+
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    # SQLite does not enforce foreign keys by default.
+    with engine.begin() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys = ON")
+    return engine
+
+
+@pytest.fixture
+def engine() -> Engine:
+    return _build_engine()
+
+
+def test_metadata_create_all_succeeds(engine: Engine) -> None:
+    """Smoke test: the model registry yields a complete, internally
+    consistent schema."""
+
+    Base.metadata.create_all(engine)
+    tables = set(inspect(engine).get_table_names())
+    assert tables == {
+        "ingestion_portals",
+        "ingestion_runs",
+        "source_listing_refs",
+        "scrape_jobs",
+        "raw_listing_snapshots",
+        "normalizer_jobs",
+    }
+
+
+def test_models_round_trip(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+    with Session(engine, future=True) as session:
+        portal = IngestionPortal(
+            portal_id="demo",
+            name="Demo Portal",
+            enabled=True,
+            last_config_hash="sha256:abc",
+            created_at=_utc(),
+            updated_at=_utc(),
+        )
+        session.add(portal)
+        session.flush()
+
+        run = IngestionRun(
+            portal_uid=portal.id,
+            mode="full",
+            status="running",
+            started_at=_utc(),
+        )
+        session.add(run)
+        session.flush()
+
+        listing = SourceListingRef(
+            portal_uid=portal.id,
+            external_id="abc123",
+            canonical_url="https://example.com/jobs/abc123",
+            listing_url="https://example.com/jobs/abc123",
+            status="active",
+            first_seen_at=_utc(),
+            last_seen_at=_utc(),
+        )
+        session.add(listing)
+        session.flush()
+
+        scrape = ScrapeJob(
+            portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
+            run_uid=run.id,
+            driver="json_api",
+            scheduled_at=_utc(),
+        )
+        session.add(scrape)
+        session.flush()
+
+        snapshot = RawListingSnapshot(
+            portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
+            run_uid=run.id,
+            scrape_job_uid=scrape.id,
+            driver="json_api",
+            storage_key="demo/2026/05/15/abc123/snap-1.json",
+            content_hash="sha256:deadbeef",
+            http_status=200,
+            partial=False,
+            fetched_at=_utc(),
+            created_at=_utc(),
+            source_trace={"paths": {"title": "text"}, "partial": False},
+        )
+        session.add(snapshot)
+        session.flush()
+
+        listing.latest_snapshot_uid = snapshot.id
+        listing.latest_content_hash = snapshot.content_hash
+        session.add(
+            NormalizerJob(
+                portal_uid=portal.id,
+                source_listing_ref_uid=listing.id,
+                raw_snapshot_uid=snapshot.id,
+                status="queued",
+                created_at=_utc(),
+            )
+        )
+        session.commit()
+
+    with Session(engine, future=True) as session:
+        loaded = session.query(SourceListingRef).one()
+        assert loaded.latest_snapshot is not None
+        assert loaded.latest_snapshot.storage_key == (
+            "demo/2026/05/15/abc123/snap-1.json"
+        )
+        assert session.query(NormalizerJob).count() == 1
+
+
+def test_unique_portal_id(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+    with Session(engine, future=True) as session:
+        session.add(
+            IngestionPortal(
+                portal_id="dup",
+                name="A",
+                created_at=_utc(),
+                updated_at=_utc(),
+            )
+        )
+        session.commit()
+        session.add(
+            IngestionPortal(
+                portal_id="dup",
+                name="B",
+                created_at=_utc(),
+                updated_at=_utc(),
+            )
+        )
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
+def test_unique_listing_per_portal(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+    with Session(engine, future=True) as session:
+        portal = IngestionPortal(
+            portal_id="demo",
+            name="Demo",
+            created_at=_utc(),
+            updated_at=_utc(),
+        )
+        session.add(portal)
+        session.flush()
+
+        session.add(
+            SourceListingRef(
+                portal_uid=portal.id,
+                external_id="abc",
+                canonical_url="https://example.com/jobs/abc",
+                listing_url="https://example.com/jobs/abc",
+                first_seen_at=_utc(),
+                last_seen_at=_utc(),
+            )
+        )
+        session.commit()
+
+        session.add(
+            SourceListingRef(
+                portal_uid=portal.id,
+                external_id="abc",  # same portal + external_id
+                canonical_url="https://example.com/jobs/abc-different",
+                listing_url="https://example.com/jobs/abc-different",
+                first_seen_at=_utc(),
+                last_seen_at=_utc(),
+            )
+        )
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
+def test_unique_scrape_job_per_run_listing(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+    with Session(engine, future=True) as session:
+        portal = IngestionPortal(
+            portal_id="demo",
+            name="Demo",
+            created_at=_utc(),
+            updated_at=_utc(),
+        )
+        session.add(portal)
+        session.flush()
+        run = IngestionRun(portal_uid=portal.id, mode="full", started_at=_utc())
+        session.add(run)
+        session.flush()
+        listing = SourceListingRef(
+            portal_uid=portal.id,
+            external_id="x",
+            canonical_url="https://example.com/jobs/x",
+            listing_url="https://example.com/jobs/x",
+            first_seen_at=_utc(),
+            last_seen_at=_utc(),
+        )
+        session.add(listing)
+        session.flush()
+        session.add(
+            ScrapeJob(
+                portal_uid=portal.id,
+                source_listing_ref_uid=listing.id,
+                run_uid=run.id,
+                driver="json_api",
+                scheduled_at=_utc(),
+            )
+        )
+        session.commit()
+        session.add(
+            ScrapeJob(
+                portal_uid=portal.id,
+                source_listing_ref_uid=listing.id,
+                run_uid=run.id,
+                driver="json_api",
+                scheduled_at=_utc(),
+            )
+        )
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
+def test_alembic_migration_round_trip(tmp_path) -> None:
+    """The shipped migration upgrades to head + downgrades to base.
+
+    Uses a file-backed SQLite database so Alembic can manage its
+    ``alembic_version`` table across multiple connections.
+    """
+
+    db_path = tmp_path / "alembic.db"
+    url = f"sqlite+pysqlite:///{db_path}"
+
+    repo_root = _APPS_API_PATH()
+    cfg = Config(str(repo_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(repo_root / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", url)
+
+    command.upgrade(cfg, "head")
+
+    engine = create_engine(url, future=True)
+    with engine.connect() as conn:
+        tables = set(inspect(conn).get_table_names())
+    assert "ingestion_portals" in tables
+    assert "raw_listing_snapshots" in tables
+
+    command.downgrade(cfg, "base")
+    with engine.connect() as conn:
+        tables = set(inspect(conn).get_table_names()) - {"alembic_version"}
+    assert tables == set()
+
+
+def _APPS_API_PATH():
+    from pathlib import Path
+
+    return Path(__file__).resolve().parent.parent

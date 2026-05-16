@@ -26,108 +26,123 @@ object-storage clients live in `apps/api`.
 
 ## Portal Configuration
 
-Administrators define portals in `portals.yml`. The real file should be mounted into the
-API, worker, and scheduler containers through a `PORTALS_CONFIG_PATH` setting. A checked-in
-`config/portals.example.yml` should document the supported shape without storing secrets.
+Administrators define portals in `portals.yml`. The real file is mounted
+into the API and worker containers through a `PORTALS_CONFIG_PATH`
+setting. A checked-in
+[`config/portals.example.yml`](../../../config/portals.example.yml)
+documents the supported shape without storing secrets and is the demo
+config used by [`scripts/run_ingestion_demo.py`](../../../scripts/run_ingestion_demo.py).
 
-Secrets must not be written directly into `portals.yml`. Use environment variable
-references such as `token_env: ACME_CAREERS_TOKEN`.
+Secrets must not be written directly into `portals.yml`. Use environment
+variable references such as `${ACME_TOKEN}` or the `auth.token_env`
+shortcut.
 
-Example shape:
+The canonical, field-by-field reference lives at
+**[`portals-yml-reference.md`](portals-yml-reference.md)**. Skim the
+sketch below for orientation, then jump to the reference for every
+supported key, allowed value, and worked example.
 
 ```yaml
 version: 1
 portals:
-  - id: acme
-    name: Acme Careers
+  - id: <slug>
+    name: <human-readable name>
     enabled: true
     base_url: https://careers.example.com
-    default_driver: html
+    default_driver: html               # json_api | html | playwright
     request:
       user_agent: "${CRAWLER_USER_AGENT}"
-      headers:
-        Accept-Language: en
-      auth:
-        type: bearer_env
-        token_env: ACME_CAREERS_TOKEN
+      headers: { Accept-Language: en }
+      auth: { type: bearer_env, token_env: ACME_TOKEN }  # optional
     rate_limit:
       requests_per_minute: 30
       concurrency: 1
     discovery:
       full:
-        schedule:
-          local_time: "02:30"
-          timezone: Europe/Berlin
-        start_urls:
-          - /jobs
-        pagination:
-          strategy: next_link
-          next_selector: a[rel="next"]
-          max_pages: 100
+        start_urls: ["/jobs"]
+        # Pick ONE of these modes:
+        listing_links: { selector: "a.job-card", external_id_pattern: "..." }   # HTML
+        # OR:
+        items_path: "$"
+        external_id_path: "id"
+        listing_url_path: "url"                                                  # JSON
+        pagination: { strategy: page_param, url_template: "/page/{page}", max_pages: 20 }
+        browser: { wait_for_selector: "a.job-card", wait_until: domcontentloaded } # JS-rendered indexes
+        max_listings: 100
       incremental:
         interval_minutes: 15
-        start_urls:
-          - /jobs?sort=created_desc
+        start_urls: ["/jobs?sort=created_desc"]
+        items_path: "$"
+        external_id_path: "id"
+        listing_url_path: "url"
         stop_when_seen: true
-      listing_links:
-        selector: a.job-card
-        href_attribute: href
-        external_id_attribute: data-job-id
     scraping:
       driver: html
-      selectors:
-        title:
-          selector: h1
-          value: text
-        company:
-          selector: "[data-company]"
-          value: text
-        description_html:
-          selector: "#job-description"
-          value: html
+      detail_url_template: "/jobs/{external_id}"
+      fields:
+        title: { selector: "h1", value: text }
+        company: { json_ld: { type: JobPosting, path: "hiringOrganization.name" } }
+        description_html: { selector: "#job-description", value: html }
 ```
 
-The first implementation should support a conservative subset:
+The implemented driver matrix:
 
-- HTML discovery with CSS selectors and `next_link` pagination.
-- JSON API discovery with configured item and link paths.
-- HTML and JSON scraping.
-- Playwright scraping behind the same interface, added after the HTTP-only paths are stable.
+| Driver       | Fetch                       | Field-spec shapes supported                              |
+|--------------|-----------------------------|----------------------------------------------------------|
+| `json_api`   | `httpx.get` + JSON decode   | path string, `literal`                                   |
+| `html`       | `httpx.get` + BS4           | `literal`, `selector/value`, `json_ld`                   |
+| `playwright` | Headless Chromium           | `literal`, `selector/value`, `json_ld`                   |
+| `rss_feed`   | `httpx.get` + `lxml-xml`    | `literal`, `selector/value` (CSS against `<item>`)        |
+
+Discovery picks its driver independently of scraping: a portal can boot
+Playwright to walk a JS-rendered listings index and still scrape each
+detail page with the plain httpx-based `html` driver; or it can use the
+`rss_items` discovery mode to walk a feed and then fetch each listing's
+linked detail page with `json_api` / `html` / `playwright`. See the
+[reference](portals-yml-reference.md#discovery-vs-scraping-drivers) for
+the worked examples.
 
 ## Discovery Modes
 
 Full scan:
 
 - Starts at each configured `discovery.full.start_urls` entry.
-- Follows configured pagination until no next page, max pages, or retry limit.
-- Records every discovered listing URL and external ID in an ingestion run.
-- Enqueues a scrape job for every listing that is new, stale, or explicitly due for rescrape.
-- Updates listing status after the run finishes. Missing listings should move to a
-  `missing_from_full_scan` state first and only become inactive after a confirmation or grace
-  period, so one broken scan does not expire good jobs.
+- Follows configured pagination (`page_param`, `next_link`, or
+  `click_button`) until `max_pages`, `stop_when_empty`, an HTTP error,
+  or the strategy returns no further pages.
+- Records every discovered listing URL and external ID in the in-memory
+  `DiscoveryRun` returned by the service.
+- Deduplicates by `external_id` across all start_urls and pages.
+- (Future iteration) enqueues a scrape job for every listing that is
+  new, stale, or due for rescrape, and tracks `missing_from_full_scan`
+  state for listings that disappear between runs.
 
 Incremental scan:
 
-- Starts from pages sorted by newest listing first.
-- Enqueues scrape jobs for unknown listings.
-- Stops when it reaches an already-seen external ID or canonical URL, unless the portal config
-  disables `stop_when_seen`.
-- Runs much more frequently than the full scan and should be cheap enough to retry.
+- Same shape as a full scan, but typically points at a sort-by-newest
+  endpoint and stops on the first previously-seen `external_id` when
+  `stop_when_seen` is true.
+- Designed to run much more often than the full scan.
 
 Both scan modes emit the same `DiscoveredListing` contract:
 
 ```text
 portal_id
 listing_url
+canonical_url
 external_id
 source_page_url
+posted_at        (when the source provides a date)
 discovered_at
 run_id
-sort_key or posted_at when available
 ```
 
-URLs should be canonicalized before deduplication by resolving relative links and removing
-known tracking parameters. Prefer a configured `external_id` when the portal exposes one.
+URLs are canonicalised before deduplication by resolving relative links,
+lowercasing the scheme/host, stripping known tracking parameters
+(`utm_*`, `gclid`, `fbclid`, `_ga`, `ref*`, ...), and sorting remaining
+query parameters. The configured `external_id` (regex named-group on
+the canonical URL, or a JSON path on the source) is the deduplication
+key.
 
 ## Scraping
 
@@ -135,42 +150,47 @@ Scraping is job based and idempotent. Discovery services enqueue `ScrapeListingJ
 Celery workers execute them one at a time per portal by using queue concurrency, portal locks,
 or per-portal rate-limit state.
 
-Driver hierarchy:
+Driver hierarchy (as implemented in `packages/ingestion/src/jobfitengine_ingestion/scrapers/`):
 
 ```text
-BaseScraperDriver
+BaseScraperDriver                              # base.py
   - builds requests from portal config
-  - applies timeout, retry, rate-limit, and correlation-id behavior
+  - applies retry / rate-limit envelope
+  - close() lifecycle hook (called by the pipeline)
   - returns a raw scrape result envelope
 
-JsonApiScraperDriver
+JsonApiScraperDriver(BaseScraperDriver)        # json_api.py
   - fetches JSON with httpx
-  - extracts configured fields using a restricted, tested path syntax
+  - extracts via a restricted JSON path syntax (or detail_select)
 
-HtmlScraperDriver
-  - fetches HTML with httpx
-  - extracts configured fields with BeautifulSoup/lxml CSS selectors
+HtmlScraperDriver(BaseScraperDriver)           # html.py
+  - fetches HTML with httpx + BeautifulSoup/lxml
+  - extracts via CSS selectors, schema.org JSON-LD, or literals
 
-PlaywrightScraperDriver
-  - renders JavaScript-heavy pages
-  - uses the same output contract as the HTTP drivers
-
-Portal-specific drivers
-  - extend one abstract driver only when a portal needs custom auth, pagination, or parsing
+PlaywrightScraperDriver(BaseScraperDriver)     # playwright_driver.py
+  - renders pages with headless Chromium (one context per portal run)
+  - reuses the html driver's field-extraction logic
+  - close() shuts the browser down
 ```
+
+Driver field-spec compatibility is summarised in
+[`packages/ingestion/README.md`](../../../packages/ingestion/README.md);
+the full per-key reference is in
+[`portals-yml-reference.md`](portals-yml-reference.md).
 
 The raw scrape result should remain source-specific. It is not the canonical job schema.
 
-Recommended artifact envelope:
+Artifact envelope (as actually produced):
 
 ```json
 {
   "schema_version": 1,
   "portal_id": "acme",
   "listing_url": "https://careers.example.com/jobs/123",
+  "canonical_url": "https://careers.example.com/jobs/123",
   "external_id": "123",
   "driver": "html",
-  "fetched_at": "2026-05-14T12:00:00Z",
+  "fetched_at": "2026-05-15T12:00:00Z",
   "http": {
     "status_code": 200,
     "final_url": "https://careers.example.com/jobs/123"
@@ -182,37 +202,73 @@ Recommended artifact envelope:
     "description_html": "<section>...</section>"
   },
   "source_trace": {
-    "selectors": {
-      "title": "h1",
-      "description_html": "#job-description"
-    }
+    "paths": {
+      "title": "css:h1#text",
+      "company": "<literal>",
+      "description_html": "ld+json:type=JobPosting#description"
+    },
+    "partial": false
   }
 }
 ```
 
+`source_trace.paths` records, per output field, *how* that value was
+obtained (`css:<selector>#<value mode>`, `ld+json:type=<type>#<path>`,
+`<literal>`, or the raw JSON path). `partial: true` flags artifacts
+where one or more required fields resolved to `null`.
+
 ## Storage
 
-Use PostgreSQL for ingestion state and MinIO/S3 for raw artifacts.
+**Today (shipped):** raw artifacts are written through the
+`RawArtifactStore` protocol. Two implementations ship:
 
-Suggested metadata tables:
+- `FilesystemArtifactStore` (default for the CLI demo) writes per-snapshot
+  JSON envelopes under:
 
-- `ingestion_portals`: validated portal identity and last config hash.
-- `ingestion_runs`: full, incremental, and rescrape run lifecycle.
-- `source_listing_refs`: one row per portal listing URL or external ID, including first seen,
-  last seen, last scraped, active status, and latest content hash.
-- `scrape_jobs`: idempotent scrape queue metadata and retry state.
-- `raw_listing_snapshots`: artifact key, content hash, fetched time, driver, and source listing
-  reference.
-- `normalizer_jobs` or an outbox table: queued work for the future normalizer service.
+  ```text
+  {root}/{portal_id}/{yyyy}/{mm}/{dd}/{external_id}/{snapshot_id}.json
+  ```
 
-Raw artifacts should be written to the existing raw bucket, for example:
+  The CLI demo defaults `{root}` to `data/raw/ingestion/`.
 
-```text
-s3://jobfitengine-raw/ingestion/{portal_id}/{yyyy}/{mm}/{dd}/{listing_ref_id}/{snapshot_id}.json
-```
+- `S3ArtifactStore` writes the same JSON envelopes to S3 / MinIO under:
 
-A filesystem-backed `RawArtifactStore` is useful for unit tests, but production-like local
-development should use MinIO because it is already part of the stack.
+  ```text
+  s3://{bucket}/{prefix}/{portal_id}/{yyyy}/{mm}/{dd}/{external_id}/{snapshot_id}.json
+  ```
+
+  `boto3` is an optional extra (`pip install jobfitengine-ingestion[s3]`);
+  callers can also inject any duck-typed client matching the `S3Client`
+  protocol, which is what the unit tests use. The returned
+  `RawSnapshot.storage_key` is *prefix-relative* — the same shape both
+  backends emit — so a portal's recorded keys remain valid across a
+  filesystem → S3 swap.
+
+**Today (shipped, Postgres state):** the six ingestion-state tables ship
+as SQLAlchemy 2 models under `apps/api/app/models/ingestion.py` and are
+created by the Alembic baseline migration
+`0001_ingestion_state`:
+
+- `ingestion_portals`: validated portal identity + last config hash.
+- `ingestion_runs`: full / incremental / rescrape run lifecycle with
+  status state machine and per-run counts.
+- `source_listing_refs`: one row per portal + canonical URL / external
+  ID, including first seen, last seen, last scraped, active status, and
+  latest content hash. Unique constraints on `(portal, external_id)`
+  and `(portal, canonical_url)` enforce the deduplication contract.
+- `scrape_jobs`: idempotent scrape queue metadata + retry state. Unique
+  on `(run, source_listing_ref)`.
+- `raw_listing_snapshots`: artifact key + content hash + driver +
+  HTTP status + `source_trace` JSON. Indexed by content hash to support
+  rescrape change detection.
+- `normalizer_jobs` (outbox table): queued work for the future
+  normalizer service.
+
+Alembic is wired through `apps/api/alembic.ini` + `alembic/env.py`,
+which reads `app.core.config.settings.database_url` so migrations
+target the same database as the API and Celery workers. `make
+db-migrate` and `make db-revision msg='...'` already work inside the
+dev compose stack.
 
 ## Rescraping and Version Detection
 
@@ -234,19 +290,37 @@ raw payload that would be passed to the normalizer.
 
 ## Worker Tasks
 
-Initial Celery task surface:
+Celery tasks live in `apps/api/app/workers/ingestion_tasks.py` and
+are thin wrappers around :class:`app.services.ingestion.IngestionService`:
 
-- `app.workers.tasks.dispatch_due_portal_scans`: runs every minute and creates due full or
-  incremental scan jobs based on `portals.yml` and persisted run state.
-- `app.workers.tasks.run_portal_full_scan(portal_id, run_id)`: discovers all active listing links.
-- `app.workers.tasks.run_portal_incremental_scan(portal_id, run_id)`: discovers newest listing links.
-- `app.workers.tasks.scrape_listing(scrape_job_id)`: fetches one listing, stores the raw artifact,
-  and queues normalization when needed.
-- `app.workers.tasks.rescrape_listing(listing_ref_id)`: refreshes one known listing and compares hashes.
+- `dispatch_due_portal_scans`: scheduler tick (Celery beat, every 60s
+  by default) that creates due full or incremental scan jobs based on
+  `portals.yml` and persisted run state. Idempotent — running runs
+  in `ingestion_runs.status='running'` are skipped, so duplicate
+  ticks do not double-schedule.
+- `run_portal_full_scan(portal_id)`: discovers every active listing
+  and scrapes each. Persists the run + listing refs + snapshots +
+  normalizer jobs in the iteration-9 tables.
+- `run_portal_incremental_scan(portal_id)`: same shape as the full
+  scan but discovery uses the configured `incremental` stage and
+  stops on the first previously-seen `external_id` when configured.
+- `rescrape_listing(listing_ref_id, portal_id)`: refreshes one known
+  listing, compares the SHA-256 content hash against
+  `source_listing_refs.latest_content_hash`, writes a new
+  `raw_listing_snapshots` row and a `normalizer_jobs` row only on
+  change; otherwise just bumps `last_checked_at`.
 
-Worker tasks should be thin orchestration wrappers. Business logic belongs in
-`packages/ingestion` service classes with injected repositories, HTTP clients, clocks, and artifact
-stores.
+All tasks have `autoretry_for=(Exception,)` with exponential backoff
+and `max_retries=3`. The business logic lives in
+`apps/api/app/services/ingestion/service.py`; the package-level
+`IngestionPipeline` remains SQLAlchemy-free.
+
+The README originally also named `scrape_listing(scrape_job_id)` for
+per-listing retry; that hook is deferred until the production
+deployment needs it — the current full/incremental tasks scrape every
+discovered listing in a single Celery task and the pipeline already
+catches per-listing failures, so a single bad listing does not blow
+up the run.
 
 ## Observability and Safety
 
@@ -257,70 +331,234 @@ stores.
 - Keep external calls behind injected clients so tests can use fake portals.
 - Treat the portal configuration as an input contract validated by Pydantic.
 
+## Status
+
+Iteration 1 (2026-05-14) shipped the package-level vertical slice:
+portal config loader, JSON API discovery + scraper drivers, filesystem
+artifact store, and the in-process `IngestionPipeline`. Lever and Ashby
+configs ship in `config/portals.example.yml`; the CLI demo lives at
+`scripts/run_ingestion_demo.py` and writes envelopes under
+`data/raw/ingestion/`. Postgres state, Celery wiring, MinIO storage, HTML
++ Playwright drivers, and rescrape detection are deferred.
+
+Iteration 2 (2026-05-14) added the `HtmlScraperDriver` plus an HTML
+discovery mode. The driver fetches one URL per listing with `httpx`
+(plain GET, configurable `User-Agent` / headers) and extracts fields via
+CSS selectors, schema.org `JobPosting` JSON-LD blobs, or literal
+constants. Discovery deduplicates by `external_id`. Two HTML portals
+ship in the example config: `realworkfromanywhere.com` and `workew.com`.
+HTML pagination, Playwright, Postgres state, Celery wiring, and MinIO
+storage remain deferred.
+
+Iteration 3 (2026-05-14) added pagination to discovery. The
+`discovery.{full,incremental}.pagination` block supports two strategies:
+`page_param` (URL template such as `/page/{page}`) and `next_link` (CSS
+selector following a next-page anchor). Both honour `max_pages`,
+`stop_when_empty` (no-new-listings semantics), and `stop_when_seen` on
+incremental scans. Pagination is now enabled on the two HTML portals;
+`realworkfromanywhere.com` jumps from 73 to ~275 unique listings per
+run. WordPress boards whose "pagination" silently repeats the index
+(workew) terminate cleanly after a single duplicate page.
+
+Iteration 4 (2026-05-15) added the `PlaywrightScraperDriver` for
+JS-rendered pages, plus the supporting infrastructure: a `PageFetcher`
+protocol (httpx-style envelope returned from a headless Chromium), a
+single-browser-per-portal lifecycle with `driver.close()` called in a
+`try/finally`, sitemap-style XML discovery (`listing_links` now accepts
+`parser: xml` and `href_source: text`), and a `max_listings` cap on the
+discovery stage for capping expensive runs. Playwright ships as an
+**optional package extra** (`pip install -e ".[playwright]" && playwright
+install chromium`).
+
+Iteration 5 (2026-05-15) extended Playwright support to **discovery**.
+A new `ListingPageBrowser` keeps the same tab alive across navigations
+and clicks, so SPAs whose listings refresh by clicking a "next" button
+can be paginated through. The new pagination strategy `click_button`
+takes a CSS `next_selector` and a `wait_for_selector` to block until the
+new listings render. A `discovery.full.browser` block configures the
+browser (wait/timeout knobs); selecting `click_button` auto-routes
+through browser-driven discovery. Actiris Brussels is now wired this
+way: discovery boots Chromium on the public job-search page and clicks
+the page-forward button to walk through results. The shared discovery
++ scraping envelope shape is unchanged.
+
+Iteration 6 (2026-05-15) generalised `click_button` to handle
+"load more"-style append pagination. The implementation now scrolls the
+target into view before clicking and, when the URL doesn't change, waits
+for the count of `wait_for_selector` matches to grow above the pre-click
+value (with `networkidle` as a fallback). Workew is reconfigured to use
+this: discovery boots Playwright on the homepage and clicks
+`a.load_more_jobs` to append batches of listings, while per-listing
+scraping continues to use the plain httpx-based `html` driver. The split
+exercises the design assumption that discovery and scraping pick their
+drivers independently.
+
+Iteration 7 (2026-05-15) added RSS feed support — both as a discovery
+mode (`rss_items`, sibling to `listing_links`) and as a new scraper
+driver (`rss_feed`). The scraper mirrors `json_api` + `detail_select`:
+one feed fetch returns every listing, and the driver locates the
+matching `<item>` by `external_id`. The shared per-pipeline fetch cache
+means a portal with 100 listings still issues exactly one HTTP request
+in total. Two portals ship in the example config — `weworkremotely`
+(97 listings/run) and `remotive` (21 listings/run) — both using
+`rss_items` discovery + `rss_feed` scraping. The reference also
+documents the "RSS discovery + html/playwright/json_api scraper" combo
+for feeds that only carry summaries.
+
+Iteration 8 (2026-05-15) added the `S3ArtifactStore`, a second
+`RawArtifactStore` implementation that writes the same JSON envelopes
+the filesystem store does, but to AWS S3 or MinIO at
+`s3://{bucket}/{prefix}/{portal_id}/{yyyy}/{mm}/{dd}/{external_id}/{snapshot_id}.json`.
+The returned `storage_key` is prefix-relative, matching the filesystem
+store, so callers can move portals between backends without rewriting
+recorded keys. `boto3` is an **optional package extra**
+(`pip install jobfitengine-ingestion[s3]`); the package itself never
+imports it. Callers can also inject any duck-typed client satisfying the
+`S3Client` protocol — the unit tests do exactly this, avoiding `boto3`
+and `moto` as test-time dependencies.
+
+Iteration 9 (2026-05-15) bootstrapped Postgres state for ingestion.
+Six SQLAlchemy 2 models — `IngestionPortal`, `IngestionRun`,
+`SourceListingRef`, `ScrapeJob`, `RawListingSnapshot`, `NormalizerJob`
+— live under `apps/api/app/models/ingestion.py` and are created by the
+baseline Alembic migration `0001_ingestion_state`. Alembic is wired
+through `apps/api/alembic.ini` + `alembic/env.py`, which reads
+`settings.database_url` so migrations target the same DB the API and
+Celery workers do. The DB session module is lazy (`get_engine()`,
+`get_session_factory()`), so importing `app.db` neither opens a
+connection nor requires the production driver — unit tests against
+SQLite, Alembic offline mode, and `--help` invocations all work
+without a live Postgres. The shipped tests apply the migration to a
+file-backed SQLite database and round-trip every model through a
+session. The package-level `IngestionPipeline` still has zero
+SQLAlchemy dependency; persistence is the Celery layer's job (iteration
+10).
+
+Iteration 10 (2026-05-15) wired the Celery task surface
+(`dispatch_due_portal_scans`, `run_portal_full_scan`,
+`run_portal_incremental_scan`, `rescrape_listing`) and the service
+layer that backs them. `app.services.ingestion.IngestionService` wraps
+`IngestionPipeline` with SQLAlchemy persistence: on every full /
+incremental run it upserts the portal + listing refs, writes one
+`raw_listing_snapshots` row per scrape, and enqueues a
+`normalizer_jobs` row only when the content hash changes. Rescrape is
+hash-based — same hash bumps `last_checked_at`, different hash writes
+a new snapshot and enqueues normalization. Celery beat runs the
+dispatcher every 60s; the dispatcher is idempotent (consults
+persisted run state) so duplicate ticks are safe. Tasks reload
+`portals.yml` on every invocation so config changes propagate without
+worker restarts. `tests/test_ingestion_service.py` covers the
+full → unchanged-rerun → changed-rerun → rescrape → schedule loop
+against in-memory SQLite + `FilesystemArtifactStore` +
+`FakeHttpClient`.
+
+Iteration 11 (2026-05-15) added the end-to-end integration test
+suite at `tests/integration/test_ingestion_e2e.py`. The tests run
+against the real Postgres + MinIO services in the dev compose stack
+(`make dev-up && make test-integration`), apply the Alembic
+migrations programmatically, drive the `IngestionService` through a
+`FakeHttpClient` so real career portals are never touched, and verify
+both the persisted state (portals / runs / listings / snapshots /
+normalizer jobs in Postgres) *and* the artifacts (objects in
+MinIO). A second test invokes the `run_portal_full_scan` Celery task
+via its underlying Python callable, exercising the task → service →
+pipeline chain without a live broker. The suite skips cleanly when
+`INGESTION_INTEGRATION_TEST=1` is not set or when the required
+services are unreachable, so plain `pytest tests/integration/` is
+safe outside Docker.
+
 ## Implementation Plan
 
-1. Add `config/portals.example.yml`, `PORTALS_CONFIG_PATH`, and Pydantic portal config models.
-2. Add package-level contracts: `PortalConfig`, `DiscoveryRun`, `DiscoveredListing`,
-   `ScrapeListingJob`, `RawScrapeResult`, and `RawSnapshot`.
-3. Implement URL canonicalization, content hashing, and selector/path mapping helpers with unit tests.
-4. Implement HTML discovery with pagination and incremental stop behavior using fake HTTP responses.
-5. Implement JSON API discovery using the same discovery service contract.
-6. Implement `BaseScraperDriver`, `HtmlScraperDriver`, and `JsonApiScraperDriver`.
-7. Add raw artifact storage interfaces plus filesystem fake and MinIO/S3 implementation.
-8. Add PostgreSQL models and Alembic migrations for ingestion run, listing ref, job, and snapshot metadata.
-9. Wire Celery tasks for dispatch, full scan, incremental scan, scraping, and rescraping.
-10. Add a fake portal integration test that verifies discovery -> scrape -> raw artifact -> normalizer
-    outbox without calling real career sites.
-11. Add Playwright driver support only after the HTTP-only path is covered by tests.
+Status as of 2026-05-15 (steps 1–11 complete; see the status notes
+above for what each iteration added):
 
-## File Placement
+| Step | What                                                                                              | Status |
+|------|---------------------------------------------------------------------------------------------------|--------|
+| 1    | `config/portals.example.yml`, `PORTALS_CONFIG_PATH`, Pydantic portal config models                | done   |
+| 2    | Package contracts (`PortalConfig`, `DiscoveredListing`, `ScrapeListingJob`, `RawScrapeResult`, `RawSnapshot`) | done   |
+| 3    | URL canonicalisation, content hashing, restricted JSON path / field-map helpers + tests           | done   |
+| 4    | HTML discovery (CSS selectors + sitemap XML + pagination strategies)                              | done   |
+| 5    | JSON API discovery (`items_path`, `external_id_path`, etc.)                                       | done   |
+| 6    | `BaseScraperDriver`, `JsonApiScraperDriver`, `HtmlScraperDriver`, `PlaywrightScraperDriver`, `RssFeedScraperDriver` | done   |
+| 7a   | Filesystem `RawArtifactStore` + protocol                                                          | done   |
+| 7b   | MinIO/S3 `RawArtifactStore`                                                                       | done   |
+| 8    | PostgreSQL models + Alembic migrations for ingestion state                                        | done   |
+| 9    | Celery tasks (dispatch / full / incremental / scrape / rescrape)                                  | done   |
+| 10   | End-to-end integration test wired through Docker compose services                                  | done   |
+| 11   | Playwright driver — both scraping and browser-driven discovery (`click_button` + `load_more`)     | done   |
+| 12   | Crawler safety policy: `rate_limit.requests_per_minute` pacing + `CRAWLER_RESPECT_ROBOTS_TXT`     | done   |
 
-Reusable package code:
+## File Placement (current)
 
 ```text
-packages/ingestion/src/jobfitengine_ingestion/
-  config.py
-  contracts.py
-  discovery/
-  scrapers/
-  storage/
-  hashing.py
-  mapping.py
-  urls.py
+packages/ingestion/
+  src/jobfitengine_ingestion/
+    __init__.py
+    config.py              # portal config Pydantic + loader
+    contracts.py
+    urls.py
+    hashing.py
+    mapping.py
+    http.py                # HttpClient protocol + httpx + fake
+    pipeline.py            # IngestionPipeline
+    discovery/
+      service.py
+      pagination.py        # page_param + next_link strategies
+      listing_browser.py   # Playwright-backed browser for click_button
+    scrapers/
+      base.py
+      json_api.py
+      html.py
+      playwright_driver.py
+      page_fetcher.py
+      rss_feed.py
+      registry.py
+    storage/
+      artifacts.py         # RawArtifactStore protocol
+      filesystem.py
+  tests/
+    conftest.py
+    fixtures/
+    test_*.py              # 64 tests across config, urls, hashing,
+                            # mapping, discovery, scrapers, pagination,
+                            # filesystem store, pipeline fixtures
 ```
 
-API and worker integration:
+Operational glue:
 
 ```text
-apps/api/app/core/config.py
-apps/api/app/db/
-apps/api/app/workers/tasks.py
-apps/api/app/workers/ingestion_tasks.py
-apps/api/alembic/versions/
+apps/api/
+  alembic.ini                              # Alembic config
+  alembic/
+    env.py                                 # reads settings.database_url
+    script.py.mako                         # migration template
+    versions/
+      0001_ingestion_state.py              # baseline: six ingestion tables
+  app/
+    core/config.py                         # PORTALS_CONFIG_PATH + S3/Celery settings
+    db/
+      __init__.py
+      base.py                              # DeclarativeBase
+      session.py                           # lazy engine + SessionLocal + get_session
+    models/
+      __init__.py                          # imports register Base.metadata
+      ingestion.py                         # six SQLAlchemy 2 models
+    workers/
+      ingestion_tasks.py                   # (iteration 10)
+  tests/
+    test_ingestion_models.py               # migration + model unit tests
+```
+
+Demo + reference:
+
+```text
 config/portals.example.yml
+scripts/run_ingestion_demo.py
+docs/components/ingestion/portals-yml-reference.md
 ```
 
-Tests:
-
-```text
-packages/ingestion/tests/
-  test_portal_config.py
-  test_url_canonicalization.py
-  test_content_hashing.py
-  test_html_discovery.py
-  test_json_discovery.py
-  test_scraper_mapping.py
-  test_rescrape_detection.py
-
-apps/api/tests/workers/
-  test_ingestion_tasks.py
-
-tests/integration/
-  test_ingestion_pipeline.py
-```
-
-The current API test configuration should be updated when implementation starts so package tests
-under `packages/ingestion/tests` are executed by `make test-api`.
+The CLI demo runs the package in-process against the live portals and
+produces JSON envelopes on disk; no Docker services required.
 
 ## Definition of Done
 

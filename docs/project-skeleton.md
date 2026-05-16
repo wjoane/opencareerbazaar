@@ -39,11 +39,20 @@ jobfitengine/
       rag/
       README.md
     ingestion/
-      connectors/
-      dedup/
-      normalizers/
-      parsers/
+      pyproject.toml
       README.md
+      src/jobfitengine_ingestion/
+        config.py
+        contracts.py
+        urls.py
+        hashing.py
+        mapping.py
+        http.py
+        pipeline.py
+        discovery/
+        scrapers/
+        storage/
+      tests/
     matching/
       features/
       inference/

@@ -37,6 +37,7 @@ dev = [
   "pytest-asyncio>=0.23.0",
   "ruff>=0.6.0",
   "mypy>=1.11.0",
+  "pylint>=3.2.0",
   "types-redis",
   "types-requests"
 ]
@@ -44,6 +45,28 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.pylint.main]
+py-version = "3.12"
+jobs = 0
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint.design]
+max-args = 8
+max-positional-arguments = 8
+max-attributes = 10
+max-locals = 20
+max-branches = 15
+min-public-methods = 1
+
+[tool.pylint.similarities]
+min-similarity-lines = 8
+
+[tool.pylint."messages control"]
+disable = ["all"]
+enable = ["R"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -7,6 +7,9 @@ services:
       - ./apps/api:/app
       - ./packages:/packages
       - ./data:/data
+      # Mount the host's config/ so editing portals.yml on the host
+      # propagates into the running containers without a rebuild.
+      - ./config:/app/config
     ports:
       - "8000:8000"
 
@@ -17,6 +20,7 @@ services:
       - ./apps/api:/app
       - ./packages:/packages
       - ./data:/data
+      - ./config:/app/config
 
   scheduler:
     build:
@@ -25,6 +29,7 @@ services:
       - ./apps/api:/app
       - ./packages:/packages
       - ./data:/data
+      - ./config:/app/config
 
   web:
     build:

@@ -31,7 +31,7 @@ Standalone Mermaid diagrams are stored beside the Markdown docs:
 
 Component READMEs live under [`components/`](components/):
 
-- [`components/ingestion/README.md`](components/ingestion/README.md)
+- [`components/ingestion/README.md`](components/ingestion/README.md) — see also [`portals-yml-reference.md`](components/ingestion/portals-yml-reference.md) for the full portal-config field reference
 - [`components/deduplication/README.md`](components/deduplication/README.md)
 - [`components/job-repository/README.md`](components/job-repository/README.md)
 - [`components/resume-profile/README.md`](components/resume-profile/README.md)

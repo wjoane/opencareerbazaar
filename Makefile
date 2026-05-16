@@ -3,7 +3,15 @@ SHELL := /bin/bash
 COMPOSE_DEV := docker compose -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env dev-up dev-build dev-down dev-logs prod-up prod-down api-shell web-shell db-migrate db-revision seed test test-api test-web test-integration lint format clean
+.PHONY: help env dev-up dev-build dev-down dev-logs prod-up prod-down api-shell web-shell db-migrate db-revision seed test test-api test-web test-packages test-ingestion test-integration lint lint-packages lint-ingestion format clean
+
+# Local Python interpreter used to run package-level tests/linters. Falls
+# back to ``python3`` on PATH when the in-repo virtualenv is missing so
+# the targets work both inside and outside the dev container. The path
+# is resolved to an absolute one so ``cd packages/...`` subshells can
+# still invoke it.
+REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+LOCAL_PY ?= $(shell test -x $(REPO_ROOT)/.venv/bin/python && echo $(REPO_ROOT)/.venv/bin/python || command -v python3)
 
 help:
 	@echo "jobfitengine.com developer commands"
@@ -27,11 +35,15 @@ help:
 	@echo "  make seed                 Seed local development data"
 	@echo ""
 	@echo "Quality:"
-	@echo "  make test                 Run API and web tests"
+	@echo "  make test                 Run API, web, and package tests"
 	@echo "  make test-api             Run API tests"
 	@echo "  make test-web             Run web tests"
+	@echo "  make test-packages        Run tests for all repo packages"
+	@echo "  make test-ingestion       Run ingestion package tests"
 	@echo "  make test-integration     Run integration tests"
-	@echo "  make lint                 Run linters"
+	@echo "  make lint                 Run linters (API, web, packages)"
+	@echo "  make lint-packages        Run linters for all repo packages"
+	@echo "  make lint-ingestion       Run ingestion package linters"
 	@echo "  make format               Format code"
 	@echo "  make clean                Remove containers, volumes, and local cache"
 
@@ -77,7 +89,7 @@ db-revision:
 seed:
 	$(_dev_cmd) exec api python -m app.scripts.seed
 
-test: test-api test-web
+test: test-api test-web test-packages
 
 test-api:
 	$(_dev_cmd) exec api pytest
@@ -85,13 +97,28 @@ test-api:
 test-web:
 	$(_dev_cmd) exec web npm test
 
-test-integration:
-	$(_dev_cmd) exec api pytest /tests/integration
+# Package-level tests run on the host Python so they can be invoked
+# without spinning up the dev compose stack. CI is expected to pip
+# install each package's dev extras before invoking these targets.
+test-packages: test-ingestion
 
-lint:
+test-ingestion:
+	cd packages/ingestion && $(LOCAL_PY) -m pytest
+
+test-integration:
+	$(_dev_cmd) exec -e INGESTION_INTEGRATION_TEST=1 api pytest /tests/integration
+
+lint: lint-packages
 	$(_dev_cmd) exec api ruff check .
 	$(_dev_cmd) exec api mypy app
+	$(_dev_cmd) exec api pylint app tests
 	$(_dev_cmd) exec web npm run lint
+
+lint-packages: lint-ingestion
+
+lint-ingestion:
+	cd packages/ingestion && $(LOCAL_PY) -m ruff check .
+	cd packages/ingestion && $(LOCAL_PY) -m pylint src/jobfitengine_ingestion tests
 
 format:
 	$(_dev_cmd) exec api ruff format .

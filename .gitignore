@@ -1,11 +1,18 @@
 .idea
+.history
 .env
 .env.*
 !.env-example
+# Admin-supplied portals config: lives in the repo only as the
+# ``.example.yml`` template; the real file may contain bearer-token
+# env names or otherwise be tenant-specific.
+config/portals.yml
 __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.venv/
+*.egg-info/
 .coverage
 htmlcov/
 node_modules/

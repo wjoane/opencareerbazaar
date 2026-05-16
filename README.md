@@ -60,7 +60,7 @@ jobfitengine/
     web/                 Next.js frontend
   packages/
     ai/                  LLM gateway, RAG, agents, prompts, evaluators
-    ingestion/           Source connectors, parsers, normalizers, dedup logic
+    ingestion/           Portal config + discovery + scraper drivers + raw artifact store
     matching/            Feature pipeline, training, scoring, inference
     documents/           Resume parsing and document generation
     shared/              Shared schemas, constants, utilities

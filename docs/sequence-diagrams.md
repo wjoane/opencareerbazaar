@@ -1,20 +1,47 @@
 # Sequence diagrams
 
-## Job ingestion
+## Job ingestion (shipped)
+
+The current `IngestionPipeline` runs in-process and stops at raw
+artifacts on disk. Normalisation, dedup, and the Postgres/Qdrant fan-out
+are separate components and remain deferred.
 
 ```mermaid
 sequenceDiagram
-    participant Scheduler
+    participant CLI as CLI demo / (future) Celery worker
+    participant Pipeline as IngestionPipeline
+    participant Discovery as DiscoveryService
+    participant HTTP as HttpClient / ListingPageBrowser
+    participant Driver as Scraper Driver (json_api | html | playwright)
+    participant Store as FilesystemArtifactStore
+
+    CLI->>Pipeline: run_full(portal)
+    Pipeline->>Discovery: run_full(portal)
+    Discovery->>HTTP: GET start_urls (and follow pagination)
+    HTTP-->>Discovery: HttpResponse(s)
+    Discovery-->>Pipeline: list[DiscoveredListing] (dedup by external_id)
+    loop per listing
+        Pipeline->>Driver: scrape(job, portal)
+        Driver->>HTTP: fetch detail (or reuse cached board / browser tab)
+        HTTP-->>Driver: HttpResponse
+        Driver-->>Pipeline: RawScrapeResult (raw dict + content_hash + source_trace)
+        Pipeline->>Store: put(result)
+        Store-->>Pipeline: RawSnapshot(storage_key)
+    end
+    Pipeline-->>CLI: PipelineResult (counts + snapshots + failures)
+```
+
+## Job ingestion (planned downstream)
+
+```mermaid
+sequenceDiagram
     participant Worker
-    participant SourceAdapter
     participant Normalizer
     participant Dedup
     participant Postgres
     participant Qdrant
 
-    Scheduler->>Worker: enqueue ingest_source(source_id)
-    Worker->>SourceAdapter: fetch postings
-    SourceAdapter-->>Worker: raw postings
+    Worker->>Worker: consume normalizer queue (raw snapshot key)
     Worker->>Normalizer: normalize(raw posting)
     Normalizer-->>Worker: normalized job
     Worker->>Dedup: find and decide duplicates

@@ -1,0 +1,647 @@
+"""Discovery service: full and incremental scans over a portal's JSON board.
+
+Pagination strategies for HTML / page-param sources are documented in
+``packages/ingestion/src/jobfitengine_ingestion/discovery/pagination.py``
+but are not exercised in this iteration; Lever and Ashby both return the
+full board in a single response.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Callable, Iterable
+from urllib.parse import urljoin, urlsplit
+
+from jobfitengine_ingestion.config import DiscoveryStage, PortalConfig
+from jobfitengine_ingestion.contracts import DiscoveredListing
+from jobfitengine_ingestion.discovery.listing_browser import ListingPageBrowser
+from jobfitengine_ingestion.discovery.pagination import build_strategy
+from jobfitengine_ingestion.dom_values import read_element_value
+from jobfitengine_ingestion.http import HttpClient, HttpResponse
+from jobfitengine_ingestion.mapping import extract
+from jobfitengine_ingestion.request_headers import build_request_headers
+from jobfitengine_ingestion.urls import canonicalize_url
+
+
+@dataclass
+class DiscoveryRun:
+    portal_id: str
+    mode: str  # "full" | "incremental"
+    run_id: str
+    started_at: datetime
+    listings: list[DiscoveredListing]
+    fetched_urls: list[str]
+
+
+@dataclass(frozen=True)
+class _PaginationSettings:
+    """Resolved pagination knobs derived from a ``DiscoveryStage``.
+
+    Collapses ``stage.pagination`` (optional) into a single value with
+    sensible defaults so loop sites don't have to re-check for ``None``.
+    """
+
+    strategy: object | None
+    max_pages: int
+    stop_when_empty: bool
+
+
+def _resolve_pagination(stage: DiscoveryStage) -> _PaginationSettings:
+    if stage.pagination is None:
+        return _PaginationSettings(strategy=None, max_pages=1, stop_when_empty=False)
+    return _PaginationSettings(
+        strategy=build_strategy(stage.pagination),
+        max_pages=stage.pagination.max_pages,
+        stop_when_empty=stage.pagination.stop_when_empty,
+    )
+
+
+def _now_utc() -> datetime:
+    return datetime.now(tz=timezone.utc)
+
+
+class DiscoveryService:
+    """Runs a portal's discovery stage against its configured JSON board."""
+
+    def __init__(
+        self,
+        http: HttpClient,
+        *,
+        clock: Callable[[], datetime] = _now_utc,
+        run_id_factory: Callable[[], str] = lambda: str(uuid.uuid4()),
+        fetch_cache: dict[str, HttpResponse] | None = None,
+        listing_browser_factory: Callable[[PortalConfig], ListingPageBrowser] | None = None,
+    ) -> None:
+        self._http = http
+        self._clock = clock
+        self._run_id_factory = run_id_factory
+        # Shared with the pipeline so a board fetch in discovery can be
+        # reused by the scraper when detail_select is configured.
+        self.fetch_cache: dict[str, HttpResponse] = fetch_cache if fetch_cache is not None else {}
+        self._listing_browser_factory = listing_browser_factory
+
+    def run_full(self, portal: PortalConfig) -> DiscoveryRun:
+        if portal.discovery.full is None:
+            raise ValueError(f"portal {portal.id!r} has no 'full' discovery stage")
+        return self._run(portal, portal.discovery.full, mode="full", seen_external_ids=None)
+
+    def run_incremental(
+        self,
+        portal: PortalConfig,
+        *,
+        seen_external_ids: set[str] | None = None,
+    ) -> DiscoveryRun:
+        if portal.discovery.incremental is None:
+            raise ValueError(f"portal {portal.id!r} has no 'incremental' discovery stage")
+        return self._run(
+            portal,
+            portal.discovery.incremental,
+            mode="incremental",
+            seen_external_ids=seen_external_ids or set(),
+        )
+
+    def _request_headers(self, portal: PortalConfig) -> dict[str, str]:
+        return build_request_headers(portal)
+
+    def _run(
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        *,
+        mode: str,
+        seen_external_ids: set[str] | None,
+    ) -> DiscoveryRun:
+        run_id = self._run_id_factory()
+        started_at = self._clock()
+        if stage.requires_browser:
+            return self._run_browser(
+                portal, stage, mode=mode, seen_external_ids=seen_external_ids,
+                run_id=run_id, started_at=started_at,
+            )
+        return self._run_http(
+            portal, stage, mode=mode, seen_external_ids=seen_external_ids,
+            run_id=run_id, started_at=started_at,
+        )
+
+    def _run_http(
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        *,
+        mode: str,
+        seen_external_ids: set[str] | None,
+        run_id: str,
+        started_at: datetime,
+    ) -> DiscoveryRun:
+        listings: list[DiscoveredListing] = []
+        fetched_urls: list[str] = []
+        headers = self._request_headers(portal)
+        emitted_external_ids: set[str] = set()
+        pagination = _resolve_pagination(stage)
+
+        stop = False
+        for start_url in stage.start_urls:
+            if stop:
+                break
+            absolute_start = urljoin(portal.base_url + "/", start_url.lstrip("/"))
+            current_url = absolute_start
+
+            for page_index in range(pagination.max_pages):
+                fetched_urls.append(current_url)
+                if current_url in self.fetch_cache:
+                    response = self.fetch_cache[current_url]
+                else:
+                    response = self._http.get(current_url, headers=headers)
+                    self.fetch_cache[current_url] = response
+
+                if response.status_code >= 400:
+                    break
+
+                new_count, stop = self._absorb_listings(
+                    items_seq=self._iter_listings(portal, stage, response, current_url, run_id),
+                    listings=listings,
+                    emitted=emitted_external_ids,
+                    stage=stage,
+                    mode=mode,
+                    seen=seen_external_ids,
+                )
+                if stop:
+                    break
+                if pagination.strategy is None:
+                    break
+                if pagination.stop_when_empty and new_count == 0:
+                    break
+                next_url = pagination.strategy.next_url(  # type: ignore[attr-defined]
+                    start_url=absolute_start,
+                    current_url=current_url,
+                    response=response,
+                    page_index=page_index,
+                )
+                if next_url is None or next_url == current_url:
+                    break
+                current_url = next_url
+
+        return DiscoveryRun(
+            portal_id=portal.id,
+            mode=mode,
+            run_id=run_id,
+            started_at=started_at,
+            listings=listings,
+            fetched_urls=fetched_urls,
+        )
+
+    def _iter_listings(
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        response: HttpResponse,
+        current_url: str,
+        run_id: str,
+    ) -> Iterable[DiscoveredListing]:
+        """Dispatch listing extraction to the mode-specific parser."""
+
+        if stage.mode == "json":
+            return self._iter_json_listings(portal, stage, response, current_url, run_id)
+        if stage.mode == "rss":
+            return self._iter_rss_listings(portal, stage, response, current_url, run_id)
+        return self._iter_html_listings(portal, stage, response, current_url, run_id)
+
+    def _run_browser(
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        *,
+        mode: str,
+        seen_external_ids: set[str] | None,
+        run_id: str,
+        started_at: datetime,
+    ) -> DiscoveryRun:
+        """Browser-driven discovery for JS-rendered listing pages."""
+
+        listings: list[DiscoveredListing] = []
+        fetched_urls: list[str] = []
+        emitted_external_ids: set[str] = set()
+        browser_cfg = stage.browser
+        assert browser_cfg is not None  # guaranteed by requires_browser branch
+        browser = self._build_listing_browser(portal)
+
+        try:
+            stop = False
+            for start_url in stage.start_urls:
+                if stop:
+                    break
+                absolute_start = urljoin(portal.base_url + "/", start_url.lstrip("/"))
+                fetched_urls.append(absolute_start)
+                response = browser.navigate(
+                    absolute_start,
+                    wait_for_selector=browser_cfg.wait_for_selector,
+                    wait_until=browser_cfg.wait_until,
+                    timeout_ms=browser_cfg.navigation_timeout_ms,
+                )
+
+                for page_index in range(
+                    stage.pagination.max_pages if stage.pagination else 1
+                ):
+                    if response.status_code >= 400:
+                        break
+                    new_count, stop = self._absorb_listings(
+                        items_seq=self._iter_html_listings(
+                            portal, stage, response, response.final_url, run_id
+                        ),
+                        listings=listings,
+                        emitted=emitted_external_ids,
+                        stage=stage,
+                        mode=mode,
+                        seen=seen_external_ids,
+                    )
+                    if stop:
+                        break
+                    if stage.pagination is None:
+                        break
+                    if stage.pagination.stop_when_empty and new_count == 0:
+                        break
+
+                    response = self._advance_browser_page(
+                        browser=browser,
+                        stage=stage,
+                        browser_cfg=browser_cfg,
+                        response=response,
+                        absolute_start=absolute_start,
+                        page_index=page_index,
+                        fetched_urls=fetched_urls,
+                    )
+                    if response is None:
+                        break
+        finally:
+            browser.close()
+
+        return DiscoveryRun(
+            portal_id=portal.id,
+            mode=mode,
+            run_id=run_id,
+            started_at=started_at,
+            listings=listings,
+            fetched_urls=fetched_urls,
+        )
+
+    def _advance_browser_page(
+        self,
+        *,
+        browser: ListingPageBrowser,
+        stage: DiscoveryStage,
+        browser_cfg: Any,
+        response: HttpResponse,
+        absolute_start: str,
+        page_index: int,
+        fetched_urls: list[str],
+    ) -> HttpResponse | None:
+        """Run the configured pagination step; return the next page response or ``None``.
+
+        ``None`` signals "stop paginating" (button exhausted, no next URL,
+        or the URL would not change).
+        """
+
+        pagination = stage.pagination
+        assert pagination is not None  # caller guards
+        if pagination.strategy == "click_button":
+            assert pagination.next_selector is not None
+            clicked = browser.click_next(
+                pagination.next_selector,
+                wait_for_selector=(
+                    pagination.wait_for_selector or browser_cfg.wait_for_selector
+                ),
+                timeout_ms=browser_cfg.navigation_timeout_ms,
+            )
+            if not clicked:
+                return None
+            next_response = browser.content()
+            fetched_urls.append(next_response.final_url)
+            return next_response
+
+        next_url = build_strategy(pagination).next_url(
+            start_url=absolute_start,
+            current_url=response.final_url,
+            response=response,
+            page_index=page_index,
+        )
+        if next_url is None or next_url == response.final_url:
+            return None
+        fetched_urls.append(next_url)
+        return browser.navigate(
+            next_url,
+            wait_for_selector=browser_cfg.wait_for_selector,
+            wait_until=browser_cfg.wait_until,
+            timeout_ms=browser_cfg.navigation_timeout_ms,
+        )
+
+    def _absorb_listings(
+        self,
+        *,
+        items_seq: Iterable[DiscoveredListing],
+        listings: list[DiscoveredListing],
+        emitted: set[str],
+        stage: DiscoveryStage,
+        mode: str,
+        seen: set[str] | None,
+    ) -> tuple[int, bool]:
+        """Apply dedup + seen/max-listings stops; return (new_count, stop)."""
+
+        new_count = 0
+        stop = False
+        for listing in items_seq:
+            if (
+                mode == "incremental"
+                and stage.stop_when_seen
+                and seen is not None
+                and listing.external_id in seen
+            ):
+                stop = True
+                break
+            if listing.external_id in emitted:
+                continue
+            emitted.add(listing.external_id)
+            listings.append(listing)
+            new_count += 1
+            if stage.max_listings is not None and len(listings) >= stage.max_listings:
+                stop = True
+                break
+        return new_count, stop
+
+    def _build_listing_browser(self, portal: PortalConfig) -> ListingPageBrowser:
+        """Build the per-portal Playwright browser used for click-driven
+        pagination, wiring auth scoping and crawler-policy callbacks
+        from the policy-wrapped HTTP client when present.
+
+        Playwright is imported lazily so the JSON-only happy path does
+        not pay the dependency cost.
+        """
+
+        if self._listing_browser_factory is not None:
+            return self._listing_browser_factory(portal)
+        from jobfitengine_ingestion.discovery.listing_browser import (
+            PlaywrightListingPageBrowser,
+        )
+
+        return PlaywrightListingPageBrowser(
+            user_agent=portal.request.user_agent,
+            extra_headers=self._request_headers(portal),
+            navigation_timeout_ms=(
+                portal.discovery.full.browser.navigation_timeout_ms
+                if portal.discovery.full and portal.discovery.full.browser
+                else 30_000
+            ),
+            auth_origin=portal.base_url,
+            enforce_url=getattr(self._http, "enforce", None),
+            is_allowed=getattr(self._http, "is_allowed", None),
+        )
+
+    def _iter_json_listings(
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        response: HttpResponse,
+        source_page_url: str,
+        run_id: str,
+    ) -> Iterable[DiscoveredListing]:
+        payload = response.json()
+        items = self._iter_items(payload, stage.items_path)
+        # mypy: stage.{external_id_path,listing_url_path} are guaranteed
+        # non-None in JSON mode by the config validator.
+        assert stage.external_id_path is not None and stage.listing_url_path is not None
+        for item in items:
+            external_id = extract(item, stage.external_id_path)
+            listing_url_raw = extract(item, stage.listing_url_path)
+            if external_id is None or listing_url_raw is None:
+                continue
+            posted_at = None
+            if stage.posted_at_path:
+                posted_at = _parse_datetime(extract(item, stage.posted_at_path))
+            resolved = urljoin(source_page_url, str(listing_url_raw))
+            canonical = canonicalize_url(
+                resolved,
+                source_page_url=source_page_url,
+                base_url=portal.base_url,
+            )
+            yield DiscoveredListing(
+                portal_id=portal.id,
+                listing_url=resolved,
+                canonical_url=canonical,
+                external_id=str(external_id),
+                source_page_url=source_page_url,
+                posted_at=posted_at,
+                discovered_at=self._clock(),
+                run_id=run_id,
+            )
+
+    def _iter_html_listings(
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        response: HttpResponse,
+        source_page_url: str,
+        run_id: str,
+    ) -> Iterable[DiscoveredListing]:
+        # Imported lazily so the JSON-only happy path doesn't pull bs4.
+        from bs4 import BeautifulSoup
+
+        cfg = stage.listing_links
+        assert cfg is not None  # guaranteed by the config validator
+        parser_name = "lxml-xml" if cfg.parser == "xml" else "lxml"
+        soup = BeautifulSoup(response.text, parser_name)
+        pattern = re.compile(cfg.external_id_pattern) if cfg.external_id_pattern else None
+
+        for element in soup.select(cfg.selector):
+            if cfg.href_source == "text":
+                raw_href = element.get_text(strip=True)
+            else:
+                raw_href = element.get(cfg.href_attribute)
+            if not isinstance(raw_href, str) or not raw_href:
+                continue
+            resolved = urljoin(source_page_url, raw_href)
+            canonical = canonicalize_url(
+                resolved,
+                source_page_url=source_page_url,
+                base_url=portal.base_url,
+            )
+            external_id = _extract_external_id(canonical, pattern)
+            if external_id is None:
+                continue
+            yield DiscoveredListing(
+                portal_id=portal.id,
+                listing_url=resolved,
+                canonical_url=canonical,
+                external_id=external_id,
+                source_page_url=source_page_url,
+                posted_at=None,
+                discovered_at=self._clock(),
+                run_id=run_id,
+            )
+
+    def _iter_rss_listings(
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        response: HttpResponse,
+        source_page_url: str,
+        run_id: str,
+    ) -> Iterable[DiscoveredListing]:
+        from bs4 import BeautifulSoup
+
+        cfg = stage.rss_items
+        assert cfg is not None  # guaranteed by the config validator
+        soup = BeautifulSoup(response.text, "lxml-xml")
+        id_selector = cfg.external_id_selector or cfg.link_selector
+        ext_pattern = re.compile(cfg.external_id_pattern) if cfg.external_id_pattern else None
+
+        for item in soup.select(cfg.items_selector):
+            link_el = item.select_one(cfg.link_selector)
+            if link_el is None:
+                continue
+            raw_link = read_element_value(link_el, cfg.link_value)
+            if not raw_link:
+                continue
+            resolved = urljoin(source_page_url, raw_link)
+            canonical = canonicalize_url(
+                resolved,
+                source_page_url=source_page_url,
+                base_url=portal.base_url,
+            )
+
+            external_id = _resolve_rss_external_id(
+                item,
+                id_selector=id_selector,
+                value_mode=cfg.external_id_value,
+                ext_pattern=ext_pattern,
+                canonical_url=canonical,
+            )
+            if external_id is None:
+                continue
+
+            posted_at = None
+            if cfg.posted_at_selector:
+                posted_el = item.select_one(cfg.posted_at_selector)
+                if posted_el is not None:
+                    raw_posted = read_element_value(posted_el, cfg.posted_at_value)
+                    posted_at = _parse_rss_datetime(raw_posted)
+
+            yield DiscoveredListing(
+                portal_id=portal.id,
+                listing_url=resolved,
+                canonical_url=canonical,
+                external_id=external_id,
+                source_page_url=source_page_url,
+                posted_at=posted_at,
+                discovered_at=self._clock(),
+                run_id=run_id,
+            )
+
+    @staticmethod
+    def _iter_items(payload: object, items_path: str) -> Iterable[object]:
+        items = payload if items_path in ("$", "") else extract(payload, items_path)
+        if items is None:
+            return []
+        if isinstance(items, list):
+            return items
+        # If a portal points items_path at a dict, callers can wrap it as a
+        # single-element list; we do not silently coerce.
+        raise TypeError(
+            f"items_path={items_path!r} did not resolve to a list "
+            f"(got {type(items).__name__})"
+        )
+
+
+def _extract_external_id(canonical_url: str, pattern: re.Pattern[str] | None) -> str | None:
+    """Pull an external_id out of a canonical listing URL.
+
+    With an explicit regex pattern, the named group ``id`` is required.
+    Without a pattern, the last non-empty path segment is used.
+    """
+
+    if pattern is not None:
+        m = pattern.search(canonical_url)
+        if not m:
+            return None
+        try:
+            return m.group("id")
+        except IndexError:
+            # First captured group as a fallback for patterns without a name.
+            return m.group(1) if m.groups() else None
+    path = urlsplit(canonical_url).path.rstrip("/")
+    if not path:
+        return None
+    return path.rsplit("/", 1)[-1] or None
+
+
+def _parse_datetime(value: object) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        # Lever returns ms since epoch.
+        if value > 10**12:
+            return datetime.fromtimestamp(value / 1000, tz=timezone.utc)
+        return datetime.fromtimestamp(float(value), tz=timezone.utc)
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return None
+
+
+
+
+def _resolve_rss_external_id(
+    item: Any,
+    *,
+    id_selector: str | None,
+    value_mode: str,
+    ext_pattern: re.Pattern[str] | None,
+    canonical_url: str,
+) -> str | None:
+    """Resolve an RSS item's external id.
+
+    Tries the configured selector + value mode first, applies the
+    optional regex (preferring a named ``id`` group, then the first
+    capture group), and falls back to the canonical URL's final path
+    segment so feeds without a stable id field still produce stable ids.
+    """
+
+    id_el = item.select_one(id_selector) if id_selector else None
+    raw_id = read_element_value(id_el, value_mode) if id_el is not None else None
+    if raw_id is not None:
+        if ext_pattern is not None:
+            match = ext_pattern.search(raw_id)
+            if match:
+                groups = match.groupdict()
+                candidate = groups.get("id") or (match.group(1) if match.groups() else None)
+                if candidate:
+                    return candidate
+        else:
+            stripped = raw_id.strip()
+            if stripped:
+                return stripped
+    return _extract_external_id(canonical_url, None)
+
+
+def _parse_rss_datetime(value: str | None) -> datetime | None:
+    """Parse an RSS ``pubDate`` (RFC 2822) into a UTC ``datetime``.
+
+    Falls back to ``_parse_datetime`` for ISO-8601-shaped values.
+    """
+
+    if not value:
+        return None
+    from email.utils import parsedate_to_datetime
+
+    try:
+        dt = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return _parse_datetime(value)
+    if dt is None:
+        return _parse_datetime(value)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt

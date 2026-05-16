@@ -1,0 +1,74 @@
+[project]
+name = "jobfitengine-ingestion"
+version = "0.1.0"
+description = "Reusable crawl, scrape, and raw-artifact logic for jobfitengine job source ingestion"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.8.0",
+  "httpx>=0.27.0",
+  "PyYAML>=6.0.0",
+  "beautifulsoup4>=4.12.0",
+  "lxml>=5.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0",
+  "ruff>=0.6.0",
+  "mypy>=1.11.0",
+  "pylint>=3.2.0",
+]
+# Heavy extra: pulls in playwright + ~150MB Chromium download.
+# Required only when a portal config uses driver: playwright. Install with:
+#   pip install -e ".[playwright]" && playwright install chromium
+playwright = [
+  "playwright>=1.45.0",
+]
+# Optional extra: required only when using S3ArtifactStore against AWS S3
+# or MinIO. Install with:
+#   pip install -e ".[s3]"
+s3 = [
+  "boto3>=1.34.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pylint.main]
+py-version = "3.12"
+jobs = 0
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint.design]
+max-args = 8
+max-positional-arguments = 8
+max-attributes = 10
+max-locals = 20
+max-branches = 15
+min-public-methods = 1
+
+[tool.pylint.similarities]
+min-similarity-lines = 8
+
+[tool.pylint."messages control"]
+disable = ["all"]
+enable = ["R"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["jobfitengine_ingestion*"]

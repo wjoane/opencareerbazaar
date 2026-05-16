@@ -11,5 +11,25 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://qdrant:6333"
     litellm_base_url: str = "http://litellm:4000"
 
+    # Default points at a gitignored file that does NOT exist out of
+    # the box: otherwise a worker started without a copied .env would
+    # crawl every live portal in ``config/portals.example.yml`` on the
+    # first beat tick. The dispatcher no-ops on the missing file.
+    portals_config_path: str = "config/portals.yml"
+
+    # MinIO / S3 raw-artifact storage (used by the worker pipeline).
+    s3_bucket_raw: str = "jobfitengine-raw"
+    s3_endpoint_url: str | None = None
+    s3_region: str = "local"
+    s3_access_key_id: str = "minioadmin"
+    s3_secret_access_key: str = "minioadmin"
+    s3_use_ssl: bool = False
+    # Key prefix inside ``s3_bucket_raw`` where ingestion artifacts live.
+    ingestion_artifact_prefix: str = "ingestion"
+
+    # Celery
+    celery_broker_url: str | None = None
+    celery_result_backend: str | None = None
+
 
 settings = Settings()
