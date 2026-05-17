@@ -64,14 +64,14 @@ def test_metadata_create_all_succeeds(engine: Engine) -> None:
 
     Base.metadata.create_all(engine)
     tables = set(inspect(engine).get_table_names())
-    assert tables == {
+    assert {
         "ingestion_portals",
         "ingestion_runs",
         "source_listing_refs",
         "scrape_jobs",
         "raw_listing_snapshots",
         "normalizer_jobs",
-    }
+    }.issubset(tables)
 
 
 def test_models_round_trip(engine: Engine) -> None:

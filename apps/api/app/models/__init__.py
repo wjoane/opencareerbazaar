@@ -5,6 +5,13 @@ class with :data:`app.db.base.Base.metadata`. Alembic's ``env.py``
 imports it so autogenerate sees the full schema.
 """
 
+from app.models.canonical import (
+    Company,
+    Job,
+    JobLanguage,
+    JobLocation,
+    JobVersion,
+)
 from app.models.ingestion import (
     IngestionPortal,
     IngestionRun,
@@ -15,8 +22,13 @@ from app.models.ingestion import (
 )
 
 __all__ = [
+    "Company",
     "IngestionPortal",
     "IngestionRun",
+    "Job",
+    "JobLanguage",
+    "JobLocation",
+    "JobVersion",
     "NormalizerJob",
     "RawListingSnapshot",
     "ScrapeJob",

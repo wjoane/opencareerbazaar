@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "portal_id": "workew",
+  "listing_url": "https://workew.com/job/lead-ux-researcher-descript/",
+  "canonical_url": "https://workew.com/job/lead-ux-researcher-descript",
+  "external_id": "lead-ux-researcher-descript",
+  "driver": "html",
+  "fetched_at": "2026-05-16T13:23:34.295757Z",
+  "http": {
+    "status_code": 200,
+    "final_url": "https://workew.com/job/lead-ux-researcher-descript/"
+  },
+  "content_hash": "sha256:b08a85addb1be7dc7a52e140f788d21ec5cee6b0b28b91780937f3e9d5d6add1",
+  "raw": {
+    "title": "Lead UX Researcher",
+    "company": "Descript",
+    "company_logo": "https://i0.wp.com/workew.com/wp-content/uploads/2026/04/Descript.jpg?fit=400%2C400&amp;ssl=1",
+    "location": "Remote US",
+    "description_html": "&lt;p&gt;Descript is an intuitive, AI-powered, collaborative, all-in-one video platform that makes it easy for anyone to create, edit, and share a video. Our goal is to make video editing easy enough for everyone on your team, and powerful enough for your video team.&lt;/p&gt;\n&lt;p&gt;We’re a product-led, customer-centric company that values craft, speed, and clear thinking. User research plays a...",
+    "valid_through": "2026-07-25T23:59:59+07:00",
+    "posted_at": "2026-04-26T16:36:05+07:00",
+    "identifier": {
+      "@type": "PropertyValue",
+      "name": "Descript",
+      "value": "https://workew.com/job/lead-ux-researcher-descript/"
+    },
+    "industry": "Full Time",
+    "source": "workew.com"
+  },
+  "source_trace": {
+    "paths": {
+      "title": "css:h1.page-title#text",
+      "company": "ld+json:type=JobPosting#hiringOrganization.name",
+      "company_logo": "ld+json:type=JobPosting#hiringOrganization.logo",
+      "location": "ld+json:type=JobPosting#jobLocation.address",
+      "description_html": "ld+json:type=JobPosting#description",
+      "valid_through": "ld+json:type=JobPosting#validThrough",
+      "posted_at": "ld+json:type=JobPosting#datePosted",
+      "identifier": "ld+json:type=JobPosting#identifier",
+      "industry": "ld+json:type=JobPosting#industry",
+      "source": "<literal>"
+    },
+    "partial": false
+  }
+}

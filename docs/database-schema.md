@@ -13,6 +13,9 @@ The relational database stores transactional data, while Qdrant stores vector em
 | `jobs` | Canonical deduplicated job records. |
 | `job_versions` | Historical versions of a job posting. |
 | `job_source_links` | Source-specific references for canonical jobs. |
+| `companies` | Deduplicated employers, FK target for `jobs`. |
+| `job_locations` | Multi-valued locations per `job_versions` row. |
+| `job_languages` | Per-language requirements per `job_versions` row (CEFR levels). |
 | `job_chunks` | Chunk metadata for indexed job text. |
 | `match_labels` | LLM-generated labels for job-profile pairs. |
 | `match_scores` | Model-generated scores for active jobs. |

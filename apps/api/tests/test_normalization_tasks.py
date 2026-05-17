@@ -1,0 +1,341 @@
+"""normalize_listing wires together pipeline + service."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+
+from app.db.base import Base
+from app.models import canonical, ingestion as ing
+from app.workers.normalization_tasks import normalize_listing_callable
+from jobfitengine_ingestion import FilesystemArtifactStore
+from jobfitengine_ingestion.contracts import (
+    HttpEnvelope,
+    RawScrapeResult,
+    SourceTrace,
+)
+
+
+def _config_path() -> Path:
+    """Locate config/portals.example.yml from either layout.
+
+    Local repo layout:    .../apps/api/tests → repo_root/config/...
+    Container layout:     /app/tests → /app/config/...
+
+    Walking ``Path.parents`` lazily avoids evaluating indices that don't
+    exist in the shallower container layout (``/app/tests`` has only
+    three parents), where eager indexing previously raised IndexError
+    before any candidate could be probed.
+    """
+    here = Path(__file__).resolve()
+    tried: list[str] = []
+    for parent in here.parents:
+        candidate = parent / "config" / "portals.example.yml"
+        tried.append(str(candidate))
+        if candidate.exists():
+            return candidate
+    raise RuntimeError(
+        f"Could not locate config/portals.example.yml; tried: {tried}"
+    )
+
+
+CONFIG_PATH = _config_path()
+
+
+@pytest.fixture()
+def session(tmp_path):
+    eng = create_engine(f"sqlite:///{tmp_path}/db.sqlite")
+    Base.metadata.create_all(eng)
+    Local = sessionmaker(eng)
+    yield Local
+    eng.dispose()
+
+
+@pytest.fixture()
+def artifact_store(tmp_path):
+    root = tmp_path / "artifacts"
+    root.mkdir()
+    return FilesystemArtifactStore(root)
+
+
+def _put_raw(store: FilesystemArtifactStore) -> str:
+    """Write a Lever-shaped envelope and return its storage_key."""
+    result = RawScrapeResult(
+        portal_id="lever-palantir",
+        listing_url="https://jobs.lever.co/palantir/abc",
+        canonical_url="https://jobs.lever.co/palantir/abc",
+        external_id="abc",
+        driver="json_api",
+        fetched_at=datetime(2026, 5, 16, 13, 8, 12, tzinfo=timezone.utc),
+        http=HttpEnvelope(status_code=200, final_url="https://jobs.lever.co/palantir/abc"),
+        content_hash="sha256:abc",
+        raw={
+            "title": "Senior Engineer",
+            "company": "Palantir",
+            "description_html": "<p>Hi</p>",
+            "apply_url": "https://x/apply",
+            "location": "Seattle, WA",
+            "commitment": "Full-time",
+            "posted_at": 1776177179312,
+        },
+        source_trace=SourceTrace(),
+    )
+    return store.put(result).storage_key
+
+
+def _seed(session_factory, *, storage_key: str) -> tuple[uuid.UUID, uuid.UUID]:
+    with session_factory() as s:
+        portal = ing.IngestionPortal(portal_id="lever-palantir", name="Lever Palantir")
+        s.add(portal)
+        s.flush()
+        listing = ing.SourceListingRef(
+            portal_uid=portal.id, external_id="abc",
+            canonical_url="https://x/abc", listing_url="https://x/abc",
+        )
+        s.add(listing)
+        s.flush()
+        snap = ing.RawListingSnapshot(
+            portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
+            driver="json_api",
+            storage_key=storage_key,
+            content_hash="sha256:abc",
+            fetched_at=datetime.now(tz=timezone.utc),
+        )
+        s.add(snap)
+        s.flush()
+        norm_job = ing.NormalizerJob(
+            portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
+            raw_snapshot_uid=snap.id,
+        )
+        s.add(norm_job)
+        s.commit()
+        return norm_job.id, snap.id
+
+
+def test_callable_persists_and_marks_job_completed(session, artifact_store) -> None:
+    storage_key = _put_raw(artifact_store)
+    norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    normalize_listing_callable(
+        normalizer_job_id=str(norm_job_id),
+        session_factory=session,
+        artifact_store=artifact_store,
+        config_path=CONFIG_PATH,
+        normalizer_version="0.1.0",
+    )
+
+    with session() as s:
+        job = s.scalars(
+            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
+        ).one()
+        assert job.status == "completed"
+        versions = s.scalars(select(canonical.JobVersion)).all()
+        assert len(versions) == 1 and versions[0].title == "Senior Engineer"
+
+
+def test_callable_rolls_back_and_records_failure_when_persist_fails(
+    session, artifact_store, monkeypatch
+) -> None:
+    """Reproducer for the missing-rollback bug: persist failure must not crash
+    the failure-update commit, and must not leave the company/job rows around
+    from the failed transaction."""
+
+    storage_key = _put_raw(artifact_store)
+    norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    from app.services.normalization import service as svc_mod
+
+    def _boom(self, *, nv, normalizer_job_uid, raw_snapshot_uid):
+        # Force a flush so a company row is pending in the transaction;
+        # then raise to simulate a DBAPI error mid-persist.
+        self._upsert_company(nv)
+        self._s.flush()
+        raise RuntimeError("simulated DBAPI failure")
+
+    monkeypatch.setattr(svc_mod.NormalizationService, "persist", _boom)
+
+    with pytest.raises(RuntimeError, match="simulated DBAPI failure"):
+        normalize_listing_callable(
+            normalizer_job_id=str(norm_job_id),
+            session_factory=session,
+            artifact_store=artifact_store,
+            config_path=CONFIG_PATH,
+            normalizer_version="0.1.0",
+        )
+
+    with session() as s:
+        job = s.scalars(
+            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
+        ).one()
+        assert job.status == "failed"
+        assert "simulated DBAPI failure" in (job.last_error or "")
+        # Bookkeeping committed before the work so attempts shows the run,
+        # even though the run failed mid-persist.
+        assert job.attempts == 1
+        # The rollback must have undone the company row from the failed
+        # transaction; only the failure update on norm_job should survive.
+        assert s.scalars(select(canonical.Company)).all() == []
+
+
+def test_pre_persist_failure_marks_job_failed_and_reraises(
+    session, artifact_store, monkeypatch
+) -> None:
+    """Failures BEFORE persist (artifact-store miss, pipeline error) must
+    still land the NormalizerJob in failed state with last_error and an
+    incremented attempt counter. Previously these would leave the job in
+    'in_progress' or 'queued' indefinitely."""
+
+    storage_key = _put_raw(artifact_store)
+    norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    def _boom_get(self, storage_key):  # noqa: ARG001
+        raise RuntimeError("artifact store unavailable")
+
+    monkeypatch.setattr(FilesystemArtifactStore, "get", _boom_get)
+
+    with pytest.raises(RuntimeError, match="artifact store unavailable"):
+        normalize_listing_callable(
+            normalizer_job_id=str(norm_job_id),
+            session_factory=session,
+            artifact_store=artifact_store,
+            config_path=CONFIG_PATH,
+            normalizer_version="0.1.0",
+        )
+
+    with session() as s:
+        job = s.scalars(
+            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
+        ).one()
+        assert job.status == "failed"
+        assert "artifact store unavailable" in (job.last_error or "")
+        assert job.attempts == 1
+        assert job.completed_at is not None
+
+
+def test_unreadable_config_file_marks_failed_and_reraises(
+    session, artifact_store, tmp_path
+) -> None:
+    """A NormalizerJob whose config file is missing/unreadable must still
+    transition to failed with last_error and an incremented attempt
+    counter. Previously the config load happened before bookkeeping, so
+    the job stayed in ``queued`` indefinitely on a config-file outage."""
+
+    storage_key = _put_raw(artifact_store)
+    norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    missing_config = tmp_path / "does_not_exist.yml"
+
+    with pytest.raises(Exception):
+        normalize_listing_callable(
+            normalizer_job_id=str(norm_job_id),
+            session_factory=session,
+            artifact_store=artifact_store,
+            config_path=missing_config,
+            normalizer_version="0.1.0",
+        )
+
+    with session() as s:
+        job = s.scalars(
+            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
+        ).one()
+        assert job.status == "failed"
+        assert job.last_error is not None
+        assert job.attempts == 1
+        assert job.completed_at is not None
+
+
+def test_successful_retry_clears_stale_last_error(
+    session, artifact_store
+) -> None:
+    """If a previous attempt failed and left ``last_error`` /
+    ``completed_at`` set, a successful retry must clear them so the
+    audit record reflects the final state, not the older failure."""
+
+    storage_key = _put_raw(artifact_store)
+    norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    with session() as s:
+        job = s.scalars(
+            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
+        ).one()
+        job.status = "failed"
+        job.last_error = "old transient error"
+        job.completed_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        job.attempts = 1
+        s.commit()
+
+    normalize_listing_callable(
+        normalizer_job_id=str(norm_job_id),
+        session_factory=session,
+        artifact_store=artifact_store,
+        config_path=CONFIG_PATH,
+        normalizer_version="0.1.0",
+    )
+
+    with session() as s:
+        job = s.scalars(
+            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
+        ).one()
+        assert job.status == "completed"
+        assert job.last_error is None
+        assert job.attempts == 2
+        assert job.completed_at is not None
+        assert job.completed_at.year == 2026 and job.completed_at != datetime(
+            2026, 1, 1, tzinfo=timezone.utc
+        )
+
+
+def test_missing_portal_config_marks_failed_without_reraise(
+    session, artifact_store
+) -> None:
+    """A NormalizerJob pointing at a portal absent from the config file is
+    a permanent error: we record it as failed but DON'T re-raise — Celery
+    autoretry would just burn the retry budget on a config bug."""
+
+    storage_key = _put_raw(artifact_store)
+    # Seed a job whose portal has no entry in portals.example.yml.
+    with session() as s:
+        portal = ing.IngestionPortal(portal_id="not-in-config", name="x")
+        s.add(portal); s.flush()
+        listing = ing.SourceListingRef(
+            portal_uid=portal.id, external_id="abc",
+            canonical_url="https://x/abc", listing_url="https://x/abc",
+        )
+        s.add(listing); s.flush()
+        snap = ing.RawListingSnapshot(
+            portal_uid=portal.id, source_listing_ref_uid=listing.id,
+            driver="json_api", storage_key=storage_key,
+            content_hash="sha256:abc",
+            fetched_at=datetime.now(tz=timezone.utc),
+        )
+        s.add(snap); s.flush()
+        norm_job = ing.NormalizerJob(
+            portal_uid=portal.id, source_listing_ref_uid=listing.id,
+            raw_snapshot_uid=snap.id,
+        )
+        s.add(norm_job); s.commit()
+        norm_job_id = norm_job.id
+
+    # Must not raise — this is a permanent error class.
+    normalize_listing_callable(
+        normalizer_job_id=str(norm_job_id),
+        session_factory=session,
+        artifact_store=artifact_store,
+        config_path=CONFIG_PATH,
+        normalizer_version="0.1.0",
+    )
+
+    with session() as s:
+        job = s.scalars(
+            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
+        ).one()
+        assert job.status == "failed"
+        assert "not-in-config" in (job.last_error or "")
+        assert job.attempts == 1

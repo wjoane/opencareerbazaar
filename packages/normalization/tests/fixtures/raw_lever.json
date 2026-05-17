@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "portal_id": "lever-palantir",
+  "listing_url": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99",
+  "canonical_url": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99",
+  "external_id": "6bddf672-5920-46f3-8127-2a15a377cb99",
+  "driver": "json_api",
+  "fetched_at": "2026-05-16T13:08:12.367386Z",
+  "http": {
+    "status_code": 200,
+    "final_url": "https://api.lever.co/v0/postings/palantir/6bddf672-5920-46f3-8127-2a15a377cb99?mode=json"
+  },
+  "content_hash": "sha256:6f8f634f15db7cf580e3c121d6588e85b54e16371f4278ea817e117d8dd1bd75",
+  "raw": {
+    "title": "Information Security Engineer - Insider Risk",
+    "company": "Palantir",
+    "location": "Seattle, WA",
+    "team": "Information Security",
+    "commitment": "Full-time",
+    "description_html": "<div><strong><span style=\"font-size: 18px;\">A World-Changing Company</span></strong></div>\n<div>&nbsp;</div>\n<div>Palantir builds the world’s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.</div><div><...",
+    "description_plain": "A World-Changing Company\n \nPalantir builds the world’s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.\n\n\nThe Role\n \nAs an Insider Threat Detection Engineer, you are responsible for protecting Palantir'...",
+    "apply_url": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99/apply",
+    "hosted_url": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99",
+    "posted_at": 1776177179312
+  },
+  "source_trace": {
+    "paths": {
+      "title": "text",
+      "company": "<literal>",
+      "location": "categories.location",
+      "team": "categories.team",
+      "commitment": "categories.commitment",
+      "description_html": "description",
+      "description_plain": "descriptionPlain",
+      "apply_url": "applyUrl",
+      "hosted_url": "hostedUrl",
+      "posted_at": "createdAt"
+    },
+    "partial": false
+  }
+}

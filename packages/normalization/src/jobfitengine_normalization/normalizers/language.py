@@ -1,0 +1,84 @@
+"""Language normalizer.
+
+The MVP only knows how to parse the Actiris CEFR block (the one portal
+that exposes structured per-skill levels). Other portals leave
+``job_languages`` empty; the LLM-enrichment iteration can backfill them.
+"""
+
+from __future__ import annotations
+
+import re
+
+from bs4 import BeautifulSoup
+
+from ..contracts import NormalizedLanguage
+from ..enums import CefrLevel, LanguageRequirement
+
+_LANG_MAP = {
+    "français": "fr", "francais": "fr",
+    "néérlandais": "nl", "neerlandais": "nl", "néerlandais": "nl",
+    "anglais": "en", "allemand": "de", "espagnol": "es",
+    "italien": "it", "portugais": "pt",
+    "french": "fr", "dutch": "nl", "english": "en", "german": "de",
+    "spanish": "es", "italian": "it", "portuguese": "pt",
+}
+_SKILL_MAP = {
+    "comprendre": "understand", "écrire": "write", "ecrire": "write",
+    "lire": "read", "parler": "speak",
+    "understand": "understand", "write": "write", "read": "read", "speak": "speak",
+}
+_CEFR_RE = re.compile(r"\b(A1|A2|B1|B2|C1|C2)\b", re.IGNORECASE)
+_REQUIREMENT_HINT_RE = re.compile(r"\(([^)]+)\)")
+
+
+def _min_cefr(levels: list[CefrLevel]) -> CefrLevel | None:
+    order = [CefrLevel.A1, CefrLevel.A2, CefrLevel.B1, CefrLevel.B2, CefrLevel.C1, CefrLevel.C2]
+    present = [l for l in order if l in levels]
+    return present[0] if present else None
+
+
+def _requirement_from_hint(hint: str) -> LanguageRequirement:
+    h = hint.strip().lower()
+    if h in {"atout", "préférable", "preferable", "preferred", "nice"}:
+        return LanguageRequirement.PREFERRED
+    if h in {"obligatoire", "required"}:
+        return LanguageRequirement.REQUIRED
+    return LanguageRequirement.NICE_TO_HAVE
+
+
+def parse_actiris_languages_html(html: str | None) -> list[NormalizedLanguage]:
+    if not html or not html.strip():
+        return []
+    soup = BeautifulSoup(html, "lxml")
+    out: list[NormalizedLanguage] = []
+
+    for h4 in soup.find_all("h4"):
+        title = h4.get_text(" ", strip=True)
+        hint_match = _REQUIREMENT_HINT_RE.search(title)
+        hint = hint_match.group(1) if hint_match else ""
+        name = _REQUIREMENT_HINT_RE.sub("", title).strip().lower()
+        iso = _LANG_MAP.get(name)
+        if not iso:
+            continue
+        skills_breakdown: dict[str, str] = {}
+        sibling_ul = h4.find_next("ul")
+        if sibling_ul is not None:
+            for li in sibling_ul.find_all("li"):
+                txt = li.get_text(" ", strip=True)
+                parts = txt.split(":", 1)
+                if len(parts) != 2:
+                    continue
+                skill_key = _SKILL_MAP.get(parts[0].strip().lower())
+                cefr_match = _CEFR_RE.search(parts[1])
+                if skill_key and cefr_match:
+                    skills_breakdown[skill_key] = cefr_match.group(1).lower()
+        levels = [CefrLevel(v) for v in skills_breakdown.values()]
+        overall = _min_cefr(levels)
+        out.append(NormalizedLanguage(
+            language_iso639_1=iso,
+            level=overall,
+            requirement=_requirement_from_hint(hint),
+            skills_breakdown=skills_breakdown or None,
+            raw_text=title,
+        ))
+    return out

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "portal_id": "weworkremotely",
+  "listing_url": "https://weworkremotely.com/remote-jobs/xm-turkish-speaking-video-motion-graphics-designer",
+  "canonical_url": "https://weworkremotely.com/remote-jobs/xm-turkish-speaking-video-motion-graphics-designer",
+  "external_id": "xm-turkish-speaking-video-motion-graphics-designer",
+  "driver": "rss_feed",
+  "fetched_at": "2026-05-16T13:25:51.186661Z",
+  "http": {
+    "status_code": 200,
+    "final_url": "https://weworkremotely.com/remote-jobs.rss"
+  },
+  "content_hash": "sha256:e7394c8c929ad4615fd15b663ce71e800e6bf10b8ee773046abfa3d36b64a8bd",
+  "raw": {
+    "title": "XM: Turkish-Speaking Video & Motion Graphics Designer",
+    "description_html": "<img src=\"https://we-work-remotely.imgix.net/logos/0171/4671/logo.gif?ixlib=rails-4.0.0&w=50&h=50&dpr=2&fit=fill&auto=compress\" />\n\n<p>\n  <strong>Headquarters:</strong> Cyprus or Remote\n    <br /><strong>URL:</strong> <a href=\"https://xm.com\">https://xm.com</a>\n</p>\n\n<div class=\"section page-centered\">\n<div><strong>Turkish-Speaking</strong>&nbsp;<strong>Video &amp; Motion Graphics Designer</strong...",
+    "link": "https://weworkremotely.com/remote-jobs/xm-turkish-speaking-video-motion-graphics-designer",
+    "posted_at": "Thu, 14 May 2026 08:08:08 +0000",
+    "expires_at": "Sat, 13 Jun 2026 08:08:08 +0000",
+    "region": "Anywhere in the World",
+    "country": "",
+    "skills": "Figma and 3D Animation",
+    "category": "Design",
+    "employment_type": "Full-Time",
+    "source": "weworkremotely.com"
+  },
+  "source_trace": {
+    "paths": {
+      "title": "css:title#text",
+      "description_html": "css:description#text",
+      "link": "css:link#text",
+      "posted_at": "css:pubDate#text",
+      "expires_at": "css:expires_at#text",
+      "region": "css:region#text",
+      "country": "css:country#text",
+      "skills": "css:skills#text",
+      "category": "css:category#text",
+      "employment_type": "css:type#text",
+      "source": "<literal>"
+    },
+    "partial": false
+  }
+}

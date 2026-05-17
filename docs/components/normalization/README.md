@@ -1,12 +1,54 @@
 # Job normalization
 
-> **Status: design + plan complete, implementation not yet started.**
-> The relational schema, pipeline contract, idempotency rules, and a
-> 25-task TDD implementation plan are committed; the worker, package,
-> and migrations themselves will be built on a feature branch.
+> **Status: MVP implemented.** The package, canonical schema, persistence service,
+> Celery task, and demo script are wired up and exercised against the seven
+> portal fixtures already scraped under `data/raw/ingestion/`.
 >
 > - **Design spec:** [`docs/superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md`](../../superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md)
 > - **Implementation plan:** [`docs/superpowers/plans/2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md)
+
+## Developer workflow
+
+```bash
+# Scrape raw data (if not already done)
+make ingest-demo
+
+# Normalize every artifact on disk to data/processed/normalization/
+make normalize-demo
+
+# Inspect the per-portal summary
+cat data/processed/normalization/_summary.json | jq .
+
+# Tests
+make test-normalization
+```
+
+## Runtime dependency
+
+The API and Celery worker import `jobfitengine_normalization` directly
+(canonical ORM models reference its enums; the worker invokes the
+pipeline). The package is installed editable inside
+`apps/api/Dockerfile`:
+
+```dockerfile
+pip install -e /packages/ingestion[s3,playwright]
+pip install -e /packages/normalization
+```
+
+Ingestion must be installed first because the normalization package
+declares `jobfitengine-ingestion` as a regular dependency.
+
+## Idempotency & versioning
+
+- `(job_id, content_hash)` is UNIQUE on `job_versions`. Re-running the same `normalizer_jobs` row is a no-op.
+- `is_current=true` is enforced on at most one version per job (partial unique index).
+- Bumping `NORMALIZER_VERSION` and re-queuing all `normalizer_jobs` produces a new version row per snapshot *only if the output changes*.
+
+## Deferred work
+
+- LLM fallback extractor: `packages/normalization/src/jobfitengine_normalization/extractors/llm.py` is a stub.
+- Taxonomy canonicalization for `category` / `skills` / `team` / `department`: tracked separately.
+- Postgres FTS / `tsvector` for non-RAG keyword search: tracked separately.
 
 ## Role
 

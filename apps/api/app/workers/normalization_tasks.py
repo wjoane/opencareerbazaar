@@ -1,0 +1,144 @@
+"""Celery task for the normalization pipeline.
+
+The task is a thin wrapper around ``normalize_listing_callable`` so the
+business logic can be unit-tested without a broker.
+
+Transactional boundary lives here, not inside
+:class:`NormalizationService`. The task owns the session: it commits
+once on the success path, and rolls back before recording the failure
+on the error path so the failure update doesn't itself crash with
+``PendingRollbackError``.
+
+The processing path — portals-config load, artifact load, pipeline
+run, service persist — runs inside a single failure handler so that
+any pre-persist exception (unreadable config file, missing portal
+key, artifact-store miss, pipeline validation error) lands the
+``NormalizerJob`` in the same ``failed`` audit state as a persistence
+error. Lifecycle bookkeeping (``in_progress``/``attempts``) is
+committed *before* the work, and ``last_error`` / ``completed_at``
+are cleared on attempt start so a successful retry doesn't carry over
+the previous failure's audit fields.
+
+Raw artifacts are loaded through the shared
+:class:`RawArtifactStore` abstraction so the worker speaks to the same
+bucket / prefix the ingestion service wrote to. This subsumes the
+older filesystem-traversal concern because both
+:class:`FilesystemArtifactStore` and :class:`S3ArtifactStore` enforce
+storage-key containment themselves.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.db.session import get_session_factory
+from app.models import ingestion as ing
+from app.services.normalization import NormalizationService, build_raw_artifact_store
+from app.workers.celery_app import celery_app
+from jobfitengine_ingestion import RawArtifactStore
+from jobfitengine_normalization import (
+    NormalizationPipeline,
+    load_normalization_configs,
+)
+
+log = logging.getLogger(__name__)
+NORMALIZER_VERSION = "0.1.0"
+
+
+class NormalizationConfigError(Exception):
+    """Permanent config error — won't fix itself, so don't autoretry."""
+
+
+def normalize_listing_callable(  # noqa: PLR0913
+    *,
+    normalizer_job_id: str,
+    session_factory: Callable[[], Session] | None = None,
+    artifact_store: RawArtifactStore | None = None,
+    config_path: str | Path | None = None,
+    normalizer_version: str = NORMALIZER_VERSION,
+) -> None:
+    """The actual work - separated for direct invocation in tests."""
+
+    session_factory = session_factory or get_session_factory()
+    artifact_store = artifact_store or build_raw_artifact_store()
+    config_path = Path(config_path or settings.portals_config_path)
+    job_uid = uuid.UUID(normalizer_job_id)
+
+    with session_factory() as s:
+        norm_job = s.scalars(
+            select(ing.NormalizerJob).where(ing.NormalizerJob.id == job_uid)
+        ).one()
+        snapshot = s.scalars(
+            select(ing.RawListingSnapshot).where(
+                ing.RawListingSnapshot.id == norm_job.raw_snapshot_uid
+            )
+        ).one()
+        portal = s.scalars(
+            select(ing.IngestionPortal).where(ing.IngestionPortal.id == norm_job.portal_uid)
+        ).one()
+
+        # Bookkeeping commits before any work so a crash mid-pipeline
+        # still leaves the DB record of this attempt. ``last_error`` and
+        # ``completed_at`` are cleared so audit fields from a previous
+        # failed attempt don't leak into the retry record.
+        norm_job.status = "in_progress"
+        norm_job.started_at = datetime.now(tz=timezone.utc)
+        norm_job.attempts = (norm_job.attempts or 0) + 1
+        norm_job.last_error = None
+        norm_job.completed_at = None
+        s.commit()
+
+        try:
+            configs = load_normalization_configs(config_path)
+            if portal.portal_id not in configs:
+                raise NormalizationConfigError(
+                    f"no normalization config for portal {portal.portal_id!r}"
+                )
+
+            raw_result = artifact_store.get(snapshot.storage_key)
+            envelope = raw_result.model_dump(mode="json")
+            pipeline = NormalizationPipeline(normalizer_version=normalizer_version)
+            nv = pipeline.run(envelope=envelope, config=configs[portal.portal_id])
+
+            NormalizationService(s).persist(
+                nv=nv,
+                normalizer_job_uid=norm_job.id,
+                raw_snapshot_uid=snapshot.id,
+            )
+            norm_job.status = "completed"
+            norm_job.completed_at = datetime.now(tz=timezone.utc)
+            s.commit()
+        except Exception as exc:  # noqa: BLE001
+            log.exception(
+                "normalization failed",
+                extra={"normalizer_job_id": str(job_uid)},
+            )
+            s.rollback()
+            norm_job.status = "failed"
+            norm_job.last_error = str(exc)[:1000]
+            norm_job.completed_at = datetime.now(tz=timezone.utc)
+            s.commit()
+            if not isinstance(exc, NormalizationConfigError):
+                # Missing/invalid portal config is permanent; surfacing
+                # it via Celery autoretry would just burn 3 retries
+                # before reporting the same error. Other exceptions are
+                # potentially transient (network, DB) so we re-raise.
+                raise
+
+
+@celery_app.task(
+    name="app.workers.normalization_tasks.normalize_listing",
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    max_retries=3,
+)
+def normalize_listing(normalizer_job_id: str) -> None:
+    normalize_listing_callable(normalizer_job_id=normalizer_job_id)

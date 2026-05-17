@@ -58,6 +58,24 @@ portals:
         apply_url: "applyUrl"
         hosted_url: "hostedUrl"
         posted_at: "createdAt"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        description_plain: [{strategy: jsonpath, path: raw.description_plain}]
+        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        employment_type:  [{strategy: enum_mapping, path: raw.commitment}]
+        job_team:         [{strategy: jsonpath, path: raw.team}]
+      enum_mappings:
+        employment_type:
+          Full-time: full_time
+          Part-time: part_time
+          Contract:  contract
+          Intern:    internship
+          Internship: internship
 
   # -------------------------------------------------------------------------
   # Ashby (the ATS vendor's own public board)
@@ -114,6 +132,26 @@ portals:
         hosted_url: "jobUrl"
         posted_at: "publishedAt"
         compensation: "compensation"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        description_plain: [{strategy: jsonpath, path: raw.description_plain}]
+        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        employment_type:  [{strategy: enum_mapping, path: raw.employment_type}]
+        job_team:         [{strategy: jsonpath, path: raw.team}]
+        job_department:   [{strategy: jsonpath, path: raw.department}]
+        salary_ashby:     [{strategy: jsonpath, path: raw.compensation}]
+      enum_mappings:
+        employment_type:
+          FullTime:    full_time
+          PartTime:    part_time
+          Contract:    contract
+          Intern:      internship
+          Temporary:   temporary
 
   # -------------------------------------------------------------------------
   # Real Work From Anywhere — static HTML board, JobPosting JSON-LD on every
@@ -169,6 +207,27 @@ portals:
           json_ld: { type: JobPosting, path: "identifier" }
         source:
           literal: "realworkfromanywhere.com"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        company_logo:     [{strategy: jsonpath, path: raw.company_logo}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        employment_type:  [{strategy: enum_mapping, path: raw.employment_type}]
+        remote_policy:    [{strategy: enum_mapping, path: raw.job_location_type}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        valid_through:    [{strategy: jsonpath, path: raw.valid_through}]
+      enum_mappings:
+        employment_type:
+          FULL_TIME: full_time
+          PART_TIME: part_time
+          CONTRACTOR: contract
+          INTERN: internship
+        remote_policy:
+          TELECOMMUTE: remote
+          REMOTE: remote
+          HYBRID: hybrid
+          ONSITE: onsite
 
   # -------------------------------------------------------------------------
   # Workew — WordPress-based remote job board, JobPosting JSON-LD on every
@@ -242,6 +301,24 @@ portals:
           json_ld: { type: JobPosting, path: "industry" }
         source:
           literal: "workew.com"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        company_logo:     [{strategy: jsonpath, path: raw.company_logo}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        valid_through:    [{strategy: jsonpath, path: raw.valid_through}]
+        # workew's "industry" field actually carries the employment_type
+        employment_type:  [{strategy: enum_mapping, path: raw.industry}]
+      enum_mappings:
+        employment_type:
+          Full Time: full_time
+          Part Time: part_time
+          Contract:  contract
+          Intern:    internship
+          Freelance: freelance
 
   # -------------------------------------------------------------------------
   # Actiris Brussels — Brussels region public employment service.
@@ -310,6 +387,40 @@ portals:
           value: text
         source:
           literal: "actiris.brussels"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        description_html: [{strategy: jsonpath, path: raw.body_html}]
+        description_plain: [{strategy: jsonpath, path: raw.body_text}]
+        primary_location: [{strategy: regex,
+                            path: raw.body_text,
+                            pattern: "Lieu\\s*:\\s*([^\\n]+)"}]
+        # Actiris body_text concatenates fields with spaces (no newlines),
+        # so the regex must terminate on the next known label or the
+        # vocabulary itself rather than [^\n]+, which would slurp across
+        # all following fields.
+        contract_term:    [{strategy: regex,
+                            path: raw.body_text,
+                            pattern: "Type de contrat\\s*:\\s*(Durée indéterminée|Durée déterminée|Apprentissage|Saisonnier)"}]
+        employment_type:  [{strategy: regex,
+                            path: raw.body_text,
+                            pattern: "Temps de travail\\s*:\\s*(Temps plein|Temps partiel)"}]
+        salary_min_raw:   [{strategy: regex,
+                            path: raw.body_text,
+                            pattern: "€\\s*([\\d.,]+)\\s*/\\s*u"}]
+        posted_at:        [{strategy: regex,
+                            path: raw.info_block,
+                            pattern: "Créé le (\\d{1,2} \\w+ \\d{4})"}]
+        languages_html:   [{strategy: jsonpath, path: raw.body_html}]
+      enum_mappings:
+        employment_type:
+          Temps plein:   full_time
+          Temps partiel: part_time
+        contract_term:
+          Durée indéterminée: permanent
+          Durée déterminée:   fixed_term
+          Apprentissage:      apprenticeship
+          Saisonnier:         seasonal
 
   # -------------------------------------------------------------------------
   # We Work Remotely — RSS feed of every active posting.
@@ -381,6 +492,24 @@ portals:
           value: text
         source:
           literal: "weworkremotely.com"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        apply_url:        [{strategy: jsonpath, path: raw.link}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        valid_through:    [{strategy: jsonpath, path: raw.expires_at}]
+        primary_location: [{strategy: jsonpath, path: raw.region}]
+        employment_type:  [{strategy: enum_mapping, path: raw.employment_type}]
+        category:         [{strategy: jsonpath, path: raw.category}]
+        skills_raw:       [{strategy: jsonpath, path: raw.skills}]
+      enum_mappings:
+        employment_type:
+          Full-Time: full_time
+          Part-Time: part_time
+          Contract:  contract
+          Internship: internship
+          Freelance: freelance
 
   # -------------------------------------------------------------------------
   # Remotive — RSS feed of curated remote-tech jobs.
@@ -449,3 +578,20 @@ portals:
           value: text
         source:
           literal: "remotive.com"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        apply_url:        [{strategy: jsonpath, path: raw.link}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        employment_type:  [{strategy: enum_mapping, path: raw.employment_type}]
+        category:         [{strategy: jsonpath, path: raw.category}]
+      enum_mappings:
+        employment_type:
+          full_time: full_time
+          part_time: part_time
+          contract:  contract
+          internship: internship
+          freelance:  freelance

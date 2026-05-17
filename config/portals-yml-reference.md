@@ -1,20 +1,23 @@
 # `portals.yml` reference
 
-The ingestion component is driven entirely by a YAML document describing
-each portal it should crawl. The path is set by the `PORTALS_CONFIG_PATH`
-setting; it defaults to `config/portals.yml`, which is gitignored and
-absent until an operator authors it (the Celery beat dispatcher no-ops
-on the missing file rather than crawling the example portals every tick).
+The ingestion **and** normalization components are driven entirely by a
+YAML document describing each portal the system should crawl. The path
+is set by the `PORTALS_CONFIG_PATH` setting; it defaults to
+`config/portals.yml`, which is gitignored and absent until an operator
+authors it (the Celery beat dispatcher no-ops on the missing file rather
+than crawling the example portals every tick).
 
 This document is the canonical reference for every supported field.
 Examples are pulled from
-[`config/portals.example.yml`](../../../config/portals.example.yml),
-which is also the live demo config used by
-[`scripts/run_ingestion_demo.py`](../../../scripts/run_ingestion_demo.py).
+[`portals.example.yml`](portals.example.yml), which is also the live demo
+config used by [`scripts/run_ingestion_demo.py`](../scripts/run_ingestion_demo.py)
+and [`scripts/run_normalization_demo.py`](../scripts/run_normalization_demo.py).
 
-> **Validation:** the loader (`jobfitengine_ingestion.config`) validates
-> the whole document with Pydantic v2 (`extra: forbid`). Unknown keys
-> raise. Missing required fields raise. Validation runs before any
+> **Validation:** the ingestion loader (`jobfitengine_ingestion.config`)
+> validates every portal entry with Pydantic v2 (`extra: forbid`). The
+> normalization loader (`jobfitengine_normalization.config`) does the
+> same for the optional `normalization:` block on each portal. Unknown
+> keys raise. Missing required fields raise. Validation runs before any
 > network IO.
 
 ## Top-level shape
@@ -27,14 +30,19 @@ portals:                  # required; at least one portal
     enabled: <bool>       # default true
     base_url: <https URL>
     default_driver: <driver name>
-    request: { ... }       # optional
-    rate_limit: { ... }    # optional
-    discovery: { ... }     # required
-    scraping: { ... }      # required
+    request: { ... }        # optional
+    rate_limit: { ... }     # optional
+    discovery: { ... }      # required (ingestion)
+    scraping: { ... }       # required (ingestion)
+    normalization: { ... }  # optional (normalization)
 ```
 
-Portal IDs must be unique. Each portal is independent — discovery and
-scraping settings are scoped to that portal.
+Portal IDs must be unique. Each portal is independent — discovery,
+scraping, and normalization settings are scoped to that portal.
+
+Portals without a `normalization:` block are still ingested; the
+normalizer simply skips them. This makes it safe to land a new portal in
+two phases (scrape first, normalize later).
 
 ## Environment variable substitution
 
@@ -398,7 +406,250 @@ with the driver that suits the detail page. The `rss_feed` driver shown
 here is the special case where the feed itself already carries enough
 content to skip the per-listing fetch.
 
-## Worked examples
+## `normalization`
+
+The optional `normalization:` block tells the normalization component
+how to map the per-portal `raw` envelope produced by `scraping:` into
+canonical `NormalizedJobVersion` records.
+
+The whole block is validated by
+`jobfitengine_normalization.config.FieldMappingConfig` (Pydantic v2,
+`extra: forbid`). Portals without a `normalization:` block are silently
+skipped by the normalizer.
+
+```yaml
+normalization:
+  fields:                              # required
+    <target_field>:                    # e.g. title, company_name, …
+      - strategy: <strategy_name>
+        path: <restricted JSON path>   # required by most strategies
+        pattern: "<regex>"             # required by `regex`
+        value: <any>                   # `literal`, `heuristic`, `css_selector`
+        # `llm` extras (deferred):
+        # prompt: <prompt id>
+        # timeout_seconds: 10.0
+      - strategy: <fallback strategy>  # tried only if the previous failed
+        ...
+  enum_mappings:                       # optional
+    <target_field>:
+      <source string>: <canonical value>
+  llm:                                 # optional, reserved for the deferred LLM path
+    prompt_key: <id>
+    timeout_seconds: 10.0
+    max_retries: 2
+```
+
+Each entry in `fields` is an **ordered fallback list**: the pipeline
+tries each strategy in order and stops on the first one that returns a
+value. A field that fails every strategy ends up in
+`extraction_errors[]` and flips `partial=true` on the output.
+
+### Strategies
+
+| `strategy`         | Required spec keys      | What it does                                                                                                                            |
+|--------------------|-------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `jsonpath`         | `path`                  | Restricted dot-path lookup rooted at the envelope. `raw.title` → `envelope["raw"]["title"]`. Missing → strategy fails.                  |
+| `regex`            | `path`, `pattern`       | `re.search` of `pattern` against the string at `path`. Returns group 1 if any, otherwise the full match. Non-string `path` → fails.     |
+| `html_to_markdown` | `path`                  | Sanitizes HTML at `path` (drops `<script>/<style>/<iframe>` subtrees + bleach allow-list), then converts to markdown via `markdownify`. |
+| `css_selector`     | `path`, `value`         | `value` is `"<css selector>#<mode>"` where mode is `text`, `html`, `attr:<name>`, or `texts` (list).                                    |
+| `enum_mapping`     | `path`                  | Reads the string at `path`, looks it up in `enum_mappings.<target_field>`. Case-insensitive exact, then rapidfuzz fallback (≥90 score). |
+| `literal`          | `value`                 | Returns `value` verbatim. Use for "always full-time" or constant company names.                                                          |
+| `heuristic`        | `path`, `value`         | `value` selects a built-in heuristic: `first_email` or `first_url` (matched against the string at `path`).                              |
+| `llm`              | `prompt`, `path`?, …    | Stub today — always returns `found=false`. Reserved so configs validate ahead of the LLM gateway landing.                                |
+
+Strategy names are validated against the
+`jobfitengine_normalization.enums.ExtractionStrategy` StrEnum at load
+time. Unknown strategies raise `ConfigValidationError`. The
+`jmespath` and `xpath` strategy names are accepted by the schema but no
+extractor implements them today.
+
+### `enum_mappings`
+
+Per-target dictionaries used only by the `enum_mapping` strategy:
+
+```yaml
+enum_mappings:
+  employment_type:
+    Full-Time: full_time
+    Part-Time: part_time
+  remote_policy:
+    TELECOMMUTE: remote
+    HYBRID: hybrid
+```
+
+Matching is case-insensitive and falls back to fuzzy matching
+(`rapidfuzz.fuzz.ratio` ≥ 90) when no exact key matches. Canonical
+values (the right-hand side) **must** be one of the values listed in
+[Canonical enums](#canonical-enums) below — otherwise the persisted
+`NormalizedJobVersion` will reject the value at the Pydantic / SQLAlchemy
+boundary.
+
+The current MVP only routes `employment_type` and `remote_policy`
+through enums on the assembled output. Other enum-mapped fields (e.g.
+`contract_term`) are extracted and recorded in `extraction_metadata` but
+not yet wired into the canonical record — the design holds the slot.
+
+### Target fields
+
+The list below covers every name the assembly stage of
+`NormalizationPipeline` (see `pipeline.py::_assemble`) recognises. Any
+target name not listed is still extracted and shows up in
+`extraction_metadata.<field>`, but is not assembled into a typed column
+on `NormalizedJobVersion`.
+
+| Target field         | Type / shape                       | Notes                                                                                                                                  |
+|----------------------|------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| `title`              | string                              | Cleaned via `transformers.string_cleanup` (NFC, invisible chars, collapsed whitespace). Required: a missing title flips the row to `normalization_status=failed`. |
+| `company_name`       | string                              | Cleaned. Stored on the `NormalizedCompany` sidecar. The pipeline also accepts the legacy alias `company`.                              |
+| `company_logo`       | URL                                 | URL-normalized via `transformers.url_normalize`.                                                                                       |
+| `description_html`   | HTML string                         | Automatically routed through `html_to_markdown` to produce `description_markdown`. No need to declare `html_to_markdown` again.        |
+| `description_plain`  | string                              | Plain-text description; cleaned.                                                                                                       |
+| `apply_url`          | URL                                 | URL-normalized.                                                                                                                        |
+| `posted_at`          | datetime                            | Parsed by `normalizers.date`: ISO 8601, RFC 2822, epoch ms (≥12 digits), bare ISO. For `portal_id == "actiris-brussels"` French-locale parsing is enabled. |
+| `valid_through`      | datetime                            | Same parser as `posted_at` (no portal locale hint).                                                                                    |
+| `primary_location`   | string                              | Fed to `normalizers.location.normalize_locations`. For `portal_id == "actiris-brussels"` a `country_hint="BE"` is supplied.            |
+| `employment_type`    | enum value                          | Coerced into `EmploymentType` — the extracted value **must** be one of the canonical strings (use `enum_mapping` to get there).        |
+| `remote_policy`      | enum value                          | Coerced into `RemotePolicy` (`remote` / `hybrid` / `onsite`).                                                                          |
+| `category`           | string                              | Cleaned, free-form.                                                                                                                    |
+| `job_team`           | string                              | Cleaned, free-form.                                                                                                                    |
+| `job_department`     | string                              | Cleaned, free-form.                                                                                                                    |
+| `skills_raw`         | string                              | Pre-canonicalisation skills text; cleaned. (Tokenisation is deferred.)                                                                |
+| `salary_ashby`       | dict                                | Ashby `compensation` block — the pipeline calls `normalize_salary_from_ashby_compensation` which fills in `salary_*` columns + tiers.  |
+| `salary_min_raw`     | string                              | Free-text salary lower bound (regex extractor output). Combined with `salary_max_raw` / portal-specific currency + period hints.       |
+| `salary_max_raw`     | string                              | Free-text salary upper bound. Optional; if absent the min is reported alone.                                                           |
+| `languages_html`     | HTML string                         | Fed to `normalizers.language.parse_actiris_languages_html` to produce `NormalizedLanguage` rows. (Actiris-shaped block today.)         |
+| `contract_term`      | enum (extracted only)               | Recorded in `extraction_metadata`; not yet assembled onto the row.                                                                     |
+
+> The `salary_*_raw` and salary-period hint plumbing is currently
+> hard-coded to use `€` + `hourly` for `portal_id == "actiris-brussels"`.
+> Other portals using the regex-salary path will land with `salary_currency=None`
+> until a follow-up generalises that hint.
+
+### Canonical enums
+
+`enum_mapping` canonical values (right-hand side of every
+`enum_mappings.<field>` entry) must be drawn from the enums below, which
+are the single source of truth for the canonical schema. See
+[`packages/normalization/src/jobfitengine_normalization/enums.py`](../packages/normalization/src/jobfitengine_normalization/enums.py).
+
+| Target field         | Allowed canonical values                                                                                  |
+|----------------------|-----------------------------------------------------------------------------------------------------------|
+| `employment_type`    | `full_time`, `part_time`, `contract`, `internship`, `temporary`, `freelance`, `volunteer`                |
+| `remote_policy`      | `remote`, `hybrid`, `onsite`                                                                              |
+| `contract_term`      | `permanent`, `fixed_term`, `temporary`, `seasonal`, `apprenticeship`                                      |
+| `seniority`          | `intern`, `junior`, `mid`, `senior`, `lead`, `principal`, `staff`, `director`, `executive`               |
+| `wfa_policy`         | `none`, `unlimited`, `capped`                                                                              |
+| `visa_sponsorship`   | `offered`, `not_offered`, `case_by_case`                                                                  |
+| `salary_period`      | `yearly`, `monthly`, `weekly`, `daily`, `hourly`, `one_time`                                              |
+| `education_level`    | `none`, `high_school`, `associate`, `bachelor`, `master`, `phd`                                           |
+| `cefr_level`         | `a1`, `a2`, `b1`, `b2`, `c1`, `c2`, `native`                                                              |
+| `language_requirement`| `required`, `preferred`, `nice_to_have`                                                                  |
+| `company_size`       | `1-10`, `11-50`, `51-200`, `201-500`, `501-1000`, `1001-5000`, `5001+`                                    |
+| `company_type`       | `startup`, `scaleup`, `enterprise`, `agency`, `non_profit`, `government`, `educational`                  |
+
+NULL is the only "unknown / missing" value — no enum carries an
+`unspecified` sentinel. Map unknown source strings to *no entry* (or
+explicitly to `None`) rather than inventing one.
+
+### Normalization-specific worked examples
+
+#### JSON path — Lever
+
+```yaml
+normalization:
+  fields:
+    title:             [{strategy: jsonpath, path: raw.title}]
+    company_name:      [{strategy: jsonpath, path: raw.company}]
+    description_html:  [{strategy: jsonpath, path: raw.description_html}]
+    apply_url:         [{strategy: jsonpath, path: raw.apply_url}]
+    posted_at:         [{strategy: jsonpath, path: raw.posted_at}]
+    primary_location:  [{strategy: jsonpath, path: raw.location}]
+    employment_type:   [{strategy: enum_mapping, path: raw.commitment}]
+  enum_mappings:
+    employment_type:
+      Full-time: full_time
+      Part-time: part_time
+      Contract:  contract
+      Intern:    internship
+```
+
+#### Ashby `compensation` salary
+
+```yaml
+normalization:
+  fields:
+    salary_ashby:    [{strategy: jsonpath, path: raw.compensation}]
+    employment_type: [{strategy: enum_mapping, path: raw.employment_type}]
+  enum_mappings:
+    employment_type:
+      FullTime:  full_time
+      PartTime:  part_time
+      Contract:  contract
+      Intern:    internship
+      Temporary: temporary
+```
+
+The `salary_ashby` target name is the trigger — the pipeline pulls
+`salary_min` / `salary_max` / `salary_currency` / `salary_period` and a
+verbatim `salary_tiers_raw` JSON list out of the Ashby compensation
+block automatically.
+
+#### Regex on free text — Actiris Brussels
+
+```yaml
+normalization:
+  fields:
+    title:             [{strategy: jsonpath, path: raw.title}]
+    description_html:  [{strategy: jsonpath, path: raw.body_html}]
+    description_plain: [{strategy: jsonpath, path: raw.body_text}]
+    primary_location:  [{strategy: regex,
+                          path: raw.body_text,
+                          pattern: "Lieu\\s*:\\s*([^\\n]+)"}]
+    contract_term:     [{strategy: regex,
+                          path: raw.body_text,
+                          pattern: "Type de contrat\\s*:\\s*([^\\n]+)"}]
+    employment_type:   [{strategy: regex,
+                          path: raw.body_text,
+                          pattern: "Temps de travail\\s*:\\s*([^\\n]+)"}]
+    salary_min_raw:    [{strategy: regex,
+                          path: raw.body_text,
+                          pattern: "€\\s*([\\d.,]+)\\s*/\\s*u"}]
+    posted_at:         [{strategy: regex,
+                          path: raw.info_block,
+                          pattern: "Créé le (\\d{1,2} \\w+ \\d{4})"}]
+    languages_html:    [{strategy: jsonpath, path: raw.body_html}]
+  enum_mappings:
+    employment_type:
+      Temps plein:   full_time
+      Temps partiel: part_time
+    contract_term:
+      Durée indéterminée: permanent
+      Durée déterminée:   fixed_term
+      Apprentissage:      apprenticeship
+      Saisonnier:         seasonal
+```
+
+Note the regex extractor produces a string; for fields that need
+canonical enum values (`employment_type`, `contract_term`) you typically
+chain `regex` then `enum_mapping` on the same source string. The
+current example uses regex alone and relies on the assembly stage
+silently dropping unrecognised values — a future iteration may make this
+strict.
+
+#### Fallback chain
+
+```yaml
+fields:
+  apply_url:
+    - {strategy: jsonpath,  path: raw.apply_url}
+    - {strategy: heuristic, path: raw.description_html, value: first_url}
+```
+
+If `raw.apply_url` is missing/null, the heuristic extractor scans the
+HTML description for the first `https?://…` URL and uses that. Both
+strategies are recorded in `extraction_metadata.apply_url.strategy`.
+
+## Ingestion worked examples
 
 ### JSON-API portal (Lever)
 
@@ -564,11 +815,19 @@ Every successful scrape produces a JSON envelope written under
 ```
 
 `content_hash` is a deterministic SHA-256 over the canonical JSON
-representation of `raw` — used by the rescraper (deferred) to detect
-real content changes.
+representation of `raw` — used by the rescraper to detect real content
+changes and by the normalizer to make `(job_id, content_hash)` writes
+idempotent.
+
+The normalization pipeline consumes this envelope verbatim and emits a
+`NormalizedJobVersion` (see
+[`packages/normalization/src/jobfitengine_normalization/contracts.py`](../packages/normalization/src/jobfitengine_normalization/contracts.py)).
 
 ## See also
 
-- [`packages/ingestion/README.md`](../../../packages/ingestion/README.md) — package internals and driver/spec tables.
-- [`docs/components/ingestion/README.md`](README.md) — component role, boundaries, deferred items.
-- [`scripts/run_ingestion_demo.py`](../../../scripts/run_ingestion_demo.py) — the live CLI driver for this config.
+- [`packages/ingestion/README.md`](../packages/ingestion/README.md) — ingestion package internals and driver/spec tables.
+- [`packages/normalization/README.md`](../packages/normalization/README.md) — normalization package boundary.
+- [`docs/components/ingestion/README.md`](../docs/components/ingestion/README.md) — ingestion component role, boundaries, deferred items.
+- [`docs/components/normalization/README.md`](../docs/components/normalization/README.md) — normalization component role, schema, deferred items.
+- [`scripts/run_ingestion_demo.py`](../scripts/run_ingestion_demo.py) — live CLI driver for the ingestion side of this config.
+- [`scripts/run_normalization_demo.py`](../scripts/run_normalization_demo.py) — live CLI driver for the normalization side of this config.

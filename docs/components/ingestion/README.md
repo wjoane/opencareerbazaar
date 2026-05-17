@@ -48,8 +48,9 @@ variable references such as `${ACME_TOKEN}` or the `auth.token_env`
 shortcut.
 
 The canonical, field-by-field reference lives at
-**[`portals-yml-reference.md`](portals-yml-reference.md)**. Skim the
-sketch below for orientation, then jump to the reference for every
+**[`config/portals-yml-reference.md`](../../../config/portals-yml-reference.md)**
+(covers ingestion **and** the per-portal `normalization:` block). Skim
+the sketch below for orientation, then jump to the reference for every
 supported key, allowed value, and worked example.
 
 ```yaml
@@ -109,7 +110,7 @@ Playwright to walk a JS-rendered listings index and still scrape each
 detail page with the plain httpx-based `html` driver; or it can use the
 `rss_items` discovery mode to walk a feed and then fetch each listing's
 linked detail page with `json_api` / `html` / `playwright`. See the
-[reference](portals-yml-reference.md#discovery-vs-scraping-drivers) for
+[reference](../../../config/portals-yml-reference.md#discovery-vs-scraping-drivers) for
 the worked examples.
 
 ## Discovery Modes
@@ -186,7 +187,7 @@ PlaywrightScraperDriver(BaseScraperDriver)     # playwright_driver.py
 Driver field-spec compatibility is summarised in
 [`packages/ingestion/README.md`](../../../packages/ingestion/README.md);
 the full per-key reference is in
-[`portals-yml-reference.md`](portals-yml-reference.md).
+[`config/portals-yml-reference.md`](../../../config/portals-yml-reference.md).
 
 The raw scrape result should remain source-specific. It is not the canonical job schema.
 
@@ -562,8 +563,8 @@ Demo + reference:
 
 ```text
 config/portals.example.yml
+config/portals-yml-reference.md
 scripts/run_ingestion_demo.py
-docs/components/ingestion/portals-yml-reference.md
 ```
 
 The CLI demo runs the package in-process against the live portals and

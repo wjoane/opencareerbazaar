@@ -12,7 +12,11 @@ celery_app = Celery(
     "jobfitengine",
     broker=broker_url,
     backend=result_backend,
-    include=["app.workers.tasks", "app.workers.ingestion_tasks"],
+    include=[
+        "app.workers.tasks",
+        "app.workers.ingestion_tasks",
+        "app.workers.normalization_tasks",
+    ],
 )
 
 celery_app.conf.task_routes = {
@@ -22,6 +26,7 @@ celery_app.conf.task_routes = {
     "app.workers.ingestion_tasks.run_portal_full_scan": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.run_portal_incremental_scan": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.rescrape_listing": {"queue": "ingestion"},
+    "app.workers.normalization_tasks.normalize_listing": {"queue": "normalization"},
 }
 
 # Celery beat: run the dispatcher every minute. The dispatcher itself

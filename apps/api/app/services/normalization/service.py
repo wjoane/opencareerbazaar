@@ -1,0 +1,215 @@
+"""Persistence layer for normalized job versions.
+
+Converts a :class:`NormalizedJobVersion` Pydantic document into the
+canonical Postgres rows (``companies``, ``jobs``, ``job_versions``,
+``job_locations``, ``job_languages``) using portable upsert idioms
+(merge + check). The ``(job_id, content_hash)`` UNIQUE on
+``job_versions`` is the idempotency boundary.
+
+The service does **not** commit. The caller owns the transaction: it
+either commits after a successful :meth:`persist` or rolls back on
+error before recording the failure. Centralising the transaction
+boundary in the worker lets the worker (a) record the failure cleanly
+without the orphan-commit-after-failed-flush footgun, and (b) keep
+persist + ``NormalizerJob`` lifecycle changes in a single atomic unit.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.models import canonical, ingestion as ing
+from jobfitengine_normalization.contracts import (
+    NormalizedJobVersion,
+    NormalizedLanguage,
+    NormalizedLocation,
+)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(tz=timezone.utc)
+
+
+class NormalizationService:
+    """Stateless service. Flushes only — the caller commits or rolls back."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def persist(
+        self, *,
+        nv: NormalizedJobVersion,
+        normalizer_job_uid: uuid.UUID,
+        raw_snapshot_uid: uuid.UUID,
+    ) -> canonical.JobVersion | None:
+        """Upsert one normalized job version. Returns the new row or None if no-op.
+
+        Flushes pending changes but does not commit. The caller owns
+        the transaction lifecycle.
+        """
+
+        company = self._upsert_company(nv)
+        portal = self._s.execute(
+            select(ing.IngestionPortal).where(ing.IngestionPortal.portal_id == nv.portal_id)
+        ).scalar_one()
+        listing = self._s.execute(
+            select(ing.SourceListingRef).where(
+                ing.SourceListingRef.portal_uid == portal.id,
+                ing.SourceListingRef.external_id == nv.external_id,
+            )
+        ).scalar_one()
+        job = self._upsert_job(
+            nv, company_id=company.id, portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
+        )
+
+        existing = self._s.execute(
+            select(canonical.JobVersion).where(
+                canonical.JobVersion.job_id == job.id,
+                canonical.JobVersion.content_hash == nv.content_hash,
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            return None
+
+        self._s.execute(
+            update(canonical.JobVersion)
+            .where(canonical.JobVersion.job_id == job.id,
+                   canonical.JobVersion.is_current.is_(True))
+            .values(is_current=False)
+        )
+
+        version = canonical.JobVersion(
+            job_id=job.id,
+            raw_snapshot_uid=raw_snapshot_uid,
+            normalizer_job_uid=normalizer_job_uid,
+            content_hash=nv.content_hash,
+            is_current=True,
+            normalization_status=nv.normalization_status,
+            normalized_at=nv.normalized_at,
+            normalizer_version=nv.normalizer_version,
+            title=nv.title,
+            description_markdown=nv.description_markdown,
+            description_plain=nv.description_plain,
+            apply_url=nv.apply_url,
+            posted_at=nv.posted_at,
+            valid_through=nv.valid_through,
+            source_url=nv.source_url,
+            language_of_listing=nv.language_of_listing,
+            employment_type=nv.employment_type,
+            contract_term=nv.contract_term,
+            seniority=nv.seniority,
+            category=nv.category,
+            job_team=nv.job_team,
+            job_department=nv.job_department,
+            remote_policy=nv.remote_policy,
+            work_from_anywhere=nv.work_from_anywhere,
+            wfa_days_per_year=nv.wfa_days_per_year,
+            timezone_overlap_hours=nv.timezone_overlap_hours,
+            relocation_offered=nv.relocation_offered,
+            visa_sponsorship=nv.visa_sponsorship,
+            salary_min=nv.salary_min,
+            salary_max=nv.salary_max,
+            salary_currency=nv.salary_currency,
+            salary_period=nv.salary_period,
+            salary_equity=nv.salary_equity,
+            salary_commission=nv.salary_commission,
+            salary_tiers_raw=nv.salary_tiers_raw,
+            experience_min_years=nv.experience_min_years,
+            experience_max_years=nv.experience_max_years,
+            education_min=nv.education_min,
+            skills_raw=nv.skills_raw,
+            skills=nv.skills,
+            extraction_metadata=nv.extraction_metadata,
+            extraction_errors=[e.model_dump() for e in nv.extraction_errors],
+            partial=nv.partial,
+            fingerprint_hash=nv.fingerprint_hash,
+        )
+        self._s.add(version)
+        self._s.flush()
+
+        for loc in nv.locations:
+            self._s.add(self._location_row(version.id, loc))
+        for lang in nv.languages:
+            self._s.add(self._language_row(version.id, lang))
+
+        self._s.flush()
+        return version
+
+    def _upsert_company(self, nv: NormalizedJobVersion) -> canonical.Company:
+        name_canonical = nv.company.name.strip().lower()
+        existing = self._s.execute(
+            select(canonical.Company).where(canonical.Company.name_canonical == name_canonical)
+        ).scalar_one_or_none()
+        if existing is not None:
+            existing.display_name = nv.company.name
+            if nv.company.logo_url:
+                existing.logo_url = nv.company.logo_url
+            existing.updated_at = _utcnow()
+            return existing
+        row = canonical.Company(
+            name_canonical=name_canonical,
+            display_name=nv.company.name,
+            website_url=nv.company.website_url,
+            logo_url=nv.company.logo_url,
+            hq_country_iso2=nv.company.hq_country_iso2,
+            company_size_bucket=nv.company.company_size_bucket,
+            company_type=nv.company.company_type,
+        )
+        self._s.add(row)
+        self._s.flush()
+        return row
+
+    def _upsert_job(
+        self, nv: NormalizedJobVersion, *,
+        company_id: uuid.UUID, portal_uid: uuid.UUID, source_listing_ref_uid: uuid.UUID,
+    ) -> canonical.Job:
+        existing = self._s.execute(
+            select(canonical.Job).where(
+                canonical.Job.portal_uid == portal_uid,
+                canonical.Job.external_id == nv.external_id,
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            existing.last_seen_at = _utcnow()
+            existing.canonical_url = nv.canonical_url
+            existing.updated_at = _utcnow()
+            return existing
+        row = canonical.Job(
+            company_id=company_id,
+            portal_uid=portal_uid,
+            external_id=nv.external_id,
+            canonical_url=nv.canonical_url,
+            source_listing_ref_uid=source_listing_ref_uid,
+            first_seen_at=_utcnow(),
+            last_seen_at=_utcnow(),
+        )
+        self._s.add(row)
+        self._s.flush()
+        return row
+
+    @staticmethod
+    def _location_row(job_version_id: uuid.UUID, loc: NormalizedLocation) -> canonical.JobLocation:
+        return canonical.JobLocation(
+            job_version_id=job_version_id,
+            country_iso2=loc.country_iso2,
+            region=loc.region,
+            city=loc.city,
+            raw_text=loc.raw_text,
+            is_primary=loc.is_primary,
+        )
+
+    @staticmethod
+    def _language_row(job_version_id: uuid.UUID, lang: NormalizedLanguage) -> canonical.JobLanguage:
+        return canonical.JobLanguage(
+            job_version_id=job_version_id,
+            language_iso639_1=lang.language_iso639_1,
+            level=lang.level,
+            requirement=lang.requirement,
+            skills_breakdown=lang.skills_breakdown,
+            raw_text=lang.raw_text,
+        )

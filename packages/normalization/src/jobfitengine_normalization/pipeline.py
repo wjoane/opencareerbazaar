@@ -1,0 +1,418 @@
+"""NormalizationPipeline: orchestrates extractors + transformers + normalizers.
+
+The pipeline is SQLAlchemy-free. The caller (NormalizationService in
+``apps/api``) is responsible for upserting the resulting
+``NormalizedJobVersion`` into Postgres.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from .config import FieldMappingConfig, FieldStrategy
+from .contracts import (
+    ExtractionError,
+    NormalizedCompany,
+    NormalizedJobVersion,
+)
+from .enums import (
+    ContractTerm,
+    EmploymentType,
+    NormalizationStatus,
+    RemotePolicy,
+    ValidationStatus,
+)
+from .extractors import ExtractionResult, ExtractorContext, ExtractorStrategy
+from .extractors.css_selector import CssSelectorExtractor
+from .extractors.enum_mapping import EnumMappingExtractor
+from .extractors.heuristic import HeuristicExtractor
+from .extractors.html_to_markdown import HtmlToMarkdownExtractor
+from .extractors.jsonpath import JsonPathExtractor
+from .extractors.literal import LiteralExtractor
+from .extractors.llm import LLMExtractor
+from .extractors.regex import RegexExtractor
+from .fingerprint import compute_fingerprint
+from .normalizers.date import normalize_date
+from .normalizers.language import parse_actiris_languages_html
+from .normalizers.location import normalize_locations
+from .normalizers.salary import (
+    NormalizedSalary,
+    normalize_salary_from_ashby_compensation,
+    normalize_salary_from_regex,
+)
+from .transformers.string_cleanup import clean_string
+from .transformers.url_normalize import normalize_url
+from .validators.format_check import is_iso_currency, is_valid_url
+
+
+_URL_FIELDS = frozenset({"company_logo", "apply_url"})
+_CURRENCY_FIELDS = frozenset({"salary_currency"})
+
+# Canonical fields produced by _assemble() from another extracted
+# field rather than a direct extraction. They get a synthetic meta
+# entry so the validation pass can flag bad values (e.g. a malformed
+# currency emitted by the Ashby salary normalizer) the same way it
+# flags directly-extracted ones.
+_DERIVED_VALIDATED_FIELDS = frozenset({"salary_currency"})
+
+# Which extracted field a derived canonical field traces back to.
+# Used purely for provenance in extraction_metadata.
+_DERIVED_SOURCES: dict[str, tuple[str, ...]] = {
+    "salary_currency": ("salary_ashby", "salary_min_raw"),
+}
+
+
+class NormalizationPipeline:
+    """Stateless orchestrator. Construct once, run many."""
+
+    def __init__(self, *, normalizer_version: str) -> None:
+        self._version = normalizer_version
+        self._strategies: dict[str, ExtractorStrategy] = {
+            "jsonpath": JsonPathExtractor(),
+            "regex": RegexExtractor(),
+            "html_to_markdown": HtmlToMarkdownExtractor(),
+            "css_selector": CssSelectorExtractor(),
+            "literal": LiteralExtractor(),
+            "heuristic": HeuristicExtractor(),
+            "llm": LLMExtractor(),
+        }
+
+    def run(
+        self, *, envelope: dict[str, Any], config: FieldMappingConfig,
+    ) -> NormalizedJobVersion:
+        raw = envelope.get("raw") or {}
+        ctx = ExtractorContext(raw=raw, envelope=envelope)
+        meta: dict[str, Any] = {}
+        errors: list[ExtractionError] = []
+        extracted: dict[str, Any] = {}
+
+        enum_mapping_per_field: dict[str, EnumMappingExtractor] = {
+            field: EnumMappingExtractor(mappings=mapping)
+            for field, mapping in config.enum_mappings.items()
+        }
+
+        for field, strategies in config.fields.items():
+            result = self._try_strategies(field, strategies, ctx, enum_mapping_per_field)
+            if (result.found
+                    and field in config.enum_mappings
+                    and not result.strategy.startswith("enum_mapping")):
+                result = self._apply_enum_mapping(
+                    result, mapping=config.enum_mappings[field],
+                )
+            meta[field] = {
+                "strategy": result.strategy,
+                "raw_value": _shorten(result.raw_value),
+                "source_path": result.source_path,
+                "validation_status":
+                    ValidationStatus.VALID.value if result.found
+                    else ValidationStatus.MISSING.value,
+                "processed_at": datetime.now(tz=timezone.utc).isoformat(),
+            }
+            if result.found:
+                extracted[field] = result.raw_value
+            else:
+                errors.append(ExtractionError(
+                    field=field,
+                    strategies_attempted=[s.strategy for s in strategies],
+                    reason=result.error or "no strategy matched",
+                ))
+
+        meta["_meta"] = {"normalizer_version": self._version}
+
+        assembled = self._assemble(envelope=envelope, extracted=extracted)
+        self._validate(meta=meta, assembled=assembled, errors=errors,
+                       extracted=extracted, config=config)
+        partial = bool(errors)
+
+        return NormalizedJobVersion(
+            portal_id=envelope["portal_id"],
+            external_id=envelope["external_id"],
+            canonical_url=envelope["canonical_url"],
+            content_hash=envelope.get("content_hash") or "sha256:unknown",
+            normalizer_version=self._version,
+            normalization_status=(
+                NormalizationStatus.COMPLETED if assembled["title"] else NormalizationStatus.FAILED
+            ),
+            normalized_at=datetime.now(tz=timezone.utc),
+            title=assembled["title"] or "(missing title)",
+            description_markdown=assembled["description_markdown"],
+            description_plain=assembled["description_plain"],
+            apply_url=assembled["apply_url"],
+            posted_at=assembled["posted_at"],
+            valid_through=assembled["valid_through"],
+            source_url=envelope.get("canonical_url", ""),
+            employment_type=assembled["employment_type"],
+            contract_term=assembled["contract_term"],
+            remote_policy=assembled["remote_policy"],
+            category=assembled["category"],
+            job_team=assembled["job_team"],
+            job_department=assembled["job_department"],
+            salary_min=assembled["salary_min"],
+            salary_max=assembled["salary_max"],
+            salary_currency=assembled["salary_currency"],
+            salary_period=assembled["salary_period"],
+            salary_equity=assembled["salary_equity"],
+            salary_commission=assembled["salary_commission"],
+            salary_tiers_raw=assembled["salary_tiers_raw"],
+            skills_raw=assembled["skills_raw"],
+            company=NormalizedCompany(
+                name=assembled["company_name"] or "Unknown",
+                logo_url=assembled["company_logo"],
+            ),
+            locations=assembled["locations"],
+            languages=assembled["languages"],
+            extraction_metadata=meta,
+            extraction_errors=errors,
+            partial=partial,
+            fingerprint_hash=compute_fingerprint(
+                title=assembled["title"],
+                company_name=assembled["company_name"],
+                primary_country=(assembled["locations"][0].country_iso2
+                                  if assembled["locations"] else None),
+                primary_city=(assembled["locations"][0].city
+                               if assembled["locations"] else None),
+                salary_min=assembled["salary_min"],
+                salary_max=assembled["salary_max"],
+                salary_currency=assembled["salary_currency"],
+            ),
+        )
+
+    @staticmethod
+    def _apply_enum_mapping(
+        result: ExtractionResult, *, mapping: dict[str, str],
+    ) -> ExtractionResult:
+        """Post-process: map a string-typed extraction through ``enum_mappings``.
+
+        Lets configs declare extraction (``regex``, ``jsonpath``, …) and
+        canonicalisation (``enum_mappings``) independently. If the raw
+        text matches a key (case-insensitive), the canonical value
+        replaces it; otherwise we keep the raw value so the validation
+        pass can flag unmapped strings.
+        """
+        if not isinstance(result.raw_value, str):
+            return result
+        lookup = {src.strip().lower(): canonical for src, canonical in mapping.items()}
+        key = result.raw_value.strip().lower()
+        canonical = lookup.get(key)
+        if canonical is None:
+            return result
+        return ExtractionResult(
+            found=True,
+            raw_value=canonical,
+            strategy=f"{result.strategy}+enum_mapping",
+            source_path=result.source_path,
+        )
+
+    def _try_strategies(
+        self,
+        field: str,
+        strategies: list[FieldStrategy],
+        ctx: ExtractorContext,
+        enum_mapping_per_field: dict[str, EnumMappingExtractor],
+    ) -> ExtractionResult:
+        last: ExtractionResult = ExtractionResult(found=False, strategy="(none)")
+        for spec in strategies:
+            extractor = (
+                enum_mapping_per_field[field]
+                if spec.strategy == "enum_mapping" and field in enum_mapping_per_field
+                else self._strategies.get(spec.strategy)
+            )
+            if extractor is None:
+                last = ExtractionResult(found=False, strategy=spec.strategy,
+                                        error=f"unknown strategy {spec.strategy!r}")
+                continue
+            res = extractor.extract(spec, ctx)
+            if res.found:
+                return res
+            last = res
+        return last
+
+    def _assemble(
+        self, *, envelope: dict[str, Any], extracted: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Apply transformers + normalizers, return the dict consumed by the contract."""
+        raw_company_name = extracted.get("company_name") or extracted.get("company")
+        raw_locations = extracted.get("primary_location")
+        country_hint = "BE" if envelope.get("portal_id") == "actiris-brussels" else None
+
+        description_html = extracted.get("description_html")
+        description_md = ""
+        if description_html:
+            md_res = HtmlToMarkdownExtractor().extract(
+                FieldStrategy(strategy="html_to_markdown", path="raw.__inline__"),
+                ExtractorContext(
+                    raw={"__inline__": description_html},
+                    envelope={"raw": {"__inline__": description_html}},
+                ),
+            )
+            if md_res.found:
+                description_md = md_res.raw_value
+
+        salary_data: NormalizedSalary = NormalizedSalary()
+        if "salary_ashby" in extracted and isinstance(extracted["salary_ashby"], dict):
+            salary_data = normalize_salary_from_ashby_compensation(extracted["salary_ashby"])
+        elif extracted.get("salary_min_raw"):
+            salary_data = normalize_salary_from_regex(
+                raw_min=extracted.get("salary_min_raw"),
+                raw_max=extracted.get("salary_max_raw"),
+                currency_symbol="€" if envelope.get("portal_id") == "actiris-brussels" else None,
+                period_hint="hourly" if envelope.get("portal_id") == "actiris-brussels" else None,
+            )
+
+        languages = []
+        if extracted.get("languages_html"):
+            languages = parse_actiris_languages_html(extracted["languages_html"])
+
+        emp_type = extracted.get("employment_type")
+        emp_enum = (
+            EmploymentType(emp_type)
+            if emp_type in {e.value for e in EmploymentType}
+            else None
+        )
+        ct_value = extracted.get("contract_term")
+        contract_term = (
+            ContractTerm(ct_value)
+            if ct_value in {c.value for c in ContractTerm}
+            else None
+        )
+
+        return {
+            "title": clean_string(extracted.get("title")),
+            "company_name": clean_string(raw_company_name),
+            "company_logo": normalize_url(extracted.get("company_logo")),
+            "description_markdown": description_md or "",
+            "description_plain": clean_string(extracted.get("description_plain")),
+            "apply_url": normalize_url(extracted.get("apply_url")),
+            "posted_at": normalize_date(
+                extracted.get("posted_at"),
+                locale_hint="fr" if envelope.get("portal_id") == "actiris-brussels" else None,
+            ),
+            "valid_through": normalize_date(extracted.get("valid_through")),
+            "employment_type": emp_enum,
+            "contract_term": contract_term,
+            "remote_policy": _maybe_remote_policy(extracted.get("remote_policy")),
+            "category": clean_string(extracted.get("category")),
+            "job_team": clean_string(extracted.get("job_team")),
+            "job_department": clean_string(extracted.get("job_department")),
+            "salary_min": salary_data.salary_min,
+            "salary_max": salary_data.salary_max,
+            "salary_currency": salary_data.salary_currency,
+            "salary_period": salary_data.salary_period,
+            "salary_equity": salary_data.salary_equity,
+            "salary_commission": salary_data.salary_commission,
+            "salary_tiers_raw": salary_data.salary_tiers_raw,
+            "skills_raw": clean_string(extracted.get("skills_raw")),
+            "locations": normalize_locations(raw_locations, country_hint=country_hint),
+            "languages": languages,
+        }
+
+
+    def _validate(  # noqa: PLR0913
+        self,
+        *,
+        meta: dict[str, Any],
+        assembled: dict[str, Any],
+        errors: list[ExtractionError],
+        extracted: dict[str, Any],
+        config: FieldMappingConfig,
+    ) -> None:
+        """Run format validators on normalized values; mutate meta + errors.
+
+        Records the post-normalization value under ``normalized_value``
+        per spec §9. Flips VALID → INVALID when:
+
+        - a URL field's normalizer returned None (raw was malformed); or
+        - a URL field's value fails ``is_valid_url``; or
+        - a currency field's value isn't a known ISO 4217 code.
+
+        Canonical fields that ``_assemble`` derives from another
+        extracted field (e.g. ``salary_currency`` from the Ashby
+        compensation block) get a synthetic meta entry first so the
+        same validator surface catches them.
+        """
+
+        self._ensure_derived_meta(meta=meta, assembled=assembled, extracted=extracted)
+
+        for field, normalized in assembled.items():
+            if field not in meta:
+                continue
+            meta[field]["normalized_value"] = _jsonable(normalized)
+            if meta[field]["validation_status"] != ValidationStatus.VALID.value:
+                continue
+
+            invalid_reason: str | None = None
+            if field in _URL_FIELDS:
+                if normalized is None or not is_valid_url(normalized):
+                    invalid_reason = "url did not parse as http(s)"
+            elif field in _CURRENCY_FIELDS:
+                if normalized is not None and not is_iso_currency(normalized):
+                    invalid_reason = "not a known ISO 4217 currency"
+
+            if invalid_reason is not None:
+                meta[field]["validation_status"] = ValidationStatus.INVALID.value
+                strategies = config.fields.get(field, [])
+                errors.append(ExtractionError(
+                    field=field,
+                    strategies_attempted=[s.strategy for s in strategies] or [
+                        meta[field].get("strategy", "(none)")
+                    ],
+                    reason=invalid_reason,
+                ))
+
+
+    @staticmethod
+    def _ensure_derived_meta(
+        *,
+        meta: dict[str, Any],
+        assembled: dict[str, Any],
+        extracted: dict[str, Any],
+    ) -> None:
+        """Create meta entries for derived canonical fields needing validation.
+
+        ``salary_currency`` is the motivating case: portals like Ashby
+        emit a structured compensation block (``salary_ashby``), which
+        the salary normalizer decomposes into currency / period / min /
+        max. The currency value never appears as a directly-extracted
+        field, so without this pass the validator would skip it and
+        non-ISO codes could slip into the canonical column.
+        """
+        for field in _DERIVED_VALIDATED_FIELDS:
+            if field in meta:
+                continue
+            if assembled.get(field) is None:
+                continue
+            source = next(
+                (src for src in _DERIVED_SOURCES.get(field, ()) if src in extracted),
+                None,
+            )
+            meta[field] = {
+                "strategy": f"derived[{source}]" if source else "derived",
+                "raw_value": None,
+                "source_path": source,
+                "validation_status": ValidationStatus.VALID.value,
+                "processed_at": datetime.now(tz=timezone.utc).isoformat(),
+            }
+
+
+def _jsonable(v: Any) -> Any:
+    """Make a normalized value JSON-serialisable for extraction_metadata."""
+    if v is None or isinstance(v, (str, int, float, bool)):
+        return v
+    if hasattr(v, "isoformat"):  # datetime/date
+        return v.isoformat()
+    if hasattr(v, "value"):  # StrEnum and friends
+        return v.value
+    return _shorten(str(v))
+
+
+def _maybe_remote_policy(v: str | None) -> RemotePolicy | None:
+    if v in {"remote", "hybrid", "onsite"}:
+        return RemotePolicy(v)
+    return None
+
+
+def _shorten(v: Any, limit: int = 200) -> Any:
+    if isinstance(v, str) and len(v) > limit:
+        return v[:limit] + "…"
+    return v

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "portal_id": "realworkfromanywhere",
+  "listing_url": "https://www.realworkfromanywhere.com/jobs/senior-partnerships-representative-openzeppelin-6992",
+  "canonical_url": "https://www.realworkfromanywhere.com/jobs/senior-partnerships-representative-openzeppelin-6992",
+  "external_id": "senior-partnerships-representative-openzeppelin-6992",
+  "driver": "html",
+  "fetched_at": "2026-05-16T13:15:21.028008Z",
+  "http": {
+    "status_code": 200,
+    "final_url": "https://www.realworkfromanywhere.com/jobs/senior-partnerships-representative-openzeppelin-6992"
+  },
+  "content_hash": "sha256:6681b3f5daf7a55384c398ed0f0fc49361eb3c085a1c7ff5039e8432077182cc",
+  "raw": {
+    "title": "Senior Partnerships Representative",
+    "company": "OpenZeppelin",
+    "company_logo": "https://avatars.githubusercontent.com/u/20820676?s=200&v=4",
+    "description_html": "<div><h3><strong>About us</strong></h3>\n<p>OpenZeppelin is the security standard onchain finance is built on. Founded in 2015, our mission is to accelerate the world's transition to an open financial system, built on open standards and secured by rigorous research.</p>\n<p>Our open-source Contract Libraries have facilitated over $35 trillion in onchain value and are used by 10 of the top 10 tokeniz...",
+    "employment_type": "FULL_TIME",
+    "job_location_type": "TELECOMMUTE",
+    "valid_through": "2026-06-05",
+    "posted_at": "2026-05-06",
+    "identifier": {
+      "@type": "PropertyValue",
+      "name": "OpenZeppelin",
+      "value": "5151565461"
+    },
+    "source": "realworkfromanywhere.com"
+  },
+  "source_trace": {
+    "paths": {
+      "title": "css:h1#text",
+      "company": "ld+json:type=JobPosting#hiringOrganization.name",
+      "company_logo": "ld+json:type=JobPosting#hiringOrganization.logo",
+      "description_html": "ld+json:type=JobPosting#description",
+      "employment_type": "ld+json:type=JobPosting#employmentType",
+      "job_location_type": "ld+json:type=JobPosting#jobLocationType",
+      "valid_through": "ld+json:type=JobPosting#validThrough",
+      "posted_at": "ld+json:type=JobPosting#datePosted",
+      "identifier": "ld+json:type=JobPosting#identifier",
+      "source": "<literal>"
+    },
+    "partial": false
+  }
+}

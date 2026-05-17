@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "portal_id": "remotive",
+  "listing_url": "https://remotive.com/remote-jobs/artificial-intelligence/ai-engineer-2089958",
+  "canonical_url": "https://remotive.com/remote-jobs/artificial-intelligence/ai-engineer-2089958",
+  "external_id": "2089958",
+  "driver": "rss_feed",
+  "fetched_at": "2026-05-16T13:25:56.705747Z",
+  "http": {
+    "status_code": 200,
+    "final_url": "https://remotive.com/remote-jobs/feed"
+  },
+  "content_hash": "sha256:3fd81585db0c6c4cd2b978ec8b871be5e25b3f015c231074a8ec0f69130d6fe2",
+  "raw": {
+    "title": "AI Engineer",
+    "company": "Dry Ground AI",
+    "location": "Brazil, Colombia, Philippines",
+    "employment_type": "full_time",
+    "category": "Artificial Intelligence",
+    "description_html": "<div><p class=\"MsoNormal\">We are seeking a versatile and highly skilled AI Engineer to join our fast-growing Full-Stack AI Solutions company. This role blends the expertise of building cutting-edge AI/ML models with the practical know-how of automation and agentic system integrations. You will design, develop, deploy, and optimize intelligent solutions that leverage the power of generative AI, aut...",
+    "link": "https://remotive.com/remote-jobs/artificial-intelligence/ai-engineer-2089958",
+    "posted_at": "Tue, 21 Apr 2026 08:16:20 GMT",
+    "creator": "Dry Ground AI",
+    "source": "remotive.com"
+  },
+  "source_trace": {
+    "paths": {
+      "title": "css:title#text",
+      "company": "css:company#text",
+      "location": "css:location#text",
+      "employment_type": "css:type#text",
+      "category": "css:category#text",
+      "description_html": "css:description#text",
+      "link": "css:link#text",
+      "posted_at": "css:pubDate#text",
+      "creator": "css:creator#text",
+      "source": "<literal>"
+    },
+    "partial": false
+  }
+}

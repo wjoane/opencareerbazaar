@@ -135,8 +135,10 @@ pagination strategies (`page_param`, `next_link`, `click_button`),
 browser-driven discovery, and the artifact-envelope shape are documented
 in detail at:
 
-* **[`docs/components/ingestion/portals-yml-reference.md`](../../docs/components/ingestion/portals-yml-reference.md)** —
-  field-by-field reference with worked examples per driver.
+* **[`config/portals-yml-reference.md`](../../config/portals-yml-reference.md)** —
+  field-by-field reference with worked examples per driver (also documents
+  the per-portal `normalization:` block consumed by the normalization
+  component).
 * [`config/portals.example.yml`](../../config/portals.example.yml) —
   five live portals (Lever, Ashby, RealWorkFromAnywhere, Workew,
   Actiris) demonstrating every supported pattern.
