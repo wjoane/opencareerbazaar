@@ -432,7 +432,11 @@ normalization:
         ...
   enum_mappings:                       # optional
     <target_field>:
-      <source string>: <canonical value>
+      mappings:
+        <source string>: <canonical value>
+      fuzzy:                           # optional field-level fuzzy knobs
+        max_l_dist: 1
+        min_length: 5
   llm:                                 # optional, reserved for the deferred LLM path
     prompt_key: <id>
     timeout_seconds: 10.0
@@ -452,7 +456,7 @@ value. A field that fails every strategy ends up in
 | `regex`            | `path`, `pattern`       | `re.search` of `pattern` against the string at `path`. Returns group 1 if any, otherwise the full match. Non-string `path` → fails.     |
 | `html_to_markdown` | `path`                  | Sanitizes HTML at `path` (drops `<script>/<style>/<iframe>` subtrees + bleach allow-list), then converts to markdown via `markdownify`. |
 | `css_selector`     | `path`, `value`         | `value` is `"<css selector>#<mode>"` where mode is `text`, `html`, `attr:<name>`, or `texts` (list).                                    |
-| `enum_mapping`     | `path`                  | Reads the string at `path`, looks it up in `enum_mappings.<target_field>`. Case-insensitive exact, then rapidfuzz fallback (≥90 score). |
+| `enum_mapping`     | `path`                  | Reads the string at `path`, looks it up in `enum_mappings.<target_field>`. Case-insensitive exact first, then Levenshtein-distance fuzzy (see `enum_mappings` below). |
 | `literal`          | `value`                 | Returns `value` verbatim. Use for "always full-time" or constant company names.                                                          |
 | `heuristic`        | `path`, `value`         | `value` selects a built-in heuristic: `first_email` or `first_url` (matched against the string at `path`).                              |
 | `llm`              | `prompt`, `path`?, …    | Stub today — always returns `found=false`. Reserved so configs validate ahead of the LLM gateway landing.                                |
@@ -465,21 +469,46 @@ extractor implements them today.
 
 ### `enum_mappings`
 
-Per-target dictionaries used only by the `enum_mapping` strategy:
+Per-target dictionaries used only by the `enum_mapping` strategy.
+
+Each field's block requires a `mappings:` key containing the source→canonical
+pairs. An optional `fuzzy:` block configures field-level matching thresholds,
+and individual keys can carry their own `fuzzy:` override:
 
 ```yaml
 enum_mappings:
   employment_type:
-    Full-Time: full_time
-    Part-Time: part_time
+    mappings:
+      Full-time: full_time     # shorthand: value is the canonical string
+      Part-time: part_time
+      Internship:
+        canonical: internship
+        fuzzy:
+          max_l_dist: 3        # per-key override: allow up to 3 edits
+    fuzzy:
+      max_l_dist: 1            # field default: 1 edit allowed
+      min_length: 5            # inputs shorter than 5 chars skip fuzzy
   remote_policy:
-    TELECOMMUTE: remote
-    HYBRID: hybrid
+    mappings:
+      TELECOMMUTE: remote
+      HYBRID: hybrid
+    fuzzy:
+      enabled: false           # disable fuzzy for this field entirely
 ```
 
-Matching is case-insensitive and falls back to fuzzy matching
-(`rapidfuzz.fuzz.ratio` ≥ 90) when no exact key matches. Canonical
-values (the right-hand side) **must** be one of the values listed in
+The legacy flat form (`employment_type: {Full-time: full_time}`) is still
+accepted and transparently promoted to the nested form at load time.
+
+**Matching algorithm** (M2.2, `EnumFuzzyMatcher`): case-insensitive exact
+lookup first, then a Levenshtein-distance fuzzy pass (`rapidfuzz.distance.
+Levenshtein.distance`) gated by `min_length` on the raw input. The
+effective threshold resolves as:
+`key.fuzzy.max_l_dist ?? field.fuzzy.max_l_dist ?? NORMALIZATION_FUZZY_MAX_L_DIST`.
+
+Global defaults (`NORMALIZATION_FUZZY_MAX_L_DIST=1`, `NORMALIZATION_FUZZY_MIN_LENGTH=5`)
+are set in `.env` and validated as non-negative integers at startup.
+
+Canonical values (the right-hand side) **must** be one of the values listed in
 [Canonical enums](#canonical-enums) below — otherwise the persisted
 `NormalizedJobVersion` will reject the value at the Pydantic / SQLAlchemy
 boundary.

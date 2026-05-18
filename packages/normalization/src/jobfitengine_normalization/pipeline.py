@@ -25,6 +25,7 @@ from .enums import (
 )
 from .extractors import ExtractionResult, ExtractorContext, ExtractorStrategy
 from .extractors.css_selector import CssSelectorExtractor
+from .extractors.enum_fuzzy import EnumFuzzyDefaults, EnumFuzzyMatcher
 from .extractors.enum_mapping import EnumMappingExtractor
 from .extractors.heuristic import HeuristicExtractor
 from .extractors.html_to_markdown import HtmlToMarkdownExtractor
@@ -67,8 +68,13 @@ _DERIVED_SOURCES: dict[str, tuple[str, ...]] = {
 class NormalizationPipeline:
     """Stateless orchestrator. Construct once, run many."""
 
-    def __init__(self, *, normalizer_version: str) -> None:
+    def __init__(
+        self, *,
+        normalizer_version: str,
+        enum_fuzzy_defaults: EnumFuzzyDefaults | None = None,
+    ) -> None:
         self._version = normalizer_version
+        self._enum_defaults = enum_fuzzy_defaults or EnumFuzzyDefaults()
         self._strategies: dict[str, ExtractorStrategy] = {
             "jsonpath": JsonPathExtractor(),
             "regex": RegexExtractor(),
@@ -91,9 +97,13 @@ class NormalizationPipeline:
         meta: dict[str, Any] = {}
         errors: list[ExtractionError] = []
 
-        enum_mapping_per_field: dict[str, EnumMappingExtractor] = {
-            field: EnumMappingExtractor(mappings=mapping)
+        matchers: dict[str, EnumFuzzyMatcher] = {
+            field: EnumFuzzyMatcher(mapping, self._enum_defaults)
             for field, mapping in config.enum_mappings.items()
+        }
+        enum_mapping_per_field: dict[str, EnumMappingExtractor] = {
+            field: EnumMappingExtractor(matcher)
+            for field, matcher in matchers.items()
         }
 
         for field, strategies in config.fields.items():
@@ -103,9 +113,7 @@ class NormalizationPipeline:
             if (result.found
                     and field in config.enum_mappings
                     and not result.strategy.startswith("enum_mapping")):
-                result = self._apply_enum_mapping(
-                    result, mapping=config.enum_mappings[field],
-                )
+                result = self._apply_enum_mapping(result, matcher=matchers[field])
             meta[field] = {
                 "strategy": result.strategy,
                 "raw_value": _shorten(result.raw_value),
@@ -187,27 +195,24 @@ class NormalizationPipeline:
 
     @staticmethod
     def _apply_enum_mapping(
-        result: ExtractionResult, *, mapping: dict[str, str],
+        result: ExtractionResult, *, matcher: EnumFuzzyMatcher,
     ) -> ExtractionResult:
-        """Post-process: map a string-typed extraction through ``enum_mappings``.
+        """Post-process: canonicalize a string-typed extraction via the field's matcher.
 
-        Lets configs declare extraction (``regex``, ``jsonpath``, …) and
-        canonicalisation (``enum_mappings``) independently. If the raw
-        text matches a key (case-insensitive), the canonical value
-        replaces it; otherwise we keep the raw value so the validation
-        pass can flag unmapped strings.
+        Same engine the enum_mapping strategy uses — so a regex / jsonpath
+        result feeding an enum-typed field gets fuzzy matching too (per
+        the 2026-05-18 spec §6.2 unification).
         """
         if not isinstance(result.raw_value, str):
             return result
-        lookup = {src.strip().lower(): canonical for src, canonical in mapping.items()}
-        key = result.raw_value.strip().lower()
-        canonical = lookup.get(key)
-        if canonical is None:
+        m = matcher.match(result.raw_value)
+        if m is None:
             return result
+        suffix = "exact" if m.mode == "exact" else f"fuzzy:dist={m.distance}"
         return ExtractionResult(
             found=True,
-            raw_value=canonical,
-            strategy=f"{result.strategy}+enum_mapping",
+            raw_value=m.canonical,
+            strategy=f"{result.strategy}+enum_mapping[{suffix}]",
             source_path=result.source_path,
         )
 

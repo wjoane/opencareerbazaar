@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +31,10 @@ class Settings(BaseSettings):
     # normalization worker reads envelopes directly from disk; production
     # will switch to fetching from the artifact store.
     raw_artifact_root: str = "data/raw/ingestion"
+
+    # Normalization
+    normalization_fuzzy_max_l_dist: int = Field(default=1, ge=0)
+    normalization_fuzzy_min_length: int = Field(default=5, ge=0)
 
     # Celery
     celery_broker_url: str | None = None

@@ -48,6 +48,7 @@ from jobfitengine_normalization import (
     NormalizationPipeline,
     load_normalization_configs,
 )
+from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
 
 log = logging.getLogger(__name__)
 NORMALIZER_VERSION = "0.1.0"
@@ -105,7 +106,13 @@ def normalize_listing_callable(  # noqa: PLR0913
 
             raw_result = artifact_store.get(snapshot.storage_key)
             envelope = raw_result.model_dump(mode="json")
-            pipeline = NormalizationPipeline(normalizer_version=normalizer_version)
+            pipeline = NormalizationPipeline(
+                normalizer_version=normalizer_version,
+                enum_fuzzy_defaults=EnumFuzzyDefaults(
+                    max_l_dist=settings.normalization_fuzzy_max_l_dist,
+                    min_length=settings.normalization_fuzzy_min_length,
+                ),
+            )
             nv = pipeline.run(envelope=envelope, config=configs[portal.portal_id])
 
             NormalizationService(s).persist(

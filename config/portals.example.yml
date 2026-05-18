@@ -71,11 +71,12 @@ portals:
         job_team:         [{strategy: jsonpath, path: raw.team}]
       enum_mappings:
         employment_type:
-          Full-time: full_time
-          Part-time: part_time
-          Contract:  contract
-          Intern:    internship
-          Internship: internship
+          mappings:
+            Full-time: full_time
+            Part-time: part_time
+            Contract:  contract
+            Intern:    internship
+            Internship: internship
 
   # -------------------------------------------------------------------------
   # Ashby (the ATS vendor's own public board)
@@ -147,11 +148,12 @@ portals:
         salary_ashby:     [{strategy: jsonpath, path: raw.compensation}]
       enum_mappings:
         employment_type:
-          FullTime:    full_time
-          PartTime:    part_time
-          Contract:    contract
-          Intern:      internship
-          Temporary:   temporary
+          mappings:
+            FullTime:    full_time
+            PartTime:    part_time
+            Contract:    contract
+            Intern:      internship
+            Temporary:   temporary
 
   # -------------------------------------------------------------------------
   # Real Work From Anywhere — static HTML board, JobPosting JSON-LD on every
@@ -219,15 +221,17 @@ portals:
         valid_through:    [{strategy: jsonpath, path: raw.valid_through}]
       enum_mappings:
         employment_type:
-          FULL_TIME: full_time
-          PART_TIME: part_time
-          CONTRACTOR: contract
-          INTERN: internship
+          mappings:
+            FULL_TIME: full_time
+            PART_TIME: part_time
+            CONTRACTOR: contract
+            INTERN: internship
         remote_policy:
-          TELECOMMUTE: remote
-          REMOTE: remote
-          HYBRID: hybrid
-          ONSITE: onsite
+          mappings:
+            TELECOMMUTE: remote
+            REMOTE: remote
+            HYBRID: hybrid
+            ONSITE: onsite
 
   # -------------------------------------------------------------------------
   # Workew — WordPress-based remote job board, JobPosting JSON-LD on every
@@ -314,11 +318,12 @@ portals:
         employment_type:  [{strategy: enum_mapping, path: raw.industry}]
       enum_mappings:
         employment_type:
-          Full Time: full_time
-          Part Time: part_time
-          Contract:  contract
-          Intern:    internship
-          Freelance: freelance
+          mappings:
+            Full Time: full_time
+            Part Time: part_time
+            Contract:  contract
+            Intern:    internship
+            Freelance: freelance
 
   # -------------------------------------------------------------------------
   # Actiris Brussels — Brussels region public employment service.
@@ -424,13 +429,15 @@ portals:
         languages_html:   [{strategy: jsonpath, path: raw.body_html}]
       enum_mappings:
         employment_type:
-          Temps plein:   full_time
-          Temps partiel: part_time
+          mappings:
+            Temps plein:   full_time
+            Temps partiel: part_time
         contract_term:
-          Durée indéterminée: permanent
-          Durée déterminée:   fixed_term
-          Apprentissage:      apprenticeship
-          Saisonnier:         seasonal
+          mappings:
+            Durée indéterminée: permanent
+            Durée déterminée:   fixed_term
+            Apprentissage:      apprenticeship
+            Saisonnier:         seasonal
 
   # -------------------------------------------------------------------------
   # We Work Remotely — RSS feed of every active posting.
@@ -515,11 +522,12 @@ portals:
         skills_raw:       [{strategy: jsonpath, path: raw.skills}]
       enum_mappings:
         employment_type:
-          Full-Time: full_time
-          Part-Time: part_time
-          Contract:  contract
-          Internship: internship
-          Freelance: freelance
+          mappings:
+            Full-Time: full_time
+            Part-Time: part_time
+            Contract:  contract
+            Internship: internship
+            Freelance: freelance
 
   # -------------------------------------------------------------------------
   # Remotive — RSS feed of curated remote-tech jobs.
@@ -600,8 +608,9 @@ portals:
         category:         [{strategy: jsonpath, path: raw.category}]
       enum_mappings:
         employment_type:
-          full_time: full_time
-          part_time: part_time
-          contract:  contract
-          internship: internship
-          freelance:  freelance
+          mappings:
+            full_time: full_time
+            part_time: part_time
+            contract:  contract
+            internship: internship
+            freelance:  freelance

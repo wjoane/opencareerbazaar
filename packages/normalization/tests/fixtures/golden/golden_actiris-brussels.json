@@ -37,7 +37,7 @@
       "normalized_value": "fixed_term",
       "raw_value": "fixed_term",
       "source_path": "regex:Type de contrat\\s*:\\s*(Dur\u00e9e ind\u00e9termin\u00e9e|Dur\u00e9e d\u00e9termin\u00e9e|Apprentissage|Saisonnier) on raw.body_text",
-      "strategy": "regex+enum_mapping",
+      "strategy": "regex+enum_mapping[exact]",
       "validation_status": "valid"
     },
     "description_html": {
@@ -57,7 +57,7 @@
       "normalized_value": "full_time",
       "raw_value": "full_time",
       "source_path": "regex:Temps de travail\\s*:\\s*(Temps plein|Temps partiel) on raw.body_text",
-      "strategy": "regex+enum_mapping",
+      "strategy": "regex+enum_mapping[exact]",
       "validation_status": "valid"
     },
     "languages_html": {

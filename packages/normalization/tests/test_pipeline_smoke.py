@@ -23,7 +23,7 @@ def test_lever_minimal() -> None:
             "primary_location": [FieldStrategy(strategy="jsonpath", path="raw.location")],
             "employment_type":  [FieldStrategy(strategy="enum_mapping", path="raw.commitment")],
         },
-        enum_mappings={"employment_type": {"Full-time": "full_time"}},
+        enum_mappings={"employment_type": {"mappings": {"Full-time": "full_time"}}},
     )
     envelope = {
         "schema_version": 1,

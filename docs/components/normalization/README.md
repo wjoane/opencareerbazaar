@@ -7,6 +7,12 @@
 > - **M2.1 (recursive & iterative extraction):** implemented.
 >   Adds `extracted.<field>` path syntax, blank-aware iterative fall-through with
 >   per-attempt provenance, and an `html_to_text` extractor.
+> - **M2.2 (per-rule fuzzy enum matching):** implemented.
+>   `enum_mappings` blocks declare `fuzzy:` defaults at field level and `fuzzy:`
+>   overrides per source key; the matcher is shared by the `enum_mapping`
+>   strategy and the pipeline's post-extraction canonicalization step. Defaults
+>   come from `NORMALIZATION_FUZZY_MAX_L_DIST` / `NORMALIZATION_FUZZY_MIN_LENGTH`
+>   in `.env`.
 >
 > Specs and plans:
 >
@@ -14,6 +20,7 @@
 > |---|---|---|
 > | M2 (MVP) | [`2026-05-16-extraction-normalization-mvp-design.md`](../../superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md) | [`2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md) |
 > | M2.1 (recursive & iterative) | [`2026-05-17-recursive-iterative-extraction-design.md`](../../superpowers/specs/2026-05-17-recursive-iterative-extraction-design.md) | [`2026-05-17-recursive-iterative-extraction.md`](../../superpowers/plans/2026-05-17-recursive-iterative-extraction.md) |
+> | M2.2 (per-rule fuzzy enum matching) | [`2026-05-18-fuzzy-enum-matching-design.md`](../../superpowers/specs/2026-05-18-fuzzy-enum-matching-design.md) | [`2026-05-18-fuzzy-enum-matching.md`](../../superpowers/plans/2026-05-18-fuzzy-enum-matching.md) |
 
 ## Developer workflow
 
@@ -100,11 +107,13 @@ portals:
         employment_type: [{strategy: enum_mapping, path: raw.commitment}]
       enum_mappings:
         employment_type:
-          Full-time: full_time
-          Part-time: part_time
+          fuzzy: { max_l_dist: 1, min_length: 5 }   # optional; inherits .env defaults
+          mappings:
+            Full-time: full_time
+            Part-time: part_time
 ```
 
-Each entry in `fields` is an ordered fallback list — the pipeline tries strategies in order and stops on the first that returns a value (spec §8). Fuzzy enum matching is on by default (rapidfuzz, threshold 90), configurable per field.
+Each entry in `fields` is an ordered fallback list — the pipeline tries strategies in order and stops on the first that returns a value (spec §8). Fuzzy enum matching is on by default (rapidfuzz Levenshtein distance, `max_l_dist=1` / `min_length=5`); per-rule overrides via `fuzzy:` blocks at the field or per-key level. See the [M2.2 spec](../../superpowers/specs/2026-05-18-fuzzy-enum-matching-design.md) for the full schema.
 
 ## Extractor strategies
 
@@ -115,7 +124,7 @@ Each entry in `fields` is an ordered fallback list — the pipeline tries strate
 | `html_to_text` | Sanitized HTML → collapsed plain text | When the canonical column is `description_plain` and the portal exposes only HTML |
 | `regex` | Embedded values in free text | Salary in body text, IDs, locale dates |
 | `css_selector` | Specific DOM fragments in HTML blobs | Tables, sibling-of-label patterns |
-| `enum_mapping` | Map portal-specific strings to canonical enums (with fuzzy fallback) | `employment_type`, `remote_policy`, `contract_term` |
+| `enum_mapping` | Map portal-specific strings to canonical enums (per-rule fuzzy distance, see [M2.2 spec](../../superpowers/specs/2026-05-18-fuzzy-enum-matching-design.md)) | `employment_type`, `remote_policy`, `contract_term` |
 | `literal` | Always returns the configured value | "this portal is always full-time" |
 | `heuristic` | First email, first external URL, etc. | Last-mile deterministic rules |
 | `llm` | Free-text → structured (deferred) | Stub today; raises clear "not implemented" |

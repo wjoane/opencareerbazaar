@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -36,6 +37,7 @@ from jobfitengine_normalization import (  # noqa: E402
     NormalizationPipeline,
     load_normalization_configs,
 )
+from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults  # noqa: E402
 
 NORMALIZER_VERSION = "0.1.0"
 
@@ -77,7 +79,13 @@ def main() -> int:
         log.error("No portals selected.")
         return 2
 
-    pipeline = NormalizationPipeline(normalizer_version=NORMALIZER_VERSION)
+    pipeline = NormalizationPipeline(
+        normalizer_version=NORMALIZER_VERSION,
+        enum_fuzzy_defaults=EnumFuzzyDefaults(
+            max_l_dist=int(os.getenv("NORMALIZATION_FUZZY_MAX_L_DIST", "1")),
+            min_length=int(os.getenv("NORMALIZATION_FUZZY_MIN_LENGTH", "5")),
+        ),
+    )
     summary: dict[str, dict[str, int | dict]] = {}
     overall_ok = True
 
