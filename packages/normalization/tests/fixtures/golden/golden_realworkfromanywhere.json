@@ -1,0 +1,113 @@
+{
+  "apply_url": null,
+  "canonical_url": "https://www.realworkfromanywhere.com/jobs/senior-partnerships-representative-openzeppelin-6992",
+  "category": null,
+  "company": {
+    "company_size_bucket": null,
+    "company_type": null,
+    "hq_country_iso2": null,
+    "logo_url": "https://avatars.githubusercontent.com/u/20820676?s=200&v=4",
+    "name": "OpenZeppelin",
+    "website_url": null
+  },
+  "content_hash": "sha256:6681b3f5daf7a55384c398ed0f0fc49361eb3c085a1c7ff5039e8432077182cc",
+  "contract_term": null,
+  "description_markdown": "### **About us**\n\nOpenZeppelin is the security standard onchain finance is built on. Founded in 2015, our mission is to accelerate the world's transition to an open financial system, built on open standards and secured by rigorous research.\n\nOur open-source Contract Libraries have facilitated over $35 trillion in onchain value and are used by 10 of the top 10 tokeniz...",
+  "description_plain": null,
+  "education_min": null,
+  "employment_type": "full_time",
+  "experience_max_years": null,
+  "experience_min_years": null,
+  "external_id": "senior-partnerships-representative-openzeppelin-6992",
+  "extraction_errors": [],
+  "extraction_metadata": {
+    "_meta": {
+      "normalizer_version": "golden"
+    },
+    "company_logo": {
+      "normalized_value": "https://avatars.githubusercontent.com/u/20820676?s=200&v=4",
+      "raw_value": "https://avatars.githubusercontent.com/u/20820676?s=200&v=4",
+      "source_path": "raw.company_logo",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "company_name": {
+      "normalized_value": "OpenZeppelin",
+      "raw_value": "OpenZeppelin",
+      "source_path": "raw.company",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_html": {
+      "raw_value": "<div><h3><strong>About us</strong></h3>\n<p>OpenZeppelin is the security standard onchain finance is built on. Founded in 2015, our mission is to accelerate the world's transition to an open financial \u2026",
+      "source_path": "raw.description_html",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "employment_type": {
+      "normalized_value": "full_time",
+      "raw_value": "full_time",
+      "source_path": "enum_mapping[exact]:raw.employment_type",
+      "strategy": "enum_mapping",
+      "validation_status": "valid"
+    },
+    "posted_at": {
+      "normalized_value": "2026-05-06T00:00:00+00:00",
+      "raw_value": "2026-05-06",
+      "source_path": "raw.posted_at",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "remote_policy": {
+      "normalized_value": "remote",
+      "raw_value": "remote",
+      "source_path": "enum_mapping[exact]:raw.job_location_type",
+      "strategy": "enum_mapping",
+      "validation_status": "valid"
+    },
+    "title": {
+      "normalized_value": "Senior Partnerships Representative",
+      "raw_value": "Senior Partnerships Representative",
+      "source_path": "raw.title",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "valid_through": {
+      "normalized_value": "2026-06-05T00:00:00+00:00",
+      "raw_value": "2026-06-05",
+      "source_path": "raw.valid_through",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    }
+  },
+  "fingerprint_hash": "sha256:9634748a6d52d1cc019c2f5463993b9af016e314fa9480ad5b43e12f1cea93fd",
+  "job_department": null,
+  "job_team": null,
+  "language_of_listing": null,
+  "languages": [],
+  "locations": [],
+  "normalization_status": "completed",
+  "normalizer_version": "golden",
+  "partial": false,
+  "portal_id": "realworkfromanywhere",
+  "posted_at": "2026-05-06T00:00:00Z",
+  "relocation_offered": null,
+  "remote_policy": "remote",
+  "salary_commission": null,
+  "salary_currency": null,
+  "salary_equity": null,
+  "salary_max": null,
+  "salary_min": null,
+  "salary_period": null,
+  "salary_tiers_raw": null,
+  "seniority": null,
+  "skills": null,
+  "skills_raw": null,
+  "source_url": "https://www.realworkfromanywhere.com/jobs/senior-partnerships-representative-openzeppelin-6992",
+  "timezone_overlap_hours": null,
+  "title": "Senior Partnerships Representative",
+  "valid_through": "2026-06-05T00:00:00Z",
+  "visa_sponsorship": null,
+  "wfa_days_per_year": null,
+  "work_from_anywhere": null
+}

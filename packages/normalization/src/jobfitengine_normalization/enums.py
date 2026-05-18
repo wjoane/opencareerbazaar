@@ -134,6 +134,7 @@ class ExtractionStrategy(StrEnum):
     JSONPATH = "jsonpath"
     JMESPATH = "jmespath"
     HTML_TO_MARKDOWN = "html_to_markdown"
+    HTML_TO_TEXT = "html_to_text"
     REGEX = "regex"
     CSS_SELECTOR = "css_selector"
     XPATH = "xpath"

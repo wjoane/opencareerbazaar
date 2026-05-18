@@ -1,0 +1,314 @@
+{
+  "apply_url": "https://jobs.ashbyhq.com/ashby/aeab359a-8cb5-4bcc-8cc0-1b521f99ea12/application",
+  "canonical_url": "https://jobs.ashbyhq.com/ashby/aeab359a-8cb5-4bcc-8cc0-1b521f99ea12",
+  "category": null,
+  "company": {
+    "company_size_bucket": null,
+    "company_type": null,
+    "hq_country_iso2": null,
+    "logo_url": null,
+    "name": "Ashby",
+    "website_url": null
+  },
+  "content_hash": "sha256:589af0e36cfb55d61d800a3133ca23414004d52aa675731ef2402bd1a926890b",
+  "contract_term": null,
+  "description_markdown": "## **About Ashby**\n\n* We\u2019re building the next generation of enterprise software, starting with products that help talent leaders, recruiters, and managers unlock hiring excellence\n* Raised our Series D earlier this year, and we\u2019re growing ARR >100% YoY",
+  "description_plain": "ABOUT ASHBY\n\n- We\u2019re building the next generation of enterprise software, starting with products that help talent leaders, recruiters, and managers unlock hiring excellence\n\n- Raised our Series D earlier this year, and we\u2019re growing ARR >100% YoY\n\n- Have over 3,000 amazing customers including OpenAI, Ramp, Deliveroo, Notion and Snowflake\n\n- Built multiple products to win both land-and-expand a...",
+  "education_min": null,
+  "employment_type": "full_time",
+  "experience_max_years": null,
+  "experience_min_years": null,
+  "external_id": "aeab359a-8cb5-4bcc-8cc0-1b521f99ea12",
+  "extraction_errors": [],
+  "extraction_metadata": {
+    "_meta": {
+      "normalizer_version": "golden"
+    },
+    "apply_url": {
+      "normalized_value": "https://jobs.ashbyhq.com/ashby/aeab359a-8cb5-4bcc-8cc0-1b521f99ea12/application",
+      "raw_value": "https://jobs.ashbyhq.com/ashby/aeab359a-8cb5-4bcc-8cc0-1b521f99ea12/application",
+      "source_path": "raw.apply_url",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "company_name": {
+      "normalized_value": "Ashby",
+      "raw_value": "Ashby",
+      "source_path": "raw.company",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_html": {
+      "raw_value": "<h2><strong>About Ashby</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">We\u2019re building the next generation of enterprise software, starting with products that help talent lea\u2026",
+      "source_path": "raw.description_html",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_plain": {
+      "normalized_value": "ABOUT ASHBY\n\n- We\u2019re building the next generation of enterprise software, starting with products that help talent leaders, recruiters, and managers unlock hiring excellence\n\n- Raised our Series D earlier this year, and we\u2019re growing ARR >100% YoY\n\n- Have over 3,000 amazing customers including OpenAI, Ramp, Deliveroo, Notion and Snowflake\n\n- Built multiple products to win both land-and-expand a...",
+      "raw_value": "ABOUT ASHBY\n\n - We\u2019re building the next generation of enterprise software, starting with products that help talent leaders, recruiters, and managers unlock hiring excellence\n\n - Raised our Series D ea\u2026",
+      "source_path": "raw.description_plain",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "employment_type": {
+      "normalized_value": "full_time",
+      "raw_value": "full_time",
+      "source_path": "enum_mapping[exact]:raw.employment_type",
+      "strategy": "enum_mapping",
+      "validation_status": "valid"
+    },
+    "job_department": {
+      "normalized_value": "Sales",
+      "raw_value": "Sales",
+      "source_path": "raw.department",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "job_team": {
+      "normalized_value": "Sales",
+      "raw_value": "Sales",
+      "source_path": "raw.team",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "posted_at": {
+      "normalized_value": "2025-12-09T23:05:26.540000+00:00",
+      "raw_value": "2025-12-09T23:05:26.540+00:00",
+      "source_path": "raw.posted_at",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "primary_location": {
+      "raw_value": "Remote - US",
+      "source_path": "raw.location",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "salary_ashby": {
+      "raw_value": {
+        "compensationTierSummary": "$120K \u2013 $165K \u2022 Offers Equity \u2022 Offers Commission \u2022 Multiple Ranges",
+        "compensationTiers": [
+          {
+            "additionalInformation": null,
+            "components": [
+              {
+                "compensationType": "EquityPercentage",
+                "currencyCode": null,
+                "id": "2b952aaf-a073-4c69-be0e-db5aeacdd2e3",
+                "interval": "NONE",
+                "maxValue": null,
+                "minValue": null,
+                "summary": "Offers Equity"
+              },
+              {
+                "compensationType": "Commission",
+                "currencyCode": "USD",
+                "id": "27bee25a-25d2-482b-a0ed-89f1c6135c4c",
+                "interval": "1 YEAR",
+                "maxValue": null,
+                "minValue": null,
+                "summary": "Offers Commission"
+              },
+              {
+                "compensationType": "Salary",
+                "currencyCode": "USD",
+                "id": "2bfa273d-b5ad-42c5-82e0-55bfcf168cfb",
+                "interval": "1 YEAR",
+                "maxValue": 165000,
+                "minValue": 120000,
+                "summary": "OTE $120K \u2013 $165K"
+              }
+            ],
+            "id": "b25aee41-6ff5-4a00-bfe3-4a556f4ff418",
+            "tierSummary": "OTE $120K \u2013 $165K \u2022 Offers Equity \u2022 Offers Commission",
+            "title": "USA"
+          },
+          {
+            "additionalInformation": null,
+            "components": [
+              {
+                "compensationType": "Salary",
+                "currencyCode": "CAD",
+                "id": "d6b6e166-73c2-4924-ae47-075ddbef0a97",
+                "interval": "1 YEAR",
+                "maxValue": 181500,
+                "minValue": 132000,
+                "summary": "OTE CA$132K \u2013 CA$181.5K"
+              },
+              {
+                "compensationType": "Commission",
+                "currencyCode": "CAD",
+                "id": "d472c20f-7441-4dfc-871e-237d29a04597",
+                "interval": "1 YEAR",
+                "maxValue": null,
+                "minValue": null,
+                "summary": "Offers Commission"
+              },
+              {
+                "compensationType": "EquityPercentage",
+                "currencyCode": null,
+                "id": "638961dd-ce45-4d7f-ba0e-4380666a5698",
+                "interval": "NONE",
+                "maxValue": null,
+                "minValue": null,
+                "summary": "Offers Equity"
+              }
+            ],
+            "id": "a13122a7-3d31-4564-9c4a-6ac4e72a3f77",
+            "tierSummary": "OTE CA$132K \u2013 CA$181.5K \u2022 Offers Equity \u2022 Offers Commission",
+            "title": "Canada"
+          }
+        ],
+        "scrapeableCompensationSalarySummary": "$120K - $165K",
+        "summaryComponents": [
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "1 YEAR",
+            "maxValue": null,
+            "minValue": null
+          },
+          {
+            "compensationType": "Commission",
+            "interval": "1 YEAR",
+            "maxValue": null,
+            "minValue": null
+          },
+          {
+            "compensationType": "Salary",
+            "currencyCode": "USD",
+            "interval": "1 YEAR",
+            "maxValue": 165000,
+            "minValue": 120000
+          }
+        ]
+      },
+      "source_path": "raw.compensation",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "salary_currency": {
+      "normalized_value": "USD",
+      "raw_value": null,
+      "source_path": "salary_ashby",
+      "strategy": "derived[salary_ashby]",
+      "validation_status": "valid"
+    },
+    "title": {
+      "normalized_value": "Startup Account Executive - Americas (West)",
+      "raw_value": "Startup Account Executive - Americas (West)",
+      "source_path": "raw.title",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    }
+  },
+  "fingerprint_hash": "sha256:4407dcc80174f07ef3ab1da45cd68285203e3008d549e33f151f76cfb4d5c6f5",
+  "job_department": "Sales",
+  "job_team": "Sales",
+  "language_of_listing": null,
+  "languages": [],
+  "locations": [
+    {
+      "city": null,
+      "country_iso2": "US",
+      "is_primary": true,
+      "raw_text": "Remote - US",
+      "region": null
+    }
+  ],
+  "normalization_status": "completed",
+  "normalizer_version": "golden",
+  "partial": false,
+  "portal_id": "ashby-demo",
+  "posted_at": "2025-12-09T23:05:26.540000Z",
+  "relocation_offered": null,
+  "remote_policy": null,
+  "salary_commission": true,
+  "salary_currency": "USD",
+  "salary_equity": true,
+  "salary_max": "165000",
+  "salary_min": "120000",
+  "salary_period": "yearly",
+  "salary_tiers_raw": [
+    {
+      "additionalInformation": null,
+      "components": [
+        {
+          "compensationType": "EquityPercentage",
+          "currencyCode": null,
+          "id": "2b952aaf-a073-4c69-be0e-db5aeacdd2e3",
+          "interval": "NONE",
+          "maxValue": null,
+          "minValue": null,
+          "summary": "Offers Equity"
+        },
+        {
+          "compensationType": "Commission",
+          "currencyCode": "USD",
+          "id": "27bee25a-25d2-482b-a0ed-89f1c6135c4c",
+          "interval": "1 YEAR",
+          "maxValue": null,
+          "minValue": null,
+          "summary": "Offers Commission"
+        },
+        {
+          "compensationType": "Salary",
+          "currencyCode": "USD",
+          "id": "2bfa273d-b5ad-42c5-82e0-55bfcf168cfb",
+          "interval": "1 YEAR",
+          "maxValue": 165000,
+          "minValue": 120000,
+          "summary": "OTE $120K \u2013 $165K"
+        }
+      ],
+      "id": "b25aee41-6ff5-4a00-bfe3-4a556f4ff418",
+      "tierSummary": "OTE $120K \u2013 $165K \u2022 Offers Equity \u2022 Offers Commission",
+      "title": "USA"
+    },
+    {
+      "additionalInformation": null,
+      "components": [
+        {
+          "compensationType": "Salary",
+          "currencyCode": "CAD",
+          "id": "d6b6e166-73c2-4924-ae47-075ddbef0a97",
+          "interval": "1 YEAR",
+          "maxValue": 181500,
+          "minValue": 132000,
+          "summary": "OTE CA$132K \u2013 CA$181.5K"
+        },
+        {
+          "compensationType": "Commission",
+          "currencyCode": "CAD",
+          "id": "d472c20f-7441-4dfc-871e-237d29a04597",
+          "interval": "1 YEAR",
+          "maxValue": null,
+          "minValue": null,
+          "summary": "Offers Commission"
+        },
+        {
+          "compensationType": "EquityPercentage",
+          "currencyCode": null,
+          "id": "638961dd-ce45-4d7f-ba0e-4380666a5698",
+          "interval": "NONE",
+          "maxValue": null,
+          "minValue": null,
+          "summary": "Offers Equity"
+        }
+      ],
+      "id": "a13122a7-3d31-4564-9c4a-6ac4e72a3f77",
+      "tierSummary": "OTE CA$132K \u2013 CA$181.5K \u2022 Offers Equity \u2022 Offers Commission",
+      "title": "Canada"
+    }
+  ],
+  "seniority": null,
+  "skills": null,
+  "skills_raw": null,
+  "source_url": "https://jobs.ashbyhq.com/ashby/aeab359a-8cb5-4bcc-8cc0-1b521f99ea12",
+  "timezone_overlap_hours": null,
+  "title": "Startup Account Executive - Americas (West)",
+  "valid_through": null,
+  "visa_sponsorship": null,
+  "wfa_days_per_year": null,
+  "work_from_anywhere": null
+}

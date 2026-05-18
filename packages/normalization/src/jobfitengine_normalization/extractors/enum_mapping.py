@@ -12,10 +12,8 @@ from __future__ import annotations
 
 from rapidfuzz import fuzz, process
 
-from jobfitengine_ingestion.mapping import extract as _extract_path
-
 from ..config import FieldStrategy
-from .base import ExtractionResult, ExtractorContext
+from .base import ExtractionResult, ExtractorContext, _resolve_path
 
 
 class EnumMappingExtractor:
@@ -30,27 +28,38 @@ class EnumMappingExtractor:
         if not spec.path:
             return ExtractionResult(found=False, strategy=self.name,
                                     error="enum_mapping strategy requires 'path'")
-        raw = _extract_path(ctx.envelope, spec.path)
-        if raw is None:
-            return ExtractionResult(found=False, strategy=self.name, source_path=spec.path)
-        if not isinstance(raw, str):
-            return ExtractionResult(found=False, strategy=self.name, source_path=spec.path,
-                                    error=f"enum_mapping expects str at {spec.path!r}, "
-                                          f"got {type(raw).__name__}")
 
-        candidate = raw.strip().lower()
-        if candidate in self._exact:
-            return ExtractionResult(
-                found=True, raw_value=self._exact[candidate], strategy=self.name,
-                source_path=f"enum_mapping[exact]:{spec.path}",
+        raw = _resolve_path(spec.path, ctx)
+        found = False
+        raw_value: str | None = None
+        source_path = spec.path
+        error: str | None = None
+
+        if raw is None:
+            pass
+        elif not isinstance(raw, str):
+            error = (
+                f"enum_mapping expects str at {spec.path!r}, "
+                f"got {type(raw).__name__}"
             )
-        if not self._choices:
-            return ExtractionResult(found=False, strategy=self.name, source_path=spec.path)
-        match = process.extractOne(candidate, self._choices, scorer=fuzz.ratio)
-        if match is None or match[1] < self._fuzzy_threshold:
-            return ExtractionResult(found=False, strategy=self.name,
-                                    source_path=f"enum_mapping:{spec.path}")
+        else:
+            candidate = raw.strip().lower()
+            if candidate in self._exact:
+                found = True
+                raw_value = self._exact[candidate]
+                source_path = f"enum_mapping[exact]:{spec.path}"
+            elif self._choices:
+                match = process.extractOne(candidate, self._choices, scorer=fuzz.ratio)
+                source_path = f"enum_mapping:{spec.path}"
+                if match is not None and match[1] >= self._fuzzy_threshold:
+                    found = True
+                    raw_value = self._exact[match[0]]
+                    source_path = f"enum_mapping[fuzzy:{match[1]}]:{spec.path}"
+
         return ExtractionResult(
-            found=True, raw_value=self._exact[match[0]], strategy=self.name,
-            source_path=f"enum_mapping[fuzzy:{match[1]}]:{spec.path}",
+            found=found,
+            raw_value=raw_value,
+            strategy=self.name,
+            source_path=source_path,
+            error=error,
         )

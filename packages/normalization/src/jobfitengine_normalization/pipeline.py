@@ -28,6 +28,7 @@ from .extractors.css_selector import CssSelectorExtractor
 from .extractors.enum_mapping import EnumMappingExtractor
 from .extractors.heuristic import HeuristicExtractor
 from .extractors.html_to_markdown import HtmlToMarkdownExtractor
+from .extractors.html_to_text import HtmlToTextExtractor
 from .extractors.jsonpath import JsonPathExtractor
 from .extractors.literal import LiteralExtractor
 from .extractors.llm import LLMExtractor
@@ -72,6 +73,7 @@ class NormalizationPipeline:
             "jsonpath": JsonPathExtractor(),
             "regex": RegexExtractor(),
             "html_to_markdown": HtmlToMarkdownExtractor(),
+            "html_to_text": HtmlToTextExtractor(),
             "css_selector": CssSelectorExtractor(),
             "literal": LiteralExtractor(),
             "heuristic": HeuristicExtractor(),
@@ -82,10 +84,12 @@ class NormalizationPipeline:
         self, *, envelope: dict[str, Any], config: FieldMappingConfig,
     ) -> NormalizedJobVersion:
         raw = envelope.get("raw") or {}
-        ctx = ExtractorContext(raw=raw, envelope=envelope)
+        extracted: dict[str, Any] = {}
+        # Single shared dict: extractors read it via `extracted.<field>`,
+        # _assemble consumes it downstream. Avoids drift between two copies.
+        ctx = ExtractorContext(raw=raw, envelope=envelope, extracted=extracted)
         meta: dict[str, Any] = {}
         errors: list[ExtractionError] = []
-        extracted: dict[str, Any] = {}
 
         enum_mapping_per_field: dict[str, EnumMappingExtractor] = {
             field: EnumMappingExtractor(mappings=mapping)
@@ -93,7 +97,9 @@ class NormalizationPipeline:
         }
 
         for field, strategies in config.fields.items():
-            result = self._try_strategies(field, strategies, ctx, enum_mapping_per_field)
+            result, attempts = self._try_strategies(
+                field, strategies, ctx, enum_mapping_per_field,
+            )
             if (result.found
                     and field in config.enum_mappings
                     and not result.strategy.startswith("enum_mapping")):
@@ -107,6 +113,7 @@ class NormalizationPipeline:
                 "validation_status":
                     ValidationStatus.VALID.value if result.found
                     else ValidationStatus.MISSING.value,
+                "attempts": attempts,
                 "processed_at": datetime.now(tz=timezone.utc).isoformat(),
             }
             if result.found:
@@ -210,8 +217,9 @@ class NormalizationPipeline:
         strategies: list[FieldStrategy],
         ctx: ExtractorContext,
         enum_mapping_per_field: dict[str, EnumMappingExtractor],
-    ) -> ExtractionResult:
+    ) -> tuple[ExtractionResult, list[dict[str, Any]]]:
         last: ExtractionResult = ExtractionResult(found=False, strategy="(none)")
+        attempts: list[dict[str, Any]] = []
         for spec in strategies:
             extractor = (
                 enum_mapping_per_field[field]
@@ -219,14 +227,29 @@ class NormalizationPipeline:
                 else self._strategies.get(spec.strategy)
             )
             if extractor is None:
-                last = ExtractionResult(found=False, strategy=spec.strategy,
-                                        error=f"unknown strategy {spec.strategy!r}")
-                continue
-            res = extractor.extract(spec, ctx)
-            if res.found:
-                return res
+                res = ExtractionResult(found=False, strategy=spec.strategy,
+                                       error=f"unknown strategy {spec.strategy!r}")
+            else:
+                res = extractor.extract(spec, ctx)
+            outcome = _classify(res)
+            attempts.append({
+                "strategy": spec.strategy,
+                "source_path": res.source_path,
+                "outcome": outcome,
+                "error": res.error,
+            })
+            if outcome == "ok":
+                return res, attempts
             last = res
-        return last
+        if last.found:
+            last = ExtractionResult(
+                found=False,
+                raw_value=last.raw_value,
+                strategy=last.strategy,
+                source_path=last.source_path,
+                error="no strategy produced a non-blank value",
+            )
+        return last, attempts
 
     def _assemble(
         self, *, envelope: dict[str, Any], extracted: dict[str, Any],
@@ -391,6 +414,7 @@ class NormalizationPipeline:
                 "raw_value": None,
                 "source_path": source,
                 "validation_status": ValidationStatus.VALID.value,
+                "attempts": [],
                 "processed_at": datetime.now(tz=timezone.utc).isoformat(),
             }
 
@@ -416,3 +440,34 @@ def _shorten(v: Any, limit: int = 200) -> Any:
     if isinstance(v, str) and len(v) > limit:
         return v[:limit] + "…"
     return v
+
+
+def _is_blank(v: Any) -> bool:
+    """Return True for values that should be treated as a fall-through miss.
+
+    Covers None, whitespace-only strings, and empty collections. Numeric
+    falsy values like 0 and False are intentionally NOT blank: they are
+    legitimate extracted values for fields like salary_min or
+    relocation_offered.
+    """
+    if v is None:
+        return True
+    if isinstance(v, str) and not v.strip():
+        return True
+    if isinstance(v, (list, tuple, dict, set)) and len(v) == 0:
+        return True
+    return False
+
+
+def _classify(res: ExtractionResult) -> str:
+    """Bucket an ExtractionResult so the iterative loop can decide fall-through.
+
+    Returns one of: "ok", "miss", "blank", "error".
+    """
+    if res.error and not res.found:
+        return "error"
+    if not res.found:
+        return "miss"
+    if _is_blank(res.raw_value):
+        return "blank"
+    return "ok"

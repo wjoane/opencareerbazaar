@@ -1,0 +1,120 @@
+{
+  "apply_url": null,
+  "canonical_url": "https://workew.com/job/lead-ux-researcher-descript",
+  "category": null,
+  "company": {
+    "company_size_bucket": null,
+    "company_type": null,
+    "hq_country_iso2": null,
+    "logo_url": "https://i0.wp.com/workew.com/wp-content/uploads/2026/04/Descript.jpg?amp%3Bssl=1&fit=400%2C400",
+    "name": "Descript",
+    "website_url": null
+  },
+  "content_hash": "sha256:b08a85addb1be7dc7a52e140f788d21ec5cee6b0b28b91780937f3e9d5d6add1",
+  "contract_term": null,
+  "description_markdown": "<p>Descript is an intuitive, AI-powered, collaborative, all-in-one video platform that makes it easy for anyone to create, edit, and share a video. Our goal is to make video editing easy enough for everyone on your team, and powerful enough for your video team.</p>\n<p>We\u2019re a product-led, customer-centric company that values craft, speed, and clear thinking. User research plays a...",
+  "description_plain": null,
+  "education_min": null,
+  "employment_type": "full_time",
+  "experience_max_years": null,
+  "experience_min_years": null,
+  "external_id": "lead-ux-researcher-descript",
+  "extraction_errors": [],
+  "extraction_metadata": {
+    "_meta": {
+      "normalizer_version": "golden"
+    },
+    "company_logo": {
+      "normalized_value": "https://i0.wp.com/workew.com/wp-content/uploads/2026/04/Descript.jpg?amp%3Bssl=1&fit=400%2C400",
+      "raw_value": "https://i0.wp.com/workew.com/wp-content/uploads/2026/04/Descript.jpg?fit=400%2C400&amp;ssl=1",
+      "source_path": "raw.company_logo",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "company_name": {
+      "normalized_value": "Descript",
+      "raw_value": "Descript",
+      "source_path": "raw.company",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_html": {
+      "raw_value": "&lt;p&gt;Descript is an intuitive, AI-powered, collaborative, all-in-one video platform that makes it easy for anyone to create, edit, and share a video. Our goal is to make video editing easy enough \u2026",
+      "source_path": "raw.description_html",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "employment_type": {
+      "normalized_value": "full_time",
+      "raw_value": "full_time",
+      "source_path": "enum_mapping[exact]:raw.industry",
+      "strategy": "enum_mapping",
+      "validation_status": "valid"
+    },
+    "posted_at": {
+      "normalized_value": "2026-04-26T09:36:05+00:00",
+      "raw_value": "2026-04-26T16:36:05+07:00",
+      "source_path": "raw.posted_at",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "primary_location": {
+      "raw_value": "Remote US",
+      "source_path": "raw.location",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "title": {
+      "normalized_value": "Lead UX Researcher",
+      "raw_value": "Lead UX Researcher",
+      "source_path": "raw.title",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "valid_through": {
+      "normalized_value": "2026-07-25T16:59:59+00:00",
+      "raw_value": "2026-07-25T23:59:59+07:00",
+      "source_path": "raw.valid_through",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    }
+  },
+  "fingerprint_hash": "sha256:5ec3669a7869f736b24ee3b9590fa0f63b72df9466763e196616146b33e5b7ed",
+  "job_department": null,
+  "job_team": null,
+  "language_of_listing": null,
+  "languages": [],
+  "locations": [
+    {
+      "city": null,
+      "country_iso2": "US",
+      "is_primary": true,
+      "raw_text": "Remote US",
+      "region": null
+    }
+  ],
+  "normalization_status": "completed",
+  "normalizer_version": "golden",
+  "partial": false,
+  "portal_id": "workew",
+  "posted_at": "2026-04-26T09:36:05Z",
+  "relocation_offered": null,
+  "remote_policy": null,
+  "salary_commission": null,
+  "salary_currency": null,
+  "salary_equity": null,
+  "salary_max": null,
+  "salary_min": null,
+  "salary_period": null,
+  "salary_tiers_raw": null,
+  "seniority": null,
+  "skills": null,
+  "skills_raw": null,
+  "source_url": "https://workew.com/job/lead-ux-researcher-descript",
+  "timezone_overlap_hours": null,
+  "title": "Lead UX Researcher",
+  "valid_through": "2026-07-25T16:59:59Z",
+  "visa_sponsorship": null,
+  "wfa_days_per_year": null,
+  "work_from_anywhere": null
+}

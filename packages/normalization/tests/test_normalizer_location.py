@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from jobfitengine_normalization.contracts import NormalizedLocation
 from jobfitengine_normalization.normalizers.location import normalize_locations
 
 
@@ -21,8 +20,8 @@ def test_us_city_state() -> None:
 
 def test_multi_country_remotive() -> None:
     locs = normalize_locations("Brazil, Colombia, Philippines")
-    assert {l.country_iso2 for l in locs} == {"BR", "CO", "PH"}
-    assert sum(1 for l in locs if l.is_primary) == 1
+    assert {location.country_iso2 for location in locs} == {"BR", "CO", "PH"}
+    assert sum(1 for location in locs if location.is_primary) == 1
 
 
 def test_remote_us_prefix() -> None:

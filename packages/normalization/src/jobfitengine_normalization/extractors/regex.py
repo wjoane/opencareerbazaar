@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import re
 
-from jobfitengine_ingestion.mapping import extract as _extract_path
-
 from ..config import FieldStrategy
-from .base import ExtractionResult, ExtractorContext
+from .base import ExtractionResult, ExtractorContext, _resolve_path
 
 
 class RegexExtractor:
@@ -20,7 +18,7 @@ class RegexExtractor:
         if not spec.path:
             return ExtractionResult(found=False, strategy=self.name,
                                     error="regex strategy requires 'path' to the source string")
-        haystack = _extract_path(ctx.envelope, spec.path)
+        haystack = _resolve_path(spec.path, ctx)
         if not isinstance(haystack, str):
             return ExtractionResult(found=False, strategy=self.name,
                                     source_path=spec.path,

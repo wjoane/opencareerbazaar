@@ -1,11 +1,19 @@
 # Job normalization
 
-> **Status: MVP implemented.** The package, canonical schema, persistence service,
-> Celery task, and demo script are wired up and exercised against the seven
-> portal fixtures already scraped under `data/raw/ingestion/`.
+> **Status:**
+> - **M2 (MVP):** implemented — package, canonical schema, persistence service,
+>   Celery task, and demo script wired up and exercised against the seven
+>   portal fixtures under `data/raw/ingestion/`.
+> - **M2.1 (recursive & iterative extraction):** implemented.
+>   Adds `extracted.<field>` path syntax, blank-aware iterative fall-through with
+>   per-attempt provenance, and an `html_to_text` extractor.
 >
-> - **Design spec:** [`docs/superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md`](../../superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md)
-> - **Implementation plan:** [`docs/superpowers/plans/2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md)
+> Specs and plans:
+>
+> | Iteration | Spec | Plan |
+> |---|---|---|
+> | M2 (MVP) | [`2026-05-16-extraction-normalization-mvp-design.md`](../../superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md) | [`2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md) |
+> | M2.1 (recursive & iterative) | [`2026-05-17-recursive-iterative-extraction-design.md`](../../superpowers/specs/2026-05-17-recursive-iterative-extraction-design.md) | [`2026-05-17-recursive-iterative-extraction.md`](../../superpowers/plans/2026-05-17-recursive-iterative-extraction.md) |
 
 ## Developer workflow
 
@@ -104,6 +112,7 @@ Each entry in `fields` is an ordered fallback list — the pipeline tries strate
 |---|---|---|
 | `jsonpath` | Structured fields in `json_api` and `rss_feed` envelopes | First choice; deterministic and fast |
 | `html_to_markdown` | Sanitized HTML → markdown description | Description bodies |
+| `html_to_text` | Sanitized HTML → collapsed plain text | When the canonical column is `description_plain` and the portal exposes only HTML |
 | `regex` | Embedded values in free text | Salary in body text, IDs, locale dates |
 | `css_selector` | Specific DOM fragments in HTML blobs | Tables, sibling-of-label patterns |
 | `enum_mapping` | Map portal-specific strings to canonical enums (with fuzzy fallback) | `employment_type`, `remote_policy`, `contract_term` |
@@ -112,6 +121,62 @@ Each entry in `fields` is an ordered fallback list — the pipeline tries strate
 | `llm` | Free-text → structured (deferred) | Stub today; raises clear "not implemented" |
 
 LLM extraction stays a stub for MVP — the spec explicitly defers it (§4.6 of the spec).
+
+## Recursive extraction (`extracted.*` paths)
+
+Any strategy that accepts a `path:` argument can read from a previously
+extracted field by prefixing the path with `extracted.`. Fields are
+extracted in the order they appear under `fields:` in the YAML — author
+responsibility to place derived fields after their sources.
+
+````yaml
+fields:
+  description_html:
+    - {strategy: jsonpath, path: raw.description}
+
+  description_plain:
+    - {strategy: jsonpath, path: raw.description_plain}              # if portal has it
+    - {strategy: html_to_text, path: extracted.description_html}     # else derive
+
+  salary_min_raw:
+    - {strategy: regex, path: extracted.description_plain,
+       pattern: 'salary[:\s]+\$?([0-9,]+)'}
+````
+
+A reference to `extracted.X` for an undeclared or failed-upstream field
+resolves to `None`; the dependent strategy is counted as a miss or
+error, and the iterative loop falls through to the next configured
+strategy.
+
+## Iterative fallback semantics
+
+Each entry in `fields[<name>]` is tried in declaration order. The loop
+stops on the first **ok** outcome; **miss**, **blank**, and **error**
+all fall through.
+
+| Outcome | Trigger |
+|---|---|
+| `ok` | Strategy returned `found=True` and the value is not blank |
+| `miss` | Strategy returned `found=False`, no error |
+| `blank` | Strategy returned `found=True` but value is `None`, whitespace-only string, or empty list/dict/set |
+| `error` | Strategy returned `error` and `found=False` |
+
+Numeric zero and `False` are **not** blank — they remain valid extracted
+values for fields like `salary_min` or `relocation_offered`.
+
+Every attempted strategy is recorded in
+`extraction_metadata.<field>.attempts`, ending with the winning attempt:
+
+````json
+{
+  "strategy": "regex",
+  "source_path": "regex:salary[:\\s]+\\$?([0-9,]+) on extracted.description_plain",
+  "attempts": [
+    {"strategy": "regex", "source_path": "...", "outcome": "miss",  "error": null},
+    {"strategy": "regex", "source_path": "...", "outcome": "ok",    "error": null}
+  ]
+}
+````
 
 ## Normalizers
 
@@ -212,31 +277,31 @@ The 25-task plan is committed at [`docs/superpowers/plans/2026-05-16-extraction-
 | Step | What                                                                                              | Status |
 |------|---------------------------------------------------------------------------------------------------|--------|
 | M0   | Design spec + 25-task implementation plan committed (2026-05-16)                                  | done   |
-| M1   | `packages/normalization` package scaffold + pyproject + smoke test                                | planned |
-| M2   | Enum catalog (`StrEnum` mirror of every Postgres enum, single source of truth)                    | planned |
-| M3   | Pydantic contracts: `NormalizedJobVersion`, `NormalizedCompany`, `NormalizedLocation`, `NormalizedLanguage`, `ExtractionError` | planned |
-| M4   | SQLAlchemy 2 canonical models (companies / jobs / job_versions / job_locations / job_languages)   | planned |
-| M5   | Alembic migration `0002_canonical_schema`: extensions + native enums + tables + partial indexes   | planned |
-| M6   | `FieldMappingConfig` Pydantic + per-portal config loader                                          | planned |
-| M7   | Extractor base protocol + `ExtractionResult` value type                                           | planned |
-| M8   | `jsonpath` extractor (delegates to ingestion's restricted dot-path)                               | planned |
-| M9   | `regex` + `literal` + `heuristic` extractors + `llm` stub                                         | planned |
-| M10  | `html_to_markdown` + `css_selector` extractors                                                    | planned |
-| M11  | `enum_mapping` extractor with rapidfuzz fallback                                                   | planned |
-| M12  | Transformers (`string_cleanup`, `url_normalize`) + `fingerprint` helper                            | planned |
-| M13  | Date normalizer (ISO / RFC 2822 / epoch-ms / FR locale)                                            | planned |
-| M14  | Salary normalizer (Ashby multi-tier + regex extraction)                                            | planned |
-| M15  | Boolean / location / language normalizers                                                          | planned |
-| M16  | Format + range validators                                                                          | planned |
-| M17  | Per-portal field-mapping YAML for the seven demo portals                                           | planned |
-| M18  | `NormalizationPipeline` orchestrator (extract → transform → normalize → validate → assemble)       | planned |
-| M19  | Per-portal fixture pipeline tests (parametrized over the 7 portals)                                | planned |
-| M20  | `NormalizationService` (SQLAlchemy persistence layer with upserts + `is_current` flip)             | planned |
-| M21  | Celery task wrapper (`normalize_listing`) + worker registration                                    | planned |
-| M22  | `scripts/run_normalization_demo.py` demo script                                                    | planned |
-| M23  | Makefile targets (`normalize-demo`, `ingest-demo`, `test-normalization`, `lint-normalization`)     | planned |
-| M24  | End-to-end integration test against Postgres + MinIO                                               | planned |
-| M25  | Component README cross-links + `docs/database-schema.md` + `TREE.md` refresh                       | planned |
+| M1   | `packages/normalization` package scaffold + pyproject + smoke test                                | done   |
+| M2   | Enum catalog (`StrEnum` mirror of every Postgres enum, single source of truth)                    | done   |
+| M3   | Pydantic contracts: `NormalizedJobVersion`, `NormalizedCompany`, `NormalizedLocation`, `NormalizedLanguage`, `ExtractionError` | done   |
+| M4   | SQLAlchemy 2 canonical models (companies / jobs / job_versions / job_locations / job_languages)   | done   |
+| M5   | Alembic migration `0002_canonical_schema`: extensions + native enums + tables + partial indexes   | done   |
+| M6   | `FieldMappingConfig` Pydantic + per-portal config loader                                          | done   |
+| M7   | Extractor base protocol + `ExtractionResult` value type                                           | done   |
+| M8   | `jsonpath` extractor (delegates to ingestion's restricted dot-path)                               | done   |
+| M9   | `regex` + `literal` + `heuristic` extractors + `llm` stub                                         | done   |
+| M10  | `html_to_markdown` + `css_selector` extractors                                                    | done   |
+| M11  | `enum_mapping` extractor with rapidfuzz fallback                                                   | done   |
+| M12  | Transformers (`string_cleanup`, `url_normalize`) + `fingerprint` helper                            | done   |
+| M13  | Date normalizer (ISO / RFC 2822 / epoch-ms / FR locale)                                            | done   |
+| M14  | Salary normalizer (Ashby multi-tier + regex extraction)                                            | done   |
+| M15  | Boolean / location / language normalizers                                                          | done   |
+| M16  | Format + range validators                                                                          | done   |
+| M17  | Per-portal field-mapping YAML for the seven demo portals                                           | done   |
+| M18  | `NormalizationPipeline` orchestrator (extract → transform → normalize → validate → assemble)       | done   |
+| M19  | Per-portal fixture pipeline tests (parametrized over the 7 portals)                                | done   |
+| M20  | `NormalizationService` (SQLAlchemy persistence layer with upserts + `is_current` flip)             | done   |
+| M21  | Celery task wrapper (`normalize_listing`) + worker registration                                    | done   |
+| M22  | `scripts/run_normalization_demo.py` demo script                                                    | done   |
+| M23  | Makefile targets (`normalize-demo`, `ingest-demo`, `test-normalization`, `lint-normalization`)     | done   |
+| M24  | End-to-end integration test against Postgres + MinIO                                               | done   |
+| M25  | Component README cross-links + `docs/database-schema.md` + `TREE.md` refresh                       | done   |
 
 Implementation will land on a feature branch one milestone at a time; progress is visible in `git log --oneline | grep "Normalization (M"`.
 

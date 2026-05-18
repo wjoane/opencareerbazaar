@@ -1,0 +1,127 @@
+{
+  "apply_url": "https://weworkremotely.com/remote-jobs/xm-turkish-speaking-video-motion-graphics-designer",
+  "canonical_url": "https://weworkremotely.com/remote-jobs/xm-turkish-speaking-video-motion-graphics-designer",
+  "category": "Design",
+  "company": {
+    "company_size_bucket": null,
+    "company_type": null,
+    "hq_country_iso2": null,
+    "logo_url": null,
+    "name": "Unknown",
+    "website_url": null
+  },
+  "content_hash": "sha256:e7394c8c929ad4615fd15b663ce71e800e6bf10b8ee773046abfa3d36b64a8bd",
+  "contract_term": null,
+  "description_markdown": "![](https://we-work-remotely.imgix.net/logos/0171/4671/logo.gif?ixlib=rails-4.0.0&w=50&h=50&dpr=2&fit=fill&auto=compress)\n\n**Headquarters:** Cyprus or Remote\n\n**URL:** <https://xm.com>\n\n**Turkish-Speaking** **Video & Motion Graphics Designer**",
+  "description_plain": null,
+  "education_min": null,
+  "employment_type": "full_time",
+  "experience_max_years": null,
+  "experience_min_years": null,
+  "external_id": "xm-turkish-speaking-video-motion-graphics-designer",
+  "extraction_errors": [],
+  "extraction_metadata": {
+    "_meta": {
+      "normalizer_version": "golden"
+    },
+    "apply_url": {
+      "normalized_value": "https://weworkremotely.com/remote-jobs/xm-turkish-speaking-video-motion-graphics-designer",
+      "raw_value": "https://weworkremotely.com/remote-jobs/xm-turkish-speaking-video-motion-graphics-designer",
+      "source_path": "raw.link",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "category": {
+      "normalized_value": "Design",
+      "raw_value": "Design",
+      "source_path": "raw.category",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_html": {
+      "raw_value": "<img src=\"https://we-work-remotely.imgix.net/logos/0171/4671/logo.gif?ixlib=rails-4.0.0&w=50&h=50&dpr=2&fit=fill&auto=compress\" />\n\n<p>\n  <strong>Headquarters:</strong> Cyprus or Remote\n    <br /><str\u2026",
+      "source_path": "raw.description_html",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "employment_type": {
+      "normalized_value": "full_time",
+      "raw_value": "full_time",
+      "source_path": "enum_mapping[exact]:raw.employment_type",
+      "strategy": "enum_mapping",
+      "validation_status": "valid"
+    },
+    "posted_at": {
+      "normalized_value": "2026-05-14T08:08:08+00:00",
+      "raw_value": "Thu, 14 May 2026 08:08:08 +0000",
+      "source_path": "raw.posted_at",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "primary_location": {
+      "raw_value": "Anywhere in the World",
+      "source_path": "raw.region",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "skills_raw": {
+      "normalized_value": "Figma and 3D Animation",
+      "raw_value": "Figma and 3D Animation",
+      "source_path": "raw.skills",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "title": {
+      "normalized_value": "XM: Turkish-Speaking Video & Motion Graphics Designer",
+      "raw_value": "XM: Turkish-Speaking Video & Motion Graphics Designer",
+      "source_path": "raw.title",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "valid_through": {
+      "normalized_value": "2026-06-13T08:08:08+00:00",
+      "raw_value": "Sat, 13 Jun 2026 08:08:08 +0000",
+      "source_path": "raw.expires_at",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    }
+  },
+  "fingerprint_hash": "sha256:49f6986b013cdb910eaaad2aba4dbd25f9dae082f4d220952d52020b4afe2ea8",
+  "job_department": null,
+  "job_team": null,
+  "language_of_listing": null,
+  "languages": [],
+  "locations": [
+    {
+      "city": null,
+      "country_iso2": null,
+      "is_primary": true,
+      "raw_text": "Anywhere in the World",
+      "region": null
+    }
+  ],
+  "normalization_status": "completed",
+  "normalizer_version": "golden",
+  "partial": false,
+  "portal_id": "weworkremotely",
+  "posted_at": "2026-05-14T08:08:08Z",
+  "relocation_offered": null,
+  "remote_policy": null,
+  "salary_commission": null,
+  "salary_currency": null,
+  "salary_equity": null,
+  "salary_max": null,
+  "salary_min": null,
+  "salary_period": null,
+  "salary_tiers_raw": null,
+  "seniority": null,
+  "skills": null,
+  "skills_raw": "Figma and 3D Animation",
+  "source_url": "https://weworkremotely.com/remote-jobs/xm-turkish-speaking-video-motion-graphics-designer",
+  "timezone_overlap_hours": null,
+  "title": "XM: Turkish-Speaking Video & Motion Graphics Designer",
+  "valid_through": "2026-06-13T08:08:08Z",
+  "visa_sponsorship": null,
+  "wfa_days_per_year": null,
+  "work_from_anywhere": null
+}

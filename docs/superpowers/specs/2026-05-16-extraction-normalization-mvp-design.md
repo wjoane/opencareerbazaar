@@ -5,6 +5,7 @@
 **Status:** Design approved; ready for implementation plan.
 **Author:** brainstormed via superpowers:brainstorming
 **Upstream spec:** the user-provided "MVP Extraction & Normalization Pipeline Specification" (this conversation, 2026-05-16). That document defines the high-level pipeline (sections 1–13). This spec turns it into a concrete relational schema, persistence contract, and developer workflow grounded in the seven scraped portals already present under `data/raw/ingestion/`.
+**Follow-up (M2.1):** Recursive & iterative extraction — see [`2026-05-17-recursive-iterative-extraction-design.md`](2026-05-17-recursive-iterative-extraction-design.md).
 
 ---
 

@@ -391,6 +391,16 @@ portals:
       fields:
         title:            [{strategy: jsonpath, path: raw.title}]
         description_html: [{strategy: jsonpath, path: raw.body_html}]
+        # Recursive extraction example (M2.1): for portals that only expose
+        # HTML and no plain text, derive description_plain from the just-
+        # extracted description_html via the html_to_text strategy. Actiris
+        # exposes raw.body_text directly so we keep the jsonpath here; the
+        # fallback below shows the recursive form. Strategies are tried in
+        # declaration order and fall through on miss/blank/error.
+        #
+        # description_plain:
+        #   - {strategy: jsonpath, path: raw.body_text}
+        #   - {strategy: html_to_text, path: extracted.description_html}
         description_plain: [{strategy: jsonpath, path: raw.body_text}]
         primary_location: [{strategy: regex,
                             path: raw.body_text,

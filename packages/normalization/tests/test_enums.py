@@ -30,7 +30,7 @@ from jobfitengine_normalization import enums
                                      "501-1000", "1001-5000", "5001+"}),
         (enums.CompanyType,         {"startup", "scaleup", "enterprise", "agency",
                                      "non_profit", "government", "educational"}),
-        (enums.ExtractionStrategy,  {"jsonpath", "jmespath", "html_to_markdown", "regex",
+        (enums.ExtractionStrategy,  {"jsonpath", "jmespath", "html_to_markdown", "html_to_text", "regex",
                                      "css_selector", "xpath", "enum_mapping",
                                      "heuristic", "llm", "literal"}),
         (enums.ValidationStatus,    {"valid", "invalid", "missing", "skipped"}),
@@ -55,3 +55,9 @@ def test_no_unspecified_sentinel(enum_cls: type) -> None:
     assert not {m.value for m in enum_cls} & forbidden, (
         f"{enum_cls.__name__} must not contain a sentinel value; use NULL instead"
     )
+
+
+def test_html_to_text_strategy_present() -> None:
+    from jobfitengine_normalization.enums import ExtractionStrategy
+
+    assert ExtractionStrategy.HTML_TO_TEXT.value == "html_to_text"

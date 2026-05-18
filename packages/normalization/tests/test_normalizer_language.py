@@ -29,12 +29,12 @@ def test_actiris_two_languages_with_cefr_breakdown() -> None:
     """
     langs = parse_actiris_languages_html(html)
     assert len(langs) == 2
-    nl = next(l for l in langs if l.language_iso639_1 == "nl")
+    nl = next(language for language in langs if language.language_iso639_1 == "nl")
     assert nl.level == CefrLevel.C1
     assert nl.requirement == LanguageRequirement.PREFERRED
     assert nl.skills_breakdown == {"understand": "c1", "write": "c1", "read": "c1", "speak": "c1"}
 
-    en = next(l for l in langs if l.language_iso639_1 == "en")
+    en = next(language for language in langs if language.language_iso639_1 == "en")
     assert en.skills_breakdown == {"understand": "c1", "write": "b2", "read": "c1", "speak": "c1"}
     assert en.level == CefrLevel.B2
 

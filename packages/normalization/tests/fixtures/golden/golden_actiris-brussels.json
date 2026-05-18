@@ -1,0 +1,134 @@
+{
+  "apply_url": null,
+  "canonical_url": "https://www.actiris.brussels/fr/citoyens/detail-offre-d-emploi?reference=5844574&type=Hrxml",
+  "category": null,
+  "company": {
+    "company_size_bucket": null,
+    "company_type": null,
+    "hq_country_iso2": null,
+    "logo_url": null,
+    "name": "Unknown",
+    "website_url": null
+  },
+  "content_hash": "sha256:560226818384d10ca5b6d6652c2ade5d0981702d0fa83f9c7cdb43b2d56e358f",
+  "contract_term": "fixed_term",
+  "description_markdown": "Retour \u00e0 la liste\n\n* Lieu : 9000 - Gand",
+  "description_plain": "Retour \u00e0 la liste Lieu : 9000 - Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise Ben jij op zoek naar een stabiele job met een aantrekkelijk salaris \u00e9n een goede balans tussen werk en priv\u00e9? Bij Volvo Car in Gent krijg je de kans om mee te werken aan de productie van de nieuwste ...",
+  "education_min": null,
+  "employment_type": "full_time",
+  "experience_max_years": null,
+  "experience_min_years": null,
+  "external_id": "5844574",
+  "extraction_errors": [
+    {
+      "field": "salary_min_raw",
+      "reason": "no strategy matched",
+      "severity": "warning",
+      "strategies_attempted": [
+        "regex"
+      ]
+    }
+  ],
+  "extraction_metadata": {
+    "_meta": {
+      "normalizer_version": "golden"
+    },
+    "contract_term": {
+      "normalized_value": "fixed_term",
+      "raw_value": "fixed_term",
+      "source_path": "regex:Type de contrat\\s*:\\s*(Dur\u00e9e ind\u00e9termin\u00e9e|Dur\u00e9e d\u00e9termin\u00e9e|Apprentissage|Saisonnier) on raw.body_text",
+      "strategy": "regex+enum_mapping",
+      "validation_status": "valid"
+    },
+    "description_html": {
+      "raw_value": "\n<a class=\"back-to back-to--small\" href=\"javascript:history.go(-1);\">Retour \u00e0 la liste</a>\n<div class=\"row container-infos mb-5\">\n<div class=\"col-12 col-lg-7 bloc-emploi__list-info\">\n<ul class=\"picto \u2026",
+      "source_path": "raw.body_html",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_plain": {
+      "normalized_value": "Retour \u00e0 la liste Lieu : 9000 - Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise Ben jij op zoek naar een stabiele job met een aantrekkelijk salaris \u00e9n een goede balans tussen werk en priv\u00e9? Bij Volvo Car in Gent krijg je de kans om mee te werken aan de productie van de nieuwste ...",
+      "raw_value": "Retour \u00e0 la liste Lieu : 9000 - Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise\u2026",
+      "source_path": "raw.body_text",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "employment_type": {
+      "normalized_value": "full_time",
+      "raw_value": "full_time",
+      "source_path": "regex:Temps de travail\\s*:\\s*(Temps plein|Temps partiel) on raw.body_text",
+      "strategy": "regex+enum_mapping",
+      "validation_status": "valid"
+    },
+    "languages_html": {
+      "raw_value": "\n<a class=\"back-to back-to--small\" href=\"javascript:history.go(-1);\">Retour \u00e0 la liste</a>\n<div class=\"row container-infos mb-5\">\n<div class=\"col-12 col-lg-7 bloc-emploi__list-info\">\n<ul class=\"picto \u2026",
+      "source_path": "raw.body_html",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "posted_at": {
+      "normalized_value": "2026-05-16T00:00:00+00:00",
+      "raw_value": "16 mai 2026",
+      "source_path": "regex:Cr\u00e9\u00e9 le (\\d{1,2} \\w+ \\d{4}) on raw.info_block",
+      "strategy": "regex",
+      "validation_status": "valid"
+    },
+    "primary_location": {
+      "raw_value": "9000 - Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise Ben jij op zoek naar een\u2026",
+      "source_path": "regex:Lieu\\s*:\\s*([^\\n]+) on raw.body_text",
+      "strategy": "regex",
+      "validation_status": "valid"
+    },
+    "salary_min_raw": {
+      "raw_value": null,
+      "source_path": "regex:\u20ac\\s*([\\d.,]+)\\s*/\\s*u on raw.body_text",
+      "strategy": "regex",
+      "validation_status": "missing"
+    },
+    "title": {
+      "normalized_value": "Productiearbeider M/V/X",
+      "raw_value": "Productiearbeider M/V/X",
+      "source_path": "raw.title",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    }
+  },
+  "fingerprint_hash": "sha256:db35114ac078285ce76aa90373890b9a192c87940c73cafe27e9c2123b12cf19",
+  "job_department": null,
+  "job_team": null,
+  "language_of_listing": null,
+  "languages": [],
+  "locations": [
+    {
+      "city": "Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise Ben jij op zoek naar een stabiele job met een aantrekkelijk salaris \u00e9n een goede balans tussen werk en priv\u00e9? Bij Volvo Car in Gent krijg je de kans om mee te werken aan de productie van de nieuwste ...",
+      "country_iso2": "BE",
+      "is_primary": true,
+      "raw_text": "9000 - Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise Ben jij op zoek naar een stabiele job met een aantrekkelijk salaris \u00e9n een goede balans tussen werk en priv\u00e9? Bij Volvo Car in Gent krijg je de kans om mee te werken aan de productie van de nieuwste ...",
+      "region": null
+    }
+  ],
+  "normalization_status": "completed",
+  "normalizer_version": "golden",
+  "partial": true,
+  "portal_id": "actiris-brussels",
+  "posted_at": "2026-05-16T00:00:00Z",
+  "relocation_offered": null,
+  "remote_policy": null,
+  "salary_commission": null,
+  "salary_currency": null,
+  "salary_equity": null,
+  "salary_max": null,
+  "salary_min": null,
+  "salary_period": null,
+  "salary_tiers_raw": null,
+  "seniority": null,
+  "skills": null,
+  "skills_raw": null,
+  "source_url": "https://www.actiris.brussels/fr/citoyens/detail-offre-d-emploi?reference=5844574&type=Hrxml",
+  "timezone_overlap_hours": null,
+  "title": "Productiearbeider M/V/X",
+  "valid_through": null,
+  "visa_sponsorship": null,
+  "wfa_days_per_year": null,
+  "work_from_anywhere": null
+}

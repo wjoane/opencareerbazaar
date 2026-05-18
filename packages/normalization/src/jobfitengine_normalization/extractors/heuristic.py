@@ -9,10 +9,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from jobfitengine_ingestion.mapping import extract as _extract_path
-
 from ..config import FieldStrategy
-from .base import ExtractionResult, ExtractorContext
+from .base import ExtractionResult, ExtractorContext, _resolve_path
 
 _EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 _URL_RE = re.compile(r"https?://[^\s)\"']+")
@@ -47,7 +45,7 @@ class HeuristicExtractor:
         if not spec.path:
             return ExtractionResult(found=False, strategy=self.name,
                                     error="heuristic strategy requires 'path'")
-        haystack = _extract_path(ctx.envelope, spec.path)
+        haystack = _resolve_path(spec.path, ctx)
         if not isinstance(haystack, str):
             return ExtractionResult(found=False, strategy=self.name,
                                     source_path=spec.path,

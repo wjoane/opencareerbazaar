@@ -1,0 +1,134 @@
+{
+  "apply_url": "https://remotive.com/remote-jobs/artificial-intelligence/ai-engineer-2089958",
+  "canonical_url": "https://remotive.com/remote-jobs/artificial-intelligence/ai-engineer-2089958",
+  "category": "Artificial Intelligence",
+  "company": {
+    "company_size_bucket": null,
+    "company_type": null,
+    "hq_country_iso2": null,
+    "logo_url": null,
+    "name": "Dry Ground AI",
+    "website_url": null
+  },
+  "content_hash": "sha256:3fd81585db0c6c4cd2b978ec8b871be5e25b3f015c231074a8ec0f69130d6fe2",
+  "contract_term": null,
+  "description_markdown": "We are seeking a versatile and highly skilled AI Engineer to join our fast-growing Full-Stack AI Solutions company. This role blends the expertise of building cutting-edge AI/ML models with the practical know-how of automation and agentic system integrations. You will design, develop, deploy, and optimize intelligent solutions that leverage the power of generative AI, aut...",
+  "description_plain": null,
+  "education_min": null,
+  "employment_type": "full_time",
+  "experience_max_years": null,
+  "experience_min_years": null,
+  "external_id": "2089958",
+  "extraction_errors": [],
+  "extraction_metadata": {
+    "_meta": {
+      "normalizer_version": "golden"
+    },
+    "apply_url": {
+      "normalized_value": "https://remotive.com/remote-jobs/artificial-intelligence/ai-engineer-2089958",
+      "raw_value": "https://remotive.com/remote-jobs/artificial-intelligence/ai-engineer-2089958",
+      "source_path": "raw.link",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "category": {
+      "normalized_value": "Artificial Intelligence",
+      "raw_value": "Artificial Intelligence",
+      "source_path": "raw.category",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "company_name": {
+      "normalized_value": "Dry Ground AI",
+      "raw_value": "Dry Ground AI",
+      "source_path": "raw.company",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_html": {
+      "raw_value": "<div><p class=\"MsoNormal\">We are seeking a versatile and highly skilled AI Engineer to join our fast-growing Full-Stack AI Solutions company. This role blends the expertise of building cutting-edge AI\u2026",
+      "source_path": "raw.description_html",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "employment_type": {
+      "normalized_value": "full_time",
+      "raw_value": "full_time",
+      "source_path": "enum_mapping[exact]:raw.employment_type",
+      "strategy": "enum_mapping",
+      "validation_status": "valid"
+    },
+    "posted_at": {
+      "normalized_value": "2026-04-21T08:16:20+00:00",
+      "raw_value": "Tue, 21 Apr 2026 08:16:20 GMT",
+      "source_path": "raw.posted_at",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "primary_location": {
+      "raw_value": "Brazil, Colombia, Philippines",
+      "source_path": "raw.location",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "title": {
+      "normalized_value": "AI Engineer",
+      "raw_value": "AI Engineer",
+      "source_path": "raw.title",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    }
+  },
+  "fingerprint_hash": "sha256:72fa6df85ee53ae54286e43a95243f1835110184685521cd7f0fbe43839f0924",
+  "job_department": null,
+  "job_team": null,
+  "language_of_listing": null,
+  "languages": [],
+  "locations": [
+    {
+      "city": null,
+      "country_iso2": "BR",
+      "is_primary": true,
+      "raw_text": "Brazil, Colombia, Philippines",
+      "region": null
+    },
+    {
+      "city": null,
+      "country_iso2": "CO",
+      "is_primary": false,
+      "raw_text": "Colombia",
+      "region": null
+    },
+    {
+      "city": null,
+      "country_iso2": "PH",
+      "is_primary": false,
+      "raw_text": "Philippines",
+      "region": null
+    }
+  ],
+  "normalization_status": "completed",
+  "normalizer_version": "golden",
+  "partial": false,
+  "portal_id": "remotive",
+  "posted_at": "2026-04-21T08:16:20Z",
+  "relocation_offered": null,
+  "remote_policy": null,
+  "salary_commission": null,
+  "salary_currency": null,
+  "salary_equity": null,
+  "salary_max": null,
+  "salary_min": null,
+  "salary_period": null,
+  "salary_tiers_raw": null,
+  "seniority": null,
+  "skills": null,
+  "skills_raw": null,
+  "source_url": "https://remotive.com/remote-jobs/artificial-intelligence/ai-engineer-2089958",
+  "timezone_overlap_hours": null,
+  "title": "AI Engineer",
+  "valid_through": null,
+  "visa_sponsorship": null,
+  "wfa_days_per_year": null,
+  "work_from_anywhere": null
+}

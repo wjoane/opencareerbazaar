@@ -38,6 +38,62 @@ def _lookup_country(name: str) -> str | None:
     return country.alpha_2
 
 
+def _normalize_remote_location(text: str) -> list[NormalizedLocation] | None:
+    remote_match = _REMOTE_PREFIX_RE.match(text)
+    if remote_match is None:
+        return None
+
+    rest = text[remote_match.end():].strip()
+    country = _lookup_country(rest) if rest else None
+    return [NormalizedLocation(raw_text=text, country_iso2=country, is_primary=True)]
+
+
+def _normalize_postal_location(
+    text: str,
+    *,
+    country_hint: str | None,
+) -> list[NormalizedLocation] | None:
+    postal_match = _POSTAL_PREFIX_RE.match(text)
+    if postal_match is None:
+        return None
+
+    return [NormalizedLocation(
+        raw_text=text,
+        country_iso2=country_hint,
+        city=postal_match.group(1).strip(),
+        is_primary=True,
+    )]
+
+
+def _normalize_us_city_state(
+    text: str,
+    parts: list[str],
+) -> list[NormalizedLocation] | None:
+    if len(parts) != 2 or len(parts[1]) != 2 or parts[1].upper() not in _US_STATES:
+        return None
+
+    return [NormalizedLocation(
+        raw_text=text,
+        country_iso2="US",
+        region=parts[1].upper(),
+        city=parts[0],
+        is_primary=True,
+    )]
+
+
+def _normalize_country_list(text: str, parts: list[str]) -> list[NormalizedLocation]:
+    locations: list[NormalizedLocation] = []
+    for idx, part in enumerate(parts):
+        country = _lookup_country(part)
+        if country:
+            locations.append(NormalizedLocation(
+                raw_text=text if idx == 0 else part,
+                country_iso2=country,
+                is_primary=(idx == 0),
+            ))
+    return locations
+
+
 def normalize_locations(
     raw: str | None, *, country_hint: str | None = None,
 ) -> list[NormalizedLocation]:
@@ -47,45 +103,22 @@ def normalize_locations(
     if not text:
         return []
 
-    if _ANYWHERE_RE.match(text):
-        return [NormalizedLocation(raw_text=text, is_primary=True)]
-
-    remote_match = _REMOTE_PREFIX_RE.match(text)
-    if remote_match:
-        rest = text[remote_match.end():].strip()
-        if not rest:
-            return [NormalizedLocation(raw_text=text, is_primary=True)]
-        country = _lookup_country(rest)
-        return [NormalizedLocation(
-            raw_text=text, country_iso2=country, is_primary=True,
-        )]
-
-    postal_match = _POSTAL_PREFIX_RE.match(text)
-    if postal_match:
-        city = postal_match.group(1).strip()
-        return [NormalizedLocation(
-            raw_text=text, country_iso2=country_hint, city=city, is_primary=True,
-        )]
-
-    parts = [p.strip() for p in text.split(",") if p.strip()]
-
-    if len(parts) == 2 and len(parts[1]) == 2 and parts[1].upper() in _US_STATES:
-        return [NormalizedLocation(
-            raw_text=text, country_iso2="US",
-            region=parts[1].upper(), city=parts[0], is_primary=True,
-        )]
-
-    locs: list[NormalizedLocation] = []
-    for idx, part in enumerate(parts):
-        country = _lookup_country(part)
-        if country:
-            locs.append(NormalizedLocation(
-                raw_text=text if idx == 0 else part,
-                country_iso2=country,
-                is_primary=(idx == 0),
-            ))
-
-    if locs:
-        return locs
-
-    return [NormalizedLocation(raw_text=text, is_primary=True)]
+    result = [NormalizedLocation(raw_text=text, is_primary=True)]
+    if not _ANYWHERE_RE.match(text):
+        remote_location = _normalize_remote_location(text)
+        if remote_location is not None:
+            result = remote_location
+        else:
+            postal_location = _normalize_postal_location(text, country_hint=country_hint)
+            if postal_location is not None:
+                result = postal_location
+            else:
+                parts = [part.strip() for part in text.split(",") if part.strip()]
+                us_location = _normalize_us_city_state(text, parts)
+                if us_location is not None:
+                    result = us_location
+                else:
+                    country_locations = _normalize_country_list(text, parts)
+                    if country_locations:
+                        result = country_locations
+    return result

@@ -13,10 +13,8 @@ import bleach
 from bs4 import BeautifulSoup
 from markdownify import markdownify as _md
 
-from jobfitengine_ingestion.mapping import extract as _extract_path
-
 from ..config import FieldStrategy
-from .base import ExtractionResult, ExtractorContext
+from .base import ExtractionResult, ExtractorContext, _resolve_path
 
 _ALLOWED_TAGS = [
     "p", "br", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -63,7 +61,7 @@ class HtmlToMarkdownExtractor:
         if not spec.path:
             return ExtractionResult(found=False, strategy=self.name,
                                     error="html_to_markdown strategy requires 'path'")
-        html = _extract_path(ctx.envelope, spec.path)
+        html = _resolve_path(spec.path, ctx)
         if not isinstance(html, str) or not html.strip():
             return ExtractionResult(found=False, strategy=self.name, source_path=spec.path)
         return ExtractionResult(

@@ -1,0 +1,127 @@
+{
+  "apply_url": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99/apply",
+  "canonical_url": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99",
+  "category": null,
+  "company": {
+    "company_size_bucket": null,
+    "company_type": null,
+    "hq_country_iso2": null,
+    "logo_url": null,
+    "name": "Palantir",
+    "website_url": null
+  },
+  "content_hash": "sha256:6f8f634f15db7cf580e3c121d6588e85b54e16371f4278ea817e117d8dd1bd75",
+  "contract_term": null,
+  "description_markdown": "**A World-Changing Company**\n\nPalantir builds the world\u2019s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.\n<...",
+  "description_plain": "A World-Changing Company\n\nPalantir builds the world\u2019s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.\n\nThe Role\n\nAs an Insider Threat Detection Engineer, you are responsible for protecting Palantir'...",
+  "education_min": null,
+  "employment_type": "full_time",
+  "experience_max_years": null,
+  "experience_min_years": null,
+  "external_id": "6bddf672-5920-46f3-8127-2a15a377cb99",
+  "extraction_errors": [],
+  "extraction_metadata": {
+    "_meta": {
+      "normalizer_version": "golden"
+    },
+    "apply_url": {
+      "normalized_value": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99/apply",
+      "raw_value": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99/apply",
+      "source_path": "raw.apply_url",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "company_name": {
+      "normalized_value": "Palantir",
+      "raw_value": "Palantir",
+      "source_path": "raw.company",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_html": {
+      "raw_value": "<div><strong><span style=\"font-size: 18px;\">A World-Changing Company</span></strong></div>\n<div>&nbsp;</div>\n<div>Palantir builds the world\u2019s leading software for data-driven decisions and operations.\u2026",
+      "source_path": "raw.description_html",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_plain": {
+      "normalized_value": "A World-Changing Company\n\nPalantir builds the world\u2019s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.\n\nThe Role\n\nAs an Insider Threat Detection Engineer, you are responsible for protecting Palantir'...",
+      "raw_value": "A World-Changing Company\n\u00a0\nPalantir builds the world\u2019s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partne\u2026",
+      "source_path": "raw.description_plain",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "employment_type": {
+      "normalized_value": "full_time",
+      "raw_value": "full_time",
+      "source_path": "enum_mapping[exact]:raw.commitment",
+      "strategy": "enum_mapping",
+      "validation_status": "valid"
+    },
+    "job_team": {
+      "normalized_value": "Information Security",
+      "raw_value": "Information Security",
+      "source_path": "raw.team",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "posted_at": {
+      "normalized_value": "2026-04-14T14:32:59.312000+00:00",
+      "raw_value": 1776177179312,
+      "source_path": "raw.posted_at",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "primary_location": {
+      "raw_value": "Seattle, WA",
+      "source_path": "raw.location",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "title": {
+      "normalized_value": "Information Security Engineer - Insider Risk",
+      "raw_value": "Information Security Engineer - Insider Risk",
+      "source_path": "raw.title",
+      "strategy": "jsonpath",
+      "validation_status": "valid"
+    }
+  },
+  "fingerprint_hash": "sha256:c698895d70b2b27cc09d08a68867f098d3528b882ad48edcffef2984e9d47a12",
+  "job_department": null,
+  "job_team": "Information Security",
+  "language_of_listing": null,
+  "languages": [],
+  "locations": [
+    {
+      "city": "Seattle",
+      "country_iso2": "US",
+      "is_primary": true,
+      "raw_text": "Seattle, WA",
+      "region": "WA"
+    }
+  ],
+  "normalization_status": "completed",
+  "normalizer_version": "golden",
+  "partial": false,
+  "portal_id": "lever-palantir",
+  "posted_at": "2026-04-14T14:32:59.312000Z",
+  "relocation_offered": null,
+  "remote_policy": null,
+  "salary_commission": null,
+  "salary_currency": null,
+  "salary_equity": null,
+  "salary_max": null,
+  "salary_min": null,
+  "salary_period": null,
+  "salary_tiers_raw": null,
+  "seniority": null,
+  "skills": null,
+  "skills_raw": null,
+  "source_url": "https://jobs.lever.co/palantir/6bddf672-5920-46f3-8127-2a15a377cb99",
+  "timezone_overlap_hours": null,
+  "title": "Information Security Engineer - Insider Risk",
+  "valid_through": null,
+  "visa_sponsorship": null,
+  "wfa_days_per_year": null,
+  "work_from_anywhere": null
+}

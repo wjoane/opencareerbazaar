@@ -32,27 +32,36 @@ def _french_to_english(s: str) -> str:
     return s
 
 
+def _normalize_string_date(value: str, *, locale_hint: str | None = None) -> datetime | None:
+    normalized_value = value.strip()
+    if not normalized_value:
+        return None
+
+    if normalized_value.lstrip("-").isdigit() and len(normalized_value) >= 12:
+        try:
+            return _coerce_epoch_ms(int(normalized_value))
+        except (ValueError, OSError):
+            return None
+
+    if locale_hint == "fr":
+        normalized_value = _french_to_english(normalized_value)
+
+    try:
+        parsed = _dateutil.parse(normalized_value, fuzzy=False)
+    except (ValueError, OverflowError, TypeError):
+        return None
+    return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
 def normalize_date(value: object, *, locale_hint: str | None = None) -> datetime | None:
     if value is None:
         return None
+
+    normalized_date: datetime | None = None
     if isinstance(value, datetime):
-        return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
-    if isinstance(value, int):
-        return _coerce_epoch_ms(value)
-    if isinstance(value, str):
-        s = value.strip()
-        if not s:
-            return None
-        if s.lstrip("-").isdigit() and len(s) >= 12:
-            try:
-                return _coerce_epoch_ms(int(s))
-            except (ValueError, OSError):
-                return None
-        if locale_hint == "fr":
-            s = _french_to_english(s)
-        try:
-            parsed = _dateutil.parse(s, fuzzy=False)
-        except (ValueError, OverflowError, TypeError):
-            return None
-        return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-    return None
+        normalized_date = value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    elif isinstance(value, int):
+        normalized_date = _coerce_epoch_ms(value)
+    elif isinstance(value, str):
+        normalized_date = _normalize_string_date(value, locale_hint=locale_hint)
+    return normalized_date

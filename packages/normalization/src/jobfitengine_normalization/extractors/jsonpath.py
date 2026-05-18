@@ -1,18 +1,17 @@
 """JSON path extractor.
 
-Delegates to the ingestion package's restricted dot-path implementation
-to avoid reimplementing equivalent logic. The path is rooted at the
-envelope, so ``raw.title`` reaches ``envelope['raw']['title']``.
+Reads a dotted path via :func:`._base._resolve_path`, which routes
+envelope paths (``raw.title`` → ``envelope['raw']['title']``) through
+the ingestion package's restricted dot-path resolver, and ``extracted.*``
+paths through the per-run extracted dict on :class:`.ExtractorContext`.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from jobfitengine_ingestion.mapping import extract as _extract_path
-
 from ..config import FieldStrategy
-from .base import ExtractionResult, ExtractorContext
+from .base import ExtractionResult, ExtractorContext, _resolve_path
 
 
 class JsonPathExtractor:
@@ -24,7 +23,7 @@ class JsonPathExtractor:
                 found=False, strategy=self.name,
                 error="jsonpath strategy requires 'path'",
             )
-        value: Any = _extract_path(ctx.envelope, spec.path)
+        value: Any = _resolve_path(spec.path, ctx)
         return ExtractionResult(
             found=value is not None,
             raw_value=value,

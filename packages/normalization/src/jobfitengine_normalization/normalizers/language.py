@@ -33,7 +33,7 @@ _REQUIREMENT_HINT_RE = re.compile(r"\(([^)]+)\)")
 
 def _min_cefr(levels: list[CefrLevel]) -> CefrLevel | None:
     order = [CefrLevel.A1, CefrLevel.A2, CefrLevel.B1, CefrLevel.B2, CefrLevel.C1, CefrLevel.C2]
-    present = [l for l in order if l in levels]
+    present = [level for level in order if level in levels]
     return present[0] if present else None
 
 

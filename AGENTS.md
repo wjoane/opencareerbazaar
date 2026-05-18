@@ -125,3 +125,4 @@ A change is ready when:
 Before writing code, review this section. When a fix works after a failure, append the new lesson to this list using the established format. Summarize any redundant lessons and keep the top 10 most relevant one.
 
 - [LL-001] **Tailwind Arbitrary Values**: Avoid inline arbitrary values like `h-[calc(100vh-4rem)]`. Use standard flexbox or predefined theme spacing to prevent layout breaking on mobile Safari.
+- [LL-002] **Normalization Helper Branching**: When portal-specific normalization logic starts stacking guard clauses, split cases into small private helpers so package lint gates stay green without changing output behavior.
