@@ -258,7 +258,7 @@ A `_meta.normalizer_version` key carries the pipeline version that produced the 
 
 A GIN index on `extraction_metadata jsonb_path_ops` powers quality analytics like "which fields fall back to regex most often" without scanning the table.
 
-## Developer workflow (target state)
+## Developer workflow
 
 ```bash
 # 1. Scrape raw data
@@ -279,9 +279,9 @@ NORMALIZATION_INTEGRATION_TEST=1 make test-integration
 
 `make normalize-demo` mirrors `make ingest-demo`: host Python, no Postgres dependency. Both produce parallel directory trees under `data/raw/ingestion/` and `data/processed/normalization/` for easy diffing.
 
-## Implementation Plan
+## Implementation history
 
-The 25-task plan is committed at [`docs/superpowers/plans/2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md). Each task is TDD-style (write failing test → minimal impl → green → commit). Milestone roll-up:
+The 25-task implementation plan is committed at [`docs/superpowers/plans/2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md). Milestone roll-up:
 
 | Step | What                                                                                              | Status |
 |------|---------------------------------------------------------------------------------------------------|--------|
@@ -312,12 +312,12 @@ The 25-task plan is committed at [`docs/superpowers/plans/2026-05-16-extraction-
 | M24  | End-to-end integration test against Postgres + MinIO                                               | done   |
 | M25  | Component README cross-links + `docs/database-schema.md` + `TREE.md` refresh                       | done   |
 
-Implementation will land on a feature branch one milestone at a time; progress is visible in `git log --oneline | grep "Normalization (M"`.
+The table above is retained as implementation history. The current package and API wiring are the source of truth for behavior.
 
-## File Placement (target)
+## File placement
 
 ```text
-packages/normalization/                                  # NEW (M1)
+packages/normalization/
   src/jobfitengine_normalization/
     __init__.py            # public surface
     enums.py               # StrEnum mirror of every Postgres enum (M2)
@@ -348,7 +348,7 @@ packages/normalization/                                  # NEW (M1)
       range_check.py
     pipeline.py            # NormalizationPipeline (M18)
 
-apps/api/                                                # EXTENDED
+apps/api/
   app/
     models/
       canonical.py         # Company, Job, JobVersion, JobLocation, JobLanguage (M4)
@@ -377,7 +377,7 @@ docs/components/normalization/
 
 Per the design spec §13, this component is ready when:
 
-- The new Alembic migration applies cleanly forward and backward on both Postgres and SQLite.
+- The Alembic migration applies cleanly forward and backward on both Postgres and SQLite.
 - All Pydantic contracts validate cleanly against fixtures for every configured portal.
 - The seven sample raw artifacts each normalize to a valid `job_versions` row (modulo declared `extraction_errors`).
 - `make normalize-demo` exits 0 against the current `data/raw/ingestion/` snapshot.
@@ -408,5 +408,6 @@ Out of scope for MVP; revisit only after the deterministic pipeline stabilizes:
 ## Related
 
 - [Ingestion component](../ingestion/README.md) — produces the `normalizer_jobs` outbox this component drains.
-- [Deduplication component](../deduplication/README.md) — downstream consumer; will collapse jobs across portals using `fingerprint_hash`.
-- [`docs/database-schema.md`](../../database-schema.md) — top-level relational schema (will be extended once this component ships).
+- [Deduplication component](../deduplication/README.md) — implemented (2026-05-18);
+  drains the `dedup_jobs` outbox written by this component's persistence step.
+- [`docs/database-schema.md`](../../database-schema.md) — top-level relational schema for ingestion, canonical job records, and deduplication clusters.

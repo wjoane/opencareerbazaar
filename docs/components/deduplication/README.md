@@ -1,59 +1,157 @@
 # Deduplication
 
+> **Status:** **MVP** implemented (2026-05-18). Tiered deterministic
+> matcher (URL → strict fingerprint → loose fingerprint → fuzzy title)
+> + async outbox → Celery → cluster persistence + recency-fill merged
+> canonical record. See the spec for design details:
+>
+> | Iteration | Spec | Plan |
+> |---|---|---|
+> | M (MVP) | [`2026-05-18-deduplication-mvp-design.md`](../../superpowers/specs/2026-05-18-deduplication-mvp-design.md) | [`2026-05-18-deduplication-mvp.md`](../../superpowers/plans/2026-05-18-deduplication-mvp.md) |
+
 ## Role
 
-Detect whether new postings are new jobs, updates to existing jobs, or duplicate listings from another source.
+Collapse cross-portal duplicate `jobs` rows produced by
+[normalization](../normalization/README.md) into **clusters** and
+expose a merged, query-ready canonical record per cluster. Downstream
+consumers (search UI, matching, RAG indexing, labeling) read
+`job_clusters` as the unit of truth — never the underlying `jobs`
+table directly — so a 3-portal duplicate appears as one result and
+costs one embedding instead of three.
 
-## Architecture
+## Boundary
 
 ```text
-Input boundary
-  -> validation
-  -> domain service
-  -> repository or external client
-  -> result contract
-  -> observability event
+job_versions  (normalization output, existing)
+  -> dedup_jobs (outbox, written in same tx as job_versions)
+  -> Celery task: deduplicate_version
+  -> DeduplicationService (apps/api/app/services/deduplication)
+  -> TieredMatcher (4 SQLAlchemy-bound tiers in apps/api)
+  -> RecencyFillStrategy (pure, in packages/deduplication)
+  -> job_clusters / job_cluster_locations / job_cluster_languages
 ```
 
-## How it works
+The pure `packages/deduplication` package is SQLAlchemy-free; it owns
+Pydantic contracts, enums, the swappable `MergeStrategy` protocol with
+the default `RecencyFillStrategy`, and the rapidfuzz title helper.
+SQLAlchemy-bound matchers + service live in `apps/api`.
 
-Exact URL and hash checks -> company/title/location similarity -> Qdrant semantic candidate search -> optional LLM decision for ambiguous cases.
+## Developer workflow
 
-## Recommended tech stack
+```bash
+# 1. Scrape raw data
+make ingest-demo
 
-PostgreSQL, Qdrant, Python similarity libraries, Pydantic, optional LangGraph node for LLM-assisted decisions.
+# 2. Normalize every artifact (also writes dedup_jobs outbox rows)
+make normalize-demo
 
-## Implementation guidance
+# 3. Cluster every Job
+make dedup-demo
 
-- Define clear Pydantic input and output schemas.
-- Keep side effects behind injected clients or repositories.
-- Add unit tests before connecting to workers or routes.
-- Add integration tests for database, queue, vector DB, or object storage behavior when relevant.
-- Log correlation IDs and workflow IDs.
-- Update `.env-example` when new configuration is needed.
+# 4. Inspect per-portal histogram
+cat data/processed/deduplication/_summary.json | jq .
 
-## First implementation tasks
+# 5. Pure-package tests
+make test-deduplication
+```
 
-1. Define domain schemas.
-2. Implement one happy-path service method.
-3. Add fake clients for tests.
-4. Add repository methods or API client methods.
-5. Wire the service into a route or worker task.
-6. Document expected failure modes.
+`make dedup-demo-reset` wipes all clusters and re-runs from scratch
+against the same DB state.
 
-## Failure modes to handle
+## Tier order (spec §6.1)
 
-- Invalid input.
-- External service timeout.
-- Duplicate request.
-- Partial workflow completion.
-- Retry limit exceeded.
-- Missing or stale data.
+| Tier | Reason | Lookup |
+|---|---|---|
+| 1 | `url` | `jobs.canonical_url` equality |
+| 2 | `fingerprint_strict` | `job_versions.fingerprint_hash` equality on current versions |
+| 3 | `fingerprint_loose` | `job_versions.fingerprint_loose` equality on current versions (drops salary) |
+| 4 | `fuzzy_title` | `(jobs.company_id, primary_country)` block + rapidfuzz `token_set_ratio` ≥ 90 on `title` |
+| — | `singleton` | No candidates; cluster of size 1 |
 
-## Definition of done
+First match wins. A `Job` whose normalization failed is excluded from
+clustering until a later successful re-normalization.
 
-- Unit tests cover the main behavior.
-- Integration test exists if external storage is used.
-- Public contracts are documented.
-- Logs do not expose secrets or private resume content.
-- Any AI output is validated before persistence.
+## Canonical record (spec §5.1)
+
+`job_clusters` carries flat typed columns mirroring the display-relevant
+subset of `job_versions` (title, salary_min/max, remote_policy,
+posted_at, employment_type, …), so SQL filtering / ordering works
+natively. Array-shaped fields (locations, languages, skills) live in
+sibling tables `job_cluster_locations` / `job_cluster_languages` and
+the `skills` column. The merge strategy used is stamped on
+`job_clusters.merge_strategy`; the default is `recency-fill-v1`.
+
+## Per-member apply links
+
+The UI surfaces "Available on Lever, Remotive, WeWorkRemotely" by
+joining `jobs.cluster_id` + `job_versions.is_current` +
+`ingestion_portals`:
+
+```sql
+SELECT
+  c.id AS cluster_id,
+  c.title, c.salary_min, ...,
+  json_agg(json_build_object(
+    'portal_slug',   p.portal_id,
+    'canonical_url', j.canonical_url,
+    'apply_url',     jv.apply_url,
+    'source_url',    jv.source_url,
+    'first_seen_at', j.first_seen_at
+  ) ORDER BY jv.normalized_at DESC) AS sources
+FROM job_clusters c
+JOIN jobs j ON j.cluster_id = c.id AND j.status = 'active'
+JOIN job_versions jv
+  ON jv.job_id = j.id AND jv.is_current AND jv.normalization_status = 'completed'
+JOIN ingestion_portals p ON p.id = j.portal_uid
+WHERE c.id = $1
+GROUP BY c.id;
+```
+
+## Idempotency
+
+- `dedup_jobs(job_version_id)` is UNIQUE. Re-enqueuing the same version
+  resets the existing row to `pending`.
+- The worker locks the outbox row with `SELECT … FOR UPDATE`; a
+  duplicate Celery run no-ops if `status = done`.
+- The cluster snapshot is recomputed deterministically from
+  `(cluster_id, current versions of members)` — re-running is a
+  fixed-point operation.
+
+## Failure and retry contract
+
+`DeduplicationService` is flush-only on both paths — it never commits.
+
+On **success** the Celery wrapper commits the transaction.
+
+On **failure** the wrapper rolls back the transaction (discarding any
+partial cluster mutations), then records `FAILED` status and increments
+`attempt_count` in a fresh session via `_mark_outbox_failed`. This
+keeps partial writes out of the DB while preserving the failure audit
+record.
+
+Celery retries the task up to 3 times with exponential backoff. After
+all retries are exhausted the row stays `FAILED`. An outbox sweeper
+(deferred — spec §10) or manual reset can return it to `pending`.
+
+Re-running normalization for an unchanged snapshot resets a `FAILED`
+dedup row to `pending` and re-enqueues it, enabling recovery without
+manual intervention.
+
+## Deferred work (spec §10)
+
+- Re-cluster on member update (membership is frozen at first dedup today).
+- Semantic similarity tier (Phase 3 / RAG dependency).
+- LLM tiebreaker for fuzzy near-misses (depends on llm-gateway).
+- Outbox sweeper for broker-down recovery.
+- Cluster split/merge admin tooling.
+
+## Related
+
+- [Normalization component](../normalization/README.md) — produces
+  the `dedup_jobs` outbox this component drains.
+- [Ingestion component](../ingestion/README.md) — upstream of
+  normalization; defines the outbox→worker pattern this component reuses.
+- [`docs/database-schema.md`](../../database-schema.md) — top-level
+  relational schema.
+- [`docs/components/matching/README.md`](../matching/README.md) — future
+  downstream consumer; will key match scoring off `cluster_id`.

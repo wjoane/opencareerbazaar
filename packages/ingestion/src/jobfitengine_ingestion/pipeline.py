@@ -1,8 +1,8 @@
 """IngestionPipeline: discovery -> scrape -> raw artifact, in process.
 
-This is the iteration-1 orchestration surface used by the CLI demo and by
-integration tests. A future iteration will wrap it in Celery tasks and
-swap the filesystem artifact store for MinIO/S3.
+The CLI demo and tests run this package surface directly. The API layer
+wraps it in Celery tasks, Postgres state, and the configured artifact
+store (filesystem for demos, S3/MinIO for the worker stack).
 """
 
 from __future__ import annotations

@@ -80,6 +80,7 @@
     }
   },
   "fingerprint_hash": "sha256:5ec3669a7869f736b24ee3b9590fa0f63b72df9466763e196616146b33e5b7ed",
+  "fingerprint_loose": "sha256:51420b92d683622951f154abef3a1123530479385b1ed4cc46b75ba0b1c9a34d",
   "job_department": null,
   "job_team": null,
   "language_of_listing": null,

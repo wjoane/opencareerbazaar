@@ -1,5 +1,7 @@
 # RAG pipelines
 
+Status: Planned. Qdrant is available in Compose, but product retrieval/indexing is not wired yet.
+
 ## Role
 
 The RAG component retrieves grounded evidence from resumes, job descriptions, generated documents, and application history. It supports matching, LLM labeling, resume tailoring, cover-letter generation, and ATS audits.

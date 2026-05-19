@@ -203,6 +203,7 @@
     }
   },
   "fingerprint_hash": "sha256:4407dcc80174f07ef3ab1da45cd68285203e3008d549e33f151f76cfb4d5c6f5",
+  "fingerprint_loose": "sha256:7352a676d2b6c600ce446c4714122f0b0df8f8af8224310da598cefb7c85304c",
   "job_department": "Sales",
   "job_team": "Sales",
   "language_of_listing": null,

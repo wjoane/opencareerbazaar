@@ -34,7 +34,7 @@ from .extractors.jsonpath import JsonPathExtractor
 from .extractors.literal import LiteralExtractor
 from .extractors.llm import LLMExtractor
 from .extractors.regex import RegexExtractor
-from .fingerprint import compute_fingerprint
+from .fingerprint import compute_fingerprint, compute_loose_fingerprint
 from .normalizers.date import normalize_date
 from .normalizers.language import parse_actiris_languages_html
 from .normalizers.location import normalize_locations
@@ -190,6 +190,14 @@ class NormalizationPipeline:
                 salary_min=assembled["salary_min"],
                 salary_max=assembled["salary_max"],
                 salary_currency=assembled["salary_currency"],
+            ),
+            fingerprint_loose=compute_loose_fingerprint(
+                title=assembled["title"],
+                company_name=assembled["company_name"],
+                primary_country=(assembled["locations"][0].country_iso2
+                                  if assembled["locations"] else None),
+                primary_city=(assembled["locations"][0].city
+                               if assembled["locations"] else None),
             ),
         )
 

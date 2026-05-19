@@ -74,9 +74,7 @@ def normalize_listing_callable(  # noqa: PLR0913
     job_uid = uuid.UUID(normalizer_job_id)
 
     with session_factory() as s:
-        norm_job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == job_uid)
-        ).one()
+        norm_job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == job_uid)).one()
         snapshot = s.scalars(
             select(ing.RawListingSnapshot).where(
                 ing.RawListingSnapshot.id == norm_job.raw_snapshot_uid
@@ -97,6 +95,7 @@ def normalize_listing_callable(  # noqa: PLR0913
         norm_job.completed_at = None
         s.commit()
 
+        dedup_version_id: str | None = None
         try:
             configs = load_normalization_configs(config_path)
             if portal.portal_id not in configs:
@@ -115,7 +114,7 @@ def normalize_listing_callable(  # noqa: PLR0913
             )
             nv = pipeline.run(envelope=envelope, config=configs[portal.portal_id])
 
-            NormalizationService(s).persist(
+            version = NormalizationService(s).persist(
                 nv=nv,
                 normalizer_job_uid=norm_job.id,
                 raw_snapshot_uid=snapshot.id,
@@ -123,6 +122,8 @@ def normalize_listing_callable(  # noqa: PLR0913
             norm_job.status = "completed"
             norm_job.completed_at = datetime.now(tz=timezone.utc)
             s.commit()
+            if version is not None:
+                dedup_version_id = str(version.id)
         except Exception as exc:  # noqa: BLE001
             log.exception(
                 "normalization failed",
@@ -139,6 +140,17 @@ def normalize_listing_callable(  # noqa: PLR0913
                 # before reporting the same error. Other exceptions are
                 # potentially transient (network, DB) so we re-raise.
                 raise
+
+        if dedup_version_id is not None:
+            try:
+                from app.workers.dedup_tasks import deduplicate_version
+
+                deduplicate_version.delay(dedup_version_id)
+            except Exception:  # noqa: BLE001
+                log.warning(
+                    "dedup enqueue failed; DedupJob outbox will be drained by retry scan",
+                    extra={"version_id": dedup_version_id},
+                )
 
 
 @celery_app.task(

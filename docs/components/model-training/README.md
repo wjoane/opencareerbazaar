@@ -1,5 +1,7 @@
 # Model training
 
+Status: Planned.
+
 ## Role
 
 Train, evaluate, register, and compare job matching models.

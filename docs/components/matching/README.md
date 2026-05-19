@@ -1,5 +1,7 @@
 # Matching and ranking
 
+Status: Planned.
+
 ## Role
 
 Train and serve a model that predicts job fit scores from structured, semantic, and LLM-derived features.

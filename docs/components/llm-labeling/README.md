@@ -1,5 +1,7 @@
 # LLM labeling
 
+Status: Planned.
+
 ## Role
 
 The LLM labeling component generates match labels for job-profile pairs. These labels become supervised data for the ranking model.

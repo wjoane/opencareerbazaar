@@ -84,7 +84,7 @@ class ExtractionError(BaseModel):
 class NormalizedJobVersion(BaseModel):
     """Output of the normalization pipeline.
 
-    Maps 1:1 to a future ``job_versions`` row. The persistence layer
+    Maps 1:1 to a ``job_versions`` row. The persistence layer
     derives the FK to ``raw_listing_snapshots`` from ``content_hash``.
     """
 
@@ -139,6 +139,7 @@ class NormalizedJobVersion(BaseModel):
     extraction_errors: list[ExtractionError] = Field(default_factory=list)
     partial: bool = False
     fingerprint_hash: str
+    fingerprint_loose: str
 
     company: NormalizedCompany
     locations: list[NormalizedLocation] = Field(default_factory=list)

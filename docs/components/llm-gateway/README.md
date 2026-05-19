@@ -1,5 +1,7 @@
 # LLM gateway
 
+Status: Planned. LiteLLM and Ollama are available in Compose, but feature code does not call them yet.
+
 ## Role
 
 Centralize all chat, structured output, and embedding calls behind one internal interface.

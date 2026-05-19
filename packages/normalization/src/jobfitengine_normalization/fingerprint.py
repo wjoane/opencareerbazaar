@@ -40,3 +40,34 @@ def compute_fingerprint(  # noqa: PLR0913
     ]
     digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
     return f"sha256:{digest}"
+
+
+def compute_loose_fingerprint(
+    *,
+    title: str | None = None,
+    company_name: str | None = None,
+    primary_country: str | None = None,
+    primary_city: str | None = None,
+) -> str:
+    """Identity fingerprint that drops salary noise.
+
+    Used by the tier-3 matcher in the deduplication component: when
+    portals disagree on whether to publish the salary range, the strict
+    fingerprint (computed above) splits otherwise-duplicate listings.
+    The loose fingerprint covers only title + company + country + city,
+    so it survives that disagreement.
+
+    A short prefix (``loose:``) is mixed in before hashing so the loose
+    and strict fingerprints can never accidentally collide even when
+    every salary field is NULL on both sides.
+    """
+
+    parts = [
+        "loose",
+        _norm(title),
+        _norm(company_name),
+        _norm(primary_country),
+        _norm(primary_city),
+    ]
+    digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+    return f"sha256:{digest}"

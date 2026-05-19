@@ -1,261 +1,357 @@
-# Repository tree
-
-```text
-AGENTS.md
-apps/api/alembic/env.py
-apps/api/alembic.ini
-apps/api/alembic/script.py.mako
-apps/api/alembic/versions/0001_ingestion_state.py
-apps/api/alembic/versions/0002_canonical_schema.py
-apps/api/alembic/versions/.gitkeep
-apps/api/app/core/config.py
-apps/api/app/core/__init__.py
-apps/api/app/db/base.py
-apps/api/app/db/__init__.py
-apps/api/app/db/session.py
-apps/api/app/__init__.py
-apps/api/app/main.py
-apps/api/app/models/canonical.py
-apps/api/app/models/ingestion.py
-apps/api/app/models/__init__.py
-apps/api/app/routers/health.py
-apps/api/app/routers/__init__.py
-apps/api/app/scripts/__init__.py
-apps/api/app/scripts/seed.py
-apps/api/app/services/ingestion/factories.py
-apps/api/app/services/ingestion/__init__.py
-apps/api/app/services/ingestion/service.py
-apps/api/app/services/__init__.py
-apps/api/app/services/normalization/__init__.py
-apps/api/app/services/normalization/service.py
-apps/api/app/workers/celery_app.py
-apps/api/app/workers/ingestion_tasks.py
-apps/api/app/workers/__init__.py
-apps/api/app/workers/normalization_tasks.py
-apps/api/app/workers/tasks.py
-apps/api/Dockerfile
-apps/api/pyproject.toml
-apps/api/README.md
-apps/api/tests/conftest.py
-apps/api/tests/test_canonical_models.py
-apps/api/tests/test_health.py
-apps/api/tests/test_ingestion_models.py
-apps/api/tests/test_ingestion_service.py
-apps/api/tests/test_ingestion_tasks.py
-apps/api/tests/test_normalization_service.py
-apps/api/tests/test_normalization_tasks.py
-apps/web/Dockerfile
-apps/web/package.json
-apps/web/README.md
-apps/web/src/app/layout.tsx
-apps/web/src/app/page.tsx
-apps/web/src/components/.gitkeep
-apps/web/src/features/applications/.gitkeep
-apps/web/src/features/jobs/.gitkeep
-apps/web/src/features/profile/.gitkeep
-CLAUDE.md
-.claude/settings.local.json
-config/portals.example.yml
-config/portals-yml-reference.md
-docker-compose.dev.yml
-docker-compose.prod.yml
-docker-compose.yml
-.dockerignore
-docs/class-diagram.mmd
-docs/class-diagrams.md
-docs/components/application-assistant/README.md
-docs/components/auth/README.md
-docs/components/deduplication/README.md
-docs/components/fine-tuning/README.md
-docs/components/ingestion/iterations-8-to-11-decisions.md
-docs/components/ingestion/README.md
-docs/components/job-repository/README.md
-docs/components/llm-gateway/README.md
-docs/components/llm-labeling/README.md
-docs/components/matching/README.md
-docs/components/model-training/README.md
-docs/components/normalization/README.md
-docs/components/observability/README.md
-docs/components/rag/README.md
-docs/components/resume-profile/README.md
-docs/components/web-app/README.md
-docs/database-schema.md
-docs/database-schema.mmd
-docs/implementation-steps.md
-docs/operations.md
-docs/project-skeleton.md
-docs/README.md
-docs/security-requirements.md
-docs/sequence-application-assistant.mmd
-docs/sequence-diagrams.md
-docs/sequence-labeling.mmd
-docs/service-apis.md
-docs/superpowers/plans/2026-05-16-extraction-normalization-mvp.md
-docs/superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md
-docs/system-architecture.md
-docs/system-architecture.mmd
-docs/ui-ux-guidelines.md
-.env
-.env-example
-.gitignore
-infra/litellm/config.yaml
-infra/README.md
-Makefile
-models/.gitkeep
-packages/ai/agents/.gitkeep
-packages/ai/evaluators/.gitkeep
-packages/ai/llm_gateway/.gitkeep
-packages/ai/prompts/.gitkeep
-packages/ai/rag/.gitkeep
-packages/ai/README.md
-packages/ai/src/clients/.gitkeep
-packages/ai/src/.gitkeep
-packages/ai/src/schemas/.gitkeep
-packages/ai/src/services/.gitkeep
-packages/ai/src/tests/.gitkeep
-packages/documents/cover_letter_generator/.gitkeep
-packages/documents/README.md
-packages/documents/resume_generator/.gitkeep
-packages/documents/resume_parser/.gitkeep
-packages/documents/src/.gitkeep
-packages/ingestion/connectors/.gitkeep
-packages/ingestion/dedup/.gitkeep
-packages/ingestion/normalizers/.gitkeep
-packages/ingestion/parsers/.gitkeep
-packages/ingestion/pyproject.toml
-packages/ingestion/README.md
-packages/ingestion/src/.gitkeep
-packages/ingestion/src/jobfitengine_ingestion/config.py
-packages/ingestion/src/jobfitengine_ingestion/contracts.py
-packages/ingestion/src/jobfitengine_ingestion/crawler_policy.py
-packages/ingestion/src/jobfitengine_ingestion/discovery/__init__.py
-packages/ingestion/src/jobfitengine_ingestion/discovery/listing_browser.py
-packages/ingestion/src/jobfitengine_ingestion/discovery/pagination.py
-packages/ingestion/src/jobfitengine_ingestion/discovery/service.py
-packages/ingestion/src/jobfitengine_ingestion/dom_values.py
-packages/ingestion/src/jobfitengine_ingestion/hashing.py
-packages/ingestion/src/jobfitengine_ingestion/http.py
-packages/ingestion/src/jobfitengine_ingestion/__init__.py
-packages/ingestion/src/jobfitengine_ingestion/mapping.py
-packages/ingestion/src/jobfitengine_ingestion/pipeline.py
-packages/ingestion/src/jobfitengine_ingestion/playwright_runtime.py
-packages/ingestion/src/jobfitengine_ingestion/request_headers.py
-packages/ingestion/src/jobfitengine_ingestion/scrapers/base.py
-packages/ingestion/src/jobfitengine_ingestion/scrapers/html.py
-packages/ingestion/src/jobfitengine_ingestion/scrapers/__init__.py
-packages/ingestion/src/jobfitengine_ingestion/scrapers/json_api.py
-packages/ingestion/src/jobfitengine_ingestion/scrapers/page_fetcher.py
-packages/ingestion/src/jobfitengine_ingestion/scrapers/playwright_driver.py
-packages/ingestion/src/jobfitengine_ingestion/scrapers/registry.py
-packages/ingestion/src/jobfitengine_ingestion/scrapers/rss_feed.py
-packages/ingestion/src/jobfitengine_ingestion/storage/artifacts.py
-packages/ingestion/src/jobfitengine_ingestion/storage/filesystem.py
-packages/ingestion/src/jobfitengine_ingestion/storage/__init__.py
-packages/ingestion/src/jobfitengine_ingestion/storage/s3.py
-packages/ingestion/src/jobfitengine_ingestion/urls.py
-packages/ingestion/tests/conftest.py
-packages/ingestion/tests/fixtures/ashby_board.json
-packages/ingestion/tests/fixtures/lever_board.json
-packages/ingestion/tests/test_browser_auth.py
-packages/ingestion/tests/test_click_button_discovery.py
-packages/ingestion/tests/test_content_hashing.py
-packages/ingestion/tests/test_contracts.py
-packages/ingestion/tests/test_crawler_policy.py
-packages/ingestion/tests/test_filesystem_store.py
-packages/ingestion/tests/test_html_discovery.py
-packages/ingestion/tests/test_html_scraper.py
-packages/ingestion/tests/test_json_discovery.py
-packages/ingestion/tests/test_json_scraper.py
-packages/ingestion/tests/test_mapping.py
-packages/ingestion/tests/test_pagination.py
-packages/ingestion/tests/test_pipeline_ashby_fixture.py
-packages/ingestion/tests/test_pipeline_lever_fixture.py
-packages/ingestion/tests/test_pipeline_policy.py
-packages/ingestion/tests/test_playwright_driver.py
-packages/ingestion/tests/test_portal_config.py
-packages/ingestion/tests/test_rss_feed.py
-packages/ingestion/tests/test_s3_store.py
-packages/ingestion/tests/test_sitemap_discovery.py
-packages/ingestion/tests/test_url_canonicalization.py
-packages/matching/features/.gitkeep
-packages/matching/inference/.gitkeep
-packages/matching/README.md
-packages/matching/src/.gitkeep
-packages/matching/training/.gitkeep
-packages/normalization/pyproject.toml
-packages/normalization/README.md
-packages/normalization/src/jobfitengine_normalization/config.py
-packages/normalization/src/jobfitengine_normalization/contracts.py
-packages/normalization/src/jobfitengine_normalization/enums.py
-packages/normalization/src/jobfitengine_normalization/extractors/base.py
-packages/normalization/src/jobfitengine_normalization/extractors/css_selector.py
-packages/normalization/src/jobfitengine_normalization/extractors/enum_mapping.py
-packages/normalization/src/jobfitengine_normalization/extractors/heuristic.py
-packages/normalization/src/jobfitengine_normalization/extractors/html_to_markdown.py
-packages/normalization/src/jobfitengine_normalization/extractors/__init__.py
-packages/normalization/src/jobfitengine_normalization/extractors/jsonpath.py
-packages/normalization/src/jobfitengine_normalization/extractors/literal.py
-packages/normalization/src/jobfitengine_normalization/extractors/llm.py
-packages/normalization/src/jobfitengine_normalization/extractors/regex.py
-packages/normalization/src/jobfitengine_normalization/fingerprint.py
-packages/normalization/src/jobfitengine_normalization/__init__.py
-packages/normalization/src/jobfitengine_normalization/normalizers/boolean.py
-packages/normalization/src/jobfitengine_normalization/normalizers/date.py
-packages/normalization/src/jobfitengine_normalization/normalizers/__init__.py
-packages/normalization/src/jobfitengine_normalization/normalizers/language.py
-packages/normalization/src/jobfitengine_normalization/normalizers/location.py
-packages/normalization/src/jobfitengine_normalization/normalizers/salary.py
-packages/normalization/src/jobfitengine_normalization/pipeline.py
-packages/normalization/src/jobfitengine_normalization/transformers/__init__.py
-packages/normalization/src/jobfitengine_normalization/transformers/string_cleanup.py
-packages/normalization/src/jobfitengine_normalization/transformers/url_normalize.py
-packages/normalization/src/jobfitengine_normalization/validators/format_check.py
-packages/normalization/src/jobfitengine_normalization/validators/__init__.py
-packages/normalization/src/jobfitengine_normalization/validators/range_check.py
-packages/normalization/tests/conftest.py
-packages/normalization/tests/fixtures/__init__.py
-packages/normalization/tests/fixtures/raw_actiris.json
-packages/normalization/tests/fixtures/raw_ashby.json
-packages/normalization/tests/fixtures/raw_lever.json
-packages/normalization/tests/fixtures/raw_realworkfromanywhere.json
-packages/normalization/tests/fixtures/raw_remotive.json
-packages/normalization/tests/fixtures/raw_weworkremotely.json
-packages/normalization/tests/fixtures/raw_workew.json
-packages/normalization/tests/__init__.py
-packages/normalization/tests/test_config.py
-packages/normalization/tests/test_contracts.py
-packages/normalization/tests/test_enums.py
-packages/normalization/tests/test_extractor_css_selector.py
-packages/normalization/tests/test_extractor_enum_mapping.py
-packages/normalization/tests/test_extractor_heuristic.py
-packages/normalization/tests/test_extractor_html_to_markdown.py
-packages/normalization/tests/test_extractor_jsonpath.py
-packages/normalization/tests/test_extractor_literal.py
-packages/normalization/tests/test_extractor_llm_stub.py
-packages/normalization/tests/test_extractor_regex.py
-packages/normalization/tests/test_fingerprint.py
-packages/normalization/tests/test_normalizer_boolean.py
-packages/normalization/tests/test_normalizer_date.py
-packages/normalization/tests/test_normalizer_language.py
-packages/normalization/tests/test_normalizer_location.py
-packages/normalization/tests/test_normalizer_salary.py
-packages/normalization/tests/test_pipeline_per_portal.py
-packages/normalization/tests/test_pipeline_smoke.py
-packages/normalization/tests/test_smoke.py
-packages/normalization/tests/test_transformer_string_cleanup.py
-packages/normalization/tests/test_transformer_url_normalize.py
-packages/normalization/tests/test_validators.py
-packages/shared/README.md
-packages/shared/src/.gitkeep
-README.md
-scripts/init_local.sh
-scripts/run_ingestion_demo.py
-scripts/run_normalization_demo.py
-tests/integration/conftest.py
-tests/integration/.gitkeep
-tests/integration/test_ingestion_e2e.py
-tests/integration/test_normalization_e2e.py
-tests/integration/test_placeholder.py
-tests/README.md
-TREE.md
-```
+/home/wjoane/Workspace/prototype/jobfitengine
+├── AGENTS.md
+├── apps
+│   ├── api
+│   │   ├── alembic
+│   │   │   ├── env.py
+│   │   │   ├── script.py.mako
+│   │   │   └── versions
+│   │   │       ├── 0001_ingestion_state.py
+│   │   │       ├── 0002_canonical_schema.py
+│   │   │       └── 0003_dedup_schema.py
+│   │   ├── alembic.ini
+│   │   ├── app
+│   │   │   ├── core
+│   │   │   │   ├── config.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── db
+│   │   │   │   ├── base.py
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── session.py
+│   │   │   ├── __init__.py
+│   │   │   ├── main.py
+│   │   │   ├── models
+│   │   │   │   ├── canonical.py
+│   │   │   │   ├── cluster.py
+│   │   │   │   ├── ingestion.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── routers
+│   │   │   │   ├── health.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── scripts
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── seed.py
+│   │   │   ├── services
+│   │   │   │   ├── deduplication
+│   │   │   │   ├── ingestion
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── normalization
+│   │   │   └── workers
+│   │   │       ├── celery_app.py
+│   │   │       ├── dedup_tasks.py
+│   │   │       ├── ingestion_tasks.py
+│   │   │       ├── __init__.py
+│   │   │       ├── normalization_tasks.py
+│   │   │       └── tasks.py
+│   │   ├── Dockerfile
+│   │   ├── pyproject.toml
+│   │   ├── README.md
+│   │   └── tests
+│   │       ├── conftest.py
+│   │       ├── test_canonical_models.py
+│   │       ├── test_cluster_models.py
+│   │       ├── test_dedup_engineered_fixtures.py
+│   │       ├── test_deduplication_service.py
+│   │       ├── test_dedup_matchers.py
+│   │       ├── test_dedup_tasks.py
+│   │       ├── test_dedup_tiered_matcher.py
+│   │       ├── test_health.py
+│   │       ├── test_ingestion_models.py
+│   │       ├── test_ingestion_service.py
+│   │       ├── test_ingestion_tasks.py
+│   │       ├── test_normalization_service.py
+│   │       └── test_normalization_tasks.py
+│   └── web
+│       ├── Dockerfile
+│       ├── package.json
+│       ├── README.md
+│       └── src
+│           ├── app
+│           │   ├── layout.tsx
+│           │   └── page.tsx
+│           ├── components
+│           └── features
+│               ├── applications
+│               ├── jobs
+│               └── profile
+├── CLAUDE.md
+├── config
+│   ├── portals.example.yml
+│   └── portals-yml-reference.md
+├── data
+│   ├── features
+│   ├── labels
+│   ├── processed
+│   │   └── normalization
+│   │       ├── actiris-brussels
+│   │       │   └── 2026
+│   │       ├── ashby-demo
+│   │       │   └── 2026
+│   │       ├── lever-palantir
+│   │       │   └── 2026
+│   │       ├── realworkfromanywhere
+│   │       │   └── 2026
+│   │       ├── remotive
+│   │       │   └── 2026
+│   │       ├── _summary.json
+│   │       ├── weworkremotely
+│   │       │   └── 2026
+│   │       └── workew
+│   │           └── 2026
+│   └── raw
+│       └── ingestion
+│           ├── actiris-brussels
+│           │   └── 2026
+│           ├── ashby-demo
+│           │   └── 2026
+│           ├── lever-palantir
+│           │   └── 2026
+│           ├── realworkfromanywhere
+│           │   └── 2026
+│           ├── remotive
+│           │   └── 2026
+│           ├── weworkremotely
+│           │   └── 2026
+│           └── workew
+│               └── 2026
+├── docker-compose.dev.yml
+├── docker-compose.prod.yml
+├── docker-compose.yml
+├── docs
+│   ├── class-diagram.mmd
+│   ├── class-diagrams.md
+│   ├── components
+│   │   ├── application-assistant
+│   │   │   └── README.md
+│   │   ├── auth
+│   │   │   └── README.md
+│   │   ├── deduplication
+│   │   │   └── README.md
+│   │   ├── fine-tuning
+│   │   │   └── README.md
+│   │   ├── ingestion
+│   │   │   └── README.md
+│   │   ├── job-repository
+│   │   │   └── README.md
+│   │   ├── llm-gateway
+│   │   │   └── README.md
+│   │   ├── llm-labeling
+│   │   │   └── README.md
+│   │   ├── matching
+│   │   │   └── README.md
+│   │   ├── model-training
+│   │   │   └── README.md
+│   │   ├── normalization
+│   │   │   └── README.md
+│   │   ├── observability
+│   │   │   └── README.md
+│   │   ├── rag
+│   │   │   └── README.md
+│   │   ├── resume-profile
+│   │   │   └── README.md
+│   │   └── web-app
+│   │       └── README.md
+│   ├── database-schema.md
+│   ├── database-schema.mmd
+│   ├── documentation-structure.md
+│   ├── future-plans.md
+│   ├── implementation-steps.md
+│   ├── operations.md
+│   ├── project-skeleton.md
+│   ├── README.md
+│   ├── security-requirements.md
+│   ├── sequence-application-assistant.mmd
+│   ├── sequence-diagrams.md
+│   ├── sequence-labeling.mmd
+│   ├── service-apis.md
+│   ├── superpowers
+│   │   ├── plans
+│   │   │   ├── 2026-05-16-extraction-normalization-mvp.md
+│   │   │   ├── 2026-05-17-recursive-iterative-extraction.md
+│   │   │   ├── 2026-05-18-deduplication-mvp.md
+│   │   │   └── 2026-05-18-fuzzy-enum-matching.md
+│   │   ├── README.md
+│   │   └── specs
+│   │       ├── 2026-05-16-extraction-normalization-mvp-design.md
+│   │       ├── 2026-05-17-recursive-iterative-extraction-design.md
+│   │       ├── 2026-05-18-deduplication-mvp-design.md
+│   │       └── 2026-05-18-fuzzy-enum-matching-design.md
+│   ├── system-architecture.md
+│   ├── system-architecture.mmd
+│   └── ui-ux-guidelines.md
+├── infra
+│   ├── litellm
+│   │   └── config.yaml
+│   └── README.md
+├── Makefile
+├── models
+├── packages
+│   ├── ai
+│   │   ├── agents
+│   │   ├── evaluators
+│   │   ├── llm_gateway
+│   │   ├── prompts
+│   │   ├── rag
+│   │   ├── README.md
+│   │   └── src
+│   │       ├── clients
+│   │       ├── schemas
+│   │       ├── services
+│   │       └── tests
+│   ├── deduplication
+│   │   ├── pyproject.toml
+│   │   ├── README.md
+│   │   ├── src
+│   │   │   └── jobfitengine_deduplication
+│   │   │       ├── contracts.py
+│   │   │       ├── enums.py
+│   │   │       ├── fuzzy_title.py
+│   │   │       ├── __init__.py
+│   │   │       └── merge
+│   │   └── tests
+│   │       ├── conftest.py
+│   │       ├── __init__.py
+│   │       ├── test_contracts.py
+│   │       ├── test_enums.py
+│   │       ├── test_fuzzy_title.py
+│   │       ├── test_merge_recency_fill.py
+│   │       └── test_smoke.py
+│   ├── documents
+│   │   ├── cover_letter_generator
+│   │   ├── README.md
+│   │   ├── resume_generator
+│   │   ├── resume_parser
+│   │   └── src
+│   ├── ingestion
+│   │   ├── connectors
+│   │   ├── dedup
+│   │   ├── normalizers
+│   │   ├── parsers
+│   │   ├── pyproject.toml
+│   │   ├── README.md
+│   │   ├── src
+│   │   │   └── jobfitengine_ingestion
+│   │   │       ├── config.py
+│   │   │       ├── contracts.py
+│   │   │       ├── crawler_policy.py
+│   │   │       ├── discovery
+│   │   │       ├── dom_values.py
+│   │   │       ├── hashing.py
+│   │   │       ├── http.py
+│   │   │       ├── __init__.py
+│   │   │       ├── mapping.py
+│   │   │       ├── pipeline.py
+│   │   │       ├── playwright_runtime.py
+│   │   │       ├── request_headers.py
+│   │   │       ├── scrapers
+│   │   │       ├── storage
+│   │   │       └── urls.py
+│   │   └── tests
+│   │       ├── conftest.py
+│   │       ├── fixtures
+│   │       │   ├── ashby_board.json
+│   │       │   └── lever_board.json
+│   │       ├── test_browser_auth.py
+│   │       ├── test_click_button_discovery.py
+│   │       ├── test_content_hashing.py
+│   │       ├── test_contracts.py
+│   │       ├── test_crawler_policy.py
+│   │       ├── test_filesystem_store.py
+│   │       ├── test_html_discovery.py
+│   │       ├── test_html_scraper.py
+│   │       ├── test_json_discovery.py
+│   │       ├── test_json_scraper.py
+│   │       ├── test_mapping.py
+│   │       ├── test_pagination.py
+│   │       ├── test_pipeline_ashby_fixture.py
+│   │       ├── test_pipeline_lever_fixture.py
+│   │       ├── test_pipeline_policy.py
+│   │       ├── test_playwright_driver.py
+│   │       ├── test_portal_config.py
+│   │       ├── test_rss_feed.py
+│   │       ├── test_s3_store.py
+│   │       ├── test_sitemap_discovery.py
+│   │       └── test_url_canonicalization.py
+│   ├── matching
+│   │   ├── features
+│   │   ├── inference
+│   │   ├── README.md
+│   │   ├── src
+│   │   └── training
+│   ├── normalization
+│   │   ├── pyproject.toml
+│   │   ├── README.md
+│   │   ├── src
+│   │   │   └── jobfitengine_normalization
+│   │   │       ├── config.py
+│   │   │       ├── contracts.py
+│   │   │       ├── enums.py
+│   │   │       ├── extractors
+│   │   │       ├── fingerprint.py
+│   │   │       ├── __init__.py
+│   │   │       ├── normalizers
+│   │   │       ├── pipeline.py
+│   │   │       ├── transformers
+│   │   │       └── validators
+│   │   └── tests
+│   │       ├── conftest.py
+│   │       ├── fixtures
+│   │       │   ├── golden
+│   │       │   ├── __init__.py
+│   │       │   ├── raw_actiris.json
+│   │       │   ├── raw_ashby.json
+│   │       │   ├── raw_lever.json
+│   │       │   ├── raw_realworkfromanywhere.json
+│   │       │   ├── raw_remotive.json
+│   │       │   ├── raw_weworkremotely.json
+│   │       │   └── raw_workew.json
+│   │       ├── __init__.py
+│   │       ├── test_config.py
+│   │       ├── test_contracts.py
+│   │       ├── test_enum_fuzzy_matcher.py
+│   │       ├── test_enums.py
+│   │       ├── test_extractor_base.py
+│   │       ├── test_extractor_css_selector.py
+│   │       ├── test_extractor_enum_mapping.py
+│   │       ├── test_extractor_heuristic.py
+│   │       ├── test_extractor_html_to_markdown.py
+│   │       ├── test_extractor_html_to_text.py
+│   │       ├── test_extractor_jsonpath.py
+│   │       ├── test_extractor_literal.py
+│   │       ├── test_extractor_llm_stub.py
+│   │       ├── test_extractor_regex.py
+│   │       ├── test_fingerprint.py
+│   │       ├── test_normalizer_boolean.py
+│   │       ├── test_normalizer_date.py
+│   │       ├── test_normalizer_language.py
+│   │       ├── test_normalizer_location.py
+│   │       ├── test_normalizer_salary.py
+│   │       ├── test_pipeline_forward_reference.py
+│   │       ├── test_pipeline_iterative_fallback.py
+│   │       ├── test_pipeline_per_portal_golden.py
+│   │       ├── test_pipeline_per_portal.py
+│   │       ├── test_pipeline_post_extraction_canonicalization.py
+│   │       ├── test_pipeline_recursive_extraction.py
+│   │       ├── test_pipeline_smoke.py
+│   │       ├── test_smoke.py
+│   │       ├── test_transformer_string_cleanup.py
+│   │       ├── test_transformer_url_normalize.py
+│   │       └── test_validators.py
+│   └── shared
+│       ├── README.md
+│       └── src
+├── README.md
+├── scripts
+│   ├── init_local.sh
+│   ├── run_dedup_demo.py
+│   ├── run_ingestion_demo.py
+│   └── run_normalization_demo.py
+├── tests
+│   ├── integration
+│   │   ├── conftest.py
+│   │   ├── test_dedup_e2e.py
+│   │   ├── test_ingestion_e2e.py
+│   │   ├── test_normalization_e2e.py
+│   │   └── test_placeholder.py
+│   └── README.md
+└── TREE.md

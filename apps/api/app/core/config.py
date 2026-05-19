@@ -27,9 +27,8 @@ class Settings(BaseSettings):
     s3_use_ssl: bool = False
     # Key prefix inside ``s3_bucket_raw`` where ingestion artifacts live.
     ingestion_artifact_prefix: str = "ingestion"
-    # Filesystem root that mirrors the raw-artifact layout. The MVP
-    # normalization worker reads envelopes directly from disk; production
-    # will switch to fetching from the artifact store.
+    # Filesystem root that mirrors the raw-artifact layout for local demos.
+    # The worker stack reads raw envelopes through the configured artifact store.
     raw_artifact_root: str = "data/raw/ingestion"
 
     # Normalization

@@ -2,11 +2,32 @@
 
 `jobfitengine.com` is an AI-native job intelligence and application assistant. It aggregates job ads, deduplicates and versions them, matches roles against a user profile, and helps generate ATS-friendly application material.
 
-The project is designed as a portfolio-grade AI engineering system. It includes job ingestion, semantic deduplication, resume parsing, RAG pipelines, LLM labeling, supervised ranking, application assistance, self-hosted model serving, evaluation, and observability.
+This repository is in active build-out. The current implementation covers the backend ingestion, normalization, and deterministic deduplication foundation. Product features such as resume upload, profile extraction, RAG, LLM labeling, ranking, application assistance, authentication, and observability are planned and tracked in [`docs/future-plans.md`](docs/future-plans.md).
 
-## Product scope
+## Current implementation
 
-The first release focuses on this workflow:
+Implemented today:
+
+- FastAPI application with `GET /health`.
+- Celery worker and beat setup for scheduled ingestion dispatch.
+- Portal-config driven ingestion package with JSON API, HTML, Playwright, RSS, filesystem, and S3/MinIO artifact-store support.
+- API-layer ingestion persistence with PostgreSQL tables and Alembic migration `0001_ingestion_state`.
+- Deterministic normalization package, API persistence service, Celery task, canonical job schema, and Alembic migration `0002_canonical_schema`.
+- Deterministic deduplication primitives, cluster schema, SQLAlchemy matchers/service, and Alembic migration `0003_dedup_schema`.
+- Local Docker Compose stack for API, worker, scheduler, web placeholder, PostgreSQL, Redis, Qdrant, MinIO, LiteLLM, Ollama, and MLflow.
+- Placeholder Next.js web application.
+
+Not implemented yet as product APIs/UI:
+
+- Job browsing and job detail endpoints.
+- Resume upload, profile extraction, matching, applications, and feedback endpoints.
+- RAG indexing/retrieval, LLM labeling, ranking model training/scoring, and application-document generation.
+- Authentication and user-owned data flows.
+- vLLM service wiring, observability dashboards, and production hardening.
+
+## Product roadmap
+
+The target product workflow is:
 
 1. Ingest job ads from configured sources.
 2. Normalize, deduplicate, version, and index postings.
@@ -17,38 +38,41 @@ The first release focuses on this workflow:
 7. Generate tailored resume content and cover letters from grounded evidence.
 8. Track application progress.
 
+See [`docs/future-plans.md`](docs/future-plans.md) for the planned areas and [`docs/implementation-steps.md`](docs/implementation-steps.md) for the roadmap sequence.
+
 ## Architecture overview
 
 ```mermaid
 flowchart TD
     S[Job Sources] --> I[Ingestion Connectors]
-    I --> Q[Redis Queue]
-    Q --> N[Normalizer]
-    N --> D[Deduplication Engine]
-    D --> PG[(PostgreSQL)]
-    D --> VDB[(Qdrant)]
+    I --> Raw[(MinIO / S3 Raw Artifacts)]
+    I --> PG[(PostgreSQL)]
+    I --> N[Normalizer]
+    N --> PG
+    N -. planned outbox wiring .-> D[Deduplication Engine]
+    D --> PG
 
-    R[Resume Upload] --> RP[Resume Parser]
+    R[Resume Upload - planned] --> RP[Resume Parser - planned]
     RP --> PE[Profile Extractor]
-    PE --> PG
-    PE --> VDB
+    PE -. planned .-> PG
+    PE -. planned .-> VDB[(Qdrant - planned retrieval)]
 
-    PG --> LF[LLM Labeling Workflow]
-    VDB --> LF
-    LF --> LDS[(Labeled Dataset)]
-    LDS --> MT[Model Training]
-    MT --> MR[Model Registry]
+    PG -. planned .-> LF[LLM Labeling Workflow]
+    VDB -. planned .-> LF
+    LF -. planned .-> LDS[(Labeled Dataset)]
+    LDS -. planned .-> MT[Model Training]
+    MT -. planned .-> MR[Model Registry]
 
-    MR --> BS[Batch Scoring]
-    BS --> PG
+    MR -. planned .-> BS[Batch Scoring]
+    BS -. planned .-> PG
 
-    WEB[Next.js Web App] --> API[FastAPI Backend]
+    WEB[Next.js Web App placeholder] --> API[FastAPI Backend]
     API --> PG
-    API --> VDB
-    API --> AG[LangGraph Agents]
-    AG --> LLM[LiteLLM Gateway]
+    API -. planned .-> VDB
+    API -. planned .-> AG[LangGraph Agents]
+    AG -. planned .-> LLM[LiteLLM Gateway]
     LLM --> OLLAMA[Ollama]
-    LLM --> VLLM[vLLM]
+    LLM -. planned .-> VLLM[vLLM]
 ```
 
 ## Repository layout
@@ -60,9 +84,11 @@ jobfitengine/
     web/                 Next.js frontend
   packages/
     ai/                  LLM gateway, RAG, agents, prompts, evaluators
+    deduplication/       Deterministic cluster contracts and merge primitives
     ingestion/           Portal config + discovery + scraper drivers + raw artifact store
     matching/            Feature pipeline, training, scoring, inference
     documents/           Resume parsing and document generation
+    normalization/       Deterministic raw-posting extraction and canonicalization
     shared/              Shared schemas, constants, utilities
   docs/                  Architecture and implementation documentation
   infra/                 Local infrastructure config
@@ -74,22 +100,22 @@ A detailed skeleton is available in [`docs/project-skeleton.md`](docs/project-sk
 
 ## Main tech stack
 
-| Area | Recommended stack |
+| Area | Current / intended stack |
 |---|---|
-| Frontend | Next.js, React, TypeScript, Tailwind CSS, shadcn/ui |
+| Frontend | Next.js, React, TypeScript. Tailwind/shadcn UI are intended but the current app is a placeholder. |
 | Backend API | FastAPI, Pydantic, SQLAlchemy, Alembic |
 | Primary database | PostgreSQL |
-| Vector database | Qdrant |
+| Vector database | Qdrant is in Compose; product retrieval is planned. |
 | Queue and cache | Redis, Celery |
 | Object storage | MinIO locally, S3 or Azure Blob later |
-| AI orchestration | LangChain, LangGraph |
-| LLM gateway | LiteLLM Proxy |
+| AI orchestration | LangChain, LangGraph are dependencies/roadmap items; feature flows are planned. |
+| LLM gateway | LiteLLM Proxy is in Compose; feature calls are planned. |
 | Local model serving | Ollama |
-| Production-style model serving | vLLM |
-| ML ranking | scikit-learn, LightGBM |
-| Experiment tracking | MLflow |
-| Dataset versioning | DVC |
-| Observability | OpenTelemetry, Prometheus, Grafana |
+| Production-style model serving | vLLM is planned; no Compose service is wired today. |
+| ML ranking | scikit-learn, LightGBM are planned for ranking. |
+| Experiment tracking | MLflow is in Compose; ranking experiments are planned. |
+| Dataset versioning | DVC is planned. |
+| Observability | OpenTelemetry, Prometheus, Grafana are planned. |
 
 ## Environment files
 
@@ -99,7 +125,7 @@ Copy the example file before running the stack:
 cp .env-example .env
 ```
 
-The `.env` file controls service ports, database credentials, model endpoints, storage credentials, and feature flags.
+The `.env` file controls credentials, connection URLs, model endpoints, storage credentials, crawler settings, normalization settings, and feature flags. Host port bindings are currently defined in the Compose overlay files.
 
 Do not commit `.env` files.
 
@@ -169,11 +195,13 @@ Run backend unit tests inside the API container:
 make test-api
 ```
 
-Run frontend tests inside the web container:
+Run the current frontend test placeholder inside the web container:
 
 ```bash
 make test-web
 ```
+
+The web app does not yet have a real browser/unit test suite; `npm test` currently prints a reminder.
 
 Run all tests:
 
@@ -222,6 +250,7 @@ Start here:
 - [`docs/implementation-steps.md`](docs/implementation-steps.md)
 - [`docs/operations.md`](docs/operations.md)
 - [`docs/security-requirements.md`](docs/security-requirements.md)
+- [`docs/documentation-structure.md`](docs/documentation-structure.md)
 
 Component documentation lives under [`docs/components/`](docs/components/).
 

@@ -1,5 +1,7 @@
 # Shared package
 
+Status: Planned.
+
 Shared constants, schemas, utilities, error types, and cross-service contracts.
 
 ## Design principles

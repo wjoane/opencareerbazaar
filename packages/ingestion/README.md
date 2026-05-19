@@ -140,8 +140,8 @@ in detail at:
   the per-portal `normalization:` block consumed by the normalization
   component).
 * [`config/portals.example.yml`](../../config/portals.example.yml) —
-  five live portals (Lever, Ashby, RealWorkFromAnywhere, Workew,
-  Actiris) demonstrating every supported pattern.
+  seven live portals (Lever, Ashby, RealWorkFromAnywhere, Workew,
+  Actiris, WeWorkRemotely, Remotive) demonstrating every supported pattern.
 
 ## Artifact stores
 
@@ -178,7 +178,8 @@ Package tests use the bundled `FakeHttpClient` and a temporary filesystem
 artifact store. They never contact real career portals, Redis, PostgreSQL,
 MinIO, or LLM providers. The CLI demo at
 [`scripts/run_ingestion_demo.py`](../../scripts/run_ingestion_demo.py) is
-the manual end-to-end check against the live Lever and Ashby APIs.
+the manual end-to-end check against the enabled live portals in
+`config/portals.example.yml`.
 
 See [`docs/components/ingestion/README.md`](../../docs/components/ingestion/README.md) for the
 component concept and implementation plan.

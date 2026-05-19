@@ -1,6 +1,8 @@
 # Service APIs
 
-This document defines the first API surface. Endpoints should be implemented incrementally.
+Status: Partially implemented.
+
+This document lists the API surface that exists today. Planned endpoint groups live in [`future-plans.md`](future-plans.md) so readers do not mistake roadmap material for available routes.
 
 ## API principles
 
@@ -12,6 +14,8 @@ This document defines the first API surface. Endpoints should be implemented inc
 
 ## Health
 
+Implemented.
+
 ```http
 GET /health
 ```
@@ -22,62 +26,20 @@ Response:
 {"status": "ok"}
 ```
 
-## Jobs
-
-```http
-GET /api/v1/jobs
-GET /api/v1/jobs/{job_id}
-POST /api/v1/jobs/import-url
-POST /api/v1/jobs/sources/{source_id}/refresh
-```
-
-## User profile
-
-```http
-POST /api/v1/resumes
-GET /api/v1/resumes/{resume_id}
-POST /api/v1/profiles/extract
-GET /api/v1/profiles/{profile_id}
-PATCH /api/v1/profiles/{profile_id}
-```
-
-## Matching
-
-```http
-POST /api/v1/matching/label-sample
-POST /api/v1/matching/train
-POST /api/v1/matching/score
-GET /api/v1/matching/profiles/{profile_id}/jobs
-```
-
-## Applications
-
-```http
-POST /api/v1/applications
-GET /api/v1/applications
-GET /api/v1/applications/{application_id}
-PATCH /api/v1/applications/{application_id}
-POST /api/v1/applications/{application_id}/generate
-GET /api/v1/applications/{application_id}/documents
-```
-
-## Feedback
-
-```http
-POST /api/v1/feedback
-```
-
-Example payload:
-
-```json
-{
-  "profile_id": "uuid",
-  "job_id": "uuid",
-  "event_type": "good_match",
-  "notes": "Strong backend and ML systems fit."
-}
-```
-
 ## Internal worker commands
 
 Worker tasks are not public APIs. They should be triggered through service methods or administrative API endpoints.
+
+Implemented Celery tasks:
+
+- `dispatch_due_portal_scans`
+- `run_portal_full_scan(portal_id)`
+- `run_portal_incremental_scan(portal_id)`
+- `rescrape_listing(listing_ref_id, portal_id)`
+- `normalize_listing(normalizer_job_id)`
+
+The deduplication service and `dedup_jobs` table exist, but no Celery dedup task or public administrative route is registered yet.
+
+## Planned API groups
+
+Jobs, resume/profile, matching, application, and feedback endpoints are planned but not implemented. See [`future-plans.md#planned-api-groups`](future-plans.md#planned-api-groups) for the roadmap endpoint list.

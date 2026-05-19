@@ -1,5 +1,7 @@
 # Documents package
 
+Status: Planned.
+
 Resume parsing, profile extraction helpers, ATS checks, resume generation, and cover letter generation.
 
 ## Design principles

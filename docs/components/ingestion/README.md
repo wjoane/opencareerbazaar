@@ -5,10 +5,10 @@
 > Postgres state, Celery wiring, MinIO storage, Playwright support, and
 > the crawler safety policy are all merged. See the iteration-by-iteration
 > notes in the [Status](#status) section and the
-> [Implementation Plan](#implementation-plan) table.
+> [Implementation history](#implementation-history) table.
 >
-> Downstream consumer: the [normalization component](../normalization/README.md)
-> (design + plan committed; implementation pending).
+> Downstream consumer: the implemented [normalization component](../normalization/README.md),
+> which drains `normalizer_jobs`.
 
 ## Role
 
@@ -27,7 +27,7 @@ portals.yml
   -> scrape job queue
   -> scraper driver
   -> raw artifact store and ingestion metadata
-  -> normalizer job queue
+  -> normalizer_jobs outbox
 ```
 
 The reusable crawl, scrape, mapping, hashing, and storage interfaces live in
@@ -124,9 +124,8 @@ Full scan:
 - Records every discovered listing URL and external ID in the in-memory
   `DiscoveryRun` returned by the service.
 - Deduplicates by `external_id` across all start_urls and pages.
-- (Future iteration) enqueues a scrape job for every listing that is
-  new, stale, or due for rescrape, and tracks `missing_from_full_scan`
-  state for listings that disappear between runs.
+- The API service persists one `source_listing_refs` row per listing,
+  records scrape metadata, and tracks listings that disappear between runs.
 
 Incremental scan:
 
@@ -157,9 +156,7 @@ key.
 
 ## Scraping
 
-Scraping is job based and idempotent. Discovery services enqueue `ScrapeListingJob` records;
-Celery workers execute them one at a time per portal by using queue concurrency, portal locks,
-or per-portal rate-limit state.
+Scraping is idempotent. The package creates in-memory `ScrapeListingJob` values for each discovered listing; the API/Celery service currently runs full or incremental portal scans in one task, persists scrape metadata, and catches per-listing failures inside the run. A per-listing Celery task remains deferred until finer retry control is needed.
 
 Driver hierarchy (as implemented in `packages/ingestion/src/jobfitengine_ingestion/scrapers/`):
 
@@ -272,8 +269,8 @@ created by the Alembic baseline migration
 - `raw_listing_snapshots`: artifact key + content hash + driver +
   HTTP status + `source_trace` JSON. Indexed by content hash to support
   rescrape change detection.
-- `normalizer_jobs` (outbox table): queued work for the future
-  normalizer service.
+- `normalizer_jobs` (outbox table): queued work for the downstream
+  normalization worker.
 
 Alembic is wired through `apps/api/alembic.ini` + `alembic/env.py`,
 which reads `app.core.config.settings.database_url` so migrations
@@ -311,7 +308,7 @@ are thin wrappers around :class:`app.services.ingestion.IngestionService`:
   ticks do not double-schedule.
 - `run_portal_full_scan(portal_id)`: discovers every active listing
   and scrapes each. Persists the run + listing refs + snapshots +
-  normalizer jobs in the iteration-9 tables.
+  normalizer jobs in the ingestion-state tables.
 - `run_portal_incremental_scan(portal_id)`: same shape as the full
   scan but discovery uses the configured `incremental` stage and
   stops on the first previously-seen `external_id` when configured.
@@ -478,7 +475,7 @@ pipeline chain without a live broker. The suite skips cleanly when
 services are unreachable, so plain `pytest tests/integration/` is
 safe outside Docker.
 
-## Implementation Plan
+## Implementation history
 
 Status as of 2026-05-15: **all 12 steps complete**. See the iteration-by-iteration notes in the [Status](#status) section above for what each iteration added.
 
@@ -493,7 +490,7 @@ Status as of 2026-05-15: **all 12 steps complete**. See the iteration-by-iterati
 | 7a   | Filesystem `RawArtifactStore` + protocol                                                          | done   |
 | 7b   | MinIO/S3 `RawArtifactStore`                                                                       | done   |
 | 8    | PostgreSQL models + Alembic migrations for ingestion state                                        | done   |
-| 9    | Celery tasks (dispatch / full / incremental / scrape / rescrape)                                  | done   |
+| 9    | Celery tasks (dispatch / full / incremental / rescrape; scraping runs inside full/incremental tasks) | done   |
 | 10   | End-to-end integration test wired through Docker compose services                                  | done   |
 | 11   | Playwright driver — both scraping and browser-driven discovery (`click_button` + `load_more`)     | done   |
 | 12   | Crawler safety policy: `rate_limit.requests_per_minute` pacing + `CRAWLER_RESPECT_ROBOTS_TXT`     | done   |
@@ -529,9 +526,9 @@ packages/ingestion/
   tests/
     conftest.py
     fixtures/
-    test_*.py              # 64 tests across config, urls, hashing,
-                            # mapping, discovery, scrapers, pagination,
-                            # filesystem store, pipeline fixtures
+    test_*.py              # tests across config, urls, hashing, mapping,
+                            # discovery, scrapers, pagination, stores, and
+                            # pipeline fixtures
 ```
 
 Operational glue:
@@ -554,7 +551,7 @@ apps/api/
       __init__.py                          # imports register Base.metadata
       ingestion.py                         # six SQLAlchemy 2 models
     workers/
-      ingestion_tasks.py                   # (iteration 10)
+      ingestion_tasks.py
   tests/
     test_ingestion_models.py               # migration + model unit tests
 ```

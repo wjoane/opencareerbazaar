@@ -76,6 +76,7 @@ def test_full_insert_roundtrip(engine) -> None:
             extraction_metadata={},
             extraction_errors=[],
             fingerprint_hash="sha256:fp",
+            fingerprint_loose="sha256:lp",
         )
         s.add(version)
         s.flush()

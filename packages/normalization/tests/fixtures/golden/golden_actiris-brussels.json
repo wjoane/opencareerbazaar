@@ -94,6 +94,7 @@
     }
   },
   "fingerprint_hash": "sha256:db35114ac078285ce76aa90373890b9a192c87940c73cafe27e9c2123b12cf19",
+  "fingerprint_loose": "sha256:e8509a79940bc3de61f62ca43ab920e00f928f644fb9e879172931f31614e56d",
   "job_department": null,
   "job_team": null,
   "language_of_listing": null,

@@ -1,5 +1,7 @@
 # AI package
 
+Status: Planned.
+
 LLM gateway integrations, RAG pipelines, LangGraph workflows, prompts, structured output parsers, and AI evaluators.
 
 ## Design principles

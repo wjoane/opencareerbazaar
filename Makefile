@@ -5,7 +5,7 @@ DC := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" ||
 COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env dev-up dev-build dev-down dev-logs prod-up prod-down api-shell web-shell db-migrate db-revision seed test test-api test-web test-packages test-ingestion test-normalization test-integration lint lint-packages lint-ingestion lint-normalization format clean ingest-demo normalize-demo normalize-demo-portal
+.PHONY: help env dev-up dev-build dev-down dev-logs prod-up prod-down api-shell web-shell db-migrate db-revision seed test test-api test-web test-packages test-ingestion test-normalization test-integration lint lint-packages lint-ingestion lint-normalization format clean ingest-demo normalize-demo normalize-demo-portal test-deduplication lint-deduplication dedup-demo dedup-demo-portal dedup-demo-reset
 
 # Local Python interpreter used to run package-level tests/linters. Falls
 # back to ``python3`` on PATH when the in-repo virtualenv is missing so
@@ -43,11 +43,13 @@ help:
 	@echo "  make test-packages        Run tests for all repo packages"
 	@echo "  make test-ingestion       Run ingestion package tests"
 	@echo "  make test-normalization   Run normalization package tests"
+	@echo "  make test-deduplication   Run deduplication package tests"
 	@echo "  make test-integration     Run integration tests"
 	@echo "  make lint                 Run linters (API, web, packages)"
 	@echo "  make lint-packages        Run linters for all repo packages"
 	@echo "  make lint-ingestion       Run ingestion package linters"
 	@echo "  make lint-normalization   Run normalization package linters"
+	@echo "  make lint-deduplication   Run deduplication package linters"
 	@echo "  make format               Format code"
 	@echo "  make clean                Remove containers, volumes, and local cache"
 	@echo ""
@@ -55,6 +57,9 @@ help:
 	@echo "  make ingest-demo                           Scrape every enabled portal into data/raw/ingestion"
 	@echo "  make normalize-demo                        Normalize every raw artifact under data/raw/ingestion"
 	@echo "  make normalize-demo-portal portal=<id>     Same, restricted to one portal"
+	@echo "  make dedup-demo                            Cluster every Job currently in the local DB"
+	@echo "  make dedup-demo-portal portal=<id>         Same, restricted to one portal"
+	@echo "  make dedup-demo-reset                      Wipe clusters and re-run dedup from scratch"
 
 env:
 	@test -f .env || cp .env-example .env
@@ -109,7 +114,7 @@ test-web:
 # Package-level tests run on the host Python so they can be invoked
 # without spinning up the dev compose stack. CI is expected to pip
 # install each package's dev extras before invoking these targets.
-test-packages: test-ingestion test-normalization
+test-packages: test-ingestion test-normalization test-deduplication
 
 test-ingestion:
 	cd packages/ingestion && $(LOCAL_PY) -m pytest
@@ -129,7 +134,7 @@ lint: lint-packages
 	$(_dev_cmd) exec api pylint app tests
 	$(_dev_cmd) exec web npm run lint
 
-lint-packages: lint-ingestion lint-normalization
+lint-packages: lint-ingestion lint-normalization lint-deduplication
 
 lint-ingestion:
 	cd packages/ingestion && $(LOCAL_PY) -m ruff check .
@@ -156,3 +161,20 @@ normalize-demo:
 normalize-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make normalize-demo-portal portal=lever-palantir" && exit 1)
 	$(LOCAL_PY) scripts/run_normalization_demo.py --portal $(portal)
+
+test-deduplication:
+	cd packages/deduplication && $(LOCAL_PY) -m pytest
+
+lint-deduplication:
+	cd packages/deduplication && $(LOCAL_PY) -m ruff check .
+	cd packages/deduplication && $(LOCAL_PY) -m pylint src/jobfitengine_deduplication tests
+
+dedup-demo:
+	$(LOCAL_PY) scripts/run_dedup_demo.py
+
+dedup-demo-portal:
+	@test -n "$(portal)" || (echo "Usage: make dedup-demo-portal portal=lever-palantir" && exit 1)
+	$(LOCAL_PY) scripts/run_dedup_demo.py --portal $(portal)
+
+dedup-demo-reset:
+	$(LOCAL_PY) scripts/run_dedup_demo.py --reset

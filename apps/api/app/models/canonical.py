@@ -34,6 +34,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from jobfitengine_deduplication.enums import MatchReason
 from jobfitengine_normalization.enums import (
     CefrLevel,
     CompanySize,
@@ -62,6 +63,17 @@ def _pg_enum(py_enum_cls: type, name: str) -> SAEnum:
         py_enum_cls,
         name=name,
         create_type=True,
+        values_callable=lambda e: [m.value for m in e],
+        native_enum=True,
+    )
+
+
+def _pg_enum_ref(py_enum_cls: type, name: str) -> SAEnum:
+    """Reference an enum type already owned by another module (create_type=False)."""
+    return SAEnum(
+        py_enum_cls,
+        name=name,
+        create_type=False,
         values_callable=lambda e: [m.value for m in e],
         native_enum=True,
     )
@@ -118,6 +130,14 @@ class Job(Base):
     status: Mapped[JobStatus] = mapped_column(
         _pg_enum(JobStatus, "job_status_enum"),
         nullable=False, default=JobStatus.ACTIVE,
+    )
+    cluster_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("job_clusters.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
+    cluster_match_reason: Mapped["MatchReason | None"] = mapped_column(
+        _pg_enum_ref(MatchReason, "match_reason_enum"), nullable=True,
     )
     first_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
@@ -238,6 +258,7 @@ class JobVersion(Base):
     )
     partial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     fingerprint_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    fingerprint_loose: Mapped[str] = mapped_column(String(128), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow,
     )

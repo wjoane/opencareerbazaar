@@ -1,16 +1,14 @@
 flowchart TD
-    Web[Next.js Web App] --> API[FastAPI API]
+    Sources[Configured job portals] --> Worker[Celery Workers]
+    Scheduler[Celery Beat] --> Worker
+    Web[Next.js placeholder] --> API[FastAPI API<br/>GET /health]
     API --> PG[(PostgreSQL)]
-    API --> QD[(Qdrant)]
     API --> Redis[(Redis)]
-    API --> MinIO[(MinIO)]
-    API --> AI[AI Services]
-    AI --> LG[LangGraph]
-    LG --> Lite[LiteLLM]
-    Lite --> Ollama[Ollama]
-    Lite --> VLLM[vLLM]
-    Scheduler[Scheduler] --> Worker[Celery Workers]
-    Worker --> PG
-    Worker --> QD
-    Worker --> MinIO
-    Worker --> MLflow[(MLflow)]
+    Worker --> Ingestion[Ingestion service]
+    Ingestion --> MinIO[(MinIO / S3 raw artifacts)]
+    Ingestion --> PG
+    Ingestion --> Worker
+    Worker --> Normalization[Normalization service]
+    Normalization --> PG
+    Dedup[Deduplication service<br/>not worker-wired] -. internal service/schema .-> PG
+    Worker --> Redis

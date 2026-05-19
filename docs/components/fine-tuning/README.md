@@ -1,5 +1,7 @@
 # Fine-tuning
 
+Status: Planned.
+
 ## Role
 
 Fine-tune narrow task models after enough high-quality examples are collected.

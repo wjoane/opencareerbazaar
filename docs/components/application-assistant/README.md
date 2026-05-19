@@ -1,5 +1,7 @@
 # Application assistant
 
+Status: Planned.
+
 ## Role
 
 The application assistant generates grounded application material for a selected job. It helps produce ATS-friendly resume variants, cover letters, keyword checks, and preparation notes.

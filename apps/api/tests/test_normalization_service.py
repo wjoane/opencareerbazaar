@@ -69,6 +69,7 @@ def _make_nv(content_hash: str = "sha256:abc") -> NormalizedJobVersion:
         source_url="https://jobs.lever.co/palantir/abc",
         company=NormalizedCompany(name="Palantir"),
         fingerprint_hash="sha256:fp",
+        fingerprint_loose="sha256:lp",
         extraction_metadata={"title": {"strategy": "jsonpath"}},
         locations=[NormalizedLocation(raw_text="Seattle, WA", country_iso2="US",
                                        region="WA", city="Seattle", is_primary=True)],

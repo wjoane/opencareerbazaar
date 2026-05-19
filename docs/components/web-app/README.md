@@ -1,5 +1,7 @@
 # Web app
 
+Status: Planned. The current `apps/web` app is a placeholder page.
+
 ## Role
 
 Provide the product interface for profile setup, job browsing, match explanations, generated documents, and application tracking.

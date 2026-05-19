@@ -12,6 +12,12 @@ from app.models.canonical import (
     JobLocation,
     JobVersion,
 )
+from app.models.cluster import (
+    DedupJob,
+    JobCluster,
+    JobClusterLanguage,
+    JobClusterLocation,
+)
 from app.models.ingestion import (
     IngestionPortal,
     IngestionRun,
@@ -23,9 +29,13 @@ from app.models.ingestion import (
 
 __all__ = [
     "Company",
+    "DedupJob",
     "IngestionPortal",
     "IngestionRun",
     "Job",
+    "JobCluster",
+    "JobClusterLanguage",
+    "JobClusterLocation",
     "JobLanguage",
     "JobLocation",
     "JobVersion",

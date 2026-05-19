@@ -1,5 +1,7 @@
 # Observability
 
+Status: Planned.
+
 ## Role
 
 Track service health, workflow reliability, model calls, and ranking quality.

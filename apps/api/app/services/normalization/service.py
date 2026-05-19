@@ -22,7 +22,8 @@ from datetime import datetime, timezone
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.models import canonical, ingestion as ing
+from app.models import canonical, cluster as cluster_models, ingestion as ing
+from jobfitengine_deduplication.enums import DedupJobStatus
 from jobfitengine_normalization.contracts import (
     NormalizedJobVersion,
     NormalizedLanguage,
@@ -41,7 +42,8 @@ class NormalizationService:
         self._s = session
 
     def persist(
-        self, *,
+        self,
+        *,
         nv: NormalizedJobVersion,
         normalizer_job_uid: uuid.UUID,
         raw_snapshot_uid: uuid.UUID,
@@ -63,7 +65,9 @@ class NormalizationService:
             )
         ).scalar_one()
         job = self._upsert_job(
-            nv, company_id=company.id, portal_uid=portal.id,
+            nv,
+            company_id=company.id,
+            portal_uid=portal.id,
             source_listing_ref_uid=listing.id,
         )
 
@@ -74,12 +78,22 @@ class NormalizationService:
             )
         ).scalar_one_or_none()
         if existing is not None:
+            dedup_job = self._s.execute(
+                select(cluster_models.DedupJob).where(
+                    cluster_models.DedupJob.job_version_id == existing.id
+                )
+            ).scalar_one_or_none()
+            if dedup_job is not None and dedup_job.status == DedupJobStatus.FAILED:
+                dedup_job.status = DedupJobStatus.PENDING
+                dedup_job.last_error = None
+                dedup_job.processed_at = None
+                self._s.flush()
+                return existing
             return None
 
         self._s.execute(
             update(canonical.JobVersion)
-            .where(canonical.JobVersion.job_id == job.id,
-                   canonical.JobVersion.is_current.is_(True))
+            .where(canonical.JobVersion.job_id == job.id, canonical.JobVersion.is_current.is_(True))
             .values(is_current=False)
         )
 
@@ -128,9 +142,18 @@ class NormalizationService:
             extraction_errors=[e.model_dump() for e in nv.extraction_errors],
             partial=nv.partial,
             fingerprint_hash=nv.fingerprint_hash,
+            fingerprint_loose=nv.fingerprint_loose,
         )
         self._s.add(version)
         self._s.flush()
+
+        self._s.add(
+            cluster_models.DedupJob(
+                job_version_id=version.id,
+                status=DedupJobStatus.PENDING,
+                enqueued_at=_utcnow(),
+            )
+        )
 
         for loc in nv.locations:
             self._s.add(self._location_row(version.id, loc))
@@ -165,8 +188,12 @@ class NormalizationService:
         return row
 
     def _upsert_job(
-        self, nv: NormalizedJobVersion, *,
-        company_id: uuid.UUID, portal_uid: uuid.UUID, source_listing_ref_uid: uuid.UUID,
+        self,
+        nv: NormalizedJobVersion,
+        *,
+        company_id: uuid.UUID,
+        portal_uid: uuid.UUID,
+        source_listing_ref_uid: uuid.UUID,
     ) -> canonical.Job:
         existing = self._s.execute(
             select(canonical.Job).where(

@@ -1,5 +1,7 @@
 # Matching package
 
+Status: Planned.
+
 Feature generation, LLM label handling, ranking model training, batch scoring, and inference services.
 
 ## Design principles

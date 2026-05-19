@@ -1,6 +1,8 @@
 # Web application
 
-The web application is the user interface for `jobfitengine.com`.
+Status: Planned.
+
+The current web application is a placeholder Next.js app. The sections below describe the intended product UI, not screens that exist today.
 
 ## Responsibilities
 
@@ -11,7 +13,7 @@ The web application is the user interface for `jobfitengine.com`.
 - Application pipeline tracker.
 - User feedback collection for ranking improvement.
 
-## Recommended stack
+## Intended stack
 
 - Next.js App Router
 - React
@@ -21,7 +23,7 @@ The web application is the user interface for `jobfitengine.com`.
 - TanStack Query
 - TanStack Table
 - Zod for frontend validation
-- Playwright for browser tests
+- Playwright for browser tests once product screens exist
 
 ## Architecture
 
@@ -45,3 +47,5 @@ Run from the repository root:
 ```bash
 make test-web
 ```
+
+`npm test` currently prints a placeholder reminder; there is no real frontend unit or browser test suite yet.

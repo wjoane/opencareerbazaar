@@ -1,106 +1,104 @@
 # Database schema
 
-The relational database stores transactional data, while Qdrant stores vector embeddings for semantic retrieval.
+Status: Partially implemented.
 
-## Core entities
+The current relational schema is defined by Alembic migrations `0001_ingestion_state`, `0002_canonical_schema`, and `0003_dedup_schema`. It stores ingestion state, canonical normalized jobs, and deterministic deduplication clusters. Qdrant is available in Compose, but product retrieval collections are planned.
+
+## Current entities
 
 | Entity | Purpose |
 |---|---|
-| `users` | User accounts and profile ownership. |
-| `resumes` | Uploaded resume metadata. |
-| `user_profiles` | Structured profile extracted from resume and questionnaire. |
-| `job_sources` | Configured job source definitions. |
-| `jobs` | Canonical deduplicated job records. |
-| `job_versions` | Historical versions of a job posting. |
-| `job_source_links` | Source-specific references for canonical jobs. |
-| `companies` | Deduplicated employers, FK target for `jobs`. |
+| `ingestion_portals` | Validated portal identity and last config hash. |
+| `ingestion_runs` | Full, incremental, and rescrape run lifecycle state. |
+| `source_listing_refs` | Durable per-portal listing identity and active/inactive state. |
+| `scrape_jobs` | Idempotent scrape work metadata for a run/listing pair. |
+| `raw_listing_snapshots` | Raw artifact pointers, content hash, driver, HTTP status, and source trace. |
+| `normalizer_jobs` | Outbox rows consumed by the normalization worker. |
+| `companies` | Canonical employer records produced by normalization. |
+| `jobs` | One canonical job record per source listing, with optional dedup cluster membership. |
+| `job_versions` | Historical normalized versions of a source job posting. |
 | `job_locations` | Multi-valued locations per `job_versions` row. |
-| `job_languages` | Per-language requirements per `job_versions` row (CEFR levels). |
-| `job_chunks` | Chunk metadata for indexed job text. |
-| `match_labels` | LLM-generated labels for job-profile pairs. |
-| `match_scores` | Model-generated scores for active jobs. |
-| `applications` | User application pipeline records. |
-| `generated_documents` | Resume variants and cover letters. |
-| `feedback_events` | User feedback used for future ranking. |
+| `job_languages` | Per-language requirements per `job_versions` row. |
+| `job_clusters` | Cross-portal merged display records produced by deduplication. |
+| `job_cluster_locations` | Merged location rows for a cluster. |
+| `job_cluster_languages` | Merged language rows for a cluster. |
+| `dedup_jobs` | Outbox rows for deduplicating a normalized job version. |
 
-## ER diagram
+## Current ER diagram
 
 ```mermaid
 erDiagram
-    users ||--o{ resumes : uploads
-    users ||--o{ user_profiles : owns
-    users ||--o{ applications : tracks
-    users ||--o{ feedback_events : creates
+    ingestion_portals ||--o{ ingestion_runs : records
+    ingestion_portals ||--o{ source_listing_refs : owns
+    source_listing_refs ||--o{ scrape_jobs : schedules
+    source_listing_refs ||--o{ raw_listing_snapshots : snapshots
+    raw_listing_snapshots ||--o{ normalizer_jobs : queues
 
-    resumes ||--o{ user_profiles : extracts
-    job_sources ||--o{ job_source_links : provides
+    companies ||--o{ jobs : employs
+    source_listing_refs ||--o| jobs : normalizes_to
     jobs ||--o{ job_versions : versions
-    jobs ||--o{ job_source_links : appears_on
-    jobs ||--o{ job_chunks : indexed_as
-    jobs ||--o{ match_labels : labeled
-    jobs ||--o{ match_scores : scored
-    jobs ||--o{ applications : applied_to
+    job_versions ||--o{ job_locations : has
+    job_versions ||--o{ job_languages : requires
 
-    user_profiles ||--o{ match_labels : labeled_against
-    user_profiles ||--o{ match_scores : scored_against
-    applications ||--o{ generated_documents : contains
+    job_clusters ||--o{ jobs : groups
+    job_clusters ||--o{ job_cluster_locations : has
+    job_clusters ||--o{ job_cluster_languages : requires
+    job_versions ||--o| dedup_jobs : queues
 ```
 
-## Suggested table fields
+## Important constraints
 
-### `jobs`
+- `source_listing_refs` is unique by `(portal_uid, external_id)` and `(portal_uid, canonical_url)`.
+- `jobs` is unique by `(portal_uid, external_id)` and has one `source_listing_ref_uid`.
+- `job_versions` is unique by `(job_id, content_hash)`.
+- Only one current `job_versions` row per job is allowed by a partial unique index in migration `0002_canonical_schema`.
+- `job_versions` stores both `fingerprint_hash` and `fingerprint_loose` for deterministic deduplication.
+- `jobs.cluster_id` and `jobs.cluster_match_reason` record dedup cluster membership.
+- `dedup_jobs.job_version_id` is unique so one version has at most one queued dedup job.
 
-- `id uuid primary key`
-- `canonical_title text`
-- `company_name text`
-- `location_text text`
-- `remote_policy text`
-- `seniority text`
-- `employment_type text`
-- `status text`
-- `first_seen_at timestamptz`
-- `last_seen_at timestamptz`
-- `created_at timestamptz`
-- `updated_at timestamptz`
+## Planned data areas
 
-### `job_versions`
+Tables and collections still to design or implement:
 
-- `id uuid primary key`
-- `job_id uuid references jobs(id)`
-- `source_url text`
-- `content_hash text`
-- `title text`
-- `description_raw text`
-- `description_clean text`
-- `requirements jsonb`
-- `responsibilities jsonb`
-- `skills jsonb`
-- `seen_at timestamptz`
+- users and auth records
+- resumes
+- user profiles
+- job chunks
+- profile chunks
+- application chunks
+- match labels
+- match scores
+- applications
+- generated documents
+- feedback events
 
-### `match_labels`
-
-- `id uuid primary key`
-- `user_profile_id uuid references user_profiles(id)`
-- `job_id uuid references jobs(id)`
-- `prompt_version text`
-- `model_name text`
-- `overall_score int`
-- `technical_fit int`
-- `career_direction_fit int`
-- `seniority_fit int`
-- `location_fit int`
-- `missing_requirements jsonb`
-- `strong_matches jsonb`
-- `reasoning_summary text`
-- `created_at timestamptz`
-
-## Qdrant collections
+## Planned Qdrant collections
 
 | Collection | Payload fields |
 |---|---|
 | `job_chunks` | `job_id`, `job_version_id`, `chunk_type`, `source_url`, `created_at` |
 | `profile_chunks` | `user_profile_id`, `resume_id`, `section`, `created_at` |
 | `application_chunks` | `application_id`, `document_id`, `document_type`, `created_at` |
+
+## Deduplication tables (migration 0003)
+
+- `job_clusters` — merged canonical record per cluster. Flat columns
+  mirror the display-relevant subset of `job_versions`.
+- `job_cluster_locations` — distinct (country, region, city) locations
+  across the cluster's members.
+- `job_cluster_languages` — distinct (language, requirement, level)
+  rows across the cluster's members.
+- `dedup_jobs` — outbox row per `job_versions` insert; drained by the
+  `deduplicate_version` Celery task.
+
+`jobs.cluster_id` joins back to `job_clusters`; `jobs.cluster_match_reason`
+records which tier of the deterministic matcher placed this Job in the
+cluster. Membership is frozen at first dedup; the snapshot on
+`job_clusters` is refreshed on every member's new version.
+
+New enums: `match_reason_enum`, `dedup_job_status_enum`.
+New `job_versions` column: `fingerprint_loose` (title + company +
+country + city; drops salary noise to power the tier-3 matcher).
 
 ## Migration policy
 

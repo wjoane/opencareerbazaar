@@ -16,6 +16,7 @@ celery_app = Celery(
         "app.workers.tasks",
         "app.workers.ingestion_tasks",
         "app.workers.normalization_tasks",
+        "app.workers.dedup_tasks",
     ],
 )
 
@@ -27,6 +28,7 @@ celery_app.conf.task_routes = {
     "app.workers.ingestion_tasks.run_portal_incremental_scan": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.rescrape_listing": {"queue": "ingestion"},
     "app.workers.normalization_tasks.normalize_listing": {"queue": "normalization"},
+    "app.workers.dedup_tasks.deduplicate_version": {"queue": "deduplication"},
 }
 
 # Celery beat: run the dispatcher every minute. The dispatcher itself

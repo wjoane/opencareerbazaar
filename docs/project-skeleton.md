@@ -15,9 +15,17 @@ jobfitengine/
     api/
       app/
         core/
+        db/
+        models/
         routers/
-        workers/
         scripts/
+        services/
+          deduplication/
+          ingestion/
+          normalization/
+        workers/
+      alembic/
+        versions/
       tests/
       Dockerfile
       pyproject.toml
@@ -38,6 +46,15 @@ jobfitengine/
       prompts/
       rag/
       README.md
+    deduplication/
+      pyproject.toml
+      README.md
+      src/jobfitengine_deduplication/
+        contracts.py
+        enums.py
+        fuzzy_title.py
+        merge/
+      tests/
     ingestion/
       pyproject.toml
       README.md
@@ -52,6 +69,19 @@ jobfitengine/
         discovery/
         scrapers/
         storage/
+      tests/
+    normalization/
+      pyproject.toml
+      README.md
+      src/jobfitengine_normalization/
+        config.py
+        contracts.py
+        enums.py
+        extractors/
+        normalizers/
+        transformers/
+        validators/
+        pipeline.py
       tests/
     matching/
       features/
@@ -77,6 +107,8 @@ jobfitengine/
 
   scripts/
     init_local.sh
+    run_ingestion_demo.py
+    run_normalization_demo.py
 
   tests/
     integration/
@@ -89,7 +121,9 @@ jobfitengine/
 | `apps/api` | Backend engineer |
 | `apps/web` | Frontend engineer |
 | `packages/ai` | AI engineer |
+| `packages/deduplication` | Data/backend engineer |
 | `packages/ingestion` | Data/backend engineer |
+| `packages/normalization` | Data/backend engineer |
 | `packages/matching` | ML engineer |
 | `packages/documents` | AI/product engineer |
 | `infra` | Platform engineer |

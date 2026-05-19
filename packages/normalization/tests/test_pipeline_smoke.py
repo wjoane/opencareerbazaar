@@ -163,6 +163,38 @@ def test_derived_salary_currency_is_validated() -> None:
     )
 
 
+def test_pipeline_emits_fingerprint_loose() -> None:
+    """Every NormalizedJobVersion carries both strict and loose fingerprints."""
+
+    cfg = FieldMappingConfig(
+        fields={
+            "title":            [FieldStrategy(strategy="jsonpath", path="raw.title")],
+            "company_name":     [FieldStrategy(strategy="jsonpath", path="raw.company")],
+            "description_html": [FieldStrategy(strategy="jsonpath", path="raw.description_html")],
+            "primary_location": [FieldStrategy(strategy="jsonpath", path="raw.location")],
+        },
+    )
+    envelope = {
+        "portal_id": "lever-palantir",
+        "external_id": "abc",
+        "canonical_url": "https://jobs.lever.co/palantir/abc",
+        "content_hash": "sha256:deadbeef",
+        "raw": {
+            "title": "Senior Engineer",
+            "company": "Palantir",
+            "description_html": "<p>Hello.</p>",
+            "location": "Seattle, WA",
+        },
+    }
+
+    pipeline = NormalizationPipeline(normalizer_version="test")
+    nv = pipeline.run(envelope=envelope, config=cfg)
+
+    assert nv.fingerprint_hash.startswith("sha256:")
+    assert nv.fingerprint_loose.startswith("sha256:")
+    assert nv.fingerprint_loose != nv.fingerprint_hash
+
+
 def test_missing_optional_field_records_error_and_continues() -> None:
     cfg = FieldMappingConfig(
         fields={

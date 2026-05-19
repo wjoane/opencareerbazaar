@@ -1,5 +1,7 @@
 # Resume and profile
 
+Status: Planned.
+
 ## Role
 
 Parse uploaded resumes, extract structured profiles, and combine them with user job preferences.

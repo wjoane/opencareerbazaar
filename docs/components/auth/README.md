@@ -1,5 +1,7 @@
 # Authentication and authorization
 
+Status: Planned.
+
 ## Role
 
 Protect user data and enforce ownership boundaries across profiles, resumes, jobs, applications, and documents.

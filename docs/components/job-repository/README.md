@@ -1,5 +1,7 @@
 # Job repository
 
+Status: Partially implemented. Canonical job tables and normalization persistence exist; public job browsing/search APIs are planned.
+
 ## Role
 
 Store canonical jobs, job versions, source links, active status, and extracted job attributes.

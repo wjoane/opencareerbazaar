@@ -1,5 +1,7 @@
 # jobfitengine-normalization
 
+Status: Implemented.
+
 Deterministic extraction, normalization, and validation of raw scraped job listings.
 
 Consumes ``RawScrapeResult`` envelopes from ``jobfitengine-ingestion`` and produces validated ``NormalizedJobVersion`` Pydantic documents.

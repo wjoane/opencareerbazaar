@@ -1,14 +1,16 @@
 # API application
 
-The API application is the backend entry point for `jobfitengine.com`.
+Status: Partially implemented.
+
+The API application is the backend entry point for `jobfitengine.com`. Today it exposes `GET /health` and runs background ingestion and normalization workers. Product routes for users, resumes, job browsing, rankings, applications, and generated documents are planned.
 
 ## Responsibilities
 
 - Expose HTTP APIs for the web app.
-- Manage users, resumes, jobs, rankings, applications, and generated documents.
-- Coordinate background jobs through Celery.
+- Coordinate ingestion and normalization background jobs through Celery.
+- Persist ingestion state, canonical job records, and deduplication clusters.
 - Call domain services in `packages`.
-- Validate all request, response, and LLM output schemas.
+- Validate request and response schemas.
 
 ## Architecture
 
@@ -17,7 +19,7 @@ routers -> services -> repositories -> database
                   -> package clients -> Qdrant, Redis, LiteLLM, MinIO
 ```
 
-Route handlers should stay thin. Business logic belongs in service classes. Persistence logic belongs in repositories.
+Only the health router is registered today. Route handlers should stay thin as product APIs are added. Business logic belongs in service classes.
 
 ## Recommended stack
 

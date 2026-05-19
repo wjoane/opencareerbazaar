@@ -303,7 +303,7 @@ class RawListingSnapshot(Base):
 
 
 class NormalizerJob(Base):
-    """Outbox row queued for the (future) normalizer service.
+    """Outbox row queued for the downstream normalizer service.
 
     A new row is created the first time a listing is scraped and again
     whenever the content hash changes on rescrape. The normalizer
