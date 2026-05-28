@@ -38,17 +38,23 @@ SQLAlchemy-bound matchers + service live in `apps/api`.
 
 ## Developer workflow
 
+All three demo targets run inside the dev compose `api` container and
+share the same Postgres + MinIO/S3 state, so the sequence below is the
+documented end-to-end developer flow.
+
 ```bash
-# 1. Scrape raw data
+# 1. Scrape raw data into Postgres + MinIO via the api container.
 make ingest-demo
 
-# 2. Normalize every artifact (also writes dedup_jobs outbox rows)
+# 2. Drain queued normalizer_jobs into canonical job rows and the
+#    dedup_jobs outbox.
 make normalize-demo
 
-# 3. Cluster every Job
+# 3. Drain pending dedup_jobs and assign each completed Job a cluster.
 make dedup-demo
 
-# 4. Inspect per-portal histogram
+# 4. Inspect the per-portal histogram (host-side view of the artifact
+#    written by the api container).
 cat data/processed/deduplication/_summary.json | jq .
 
 # 5. Pure-package tests
@@ -56,7 +62,10 @@ make test-deduplication
 ```
 
 `make dedup-demo-reset` wipes all clusters and re-runs from scratch
-against the same DB state.
+against the same DB state. The chain itself is also covered by
+`tests/integration/test_demo_flow_e2e.py`, which exercises the three
+script callables in sequence against a throwaway database and a
+`FakeHttpClient`.
 
 ## Tier order (spec §6.1)
 

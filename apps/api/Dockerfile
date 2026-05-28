@@ -24,23 +24,26 @@ COPY packages /packages
 COPY config/portals.example.yml /app/config/portals.example.yml
 COPY tests /tests
 
-# Install the API project AND the in-repo ``jobfitengine-ingestion`` and
-# ``jobfitengine-normalization`` packages — the worker and ORM models
-# import both, and a bare ``pip install -e .`` on /app would not pick
-# them up. The ``[s3,playwright]`` extras on ingestion pull in boto3
-# (for the S3 artifact store) and the Playwright Python package
-# (required by browser-driven discovery and the playwright scraper).
-# Order matters: install ingestion before normalization because the
-# normalization package depends on ``jobfitengine-ingestion`` and pip
-# would otherwise fetch a non-existent published version from PyPI.
-# ``playwright install --with-deps chromium`` then downloads the
-# Chromium binary + apt-installs the shared libraries it links against;
-# without this step, any portal whose discovery or scraping driver hits
-# Playwright errors out at first run.
+# Install the API project AND the in-repo ``jobfitengine-ingestion``,
+# ``jobfitengine-normalization``, and ``jobfitengine-deduplication``
+# packages — the worker and ORM models import all three, and a bare
+# ``pip install -e .`` on /app would not pick them up.
+# The ``[s3,playwright]`` extras on ingestion pull in boto3 (for the S3
+# artifact store) and the Playwright Python package (required by
+# browser-driven discovery and the playwright scraper).
+# Order matters: install ingestion before normalization (normalization
+# depends on ingestion) and normalization before deduplication
+# (deduplication depends on normalization), so pip never tries to fetch a
+# non-existent published version from PyPI.
+# ``playwright install --with-deps chromium`` then downloads the Chromium
+# binary + apt-installs the shared libraries it links against; without
+# this step, any portal whose discovery or scraping driver hits Playwright
+# errors out at first run.
 RUN pip install --upgrade pip \
     && pip install -e .[dev] \
     && pip install -e /packages/ingestion[s3,playwright] \
     && pip install -e /packages/normalization \
+    && pip install -e /packages/deduplication \
     && playwright install --with-deps chromium
 
 FROM base AS development

@@ -65,6 +65,7 @@ def normalize_listing_callable(  # noqa: PLR0913
     artifact_store: RawArtifactStore | None = None,
     config_path: str | Path | None = None,
     normalizer_version: str = NORMALIZER_VERSION,
+    enqueue_dedup_task: bool = True,
 ) -> None:
     """The actual work - separated for direct invocation in tests."""
 
@@ -141,7 +142,7 @@ def normalize_listing_callable(  # noqa: PLR0913
                 # potentially transient (network, DB) so we re-raise.
                 raise
 
-        if dedup_version_id is not None:
+        if dedup_version_id is not None and enqueue_dedup_task:
             try:
                 from app.workers.dedup_tasks import deduplicate_version
 

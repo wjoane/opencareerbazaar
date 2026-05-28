@@ -51,13 +51,18 @@ sequenceDiagram
     Worker->>Postgres: mark normalizer job completed
 ```
 
-## Deduplication backend (partially implemented)
+## Deduplication backend (shipped)
 
-The SQLAlchemy service and schema exist. The worker task that creates/drains `dedup_jobs` is still planned.
+The SQLAlchemy service, schema, and Celery wrapper are all live.
+Normalization writes a `dedup_jobs` outbox row in the same transaction
+as a new `job_versions` row; the `deduplicate_version` Celery task
+drains the outbox and assigns clusters. The `make dedup-demo` developer
+command bypasses the broker and invokes the same callable
+(`app.scripts.dedup_demo`) directly.
 
 ```mermaid
 sequenceDiagram
-    participant Caller as Future worker/admin command
+    participant Caller as deduplicate_version task / make dedup-demo
     participant Service as DeduplicationService
     participant Matcher as TieredMatcher
     participant Merge as RecencyFillStrategy

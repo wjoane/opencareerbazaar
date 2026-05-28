@@ -74,8 +74,8 @@
       "validation_status": "valid"
     },
     "primary_location": {
-      "raw_value": "9000 - Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise Ben jij op zoek naar een\u2026",
-      "source_path": "regex:Lieu\\s*:\\s*([^\\n]+) on raw.body_text",
+      "raw_value": "9000 - Gand",
+      "source_path": "regex:Lieu\\s*:\\s*(.+?)(?=\\s+(?:Temps de travail|Type de contrat|Permis de conduire|Famille de|Description de)|$) on raw.body_text",
       "strategy": "regex",
       "validation_status": "valid"
     },
@@ -93,18 +93,18 @@
       "validation_status": "valid"
     }
   },
-  "fingerprint_hash": "sha256:db35114ac078285ce76aa90373890b9a192c87940c73cafe27e9c2123b12cf19",
-  "fingerprint_loose": "sha256:e8509a79940bc3de61f62ca43ab920e00f928f644fb9e879172931f31614e56d",
+  "fingerprint_hash": "sha256:cdcbb41adca65dc41c815313f10025a569a6870bfcada6e027a1b74a54191f08",
+  "fingerprint_loose": "sha256:aa5a68754add0d2ee6f284890a24e047247bef9d944d0421328fa7626e3e4cd1",
   "job_department": null,
   "job_team": null,
   "language_of_listing": null,
   "languages": [],
   "locations": [
     {
-      "city": "Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise Ben jij op zoek naar een stabiele job met een aantrekkelijk salaris \u00e9n een goede balans tussen werk en priv\u00e9? Bij Volvo Car in Gent krijg je de kans om mee te werken aan de productie van de nieuwste ...",
+      "city": "Gand",
       "country_iso2": "BE",
       "is_primary": true,
-      "raw_text": "9000 - Gand Temps de travail : Temps plein Type de contrat : Dur\u00e9e d\u00e9termin\u00e9e Famille de m\u00e9tiers : Immobilier, assurances, finance et droit / Droit Description de l'entreprise Ben jij op zoek naar een stabiele job met een aantrekkelijk salaris \u00e9n een goede balans tussen werk en priv\u00e9? Bij Volvo Car in Gent krijg je de kans om mee te werken aan de productie van de nieuwste ...",
+      "raw_text": "9000 - Gand",
       "region": null
     }
   ],

@@ -223,10 +223,6 @@
 │   │   ├── resume_parser
 │   │   └── src
 │   ├── ingestion
-│   │   ├── connectors
-│   │   ├── dedup
-│   │   ├── normalizers
-│   │   ├── parsers
 │   │   ├── pyproject.toml
 │   │   ├── README.md
 │   │   ├── src

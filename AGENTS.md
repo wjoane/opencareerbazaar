@@ -126,3 +126,4 @@ Before writing code, review this section. When a fix works after a failure, appe
 
 - [LL-001] **Tailwind Arbitrary Values**: Avoid inline arbitrary values like `h-[calc(100vh-4rem)]`. Use standard flexbox or predefined theme spacing to prevent layout breaking on mobile Safari.
 - [LL-002] **Normalization Helper Branching**: When portal-specific normalization logic starts stacking guard clauses, split cases into small private helpers so package lint gates stay green without changing output behavior.
+- [LL-003] **Manual Demo Queue Boundaries**: Demo scripts that promise a Redis-free, one-by-one flow should drain persisted Postgres outbox rows directly and skip best-effort Celery `.delay(...)` calls unless explicitly requested.

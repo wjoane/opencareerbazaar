@@ -36,9 +36,10 @@ def _new_enum(name: str, values: tuple[str, ...]) -> sa.Enum:
     return sa.Enum(*values, name=name, native_enum=True, create_type=True)
 
 
-def _existing_enum(name: str) -> sa.Enum:
-    # Reference an enum that was already CREATEd by 0002.
-    return sa.Enum(name=name, native_enum=True, create_type=False)
+def _existing_enum(name: str) -> postgresql.ENUM:
+    # Use postgresql.ENUM directly so create_type=False is honoured during
+    # op.create_table DDL events; sa.Enum loses the flag when adapted for PG.
+    return postgresql.ENUM(name=name, create_type=False)
 
 
 _WS_RE = re.compile(r"\s+")

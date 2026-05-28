@@ -43,6 +43,21 @@ make test-api
 make db-migrate
 ```
 
+End-to-end developer demo (Postgres + MinIO/S3 backed, runs inside the
+`api` container):
+
+```bash
+make ingest-demo       # python -m app.scripts.ingest_demo
+make normalize-demo    # python -m app.scripts.normalize_demo
+make dedup-demo        # python -m app.scripts.dedup_demo
+```
+
+Each stage writes a per-stage summary to `data/processed/<stage>/_summary.json`
+on the host; the durable state of record lives in Postgres and MinIO.
+The package-iteration demos (`make ingest-files-demo` /
+`make normalize-files-demo`) run host-Python and remain useful for
+testing a portal config or scraper driver without spinning up Docker.
+
 ## Testing
 
 - Unit tests live in `apps/api/tests`.

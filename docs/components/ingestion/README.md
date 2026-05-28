@@ -41,7 +41,12 @@ into the API and worker containers through a `PORTALS_CONFIG_PATH`
 setting. A checked-in
 [`config/portals.example.yml`](../../../config/portals.example.yml)
 documents the supported shape without storing secrets and is the demo
-config used by [`scripts/run_ingestion_demo.py`](../../../scripts/run_ingestion_demo.py).
+config used by both the dev-stack demo
+([`apps/api/app/scripts/ingest_demo.py`](../../../apps/api/app/scripts/ingest_demo.py),
+the target behind `make ingest-demo`) and the filesystem-only iteration
+script
+([`scripts/run_ingestion_demo.py`](../../../scripts/run_ingestion_demo.py),
+behind `make ingest-files-demo`).
 
 Secrets must not be written directly into `portals.yml`. Use environment
 variable references such as `${ACME_TOKEN}` or the `auth.token_env`
@@ -344,10 +349,11 @@ up the run.
 Iteration 1 (2026-05-14) shipped the package-level vertical slice:
 portal config loader, JSON API discovery + scraper drivers, filesystem
 artifact store, and the in-process `IngestionPipeline`. Lever and Ashby
-configs ship in `config/portals.example.yml`; the CLI demo lives at
-`scripts/run_ingestion_demo.py` and writes envelopes under
-`data/raw/ingestion/`. Postgres state, Celery wiring, MinIO storage, HTML
-+ Playwright drivers, and rescrape detection are deferred.
+configs ship in `config/portals.example.yml`; the filesystem-only iteration
+script lives at `scripts/run_ingestion_demo.py` (`make ingest-files-demo`)
+and writes envelopes under `data/raw/ingestion/`. Postgres state, Celery
+wiring, MinIO storage, HTML + Playwright drivers, and rescrape detection
+are deferred.
 
 Iteration 2 (2026-05-14) added the `HtmlScraperDriver` plus an HTML
 discovery mode. The driver fetches one URL per listing with `httpx`
@@ -561,11 +567,19 @@ Demo + reference:
 ```text
 config/portals.example.yml
 config/portals-yml-reference.md
-scripts/run_ingestion_demo.py
+apps/api/app/scripts/ingest_demo.py    # Postgres + MinIO/S3 demo (`make ingest-demo`)
+scripts/run_ingestion_demo.py          # filesystem-only iteration demo (`make ingest-files-demo`)
 ```
 
-The CLI demo runs the package in-process against the live portals and
-produces JSON envelopes on disk; no Docker services required.
+The dev-stack demo (`make ingest-demo`) runs inside the api container,
+writes raw artifacts to MinIO/S3 through the production-wired
+`IngestionService`, and persists ingestion runs, listing refs, snapshots,
+and `normalizer_jobs` outbox rows in Postgres.
+
+The filesystem-only iteration script (`make ingest-files-demo`) runs on
+the host Python, contacts the live portals, and produces JSON envelopes
+under `data/raw/ingestion/`. It's useful when iterating on a portal
+config or scraper driver without spinning up Docker.
 
 ## Definition of Done
 

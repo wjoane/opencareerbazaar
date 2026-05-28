@@ -1,0 +1,35 @@
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.db.session import get_session
+from app.schemas.clusters import (
+    ClusterDetailResponse,
+    ClusterSearchRequest,
+    ClusterSearchResponse,
+)
+from app.services.clusters.service import ClusterQueryService
+
+router = APIRouter()
+
+
+@router.post("/search", response_model=ClusterSearchResponse)
+def search_clusters(
+    body: ClusterSearchRequest,
+    session: Session = Depends(get_session),
+) -> ClusterSearchResponse:
+    return ClusterQueryService(session).search(body)
+
+
+@router.get("/{cluster_id}", response_model=ClusterDetailResponse)
+def get_cluster(
+    cluster_id: uuid.UUID,
+    session: Session = Depends(get_session),
+) -> ClusterDetailResponse:
+    result = ClusterQueryService(session).get(cluster_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Cluster not found")
+    return result

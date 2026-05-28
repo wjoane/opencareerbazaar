@@ -322,6 +322,7 @@ class PortalConfig(_Strict):
     rate_limit: RateLimit = Field(default_factory=RateLimit)
     discovery: DiscoveryConfig
     scraping: ScrapingConfig
+    normalization: Any = None
 
     @field_validator("id")
     @classmethod

@@ -407,13 +407,11 @@ portals:
         #   - {strategy: jsonpath, path: raw.body_text}
         #   - {strategy: html_to_text, path: extracted.description_html}
         description_plain: [{strategy: jsonpath, path: raw.body_text}]
+        # body_text concatenates all fields with spaces (no newlines). Use a
+        # lazy quantifier with a lookahead that stops at the next known label.
         primary_location: [{strategy: regex,
                             path: raw.body_text,
-                            pattern: "Lieu\\s*:\\s*([^\\n]+)"}]
-        # Actiris body_text concatenates fields with spaces (no newlines),
-        # so the regex must terminate on the next known label or the
-        # vocabulary itself rather than [^\n]+, which would slurp across
-        # all following fields.
+                            pattern: "Lieu\\s*:\\s*(.+?)(?=\\s+(?:Temps de travail|Type de contrat|Permis de conduire|Famille de|Description de)|$)"}]
         contract_term:    [{strategy: regex,
                             path: raw.body_text,
                             pattern: "Type de contrat\\s*:\\s*(Durée indéterminée|Durée déterminée|Apprentissage|Saisonnier)"}]

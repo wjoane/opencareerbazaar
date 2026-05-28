@@ -239,6 +239,39 @@ make format            # Format code
 make clean             # Remove local containers, volumes, and cache
 ```
 
+### Developer demo flow
+
+The documented end-to-end developer flow walks raw data through every
+shipped component against the dev compose stack's PostgreSQL + MinIO
+services. All three targets run inside the `api` container:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --no-deps postgres minio api
+
+make db-migrate
+make ingest-demo       # scrape enabled portals into Postgres + MinIO
+make normalize-demo    # drain queued normalizer_jobs into canonical rows + dedup_jobs
+make dedup-demo        # drain pending dedup_jobs and assign clusters
+```
+
+Per-stage summaries land under `data/processed/<stage>/_summary.json`
+on the host; the source of truth is Postgres + MinIO.
+
+Use the explicit `docker compose ... up` command above when you only want
+the containers required by the manual demo chain. `make dev-up` starts the
+full development stack, including `worker`, `scheduler`, `web`, `redis`,
+`qdrant`, `litellm`, `ollama`, and `mlflow`, which are not required for
+these one-by-one demo targets. Redis/Celery are only needed for background
+async processing; `normalize-demo` skips Celery enqueueing in this manual
+flow, and `dedup-demo` drains the persisted `dedup_jobs` outbox from
+Postgres directly.
+
+For iterating on a portal config or scraper driver without Docker, the
+host-Python filesystem demos remain available as
+`make ingest-files-demo` and `make normalize-files-demo`. There is no
+filesystem-only deduplication equivalent because dedup is a Postgres
+feature.
+
 ## Documentation
 
 Start here:

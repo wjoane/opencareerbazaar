@@ -25,18 +25,28 @@
 ## Developer workflow
 
 ```bash
-# Scrape raw data (if not already done)
+# Scrape raw data through the dev compose stack (Postgres + MinIO backed,
+# enqueues normalizer_jobs rows). Runs inside the api container.
 make ingest-demo
 
-# Normalize every artifact on disk to data/processed/normalization/
+# Drain every queued normalizer_jobs row, persist canonical job_versions
+# and dedup_jobs outbox rows in Postgres. Also runs inside the api container.
 make normalize-demo
 
-# Inspect the per-portal summary
+# Inspect the per-portal summary written into the host's ./data/processed
+# tree by the api container.
 cat data/processed/normalization/_summary.json | jq .
 
-# Tests
+# Tests (host-only, no Docker, no Postgres)
 make test-normalization
 ```
+
+The Postgres-backed demo is the documented end-to-end path. A
+filesystem-only variant — `make normalize-files-demo` — remains for
+iterating on portal configs without spinning up Docker; it reads from
+`data/raw/ingestion/` (populated by `make ingest-files-demo`) and writes
+per-listing JSON files under `data/processed/normalization/` without
+touching Postgres.
 
 ## Runtime dependency
 
@@ -261,23 +271,30 @@ A GIN index on `extraction_metadata jsonb_path_ops` powers quality analytics lik
 ## Developer workflow
 
 ```bash
-# 1. Scrape raw data
+# 1. Scrape raw data into Postgres + MinIO via the api container
 make ingest-demo
 
-# 2. Normalize every artifact on disk to data/processed/normalization/
+# 2. Drain queued normalizer_jobs into canonical rows + dedup_jobs outbox
 make normalize-demo
 
-# 3. Inspect per-portal summary (strategy histograms, validation-failure histograms)
+# 3. Inspect per-portal summary (counts + portal histogram)
 cat data/processed/normalization/_summary.json | jq .
 
 # 4. Tests (no DB, no Docker)
 make test-normalization
 
-# 5. End-to-end (Postgres + MinIO compose stack)
+# 5. End-to-end against the live stack
 NORMALIZATION_INTEGRATION_TEST=1 make test-integration
 ```
 
-`make normalize-demo` mirrors `make ingest-demo`: host Python, no Postgres dependency. Both produce parallel directory trees under `data/raw/ingestion/` and `data/processed/normalization/` for easy diffing.
+`make normalize-demo` and `make ingest-demo` both run inside the api
+container against the dev compose stack's Postgres + MinIO services and
+write only a summary JSON under `data/processed/<stage>/`. The
+filesystem-only `make ingest-files-demo` and `make normalize-files-demo`
+variants are still available for iterating on a portal config without
+spinning up Docker; they produce parallel directory trees under
+`data/raw/ingestion/` and `data/processed/normalization/` so the
+per-listing inputs and outputs can be diffed.
 
 ## Implementation history
 
@@ -307,7 +324,7 @@ The 25-task implementation plan is committed at [`docs/superpowers/plans/2026-05
 | M19  | Per-portal fixture pipeline tests (parametrized over the 7 portals)                                | done   |
 | M20  | `NormalizationService` (SQLAlchemy persistence layer with upserts + `is_current` flip)             | done   |
 | M21  | Celery task wrapper (`normalize_listing`) + worker registration                                    | done   |
-| M22  | `scripts/run_normalization_demo.py` demo script                                                    | done   |
+| M22  | `scripts/run_normalization_demo.py` filesystem demo script (now `make normalize-files-demo`)        | done   |
 | M23  | Makefile targets (`normalize-demo`, `ingest-demo`, `test-normalization`, `lint-normalization`)     | done   |
 | M24  | End-to-end integration test against Postgres + MinIO                                               | done   |
 | M25  | Component README cross-links + `docs/database-schema.md` + `TREE.md` refresh                       | done   |
@@ -363,8 +380,11 @@ apps/api/
 tests/integration/
   test_normalization_e2e.py  # Postgres + MinIO E2E (M24)
 
+apps/api/app/scripts/
+  normalize_demo.py            # Postgres + MinIO demo for `make normalize-demo`
+
 scripts/
-  run_normalization_demo.py  # host-Python demo (M22)
+  run_normalization_demo.py  # filesystem-only demo for `make normalize-files-demo`
 
 config/
   portals.example.yml         # extended with `normalization:` blocks (M17)
@@ -380,7 +400,8 @@ Per the design spec §13, this component is ready when:
 - The Alembic migration applies cleanly forward and backward on both Postgres and SQLite.
 - All Pydantic contracts validate cleanly against fixtures for every configured portal.
 - The seven sample raw artifacts each normalize to a valid `job_versions` row (modulo declared `extraction_errors`).
-- `make normalize-demo` exits 0 against the current `data/raw/ingestion/` snapshot.
+- `make normalize-demo` exits 0 against a freshly-populated `normalizer_jobs` queue.
+- `make normalize-files-demo` exits 0 against the current `data/raw/ingestion/` snapshot.
 - `make test-normalization` and `make lint-normalization` pass.
 - `docs/components/normalization/README.md` and `packages/normalization/README.md` are updated.
 - Public configuration changes are reflected in `config/portals.example.yml`.
