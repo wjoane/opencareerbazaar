@@ -74,7 +74,7 @@ script callables in sequence against a throwaway database and a
 | 1 | `url` | `jobs.canonical_url` equality |
 | 2 | `fingerprint_strict` | `job_versions.fingerprint_hash` equality on current versions |
 | 3 | `fingerprint_loose` | `job_versions.fingerprint_loose` equality on current versions (drops salary) |
-| 4 | `fuzzy_title` | `(jobs.company_id, primary_country)` block + rapidfuzz `token_set_ratio` ≥ 90 on `title` |
+| 4 | `fuzzy_title` | `(jobs.company_id, primary_country)` block + rapidfuzz normalized Levenshtein similarity ≥ 90 on normalized `title` |
 | — | `singleton` | No candidates; cluster of size 1 |
 
 First match wins. A `Job` whose normalization failed is excluded from

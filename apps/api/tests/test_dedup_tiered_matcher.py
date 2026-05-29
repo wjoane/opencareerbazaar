@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
 from datetime import datetime, timezone
 from typing import Iterator
 
@@ -13,11 +12,7 @@ from sqlalchemy.orm import Session
 from app.db.base import Base
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.matchers import (
-    FuzzyTitleTier,
-    LooseFingerprintTier,
-    StrictFingerprintTier,
     TieredMatcher,
-    UrlMatcherTier,
 )
 from jobfitengine_deduplication.enums import MatchReason
 
@@ -38,7 +33,8 @@ def _get_or_create_company(s: Session, *, company: str) -> canonical.Company:
     ).scalar_one_or_none()
     if row is None:
         row = canonical.Company(name_canonical=name_canonical, display_name=company)
-        s.add(row); s.flush()
+        s.add(row)
+        s.flush()
     return row
 
 
@@ -51,19 +47,22 @@ def _seed_clustered_job(
     country: str | None = None,
 ) -> canonical.Job:
     portal = ing.IngestionPortal(portal_id=portal_slug, name=portal_slug)
-    s.add(portal); s.flush()
+    s.add(portal)
+    s.flush()
     company_row = _get_or_create_company(s, company=company)
     listing = ing.SourceListingRef(
         portal_uid=portal.id, external_id=external_id,
         canonical_url=canonical_url, listing_url=canonical_url,
     )
-    s.add(listing); s.flush()
+    s.add(listing)
+    s.flush()
     job = canonical.Job(
         company_id=company_row.id, portal_uid=portal.id, external_id=external_id,
         canonical_url=canonical_url, source_listing_ref_uid=listing.id,
         cluster_id=cluster_obj.id, cluster_match_reason=cluster_obj.match_reason,
     )
-    s.add(job); s.flush()
+    s.add(job)
+    s.flush()
     version = canonical.JobVersion(
         job_id=job.id, content_hash=f"h-{external_id}", is_current=True,
         normalization_status="completed", normalizer_version="0",
@@ -71,7 +70,8 @@ def _seed_clustered_job(
         extraction_metadata={}, extraction_errors=[],
         fingerprint_hash=fingerprint_strict, fingerprint_loose=fingerprint_loose,
     )
-    s.add(version); s.flush()
+    s.add(version)
+    s.flush()
     if country:
         s.add(canonical.JobLocation(
             job_version_id=version.id, country_iso2=country, city="x",
@@ -89,18 +89,21 @@ def _seed_unclustered_version(
     country: str | None = None,
 ) -> canonical.JobVersion:
     portal = ing.IngestionPortal(portal_id=portal_slug, name=portal_slug)
-    s.add(portal); s.flush()
+    s.add(portal)
+    s.flush()
     company_row = _get_or_create_company(s, company=company)
     listing = ing.SourceListingRef(
         portal_uid=portal.id, external_id=external_id,
         canonical_url=canonical_url, listing_url=canonical_url,
     )
-    s.add(listing); s.flush()
+    s.add(listing)
+    s.flush()
     job = canonical.Job(
         company_id=company_row.id, portal_uid=portal.id, external_id=external_id,
         canonical_url=canonical_url, source_listing_ref_uid=listing.id,
     )
-    s.add(job); s.flush()
+    s.add(job)
+    s.flush()
     version = canonical.JobVersion(
         job_id=job.id, content_hash=f"h-{external_id}", is_current=True,
         normalization_status="completed", normalizer_version="0",
@@ -108,7 +111,8 @@ def _seed_unclustered_version(
         extraction_metadata={}, extraction_errors=[],
         fingerprint_hash=fingerprint_strict, fingerprint_loose=fingerprint_loose,
     )
-    s.add(version); s.flush()
+    s.add(version)
+    s.flush()
     if country:
         s.add(canonical.JobLocation(
             job_version_id=version.id, country_iso2=country, city="x",
@@ -128,7 +132,8 @@ def _empty_cluster(s: Session, *, reason: MatchReason,
         updated_at=datetime.now(tz=timezone.utc),
         title="t", description_markdown="d",
     )
-    s.add(c); s.flush()
+    s.add(c)
+    s.flush()
     return c
 
 

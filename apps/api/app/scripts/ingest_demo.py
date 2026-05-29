@@ -28,11 +28,12 @@ import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 from jobfitengine_ingestion import load_portal_config
 
 from app.core.config import settings
+from app.scripts._demo_utils import add_common_args, configure_logging
 from app.services.ingestion import build_ingestion_service
 
 log = logging.getLogger(__name__)
@@ -73,21 +74,13 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default="full",
         help="Discovery mode (default: full).",
     )
-    p.add_argument(
-        "--out",
-        default=None,
-        help="Override output directory for _summary.json.",
-    )
-    p.add_argument("--log-level", default="INFO")
+    add_common_args(p)
     return p.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
-    logging.basicConfig(
-        level=args.log_level.upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging(args)
 
     doc = load_portal_config(args.config)
     selected = doc.enabled_portals()
@@ -108,14 +101,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     service = build_ingestion_service()
-    runs: list[dict] = []
+    runs: list[dict[str, Any]] = []
 
     for portal in selected:
         log.info("Running %s ingestion for portal=%s", args.mode, portal.id)
-        if args.mode == "full":
-            summary = service.run_full_for_portal(portal)
-        else:
-            summary = service.run_incremental_for_portal(portal)
+        try:
+            if args.mode == "full":
+                summary = service.run_full_for_portal(portal)
+            else:
+                summary = service.run_incremental_for_portal(portal)
+        except Exception as exc:  # noqa: BLE001
+            log.error("portal=%s aborted: %s", portal.id, exc)
+            runs.append(
+                {
+                    "portal_id": portal.id,
+                    "mode": args.mode,
+                    "status": "error",
+                    "run_id": None,
+                    "discovered": 0,
+                    "scraped": 0,
+                    "partial": 0,
+                    "failed": 0,
+                    "error": str(exc),
+                }
+            )
+            continue
         runs.append(
             {
                 "portal_id": summary.portal_id,

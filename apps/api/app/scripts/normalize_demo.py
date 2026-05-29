@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Sequence
 
 from sqlalchemy import select
+from app.scripts._demo_utils import add_common_args, configure_logging, scope_label as _scope_label
 
 from app.db import get_session_factory
 from app.models import ingestion as ing
@@ -71,26 +72,18 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Process at most N queued jobs.",
     )
     p.add_argument(
-        "--out",
-        default=None,
-        help="Override output directory for _summary.json.",
+        "--retry-failed",
+        action="store_true",
+        default=False,
+        help="Also retry normalizer_jobs that previously failed (e.g. after fixing configs).",
     )
-    p.add_argument("--log-level", default="INFO")
+    add_common_args(p)
     return p.parse_args(argv)
-
-
-def _scope_label(portals: Sequence[str] | None) -> str:
-    if not portals:
-        return "any portal"
-    return "portal(s) " + ",".join(sorted(portals))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
-    logging.basicConfig(
-        level=args.log_level.upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging(args)
 
     factory = get_session_factory()
     with factory() as s:
@@ -100,7 +93,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ing.IngestionPortal,
                 ing.IngestionPortal.id == ing.NormalizerJob.portal_uid,
             )
-            .where(ing.NormalizerJob.status == "queued")
+            .where(
+                ing.NormalizerJob.status.in_(["queued", "failed"])
+                if args.retry_failed
+                else ing.NormalizerJob.status == "queued"
+            )
             .order_by(ing.NormalizerJob.created_at)
         )
         if args.portals:
@@ -110,10 +107,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         targets = s.execute(stmt).all()
 
     if not targets:
+        retry_hint = " (or --retry-failed to retry previously failed jobs)" if not args.retry_failed else ""
         log.error(
             "No queued normalizer_jobs match %s. "
-            "Run `make ingest-demo` first.",
+            "Run `make ingest-demo` first%s.",
             _scope_label(args.portals),
+            retry_hint,
         )
         return 2
 

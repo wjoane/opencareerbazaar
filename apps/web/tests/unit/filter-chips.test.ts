@@ -34,10 +34,10 @@ describe("toFilterChips", () => {
     expect(chip!.remove(f)).toEqual({});
   });
 
-  it("labels exclude_unknown entries and removes them", () => {
-    const chips = toFilterChips({ exclude_unknown: ["salary"] });
+  it("labels include_unknown entries and removes them", () => {
+    const chips = toFilterChips({ include_unknown: ["salary"] });
     expect(chips[0].label).toMatch(/salary/i);
-    expect(chips[0].remove({ exclude_unknown: ["salary"] })).toEqual({});
+    expect(chips[0].remove({ include_unknown: ["salary"] })).toEqual({});
   });
 
   it("omits the salary chip when only currency or only period is set", () => {

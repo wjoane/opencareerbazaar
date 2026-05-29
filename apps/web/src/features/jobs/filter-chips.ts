@@ -1,4 +1,4 @@
-import type { ClusterFilters, ExcludeUnknownField } from "./api";
+import type { ClusterFilters, IncludeUnknownField } from "./api";
 import {
   EMPLOYMENT_OPTIONS, REMOTE_OPTIONS, SENIORITY_OPTIONS, CONTRACT_OPTIONS,
   VISA_OPTIONS, EDUCATION_OPTIONS,
@@ -26,16 +26,16 @@ function dropKeys(f: ClusterFilters, keys: (keyof ClusterFilters)[]): ClusterFil
   return next;
 }
 
-const EXCLUDE_UNKNOWN_LABEL: Record<ExcludeUnknownField, string> = {
-  employment_type: "Has employment type",
-  seniority: "Has seniority",
-  remote_policy: "Has remote policy",
-  contract_term: "Has contract term",
-  visa_sponsorship: "Has visa info",
-  education_min: "Has education",
-  salary: "Has salary",
-  country: "Has country",
-  skills: "Has skills",
+const INCLUDE_UNKNOWN_LABEL: Record<IncludeUnknownField, string> = {
+  employment_type: "+unknown employment type",
+  seniority: "+unknown seniority",
+  remote_policy: "+unknown remote policy",
+  contract_term: "+unknown contract term",
+  visa_sponsorship: "+unknown visa",
+  education_min: "+unknown education",
+  salary: "+no salary",
+  country: "+no country",
+  skills: "+no skills",
 };
 
 /**
@@ -83,7 +83,7 @@ export function toFilterChips(f: ClusterFilters): FilterChip[] {
 
   arrayChips("skills", f.skills, (v) => v);
   arrayChips("skills_exclude", f.skills_exclude, (v) => `not ${v}`);
-  arrayChips("exclude_unknown", f.exclude_unknown, (v) => EXCLUDE_UNKNOWN_LABEL[v as ExcludeUnknownField]);
+  arrayChips("include_unknown", f.include_unknown, (v) => INCLUDE_UNKNOWN_LABEL[v as IncludeUnknownField]);
 
   return chips;
 }

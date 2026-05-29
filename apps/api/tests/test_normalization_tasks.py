@@ -303,24 +303,28 @@ def test_missing_portal_config_marks_failed_without_reraise(
     # Seed a job whose portal has no entry in portals.example.yml.
     with session() as s:
         portal = ing.IngestionPortal(portal_id="not-in-config", name="x")
-        s.add(portal); s.flush()
+        s.add(portal)
+        s.flush()
         listing = ing.SourceListingRef(
             portal_uid=portal.id, external_id="abc",
             canonical_url="https://x/abc", listing_url="https://x/abc",
         )
-        s.add(listing); s.flush()
+        s.add(listing)
+        s.flush()
         snap = ing.RawListingSnapshot(
             portal_uid=portal.id, source_listing_ref_uid=listing.id,
             driver="json_api", storage_key=storage_key,
             content_hash="sha256:abc",
             fetched_at=datetime.now(tz=timezone.utc),
         )
-        s.add(snap); s.flush()
+        s.add(snap)
+        s.flush()
         norm_job = ing.NormalizerJob(
             portal_uid=portal.id, source_listing_ref_uid=listing.id,
             raw_snapshot_uid=snap.id,
         )
-        s.add(norm_job); s.commit()
+        s.add(norm_job)
+        s.commit()
         norm_job_id = norm_job.id
 
     # Must not raise — this is a permanent error class.

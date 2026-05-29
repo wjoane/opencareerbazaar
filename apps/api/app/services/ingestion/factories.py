@@ -24,6 +24,20 @@ from app.db import get_session_factory
 from app.services.ingestion.service import IngestionService
 
 
+def _ensure_bucket(s3_client: object, bucket: str) -> None:
+    """Create *bucket* if it does not already exist.
+
+    MinIO raises ``BucketAlreadyOwnedByYou`` on a repeat create; AWS S3 is
+    idempotent for the owner in us-east-1 and raises the same error elsewhere.
+    A broad catch mirrors the integration-test fixture and keeps this
+    infrastructure-neutral.
+    """
+    try:
+        s3_client.create_bucket(Bucket=bucket)  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def build_ingestion_service(*, http_timeout_seconds: float = 30.0) -> IngestionService:
     """Construct a production-wired :class:`IngestionService`.
 
@@ -39,6 +53,7 @@ def build_ingestion_service(*, http_timeout_seconds: float = 30.0) -> IngestionS
         aws_secret_access_key=settings.s3_secret_access_key,
         use_ssl=settings.s3_use_ssl,
     )
+    _ensure_bucket(s3_client, settings.s3_bucket_raw)
     store = S3ArtifactStore(
         s3_client,
         bucket=settings.s3_bucket_raw,

@@ -37,9 +37,11 @@ describe("filter-schema URL codec", () => {
     expect(s.sort).toEqual({ field: "member_count", direction: "desc" });
   });
 
-  it("parses exclude_unknown list", () => {
-    const s = parseSearchParams(new URLSearchParams("exclude_unknown=salary,seniority"));
-    expect(s.filters.exclude_unknown).toEqual(["salary", "seniority"]);
+  it("parses include_unknown list", () => {
+    const s = parseSearchParams(new URLSearchParams(
+      "include_unknown=salary,seniority&seniority=senior&salary_currency=EUR&salary_period=yearly"
+    ));
+    expect(s.filters.include_unknown).toEqual(["salary", "seniority"]);
   });
 
   it("omits defaults from serialized URL", () => {

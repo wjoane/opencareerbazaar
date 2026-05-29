@@ -59,10 +59,11 @@ max-positional-arguments = 8
 max-attributes = 10
 max-locals = 20
 max-branches = 15
-min-public-methods = 1
+min-public-methods = 0
 
 [tool.pylint.similarities]
 min-similarity-lines = 8
+ignore-paths = ["tests/"]
 
 [tool.pylint."messages control"]
 disable = ["all"]

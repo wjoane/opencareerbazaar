@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 import pytest
+from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.schemas.clusters import (
     ClusterFilters,
     ClusterSearchRequest,
-    ExcludeUnknownField,
+    IncludeUnknownField,
 )
 from app.services.clusters.service import ClusterQueryService
+from jobfitengine_normalization.enums import EmploymentType, Seniority
 
-from tests.test_cluster_api import _make_cluster, db  # reuse fixture + helper
+from tests.test_cluster_api import _make_cluster  # reuse helper; db fixture from conftest
 
 
 def test_skills_exclude_filters_clusters(db: Session) -> None:
@@ -56,7 +58,7 @@ def test_skills_and_skills_exclude_combine(db: Session) -> None:
 def test_skills_exclude_keeps_clusters_with_null_skills(db: Session) -> None:
     """A cluster with no skills contains none of the excluded skills and must survive.
 
-    Dropping NULL-skill clusters is the separate concern of exclude_unknown=skills;
+    Dropping NULL-skill clusters is the separate concern of include_unknown=skills being absent;
     skills_exclude must not conflate the two. (Contract guard: on SQLite a NULL skills
     value is stored as the JSON string 'null', so this stays green here either way;
     the Postgres-only divergence is pinned by the compile test below.)
@@ -103,25 +105,36 @@ def test_skills_overlap_rejected_at_validation() -> None:
         ClusterFilters(skills=["python"], skills_exclude=["Python"])
 
 
-from jobfitengine_normalization.enums import EmploymentType, Seniority
+def test_value_filter_excludes_unknown_by_default(db: Session) -> None:
+    _make_cluster(db, title="FT", employment_type=EmploymentType.FULL_TIME)
+    _make_cluster(db, title="Unknown")
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(employment_type=[EmploymentType.FULL_TIME])
+        )
+    )
+    assert [c.title for c in result.items] == ["FT"]
 
 
-def test_exclude_unknown_employment_type(db: Session) -> None:
-    _make_cluster(db, title="Typed", employment_type=EmploymentType.FULL_TIME)
-    _make_cluster(db, title="Untyped")
+def test_include_unknown_with_value_filter(db: Session) -> None:
+    _make_cluster(db, title="FT", employment_type=EmploymentType.FULL_TIME)
+    _make_cluster(db, title="Unknown")
     db.commit()
 
     result = ClusterQueryService(db).search(
         ClusterSearchRequest(
             filters=ClusterFilters(
-                exclude_unknown=[ExcludeUnknownField.EMPLOYMENT_TYPE]
+                employment_type=[EmploymentType.FULL_TIME],
+                include_unknown=[IncludeUnknownField.EMPLOYMENT_TYPE],
             )
         )
     )
-    assert [c.title for c in result.items] == ["Typed"]
+    assert {c.title for c in result.items} == {"FT", "Unknown"}
 
 
-def test_exclude_unknown_multiple_fields(db: Session) -> None:
+def test_value_filter_excludes_unknown_multiple_fields(db: Session) -> None:
     _make_cluster(
         db,
         title="Full",
@@ -135,17 +148,15 @@ def test_exclude_unknown_multiple_fields(db: Session) -> None:
     result = ClusterQueryService(db).search(
         ClusterSearchRequest(
             filters=ClusterFilters(
-                exclude_unknown=[
-                    ExcludeUnknownField.EMPLOYMENT_TYPE,
-                    ExcludeUnknownField.SENIORITY,
-                ]
+                employment_type=[EmploymentType.FULL_TIME],
+                seniority=[Seniority.SENIOR],
             )
         )
     )
     assert [c.title for c in result.items] == ["Full"]
 
 
-def test_exclude_unknown_education_min(db: Session) -> None:
+def test_value_filter_excludes_unknown_education_min(db: Session) -> None:
     from jobfitengine_normalization.enums import EducationLevel
 
     _make_cluster(db, title="Has Edu", education_min=EducationLevel.BACHELOR)
@@ -154,49 +165,74 @@ def test_exclude_unknown_education_min(db: Session) -> None:
 
     result = ClusterQueryService(db).search(
         ClusterSearchRequest(
-            filters=ClusterFilters(
-                exclude_unknown=[ExcludeUnknownField.EDUCATION_MIN]
-            )
+            filters=ClusterFilters(education_min=EducationLevel.BACHELOR)
         )
     )
     assert [c.title for c in result.items] == ["Has Edu"]
 
 
-def test_exclude_unknown_with_value_filter_is_noop(db: Session) -> None:
-    _make_cluster(db, title="FT", employment_type=EmploymentType.FULL_TIME)
-    _make_cluster(db, title="None")
+def test_value_filter_excludes_unknown_salary(db: Session) -> None:
+    _make_cluster(db, title="Matching", salary_min=Decimal("50000"), salary_currency="EUR", salary_period="yearly")
+    _make_cluster(db, title="No salary")
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(salary_currency="EUR", salary_period="yearly")
+        )
+    )
+    assert [c.title for c in result.items] == ["Matching"]
+
+
+def test_include_unknown_salary(db: Session) -> None:
+    _make_cluster(db, title="Matching", salary_min=Decimal("50000"), salary_currency="EUR", salary_period="yearly")
+    _make_cluster(db, title="No salary")
     db.commit()
 
     result = ClusterQueryService(db).search(
         ClusterSearchRequest(
             filters=ClusterFilters(
-                employment_type=[EmploymentType.FULL_TIME],
-                exclude_unknown=[ExcludeUnknownField.EMPLOYMENT_TYPE],
+                salary_currency="EUR",
+                salary_period="yearly",
+                include_unknown=[IncludeUnknownField.SALARY],
             )
         )
     )
-    assert [c.title for c in result.items] == ["FT"]
+    titles = sorted(c.title for c in result.items)
+    assert titles == ["Matching", "No salary"]
 
 
-from decimal import Decimal
+def test_value_filter_excludes_unknown_country(db: Session) -> None:
+    from app.models.cluster import JobClusterLocation
 
-
-def test_exclude_unknown_salary(db: Session) -> None:
-    _make_cluster(db, title="With min", salary_min=Decimal("50000"))
-    _make_cluster(db, title="With max", salary_max=Decimal("90000"))
-    _make_cluster(db, title="Neither")
+    with_country = _make_cluster(db, title="With country")
+    db.add(
+        JobClusterLocation(
+            cluster_id=with_country.id,
+            country_iso2="BE",
+            raw_text="Brussels",
+            is_primary=True,
+        )
+    )
+    no_country = _make_cluster(db, title="No country")
+    db.add(
+        JobClusterLocation(
+            cluster_id=no_country.id,
+            country_iso2=None,
+            raw_text="Remote",
+            is_primary=True,
+        )
+    )
+    _make_cluster(db, title="No location")
     db.commit()
 
     result = ClusterQueryService(db).search(
-        ClusterSearchRequest(
-            filters=ClusterFilters(exclude_unknown=[ExcludeUnknownField.SALARY])
-        )
+        ClusterSearchRequest(filters=ClusterFilters(country_iso2=["BE"]))
     )
-    titles = sorted(c.title for c in result.items)
-    assert titles == ["With max", "With min"]
+    assert [c.title for c in result.items] == ["With country"]
 
 
-def test_exclude_unknown_country(db: Session) -> None:
+def test_include_unknown_country(db: Session) -> None:
     from app.models.cluster import JobClusterLocation
 
     with_country = _make_cluster(db, title="With country")
@@ -222,24 +258,42 @@ def test_exclude_unknown_country(db: Session) -> None:
 
     result = ClusterQueryService(db).search(
         ClusterSearchRequest(
-            filters=ClusterFilters(exclude_unknown=[ExcludeUnknownField.COUNTRY])
+            filters=ClusterFilters(
+                country_iso2=["BE"],
+                include_unknown=[IncludeUnknownField.COUNTRY],
+            )
         )
     )
-    assert [c.title for c in result.items] == ["With country"]
+    titles = sorted(c.title for c in result.items)
+    assert titles == ["No country", "No location", "With country"]
 
 
-def test_exclude_unknown_skills(db: Session) -> None:
+def test_value_filter_excludes_unknown_skills(db: Session) -> None:
     _make_cluster(db, title="With skills", skills=["python"])
-    _make_cluster(db, title="Empty skills", skills=[])
+    _make_cluster(db, title="Null skills")
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(filters=ClusterFilters(skills=["python"]))
+    )
+    assert [c.title for c in result.items] == ["With skills"]
+
+
+def test_include_unknown_skills(db: Session) -> None:
+    _make_cluster(db, title="With skills", skills=["python"])
     _make_cluster(db, title="Null skills")
     db.commit()
 
     result = ClusterQueryService(db).search(
         ClusterSearchRequest(
-            filters=ClusterFilters(exclude_unknown=[ExcludeUnknownField.SKILLS])
+            filters=ClusterFilters(
+                skills=["python"],
+                include_unknown=[IncludeUnknownField.SKILLS],
+            )
         )
     )
-    assert [c.title for c in result.items] == ["With skills"]
+    titles = sorted(c.title for c in result.items)
+    assert titles == ["Null skills", "With skills"]
 
 
 def test_salary_currency_without_period_applies_no_filter(db: Session) -> None:

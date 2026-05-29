@@ -205,20 +205,16 @@ def upgrade() -> None:
     )
 
     # jobs.cluster_id + jobs.cluster_match_reason
-    op.add_column(
-        "jobs",
-        sa.Column(
-            "cluster_id", sa.Uuid(),
-            sa.ForeignKey("job_clusters.id", ondelete="SET NULL"), nullable=True,
-        ),
-    )
-    op.add_column(
-        "jobs",
-        sa.Column(
+    with op.batch_alter_table("jobs") as batch:
+        batch.add_column(sa.Column("cluster_id", sa.Uuid(), nullable=True))
+        batch.add_column(sa.Column(
             "cluster_match_reason",
             _existing_enum("match_reason_enum"), nullable=True,
-        ),
-    )
+        ))
+        batch.create_foreign_key(
+            "fk_jobs_cluster_id", "job_clusters", ["cluster_id"], ["id"],
+            ondelete="SET NULL",
+        )
     op.create_index("ix_jobs_cluster_id", "jobs", ["cluster_id"])
 
     # job_versions.fingerprint_loose — add nullable, backfill, then enforce NOT NULL.

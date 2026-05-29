@@ -13,7 +13,7 @@ duplicate-type errors when both modules are imported in the same process.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -21,7 +21,6 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
-    Enum as SAEnum,
     ForeignKey,
     Index,
     Integer,
@@ -35,6 +34,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models._utils import _pg_enum_owned, _pg_enum_ref, _utcnow
 from jobfitengine_deduplication.enums import DedupJobStatus, MatchReason
 from jobfitengine_normalization.enums import (
     CefrLevel,
@@ -50,30 +50,8 @@ from jobfitengine_normalization.enums import (
 )
 
 
-def _utcnow() -> datetime:
-    return datetime.now(tz=timezone.utc)
-
-
-def _pg_enum_new(py_enum_cls: type, name: str) -> SAEnum:
-    """Create a SQLAlchemy Enum for a type owned by this component."""
-    return SAEnum(
-        py_enum_cls,
-        name=name,
-        create_type=True,
-        values_callable=lambda e: [m.value for m in e],
-        native_enum=True,
-    )
-
-
-def _pg_enum_existing(py_enum_cls: type, name: str) -> SAEnum:
-    """Reference a SQLAlchemy Enum type already defined in canonical.py."""
-    return SAEnum(
-        py_enum_cls,
-        name=name,
-        create_type=False,
-        values_callable=lambda e: [m.value for m in e],
-        native_enum=True,
-    )
+_pg_enum_new = _pg_enum_owned
+_pg_enum_existing = _pg_enum_ref
 
 
 class JobCluster(Base):

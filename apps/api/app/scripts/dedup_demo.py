@@ -31,9 +31,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
-from sqlalchemy import select
+from typing import Any, cast as typing_cast
+from sqlalchemy import Table, select
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import get_session_factory
+from app.scripts._demo_utils import add_common_args, configure_logging, scope_label as _scope_label
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.service import DeduplicationService
 from jobfitengine_deduplication.enums import DedupJobStatus
@@ -64,33 +67,23 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             "pending before running. Useful for re-running against the same DB."
         ),
     )
-    p.add_argument(
-        "--out",
-        default=None,
-        help="Override output directory for _summary.json.",
-    )
-    p.add_argument("--log-level", default="INFO")
+    add_common_args(p)
     return p.parse_args(argv)
 
 
-def _scope_label(portals: Sequence[str] | None) -> str:
-    if not portals:
-        return "any portal"
-    return "portal(s) " + ",".join(sorted(portals))
-
-
-def _reset_state(factory) -> None:
+def _reset_state(factory: sessionmaker[Session]) -> None:
+    jobs_t = typing_cast(Table, canonical.Job.__table__)
+    loc_t = typing_cast(Table, cluster_models.JobClusterLocation.__table__)
+    lang_t = typing_cast(Table, cluster_models.JobClusterLanguage.__table__)
+    cluster_t = typing_cast(Table, cluster_models.JobCluster.__table__)
+    outbox_t = typing_cast(Table, cluster_models.DedupJob.__table__)
     with factory() as s:
+        s.execute(jobs_t.update().values(cluster_id=None, cluster_match_reason=None))
+        s.execute(loc_t.delete())
+        s.execute(lang_t.delete())
+        s.execute(cluster_t.delete())
         s.execute(
-            canonical.Job.__table__.update().values(
-                cluster_id=None, cluster_match_reason=None
-            )
-        )
-        s.execute(cluster_models.JobClusterLocation.__table__.delete())
-        s.execute(cluster_models.JobClusterLanguage.__table__.delete())
-        s.execute(cluster_models.JobCluster.__table__.delete())
-        s.execute(
-            cluster_models.DedupJob.__table__.update().values(
+            outbox_t.update().values(
                 status=DedupJobStatus.PENDING,
                 attempt_count=0,
                 last_error=None,
@@ -100,7 +93,7 @@ def _reset_state(factory) -> None:
         s.commit()
 
 
-def _select_pending(factory, portals: Sequence[str] | None):
+def _select_pending(factory: sessionmaker[Session], portals: Sequence[str] | None) -> list[Any]:
     with factory() as s:
         stmt = (
             select(
@@ -120,10 +113,10 @@ def _select_pending(factory, portals: Sequence[str] | None):
         )
         if portals:
             stmt = stmt.where(ing.IngestionPortal.portal_id.in_(portals))
-        return s.execute(stmt).all()
+        return list(s.execute(stmt).all())
 
 
-def _build_summary(factory) -> dict:
+def _build_summary(factory: sessionmaker[Session]) -> dict[str, Any]:
     with factory() as s:
         clusters = s.execute(select(cluster_models.JobCluster)).scalars().all()
         joins = s.execute(
@@ -166,10 +159,7 @@ def _build_summary(factory) -> dict:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
-    logging.basicConfig(
-        level=args.log_level.upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging(args)
 
     factory = get_session_factory()
     if args.reset:

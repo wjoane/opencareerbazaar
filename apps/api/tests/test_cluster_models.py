@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -84,14 +83,16 @@ def test_dedup_job_roundtrip(engine) -> None:
     with Session(engine) as s:
         portal = ing.IngestionPortal(portal_id="p", name="P")
         company = canonical.Company(name_canonical="c", display_name="C")
-        s.add_all([portal, company]); s.flush()
+        s.add_all([portal, company])
+        s.flush()
         listing = ing.SourceListingRef(
             portal_uid=portal.id,
             external_id="x",
             canonical_url="https://x/x",
             listing_url="https://x/x",
         )
-        s.add(listing); s.flush()
+        s.add(listing)
+        s.flush()
         job = canonical.Job(
             company_id=company.id,
             portal_uid=portal.id,
@@ -99,7 +100,8 @@ def test_dedup_job_roundtrip(engine) -> None:
             canonical_url="https://x/x",
             source_listing_ref_uid=listing.id,
         )
-        s.add(job); s.flush()
+        s.add(job)
+        s.flush()
         version = canonical.JobVersion(
             job_id=job.id,
             content_hash="h",
@@ -114,14 +116,16 @@ def test_dedup_job_roundtrip(engine) -> None:
             fingerprint_hash="sha256:s",
             fingerprint_loose="sha256:l",
         )
-        s.add(version); s.flush()
+        s.add(version)
+        s.flush()
 
         outbox = cluster.DedupJob(
             job_version_id=version.id,
             status=DedupJobStatus.PENDING,
             enqueued_at=datetime.now(tz=timezone.utc),
         )
-        s.add(outbox); s.flush()
+        s.add(outbox)
+        s.flush()
 
         loaded = s.execute(select(cluster.DedupJob)).scalar_one()
         assert loaded.status == DedupJobStatus.PENDING
@@ -135,7 +139,6 @@ def test_migration_round_trip_postgres_dialect() -> None:
     from pathlib import Path
 
     versions_dir = Path(__file__).resolve().parent.parent / "alembic" / "versions"
-    eng = create_engine("sqlite:///:memory:")
     # Smoke-only: confirm imports succeeded and tables register.
     for rev in ("0001_ingestion_state", "0002_canonical_schema", "0003_dedup_schema"):
         spec = importlib.util.spec_from_file_location(rev, versions_dir / f"{rev}.py")

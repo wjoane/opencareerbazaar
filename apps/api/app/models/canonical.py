@@ -11,7 +11,7 @@ on SQLite (VARCHAR + CHECK) for unit tests.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -20,7 +20,6 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
-    Enum as SAEnum,
     ForeignKey,
     Index,
     Integer,
@@ -34,6 +33,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models._utils import _pg_enum_owned, _pg_enum_ref, _utcnow
 from jobfitengine_deduplication.enums import MatchReason
 from jobfitengine_normalization.enums import (
     CefrLevel,
@@ -53,30 +53,7 @@ from jobfitengine_normalization.enums import (
 )
 
 
-def _utcnow() -> datetime:
-    return datetime.now(tz=timezone.utc)
-
-
-def _pg_enum(py_enum_cls: type, name: str) -> SAEnum:
-    """One place that decides how every canonical enum is declared."""
-    return SAEnum(
-        py_enum_cls,
-        name=name,
-        create_type=True,
-        values_callable=lambda e: [m.value for m in e],
-        native_enum=True,
-    )
-
-
-def _pg_enum_ref(py_enum_cls: type, name: str) -> SAEnum:
-    """Reference an enum type already owned by another module (create_type=False)."""
-    return SAEnum(
-        py_enum_cls,
-        name=name,
-        create_type=False,
-        values_callable=lambda e: [m.value for m in e],
-        native_enum=True,
-    )
+_pg_enum = _pg_enum_owned
 
 
 class Company(Base):

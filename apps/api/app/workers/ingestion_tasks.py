@@ -32,9 +32,11 @@ import uuid
 from typing import Any
 
 from jobfitengine_ingestion import load_portal_config
+from jobfitengine_ingestion.config import PortalConfig
 
 from app.core.config import settings
 from app.services.ingestion import build_ingestion_service
+from app.services.ingestion.service import RunSummary
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -45,7 +47,7 @@ logger = logging.getLogger(__name__)
 _missing_portals_paths_warned: set[str] = set()
 
 
-def _find_portal(portal_id: str):
+def _find_portal(portal_id: str) -> PortalConfig:
     """Load and validate ``portals.yml`` and return the matching portal."""
 
     doc = load_portal_config(settings.portals_config_path)
@@ -55,7 +57,7 @@ def _find_portal(portal_id: str):
     raise ValueError(f"unknown portal_id {portal_id!r}")
 
 
-@celery_app.task(
+@celery_app.task(  # type: ignore[untyped-decorator]
     name="app.workers.ingestion_tasks.dispatch_due_portal_scans",
     bind=False,
 )
@@ -103,7 +105,7 @@ def dispatch_due_portal_scans() -> dict[str, Any]:
     return {"due": len(due), "dispatched": dispatched}
 
 
-@celery_app.task(
+@celery_app.task(  # type: ignore[untyped-decorator]
     name="app.workers.ingestion_tasks.run_portal_full_scan",
     bind=False,
     autoretry_for=(Exception,),
@@ -119,7 +121,7 @@ def run_portal_full_scan(portal_id: str) -> dict[str, Any]:
     return _summary_to_dict(summary)
 
 
-@celery_app.task(
+@celery_app.task(  # type: ignore[untyped-decorator]
     name="app.workers.ingestion_tasks.run_portal_incremental_scan",
     bind=False,
     autoretry_for=(Exception,),
@@ -135,7 +137,7 @@ def run_portal_incremental_scan(portal_id: str) -> dict[str, Any]:
     return _summary_to_dict(summary)
 
 
-@celery_app.task(
+@celery_app.task(  # type: ignore[untyped-decorator]
     name="app.workers.ingestion_tasks.rescrape_listing",
     bind=False,
     autoretry_for=(Exception,),
@@ -159,7 +161,7 @@ def rescrape_listing(listing_ref_id: str, portal_id: str) -> dict[str, Any]:
     }
 
 
-def _summary_to_dict(summary) -> dict[str, Any]:
+def _summary_to_dict(summary: RunSummary) -> dict[str, Any]:
     return {
         "run_id": str(summary.run_id),
         "portal_id": summary.portal_id,

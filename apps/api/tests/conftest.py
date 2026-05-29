@@ -7,6 +7,11 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.db.base import Base
 
 # Make ``import app.*`` work when pytest is invoked from the repo root.
 # The Docker image installs the package; here we add the apps/api dir to
@@ -14,6 +19,20 @@ import pytest
 _APPS_API = Path(__file__).resolve().parent.parent
 if str(_APPS_API) not in sys.path:
     sys.path.insert(0, str(_APPS_API))
+
+
+@pytest.fixture()
+def db() -> Session:
+    engine = create_engine(
+        "sqlite:///:memory:",
+        echo=False,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        yield session
+    Base.metadata.drop_all(engine)
 
 
 @pytest.fixture(autouse=True)

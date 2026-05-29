@@ -30,9 +30,13 @@ def test_title_fuzzy_ratio_exact_match() -> None:
 
 
 def test_title_fuzzy_ratio_close_match() -> None:
-    # token_set_ratio is order-insensitive and ignores duplicate tokens.
-    ratio = title_fuzzy_ratio("Senior Software Engineer", "Software Engineer Senior")
-    assert ratio == 100
+    ratio = title_fuzzy_ratio("Senior Software Engineer", "Senior Software Enginer")
+    assert ratio >= 95
+
+
+def test_title_fuzzy_ratio_penalizes_different_suffix() -> None:
+    ratio = title_fuzzy_ratio("Senior Software Engineer", "Senior Software Architect")
+    assert ratio < 90
 
 
 def test_title_fuzzy_ratio_distinct_titles() -> None:
@@ -43,6 +47,7 @@ def test_title_fuzzy_ratio_distinct_titles() -> None:
 def test_title_fuzzy_match_default_threshold() -> None:
     # Default threshold from spec is 90.
     assert title_fuzzy_match("Senior Engineer", "Senior Engineer") is True
+    assert title_fuzzy_match("Senior Software Engineer", "Senior Software Architect") is False
     assert title_fuzzy_match("Senior Engineer", "Junior Designer") is False
 
 

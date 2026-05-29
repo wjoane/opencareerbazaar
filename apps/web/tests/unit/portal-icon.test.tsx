@@ -6,7 +6,7 @@ describe("<PortalIcon>", () => {
   it("renders an <img> when filename is provided", () => {
     render(<PortalIcon filename="lever.svg" portalId="lever" portalName="Lever board" />);
     const img = screen.getByRole("img");
-    expect(img).toHaveAttribute("src", "/portal-icons/lever.svg");
+    expect(img).toHaveAttribute("src", expect.stringContaining("/portal-icons/lever.svg"));
     expect(img).toHaveAttribute("alt", "Lever board");
   });
 

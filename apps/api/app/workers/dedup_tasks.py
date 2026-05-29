@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import Callable
+from typing import Any, Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -29,7 +29,7 @@ from jobfitengine_deduplication.enums import DedupJobStatus
 log = logging.getLogger(__name__)
 
 
-def _mark_outbox_failed(factory: Callable, version_uid: uuid.UUID, error_msg: str) -> None:
+def _mark_outbox_failed(factory: Callable[..., Any], version_uid: uuid.UUID, error_msg: str) -> None:
     try:
         with factory() as s:
             outbox = s.execute(
@@ -71,7 +71,7 @@ def deduplicate_version_callable(
             raise
 
 
-@celery_app.task(
+@celery_app.task(  # type: ignore[untyped-decorator]
     name="app.workers.dedup_tasks.deduplicate_version",
     autoretry_for=(Exception,),
     retry_backoff=True,

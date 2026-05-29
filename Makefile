@@ -159,18 +159,18 @@ clean:
 	rm -rf apps/web/.next apps/web/node_modules apps/api/.pytest_cache apps/api/.ruff_cache
 
 ingest-demo:
-	$(_dev_cmd) exec api python -m app.scripts.ingest_demo --config config/portals.example.yml
+	$(_dev_cmd) exec api python -m app.scripts.ingest_demo --config config/portals.yml
 
 ingest-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make ingest-demo-portal portal=lever-palantir" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.ingest_demo --config config/portals.example.yml --portal $(portal)
+	$(_dev_cmd) exec api python -m app.scripts.ingest_demo --config config/portals.yml --portal $(portal)
 
 normalize-demo:
-	$(_dev_cmd) exec api python -m app.scripts.normalize_demo --config config/portals.example.yml
+	$(_dev_cmd) exec api python -m app.scripts.normalize_demo --config config/portals.yml --retry-failed
 
 normalize-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make normalize-demo-portal portal=lever-palantir" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.normalize_demo --config config/portals.example.yml --portal $(portal)
+	$(_dev_cmd) exec api python -m app.scripts.normalize_demo --config config/portals.yml --portal $(portal) --retry-failed
 
 test-deduplication:
 	cd packages/deduplication && $(LOCAL_PY) -m pytest

@@ -31,6 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from jobfitengine_ingestion import (
+    DriverRegistry,
     DiscoveredListing,
     HttpClient,
     IngestionPipeline,
@@ -97,7 +98,7 @@ class IngestionService:
         session_factory: sessionmaker[Session],
         http: HttpClient,
         store: RawArtifactStore,
-        registry=None,
+        registry: DriverRegistry | None = None,
         clock: Callable[[], datetime] = _utcnow,
         policy_factory: PolicyFactory | None = None,
     ) -> None:

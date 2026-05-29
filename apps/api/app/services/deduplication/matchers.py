@@ -229,7 +229,9 @@ class TieredMatcher:
     ) -> cluster_models.JobCluster:
         """Cluster with the most matched members wins; ties → lowest UUID."""
 
-        counts: Counter[uuid.UUID] = Counter(c.cluster_id for c in candidates)  # type: ignore[arg-type]
+        counts: Counter[uuid.UUID] = Counter(
+            c.cluster_id for c in candidates if c.cluster_id is not None
+        )
         ((winner_id, _),) = sorted(
             counts.items(), key=lambda kv: (-kv[1], str(kv[0])),
         )[:1]

@@ -56,7 +56,7 @@ Made during the 2026-05-18 brainstorm:
 | 3 | Merged canonical stored as **flat typed columns** on `job_clusters` (not JSONB) | User-directed; native SQL filters/orderings on `salary_min`, `remote_policy`, `posted_at`, `employment_type`, etc. The JSONB alternative was rejected because it would push every UI query through JSON operators. |
 | 4 | Array-shaped fields (locations, languages) get sibling tables `job_cluster_locations` + `job_cluster_languages` | Mirrors the existing `job_locations` / `job_languages` shape so consumers learn one pattern. |
 | 5 | Per-member apply links derived at query time | `jobs.cluster_id` + `job_versions.is_current` + `ingestion_portals` already carry everything the UI needs ("Available on X"). No new table. |
-| 6 | Tiered deterministic matcher with 4 tiers in priority order: URL → strict fingerprint → loose fingerprint → fuzzy title | First three tiers are equality lookups on indexed columns (cheap). Fuzzy is rapidfuzz `token_set_ratio ≥ 90` inside a `(company_id, country_iso2)` block to keep candidate counts small. |
+| 6 | Tiered deterministic matcher with 4 tiers in priority order: URL → strict fingerprint → loose fingerprint → fuzzy title | First three tiers are equality lookups on indexed columns (cheap). Fuzzy is rapidfuzz normalized Levenshtein similarity ≥ 90 inside a `(company_id, country_iso2)` block to keep candidate counts small. |
 | 7 | New `fingerprint_loose` column on `job_versions` (title + company + country + city only — no salary) | Drops salary noise that breaks tier-2 across portals which disclose vs. omit pay. Emitted by normalization going forward; backfilled in the migration. |
 | 8 | Async dedup via `dedup_jobs` outbox + Celery task `deduplicate_version` | Mirrors the ingestion→normalization handoff pattern; safe under retries; keeps dedup off the normalization hot path. |
 | 9 | Membership frozen at first dedup; canonical snapshot **re-merged** on every member's new version | MVP cap. Stale clustering on title rewrites is documented; canonical fields stay fresh because the merger re-runs. Full re-cluster on update is deferred (§10). |
@@ -95,7 +95,7 @@ NormalizationService.persist_version()
   TieredMatcher.find()                  set/assign cluster_id              refresh job_clusters + child rows
   (URL → fp_strict → fp_loose →         (frozen membership if              via MergeStrategy.merge(members)
    fuzzy block-by-company+country,       cluster_id already set,
-   rapidfuzz ratio ≥ 90 on title)        else create/join cluster)
+   rapidfuzz normalized similarity ≥ 90 on title)   else create/join cluster)
 ```
 
 ## 5. Schema — Tables
@@ -224,7 +224,7 @@ Merge rule: distinct `(country_iso2, region, city)` triples across the cluster's
 | `url` | 1 | Two jobs share a `canonical_url` (after URL normalization). |
 | `fingerprint_strict` | 2 | Two jobs' current versions share `fingerprint_hash`. |
 | `fingerprint_loose` | 3 | Two jobs' current versions share `fingerprint_loose`. |
-| `fuzzy_title` | 4 | Two jobs share `(company_id, country_iso2)` AND rapidfuzz `token_set_ratio` of their normalized titles ≥ 90. |
+| `fuzzy_title` | 4 | Two jobs share `(company_id, country_iso2)` AND rapidfuzz normalized Levenshtein similarity of their normalized titles ≥ 90. |
 
 Title normalization for fuzzy comparison reuses the same `_norm()` helper as `packages/normalization/fingerprint.py` (lowercase, collapse whitespace, strip). `country_iso2` for blocking comes from the **primary** location of each job's current version (`job_locations WHERE is_primary AND version_id = current_version.id`); jobs whose current version has no primary location with a non-null `country_iso2` are not eligible for tier-4 matching.
 | `singleton` | — | The cluster has exactly one member (eager singleton). |
@@ -458,7 +458,7 @@ Out of scope for MVP; tracked separately for future iterations:
 
 ## 11. Risks & Open Questions
 
-- **Risk — fuzzy threshold tuning on a small fixture.** `token_set_ratio ≥ 90` is a guess from the rapidfuzz literature; we have only 7 portals and few engineered duplicates to validate it. **Mitigation:** the dedup-demo writes a `match_reason` histogram, and the integration test asserts at least one engineered cross-portal duplicate hits the fuzzy tier so a future tuning iteration has a baseline.
+- **Risk — fuzzy threshold tuning on a small fixture.** normalized Levenshtein similarity ≥ 90 is still a heuristic; we have only 7 portals and few engineered duplicates to validate it. **Mitigation:** the dedup-demo writes a `match_reason` histogram, and the integration test asserts at least one engineered cross-portal duplicate hits the fuzzy tier so a future tuning iteration has a baseline.
 - **Risk — frozen membership stales clustering on listing rewrites.** A listing whose title is significantly rewritten will stay clustered with its now-different siblings. **Mitigation:** §10's "re-cluster on member update" is the eventual fix; for MVP the `merge_strategy` stamp makes re-runs cheap when that lands.
 - **Risk — cluster-collision in Tier 4.** A fuzzy match could return Jobs across two pre-existing clusters. **Mitigation:** §8.3 specifies tie-breaking (largest matched-member cluster wins; ties → lowest UUID). Cluster merging itself is deferred.
 - **Open — does `company_id` always exist when the FuzzyTitleTier runs?** Yes — the normalization service's `Company` upsert is part of `persist_version()` and runs before the outbox is written. The block key is therefore always resolvable.

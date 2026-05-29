@@ -15,7 +15,7 @@ import { X } from "lucide-react";
 import { validateFilters, type FilterState } from "../filter-schema";
 import type {
   EmploymentType, RemotePolicy, Seniority, ContractTerm,
-  VisaSponsorship, EducationLevel, SalaryPeriod, ExcludeUnknownField,
+  VisaSponsorship, EducationLevel, SalaryPeriod, IncludeUnknownField,
 } from "../api";
 import {
   EMPLOYMENT_OPTIONS, REMOTE_OPTIONS, SENIORITY_OPTIONS, CONTRACT_OPTIONS,
@@ -46,24 +46,10 @@ export function AdvancedFiltersSheet({
     const next = cur.includes(val) ? cur.filter((x) => x !== val) : [...cur, val];
     setF(k as keyof FilterState["filters"], next.length ? (next as FilterState["filters"][typeof k]) : undefined);
   };
-  const toggleExcludeUnknown = (k: ExcludeUnknownField, checked: boolean) => {
-    const cur = buf.filters.exclude_unknown ?? [];
+  const toggleIncludeUnknown = (k: IncludeUnknownField, checked: boolean) => {
+    const cur = buf.filters.include_unknown ?? [];
     const next = checked ? Array.from(new Set([...cur, k])) : cur.filter((x) => x !== k);
-    setF("exclude_unknown", next.length ? next : undefined);
-  };
-  const hasValueFor = (k: ExcludeUnknownField): boolean => {
-    const f = buf.filters;
-    switch (k) {
-      case "employment_type": return !!f.employment_type?.length;
-      case "seniority": return !!f.seniority?.length;
-      case "remote_policy": return !!f.remote_policy?.length;
-      case "contract_term": return !!f.contract_term?.length;
-      case "visa_sponsorship": return !!f.visa_sponsorship?.length;
-      case "education_min": return !!f.education_min;
-      case "salary": return f.salary_min != null || f.salary_max != null;
-      case "country": return !!f.country_iso2?.length;
-      case "skills": return !!f.skills?.length;
-    }
+    setF("include_unknown", next.length ? next : undefined);
   };
 
   const errors = validateFilters(buf.filters);
@@ -95,7 +81,7 @@ export function AdvancedFiltersSheet({
               value={buf.filters.employment_type ?? []}
               onToggle={(v) => toggleEnum("employment_type", v as EmploymentType)}
             />
-            <ExcludeUnknownCheckbox field="employment_type" buf={buf} hasValue={hasValueFor("employment_type")} onToggle={toggleExcludeUnknown} />
+            <IncludeUnknownCheckbox field="employment_type" buf={buf} onToggle={toggleIncludeUnknown} />
 
             <FieldLabel className="mt-4">Seniority</FieldLabel>
             <ChipGroup
@@ -103,7 +89,7 @@ export function AdvancedFiltersSheet({
               value={buf.filters.seniority ?? []}
               onToggle={(v) => toggleEnum("seniority", v as Seniority)}
             />
-            <ExcludeUnknownCheckbox field="seniority" buf={buf} hasValue={hasValueFor("seniority")} onToggle={toggleExcludeUnknown} />
+            <IncludeUnknownCheckbox field="seniority" buf={buf} onToggle={toggleIncludeUnknown} />
 
             <FieldLabel className="mt-4">Contract term</FieldLabel>
             <ChipGroup
@@ -111,7 +97,7 @@ export function AdvancedFiltersSheet({
               value={buf.filters.contract_term ?? []}
               onToggle={(v) => toggleEnum("contract_term", v as ContractTerm)}
             />
-            <ExcludeUnknownCheckbox field="contract_term" buf={buf} hasValue={hasValueFor("contract_term")} onToggle={toggleExcludeUnknown} />
+            <IncludeUnknownCheckbox field="contract_term" buf={buf} onToggle={toggleIncludeUnknown} />
           </Group>
 
           <Group title="Location & work mode">
@@ -121,11 +107,11 @@ export function AdvancedFiltersSheet({
               value={buf.filters.remote_policy ?? []}
               onToggle={(v) => toggleEnum("remote_policy", v as RemotePolicy)}
             />
-            <ExcludeUnknownCheckbox field="remote_policy" buf={buf} hasValue={hasValueFor("remote_policy")} onToggle={toggleExcludeUnknown} />
+            <IncludeUnknownCheckbox field="remote_policy" buf={buf} onToggle={toggleIncludeUnknown} />
 
             <FieldLabel className="mt-4">Country</FieldLabel>
             <CountryField value={buf.filters.country_iso2 ?? []} onChange={(v) => setF("country_iso2", v.length ? v : undefined)} />
-            <ExcludeUnknownCheckbox field="country" buf={buf} hasValue={hasValueFor("country")} onToggle={toggleExcludeUnknown} label="Exclude jobs with no country" />
+            <IncludeUnknownCheckbox field="country" buf={buf} onToggle={toggleIncludeUnknown} label="Include jobs with no country" />
 
             <FieldLabel className="mt-4">Visa sponsorship</FieldLabel>
             <ChipGroup
@@ -133,7 +119,7 @@ export function AdvancedFiltersSheet({
               value={buf.filters.visa_sponsorship ?? []}
               onToggle={(v) => toggleEnum("visa_sponsorship", v as VisaSponsorship)}
             />
-            <ExcludeUnknownCheckbox field="visa_sponsorship" buf={buf} hasValue={hasValueFor("visa_sponsorship")} onToggle={toggleExcludeUnknown} />
+            <IncludeUnknownCheckbox field="visa_sponsorship" buf={buf} onToggle={toggleIncludeUnknown} />
           </Group>
 
           <Group title="Compensation">
@@ -169,7 +155,7 @@ export function AdvancedFiltersSheet({
               <p className="mt-2 text-xs text-muted-foreground">Set currency and period to apply salary filters.</p>
             )}
             {errors.salary && <p role="alert" className="mt-2 text-xs text-destructive">{errors.salary}</p>}
-            <ExcludeUnknownCheckbox field="salary" buf={buf} hasValue={hasValueFor("salary")} onToggle={toggleExcludeUnknown} />
+            <IncludeUnknownCheckbox field="salary" buf={buf} onToggle={toggleIncludeUnknown} />
           </Group>
 
           <Group title="Education (minimum)">
@@ -179,7 +165,7 @@ export function AdvancedFiltersSheet({
               onToggle={(v) => setF("education_min", buf.filters.education_min === v ? undefined : v as EducationLevel)}
               single
             />
-            <ExcludeUnknownCheckbox field="education_min" buf={buf} hasValue={hasValueFor("education_min")} onToggle={toggleExcludeUnknown} />
+            <IncludeUnknownCheckbox field="education_min" buf={buf} onToggle={toggleIncludeUnknown} />
           </Group>
 
           <Group title="Skills — must have">
@@ -188,12 +174,12 @@ export function AdvancedFiltersSheet({
           <Group title="Skills — must not have">
             <TagInput tone="danger" value={buf.filters.skills_exclude ?? []} onChange={(v) => setF("skills_exclude", v.length ? v : undefined)} placeholder="e.g. salesforce" />
             {errors.skills && <p role="alert" className="mt-1 text-xs text-destructive">{errors.skills}</p>}
-            <ExcludeUnknownCheckbox
+            <IncludeUnknownCheckbox
               field="skills"
               buf={buf}
-              hasValue={hasValueFor("skills")}
-              onToggle={toggleExcludeUnknown}
-              label="Exclude jobs with no skills"
+             
+              onToggle={toggleIncludeUnknown}
+              label="Include jobs with no skills"
             />
           </Group>
         </div>
@@ -297,25 +283,38 @@ function CountryField({ value, onChange }: { value: string[]; onChange: (v: stri
   );
 }
 
-function ExcludeUnknownCheckbox({
-  field, buf, hasValue, onToggle, label = "Exclude unknown",
+function IncludeUnknownCheckbox({
+  field, buf, onToggle, label = "Include unknown",
 }: {
-  field: ExcludeUnknownField;
+  field: IncludeUnknownField;
   buf: FilterState;
-  hasValue: boolean;
-  onToggle: (k: ExcludeUnknownField, checked: boolean) => void;
+  onToggle: (k: IncludeUnknownField, checked: boolean) => void;
   label?: string;
 }) {
-  const checked = !!buf.filters.exclude_unknown?.includes(field);
+  const f = buf.filters;
+  const hasValue = (() => {
+    switch (field) {
+      case "employment_type": return !!f.employment_type?.length;
+      case "seniority": return !!f.seniority?.length;
+      case "remote_policy": return !!f.remote_policy?.length;
+      case "contract_term": return !!f.contract_term?.length;
+      case "visa_sponsorship": return !!f.visa_sponsorship?.length;
+      case "education_min": return f.education_min != null;
+      case "salary": return !!(f.salary_currency && f.salary_period);
+      case "country": return !!f.country_iso2?.length;
+      case "skills": return !!f.skills?.length;
+    }
+  })();
+  if (!hasValue) return null;
+  const checked = !!buf.filters.include_unknown?.includes(field);
   return (
     <div className="mt-2 flex items-center gap-2">
       <Checkbox
-        id={`exclude-${field}`}
+        id={`include-unknown-${field}`}
         checked={checked}
-        disabled={hasValue}
         onCheckedChange={(v) => onToggle(field, !!v)}
       />
-      <Label htmlFor={`exclude-${field}`} className={`text-xs ${hasValue ? "text-muted-foreground" : ""}`}>{label}</Label>
+      <Label htmlFor={`include-unknown-${field}`} className="text-xs">{label}</Label>
     </div>
   );
 }

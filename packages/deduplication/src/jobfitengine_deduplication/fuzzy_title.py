@@ -1,17 +1,18 @@
 # packages/deduplication/src/jobfitengine_deduplication/fuzzy_title.py
 """Tier-4 fuzzy title comparison.
 
-Pure rapidfuzz ``token_set_ratio`` over normalized titles, with the
-threshold defaulted from spec §6.1 (90). The pure helper lives here so
-the matcher tier in ``apps/api/services/deduplication/matchers.py`` can
-import it; tests for the matcher itself cover the SQL integration.
+Pure rapidfuzz normalized Levenshtein similarity over normalized
+titles, with the threshold defaulted from spec §6.1 (90). The pure
+helper lives here so the matcher tier in
+``apps/api/services/deduplication/matchers.py`` can import it; tests
+for the matcher itself cover the SQL integration.
 """
 
 from __future__ import annotations
 
 import re
 
-from rapidfuzz import fuzz
+from rapidfuzz.distance import Levenshtein
 
 _WS_RE = re.compile(r"\s+")
 
@@ -30,10 +31,17 @@ def normalize_title(title: str) -> str:
     return _WS_RE.sub(" ", title.strip().lower())
 
 
-def title_fuzzy_ratio(left: str, right: str) -> int:
-    """Return rapidfuzz ``token_set_ratio`` over normalized titles (0–100)."""
+def _ratio_from_normalized_titles(left: str, right: str) -> int:
+    return int(round(100 * Levenshtein.normalized_similarity(left, right)))
 
-    return int(fuzz.token_set_ratio(normalize_title(left), normalize_title(right)))
+
+def title_fuzzy_ratio(left: str, right: str) -> int:
+    """Return full-string normalized Levenshtein similarity (0-100)."""
+
+    return _ratio_from_normalized_titles(
+        normalize_title(left),
+        normalize_title(right),
+    )
 
 
 def title_fuzzy_match(
@@ -52,4 +60,4 @@ def title_fuzzy_match(
     norm_right = normalize_title(right)
     if not norm_left or not norm_right:
         return False
-    return int(fuzz.token_set_ratio(norm_left, norm_right)) >= threshold
+    return _ratio_from_normalized_titles(norm_left, norm_right) >= threshold

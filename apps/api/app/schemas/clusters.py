@@ -22,7 +22,7 @@ from jobfitengine_normalization.enums import (
 )
 
 
-class ExcludeUnknownField(StrEnum):
+class IncludeUnknownField(StrEnum):
     EMPLOYMENT_TYPE = "employment_type"
     SENIORITY = "seniority"
     REMOTE_POLICY = "remote_policy"
@@ -60,7 +60,7 @@ class ClusterFilters(BaseModel):
     country_iso2: list[str] | None = None
     skills: list[str] | None = None
     skills_exclude: list[str] | None = None
-    exclude_unknown: list[ExcludeUnknownField] | None = None
+    include_unknown: list[IncludeUnknownField] | None = None
 
     @model_validator(mode="after")
     def _skills_no_overlap(self) -> "ClusterFilters":

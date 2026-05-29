@@ -3,7 +3,8 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import Text, cast, func, nullslast, or_, select
+from sqlalchemy import Text, and_, cast, func, nullslast, or_, select
+from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.canonical import Job
@@ -21,7 +22,7 @@ from app.schemas.clusters import (
     ClusterSort,
     ClusterSourcePortalSummary,
     ClusterSummary,
-    ExcludeUnknownField,
+    IncludeUnknownField,
     SortDirection,
     SortField,
 )
@@ -204,112 +205,156 @@ class ClusterQueryService:
     def _apply_filters(self, stmt: Any, filters: ClusterFilters | None) -> Any:
         if not filters:
             return stmt
+        include = set(filters.include_unknown or [])
+        stmt = self._apply_enum_filters(stmt, filters, include)
+        stmt = self._apply_salary_filter(stmt, filters, include)
+        stmt = self._apply_location_filter(stmt, filters, include)
+        stmt = self._apply_skills_filter(stmt, filters, include)
+        stmt = self._apply_skills_exclude_filter(stmt, filters)
+        return stmt
+
+    def _apply_enum_filters(
+        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
+    ) -> Any:
+        def enum_pred(col: Any, values: Any, field: IncludeUnknownField) -> ColumnElement[bool]:
+            p: ColumnElement[bool] = col.in_(values)
+            if field in include:
+                p = or_(p, col.is_(None))
+            return p
+
         if filters.employment_type:
-            stmt = stmt.where(JobCluster.employment_type.in_(filters.employment_type))
+            stmt = stmt.where(enum_pred(
+                JobCluster.employment_type, filters.employment_type,
+                IncludeUnknownField.EMPLOYMENT_TYPE,
+            ))
         if filters.seniority:
-            stmt = stmt.where(JobCluster.seniority.in_(filters.seniority))
+            stmt = stmt.where(enum_pred(
+                JobCluster.seniority, filters.seniority, IncludeUnknownField.SENIORITY,
+            ))
         if filters.remote_policy:
-            stmt = stmt.where(JobCluster.remote_policy.in_(filters.remote_policy))
+            stmt = stmt.where(enum_pred(
+                JobCluster.remote_policy, filters.remote_policy,
+                IncludeUnknownField.REMOTE_POLICY,
+            ))
         if filters.contract_term:
-            stmt = stmt.where(JobCluster.contract_term.in_(filters.contract_term))
+            stmt = stmt.where(enum_pred(
+                JobCluster.contract_term, filters.contract_term,
+                IncludeUnknownField.CONTRACT_TERM,
+            ))
         if filters.visa_sponsorship:
-            stmt = stmt.where(JobCluster.visa_sponsorship.in_(filters.visa_sponsorship))
+            stmt = stmt.where(enum_pred(
+                JobCluster.visa_sponsorship, filters.visa_sponsorship,
+                IncludeUnknownField.VISA_SPONSORSHIP,
+            ))
         if filters.education_min is not None:
             idx = _EDUCATION_ORDER.index(filters.education_min)
-            stmt = stmt.where(JobCluster.education_min.in_(_EDUCATION_ORDER[idx:]))
-        if filters.salary_currency and filters.salary_period:
-            stmt = stmt.where(JobCluster.salary_currency == filters.salary_currency)
-            stmt = stmt.where(JobCluster.salary_period == filters.salary_period)
-            if filters.salary_min is not None:
-                stmt = stmt.where(JobCluster.salary_min >= filters.salary_min)
+            stmt = stmt.where(enum_pred(
+                JobCluster.education_min, _EDUCATION_ORDER[idx:],
+                IncludeUnknownField.EDUCATION_MIN,
+            ))
+        return stmt
+
+    def _apply_salary_filter(
+        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
+    ) -> Any:
+        if not (filters.salary_currency and filters.salary_period):
+            return stmt
+        has_salary = or_(
+            JobCluster.salary_min.is_not(None),
+            JobCluster.salary_max.is_not(None),
+        )
+        currency_period = (
+            JobCluster.salary_currency == filters.salary_currency,
+            JobCluster.salary_period == filters.salary_period,
+        )
+        salary_range: ColumnElement[bool] | None = None
+        if filters.salary_min is not None:
+            salary_range = JobCluster.salary_min >= filters.salary_min
             if filters.salary_max is not None:
-                stmt = stmt.where(JobCluster.salary_max <= filters.salary_max)
-        if filters.country_iso2:
-            stmt = stmt.where(
+                salary_range = salary_range & (JobCluster.salary_max <= filters.salary_max)
+        elif filters.salary_max is not None:
+            salary_range = JobCluster.salary_max <= filters.salary_max
+        matched = and_(*currency_period, salary_range) if salary_range is not None else and_(*currency_period)
+        if IncludeUnknownField.SALARY in include:
+            return stmt.where(or_(matched, ~has_salary))
+        return stmt.where(matched)
+
+    def _apply_location_filter(
+        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
+    ) -> Any:
+        if not filters.country_iso2:
+            return stmt
+        has_matching_country = (
+            select(JobClusterLocation.id)
+            .where(
+                JobClusterLocation.cluster_id == JobCluster.id,
+                JobClusterLocation.country_iso2.in_(filters.country_iso2),
+            )
+            .exists()
+        )
+        if IncludeUnknownField.COUNTRY in include:
+            has_any_country = (
                 select(JobClusterLocation.id)
                 .where(
                     JobClusterLocation.cluster_id == JobCluster.id,
-                    JobClusterLocation.country_iso2.in_(filters.country_iso2),
+                    JobClusterLocation.country_iso2.is_not(None),
                 )
                 .exists()
             )
-        if filters.skills:
-            normalized = [s.lower() for s in filters.skills]
-            try:
-                dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
-            except AttributeError:
-                dialect = "postgresql"
-            if dialect == "postgresql":
-                stmt = stmt.where(JobCluster.skills.contains(normalized))
-            else:
-                for skill in normalized:
-                    stmt = stmt.where(
-                        func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%')
-                    )
-        if filters.skills_exclude:
-            normalized_excl = [s.lower() for s in filters.skills_exclude]
-            try:
-                dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
-            except AttributeError:
-                dialect = "postgresql"
-            if dialect == "postgresql":
-                stmt = stmt.where(
+            return stmt.where(or_(has_matching_country, ~has_any_country))
+        return stmt.where(has_matching_country)
+
+    def _apply_skills_filter(
+        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
+    ) -> Any:
+        if not filters.skills:
+            return stmt
+        normalized = [s.lower() for s in filters.skills]
+        include_null = IncludeUnknownField.SKILLS in include
+        try:
+            dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
+        except AttributeError:
+            dialect = "postgresql"
+        if dialect == "postgresql":
+            skills_match: ColumnElement[bool] = JobCluster.skills.contains(normalized)
+            if include_null:
+                skills_match = or_(skills_match, JobCluster.skills.is_(None))
+            return stmt.where(skills_match)
+        for skill in normalized:
+            skill_match: ColumnElement[bool] = func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%')
+            if include_null:
+                skill_match = or_(
+                    skill_match,
                     or_(
-                        JobCluster.skills.is_(None),
-                        ~JobCluster.skills.op("&&")(normalized_excl),
-                    )
+                        cast(JobCluster.skills, Text) == "null",
+                        func.length(cast(JobCluster.skills, Text)) <= 2,
+                    ),
                 )
-            else:
-                for skill in normalized_excl:
-                    stmt = stmt.where(
-                        or_(
-                            JobCluster.skills.is_(None),
-                            ~func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%'),
-                        )
-                    )
-        if filters.exclude_unknown:
-            simple_columns = {
-                ExcludeUnknownField.EMPLOYMENT_TYPE: JobCluster.employment_type,
-                ExcludeUnknownField.SENIORITY: JobCluster.seniority,
-                ExcludeUnknownField.REMOTE_POLICY: JobCluster.remote_policy,
-                ExcludeUnknownField.CONTRACT_TERM: JobCluster.contract_term,
-                ExcludeUnknownField.VISA_SPONSORSHIP: JobCluster.visa_sponsorship,
-                ExcludeUnknownField.EDUCATION_MIN: JobCluster.education_min,
-            }
-            try:
-                dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
-            except AttributeError:
-                dialect = "postgresql"
-            for field in filters.exclude_unknown:
-                if field in simple_columns:
-                    stmt = stmt.where(simple_columns[field].is_not(None))
-                elif field == ExcludeUnknownField.SALARY:
-                    stmt = stmt.where(
-                        or_(
-                            JobCluster.salary_min.is_not(None),
-                            JobCluster.salary_max.is_not(None),
-                        )
-                    )
-                elif field == ExcludeUnknownField.COUNTRY:
-                    stmt = stmt.where(
-                        select(JobClusterLocation.id)
-                        .where(
-                            JobClusterLocation.cluster_id == JobCluster.id,
-                            JobClusterLocation.country_iso2.is_not(None),
-                        )
-                        .exists()
-                    )
-                elif field == ExcludeUnknownField.SKILLS:
-                    if dialect == "postgresql":
-                        stmt = stmt.where(
-                            JobCluster.skills.is_not(None),
-                            func.coalesce(func.array_length(JobCluster.skills, 1), 0) > 0,
-                        )
-                    else:
-                        stmt = stmt.where(
-                            cast(JobCluster.skills, Text) != "null",
-                            func.length(cast(JobCluster.skills, Text)) > 2,
-                        )
+            stmt = stmt.where(skill_match)
+        return stmt
+
+    def _apply_skills_exclude_filter(self, stmt: Any, filters: ClusterFilters) -> Any:
+        if not filters.skills_exclude:
+            return stmt
+        normalized_excl = [s.lower() for s in filters.skills_exclude]
+        try:
+            dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
+        except AttributeError:
+            dialect = "postgresql"
+        if dialect == "postgresql":
+            return stmt.where(
+                or_(
+                    JobCluster.skills.is_(None),
+                    ~JobCluster.skills.op("&&")(normalized_excl),
+                )
+            )
+        for skill in normalized_excl:
+            stmt = stmt.where(
+                or_(
+                    JobCluster.skills.is_(None),
+                    ~func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%'),
+                )
+            )
         return stmt
 
     def _apply_sort(self, stmt: Any, sort: ClusterSort) -> Any:

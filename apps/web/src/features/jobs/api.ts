@@ -8,7 +8,7 @@ export type VisaSponsorship = "offered" | "not_offered";
 export type EducationLevel = "none" | "high_school" | "associate" | "bachelor" | "master" | "phd";
 export type SalaryPeriod = "yearly" | "monthly" | "weekly" | "daily" | "hourly";
 
-export type ExcludeUnknownField =
+export type IncludeUnknownField =
   | "employment_type" | "seniority" | "remote_policy" | "contract_term"
   | "visa_sponsorship" | "education_min" | "salary" | "country" | "skills";
 
@@ -29,7 +29,7 @@ export interface ClusterFilters {
   country_iso2?: string[];
   skills?: string[];
   skills_exclude?: string[];
-  exclude_unknown?: ExcludeUnknownField[];
+  include_unknown?: IncludeUnknownField[];
 }
 
 export interface ClusterSearchRequest {

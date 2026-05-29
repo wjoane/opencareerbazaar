@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import uuid
-from datetime import datetime, timezone
 from typing import Iterator
 
 import pytest
@@ -41,7 +39,8 @@ def _seed_job(
     city: str | None = None,
 ) -> canonical.Job:
     portal = ing.IngestionPortal(portal_id=portal_slug, name=portal_slug)
-    s.add(portal); s.flush()
+    s.add(portal)
+    s.flush()
     name_canonical = company.lower()
     company_row = s.execute(
         select(canonical.Company).where(canonical.Company.name_canonical == name_canonical)
@@ -50,14 +49,16 @@ def _seed_job(
         company_row = canonical.Company(
             name_canonical=name_canonical, display_name=company,
         )
-        s.add(company_row); s.flush()
+        s.add(company_row)
+        s.flush()
     listing = ing.SourceListingRef(
         portal_uid=portal.id,
         external_id=external_id,
         canonical_url=canonical_url,
         listing_url=canonical_url,
     )
-    s.add(listing); s.flush()
+    s.add(listing)
+    s.flush()
     job = canonical.Job(
         company_id=company_row.id,
         portal_uid=portal.id,
@@ -65,7 +66,8 @@ def _seed_job(
         canonical_url=canonical_url,
         source_listing_ref_uid=listing.id,
     )
-    s.add(job); s.flush()
+    s.add(job)
+    s.flush()
     version = canonical.JobVersion(
         job_id=job.id,
         content_hash=f"h-{external_id}",
@@ -80,7 +82,8 @@ def _seed_job(
         fingerprint_hash=fingerprint_strict,
         fingerprint_loose=fingerprint_loose,
     )
-    s.add(version); s.flush()
+    s.add(version)
+    s.flush()
     if country or city:
         s.add(canonical.JobLocation(
             job_version_id=version.id,
@@ -294,7 +297,7 @@ def test_fuzzy_title_tier_matches_within_block(session) -> None:
     b = _seed_job(
         session, portal_slug="remotive", external_id="2",
         canonical_url="https://x/b",
-        title="Software Engineer Senior", company="Acme",   # rearranged
+        title="Senior Software Enginer", company="Acme",
         fingerprint_strict="sha256:s-b", fingerprint_loose="sha256:l-b",
         country="US", city="Other",
     )
@@ -326,7 +329,7 @@ def test_fuzzy_title_tier_matches_within_block(session) -> None:
 def test_fuzzy_title_tier_filters_low_ratio(session) -> None:
     from app.services.deduplication.matchers import FuzzyTitleTier
 
-    a = _seed_job(
+    _seed_job(
         session, portal_slug="lever", external_id="1",
         canonical_url="https://x/a",
         title="Senior Software Engineer", company="Acme",
@@ -336,7 +339,7 @@ def test_fuzzy_title_tier_filters_low_ratio(session) -> None:
     b = _seed_job(
         session, portal_slug="remotive", external_id="2",
         canonical_url="https://x/b",
-        title="Junior Product Designer", company="Acme",
+        title="Senior Software Architect", company="Acme",
         fingerprint_strict="sha256:s-b", fingerprint_loose="sha256:l-b",
         country="US", city="x",
     )
@@ -351,7 +354,7 @@ def test_fuzzy_title_tier_filters_low_ratio(session) -> None:
 def test_fuzzy_title_tier_requires_primary_country(session) -> None:
     from app.services.deduplication.matchers import FuzzyTitleTier
 
-    a = _seed_job(
+    _seed_job(
         session, portal_slug="lever", external_id="1",
         canonical_url="https://x/a",
         title="Senior Engineer", company="Acme",

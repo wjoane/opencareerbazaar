@@ -84,8 +84,9 @@ class DeduplicationService:
                 job.cluster_match_reason = reason
                 self._s.flush()
             else:
-                cluster_obj = self._s.get(cluster_models.JobCluster, job.cluster_id)
-                assert cluster_obj is not None
+                fetched = self._s.get(cluster_models.JobCluster, job.cluster_id)
+                assert fetched is not None
+                cluster_obj = fetched
 
             self._refresh_snapshot(cluster_obj)
             self._finish_outbox(outbox)

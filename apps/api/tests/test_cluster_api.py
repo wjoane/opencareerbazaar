@@ -6,17 +6,13 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 
-from app.db.base import Base
 from app.main import app
 from app.models.canonical import Company, Job
 from app.models.cluster import JobCluster, JobClusterLocation
 from app.models.ingestion import IngestionPortal, SourceListingRef
 from app.schemas.clusters import (
-    ClusterDetailResponse,
     ClusterFilters,
     ClusterPage,
     ClusterSearchRequest,
@@ -25,7 +21,6 @@ from app.schemas.clusters import (
     SortField,
 )
 from app.services.clusters.service import ClusterQueryService
-from jobfitengine_deduplication.enums import MatchReason
 from jobfitengine_normalization.enums import (
     EducationLevel,
     EmploymentType,
@@ -48,21 +43,8 @@ def _utcnow() -> datetime:
     return datetime.now(tz=timezone.utc)
 
 
-@pytest.fixture()
-def db() -> Session:
-    engine = create_engine(
-        "sqlite:///:memory:",
-        echo=False,
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
-        yield session
-    Base.metadata.drop_all(engine)
-
-
 def _make_cluster(session: Session, **kwargs: object) -> JobCluster:
+    from jobfitengine_deduplication.enums import MatchReason
     defaults: dict[str, object] = dict(
         match_reason=MatchReason.SINGLETON,
         merge_strategy="recency_fill",

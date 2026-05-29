@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ export function PortalIcon({
     );
   }
   return (
-    <img
+    <Image
       src={`/portal-icons/${filename}`}
       alt={portalName}
       title={portalName}
@@ -58,6 +59,7 @@ export function PortalIcon({
       height={size}
       onError={() => setFailed(true)}
       className={cn("rounded-full bg-white border-2 border-white object-cover", className)}
+      unoptimized
     />
   );
 }

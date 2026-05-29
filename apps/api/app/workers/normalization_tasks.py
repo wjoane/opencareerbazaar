@@ -154,7 +154,7 @@ def normalize_listing_callable(  # noqa: PLR0913
                 )
 
 
-@celery_app.task(
+@celery_app.task(  # type: ignore[untyped-decorator]
     name="app.workers.normalization_tasks.normalize_listing",
     autoretry_for=(Exception,),
     retry_backoff=True,

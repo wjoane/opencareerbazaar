@@ -378,7 +378,6 @@ def _build_portal_config(tmp_path: Path, portal_id: str = "demo", icon: str | No
 
 
 def _build_minimal_service(engine_factory) -> "IngestionService":
-    from unittest.mock import MagicMock
     from jobfitengine_ingestion import FakeHttpClient, FilesystemArtifactStore
     import tempfile
 

@@ -1,7 +1,7 @@
 import type {
   ClusterFilters, EmploymentType, Seniority, RemotePolicy, ContractTerm,
   VisaSponsorship, EducationLevel, SalaryPeriod, SortField, SortDirection,
-  ExcludeUnknownField,
+  IncludeUnknownField,
 } from "./api";
 
 const csv = (s: string | null) =>
@@ -14,7 +14,7 @@ const CONTRACT_TERMS: ContractTerm[] = ["permanent","fixed_term","apprenticeship
 const VISA: VisaSponsorship[] = ["offered","not_offered"];
 const EDUCATION: EducationLevel[] = ["none","high_school","associate","bachelor","master","phd"];
 const PERIODS: SalaryPeriod[] = ["yearly","monthly","weekly","daily","hourly"];
-const EXCLUDE_UNKNOWN: ExcludeUnknownField[] = ["employment_type","seniority","remote_policy","contract_term","visa_sponsorship","education_min","salary","country","skills"];
+const INCLUDE_UNKNOWN: IncludeUnknownField[] = ["employment_type","seniority","remote_policy","contract_term","visa_sponsorship","education_min","salary","country","skills"];
 const SORT_FIELDS: SortField[] = ["posted_at","member_count","salary_min","created_at"];
 
 const filterEnum = <T extends string>(allowed: readonly T[], vals: string[] | undefined): T[] | undefined => {
@@ -43,14 +43,30 @@ export const defaultState: FilterState = {
  * shows a salary filter that has no effect.
  */
 export function normalizeFilters(f: ClusterFilters): ClusterFilters {
+  const next = { ...f };
   const hasSalaryContext =
     f.salary_currency != null || f.salary_period != null || f.salary_min != null || f.salary_max != null;
-  if (!hasSalaryContext || (f.salary_currency && f.salary_period)) return f;
-  const next = { ...f };
-  delete next.salary_currency;
-  delete next.salary_period;
-  delete next.salary_min;
-  delete next.salary_max;
+  if (hasSalaryContext && !(f.salary_currency && f.salary_period)) {
+    delete next.salary_currency;
+    delete next.salary_period;
+    delete next.salary_min;
+    delete next.salary_max;
+  }
+  if (next.include_unknown?.length) {
+    const activeFields = new Set<IncludeUnknownField>();
+    if (next.employment_type?.length) activeFields.add("employment_type");
+    if (next.seniority?.length) activeFields.add("seniority");
+    if (next.remote_policy?.length) activeFields.add("remote_policy");
+    if (next.contract_term?.length) activeFields.add("contract_term");
+    if (next.visa_sponsorship?.length) activeFields.add("visa_sponsorship");
+    if (next.education_min != null) activeFields.add("education_min");
+    if (next.salary_currency && next.salary_period) activeFields.add("salary");
+    if (next.country_iso2?.length) activeFields.add("country");
+    if (next.skills?.length) activeFields.add("skills");
+    const filtered = next.include_unknown.filter((f) => activeFields.has(f));
+    if (filtered.length) next.include_unknown = filtered;
+    else delete next.include_unknown;
+  }
   return next;
 }
 
@@ -88,7 +104,7 @@ export function parseSearchParams(sp: URLSearchParams): FilterState {
   f.country_iso2 = csv(sp.get("country_iso2"))?.map((c) => c.toUpperCase());
   f.skills = csv(sp.get("skills"))?.map((s) => s.toLowerCase());
   f.skills_exclude = csv(sp.get("skills_exclude"))?.map((s) => s.toLowerCase());
-  f.exclude_unknown = filterEnum(EXCLUDE_UNKNOWN, csv(sp.get("exclude_unknown")));
+  f.include_unknown = filterEnum(INCLUDE_UNKNOWN, csv(sp.get("include_unknown")));
 
   const min = sp.get("salary_min"); if (min) f.salary_min = Number(min);
   const max = sp.get("salary_max"); if (max) f.salary_max = Number(max);
@@ -128,7 +144,7 @@ export function toSearchParams(state: FilterState): URLSearchParams {
   setList("country_iso2", f.country_iso2);
   setList("skills", f.skills);
   setList("skills_exclude", f.skills_exclude);
-  setList("exclude_unknown", f.exclude_unknown);
+  setList("include_unknown", f.include_unknown);
   if (f.education_min) sp.set("education_min", f.education_min);
   if (f.salary_min != null) sp.set("salary_min", String(f.salary_min));
   if (f.salary_max != null) sp.set("salary_max", String(f.salary_max));

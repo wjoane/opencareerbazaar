@@ -232,7 +232,7 @@ def test_tier4_fuzzy_title(session) -> None:
         portal_slug="remotive",
         external_id="2",
         canonical_url="https://x/b",
-        title="Software Engineer Senior",
+        title="Senior Software Enginer",
         company="Acme",
         fingerprint_strict="sha256:strict-b",
         fingerprint_loose="sha256:loose-b",
