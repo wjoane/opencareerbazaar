@@ -729,3 +729,64 @@ def test_http_search_invalid_body(test_client: TestClient) -> None:
         json={"page": {"limit": 999}},
     )
     assert response.status_code == 422
+
+
+def test_cluster_detail_includes_portal_icon_filename(db: Session) -> None:
+    cluster = _make_cluster(db, title="With icon")
+    portal = _make_portal(db, portal_id="p-icon", name="P Icon")
+    portal.icon_filename = "p-icon.svg"
+    db.flush()
+    company = _make_company(db)
+    _make_job(db, cluster=cluster, portal=portal, company=company)
+    db.commit()
+
+    result = ClusterQueryService(db).get(cluster.id)
+    assert result is not None
+    assert len(result.members) == 1
+    assert result.members[0].portal_icon_filename == "p-icon.svg"
+
+
+def test_cluster_detail_member_icon_is_null_when_unset(db: Session) -> None:
+    cluster = _make_cluster(db, title="No icon")
+    portal = _make_portal(db, portal_id="p-noicon", name="No icon")
+    company = _make_company(db)
+    _make_job(db, cluster=cluster, portal=portal, company=company)
+    db.commit()
+
+    result = ClusterQueryService(db).get(cluster.id)
+    assert result is not None
+    assert result.members[0].portal_icon_filename is None
+
+
+def test_search_includes_source_portals(db: Session) -> None:
+    cluster = _make_cluster(db, title="Multi-portal")
+    company = _make_company(db)
+    p_lever = _make_portal(db, portal_id="lever-x", name="Lever X")
+    p_lever.icon_filename = "lever.svg"
+    p_ashby = _make_portal(db, portal_id="ashby-x", name="Ashby X")
+    p_ashby.icon_filename = None
+    db.flush()
+    _make_job(db, cluster=cluster, portal=p_lever, company=company, url="https://a.example/1")
+    _make_job(db, cluster=cluster, portal=p_ashby, company=company, url="https://b.example/2")
+    db.commit()
+
+    result = ClusterQueryService(db).search(ClusterSearchRequest())
+
+    assert result.total == 1
+    summary = result.items[0]
+    portals_by_id = {p.portal_id: p for p in summary.source_portals}
+    assert set(portals_by_id) == {"lever-x", "ashby-x"}
+    assert portals_by_id["lever-x"].portal_icon_filename == "lever.svg"
+    assert portals_by_id["ashby-x"].portal_icon_filename is None
+
+
+def test_search_source_portals_capped_at_five(db: Session) -> None:
+    cluster = _make_cluster(db, title="Crowd")
+    company = _make_company(db)
+    for i in range(7):
+        portal = _make_portal(db, portal_id=f"p-cap-{i}", name=f"P{i}")
+        _make_job(db, cluster=cluster, portal=portal, company=company, url=f"https://x/{i}")
+    db.commit()
+
+    result = ClusterQueryService(db).search(ClusterSearchRequest())
+    assert len(result.items[0].source_portals) == 5

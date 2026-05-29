@@ -37,7 +37,7 @@ class JsonApiScraperDriver(BaseScraperDriver):
                 payload = self._select_from(payload, scraping.detail_select, job.external_id)
         elif scraping.detail_select is not None:
             # No template; reuse the discovery board fetch from the cache.
-            cached = self._first_cached_response()
+            cached = self._cached_response_for_job(job)
             if cached is None:
                 # Fall back to fetching the first discovery start_url.
                 if portal.discovery.full is None:
@@ -84,3 +84,8 @@ class JsonApiScraperDriver(BaseScraperDriver):
         for response in self.fetch_cache.values():
             return response
         return None
+
+    def _cached_response_for_job(self, job: ScrapeListingJob):
+        if job.source_page_url and job.source_page_url in self.fetch_cache:
+            return self.fetch_cache[job.source_page_url]
+        return self._first_cached_response()

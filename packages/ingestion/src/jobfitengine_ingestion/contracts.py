@@ -32,6 +32,7 @@ class ScrapeListingJob(BaseModel):
     listing_url: str
     canonical_url: str
     external_id: str
+    source_page_url: str | None = None
     driver: str
     run_id: str
 

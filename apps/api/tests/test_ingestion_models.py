@@ -300,3 +300,34 @@ def _APPS_API_PATH():
     from pathlib import Path
 
     return Path(__file__).resolve().parent.parent
+
+
+def test_ingestion_portal_has_icon_filename(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+    with Session(engine, future=True) as session:
+        portal = IngestionPortal(
+            portal_id="demo-icon",
+            name="Demo Icon",
+            enabled=True,
+            icon_filename="demo.svg",
+            created_at=_utc(),
+            updated_at=_utc(),
+        )
+        session.add(portal)
+        session.flush()
+        assert portal.icon_filename == "demo.svg"
+
+
+def test_ingestion_portal_icon_filename_nullable(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+    with Session(engine, future=True) as session:
+        portal = IngestionPortal(
+            portal_id="demo-no-icon",
+            name="Demo No Icon",
+            enabled=True,
+            created_at=_utc(),
+            updated_at=_utc(),
+        )
+        session.add(portal)
+        session.flush()
+        assert portal.icon_filename is None

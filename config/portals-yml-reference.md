@@ -296,9 +296,14 @@ embed JSON-LD.
 
 ### `detail_select` *(json_api only)*
 
-When a portal returns the full board in one response and has no
-per-posting endpoint (e.g., Ashby), `detail_select` picks the matching
-posting out of the cached board response:
+When a portal returns full job records in a board/search response and has
+no per-posting endpoint (e.g., Ashby), `detail_select` picks the matching
+posting out of the cached response. For paginated JSON discovery, the
+scraper uses the listing's `source_page_url` first, so page 2 and page 3
+records are selected from their own cached responses instead of from page
+1. If no source-page cache entry is available (for example, a manual
+rescrape), the scraper falls back to the first cached response or refetches
+the first `discovery.full.start_urls` entry.
 
 ```yaml
 scraping:

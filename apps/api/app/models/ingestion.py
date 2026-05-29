@@ -71,6 +71,7 @@ class IngestionPortal(Base):
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    icon_filename: Mapped[str | None] = mapped_column(String(64), nullable=True)
     last_config_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow

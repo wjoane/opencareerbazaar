@@ -246,7 +246,7 @@ shipped component against the dev compose stack's PostgreSQL + MinIO
 services. All three targets run inside the `api` container:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --no-deps postgres minio api
+docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --no-deps postgres minio api web
 
 make db-migrate
 make ingest-demo       # scrape enabled portals into Postgres + MinIO

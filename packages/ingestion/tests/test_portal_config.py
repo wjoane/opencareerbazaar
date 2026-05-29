@@ -117,3 +117,57 @@ def test_enabled_portals_filter(tmp_path: Path) -> None:
     path = _write(tmp_path, text)
     doc = load_portal_config(path, env={"UA": "ua"})
     assert [p.id for p in doc.enabled_portals()] == ["demo"]
+
+
+_ICON_PORTAL_BODY = """
+version: 1
+portals:
+  - id: demo
+    name: Demo
+    enabled: true
+    base_url: https://example.com
+    default_driver: json_api
+    icon: {icon_value}
+    discovery:
+      full:
+        start_urls: ["/jobs"]
+        items_path: "$"
+        external_id_path: "id"
+        listing_url_path: "url"
+    scraping:
+      driver: json_api
+      detail_url_template: "/jobs/{{external_id}}"
+      fields:
+        title: "title"
+"""
+
+
+def test_portal_icon_accepts_svg(tmp_path: Path) -> None:
+    body = _ICON_PORTAL_BODY.format(icon_value="demo.svg")
+    path = _write(tmp_path, body)
+    doc = load_portal_config(path, env={})
+    assert doc.portals[0].icon == "demo.svg"
+
+
+def test_portal_icon_accepts_png(tmp_path: Path) -> None:
+    body = _ICON_PORTAL_BODY.format(icon_value="demo.png")
+    path = _write(tmp_path, body)
+    doc = load_portal_config(path, env={})
+    assert doc.portals[0].icon == "demo.png"
+
+
+def test_portal_icon_defaults_to_none(tmp_path: Path) -> None:
+    path = _write(tmp_path, _VALID_YAML)
+    doc = load_portal_config(path, env={"UA": "jobfit/0.1"})
+    assert doc.portals[0].icon is None
+
+
+@pytest.mark.parametrize(
+    "bad_icon",
+    ["../escape.svg", "sub/dir.svg", "demo.gif", "demo", "a" * 65 + ".svg"],
+)
+def test_portal_icon_invalid_rejected(tmp_path: Path, bad_icon: str) -> None:
+    body = _ICON_PORTAL_BODY.format(icon_value=bad_icon)
+    path = _write(tmp_path, body)
+    with pytest.raises(Exception):
+        load_portal_config(path, env={})

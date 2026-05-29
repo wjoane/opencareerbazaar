@@ -4,7 +4,7 @@ from pathlib import Path
 
 from jobfitengine_ingestion.config import load_portal_config
 from jobfitengine_ingestion.contracts import ScrapeListingJob
-from jobfitengine_ingestion.http import FakeHttpClient
+from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
 from jobfitengine_ingestion.scrapers.json_api import JsonApiScraperDriver
 
 
@@ -110,10 +110,47 @@ def test_scraper_uses_detail_select_from_cache(tmp_path) -> None:
     assert len(http.calls) == 1
 
 
+def test_scraper_uses_source_page_cache_for_paginated_detail_select(tmp_path) -> None:
+    portal = _portal_with_select(tmp_path)
+    http = FakeHttpClient()
+    fetch_cache = {
+        "https://api.example.com/board?page=1": HttpResponse(
+            status_code=200,
+            final_url="https://api.example.com/board?page=1",
+            headers={},
+            content=b'{"jobs":[{"id":"page-1","title":"Page 1 Engineer"}]}',
+        ),
+        "https://api.example.com/board?page=2": HttpResponse(
+            status_code=200,
+            final_url="https://api.example.com/board?page=2",
+            headers={},
+            content=b'{"jobs":[{"id":"page-2","title":"Page 2 Engineer"}]}',
+        ),
+    }
+    driver = JsonApiScraperDriver(
+        http,
+        clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc),
+        fetch_cache=fetch_cache,
+    )
+    job = ScrapeListingJob(
+        portal_id="demo",
+        listing_url="https://example.com/jobs/page-2",
+        canonical_url="https://example.com/jobs/page-2",
+        external_id="page-2",
+        source_page_url="https://api.example.com/board?page=2",
+        driver="json_api",
+        run_id="r",
+    )
+
+    result = driver.scrape(job, portal)
+
+    assert result.raw == {"title": "Page 2 Engineer"}
+    assert http.calls == []
+
+
 def test_scraper_raises_for_4xx(tmp_path) -> None:
     portal = _portal_with_template(tmp_path)
     http = FakeHttpClient()
-    from jobfitengine_ingestion.http import HttpResponse
 
     http.register(
         "https://api.example.com/board/abc",

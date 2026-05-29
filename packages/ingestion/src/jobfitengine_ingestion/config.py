@@ -316,6 +316,7 @@ class PortalConfig(_Strict):
     id: str
     name: str
     enabled: bool = True
+    icon: str | None = None
     base_url: str
     default_driver: str
     request: RequestConfig = Field(default_factory=RequestConfig)
@@ -333,6 +334,19 @@ class PortalConfig(_Strict):
                 "alphanumeric plus '-' / '_', starting and ending with an "
                 "alphanumeric character"
             )
+        return value
+
+    @field_validator("icon")
+    @classmethod
+    def _icon_filename_shape(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if "/" in value or "\\" in value:
+            raise ValueError("icon must be a bare filename (no path separators)")
+        if len(value) > 64:
+            raise ValueError("icon filename must be ≤ 64 characters")
+        if not value.lower().endswith((".svg", ".png", ".webp")):
+            raise ValueError("icon must end with .svg, .png, or .webp")
         return value
 
 

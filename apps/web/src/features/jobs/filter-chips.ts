@@ -1,0 +1,89 @@
+import type { ClusterFilters, ExcludeUnknownField } from "./api";
+import {
+  EMPLOYMENT_OPTIONS, REMOTE_OPTIONS, SENIORITY_OPTIONS, CONTRACT_OPTIONS,
+  VISA_OPTIONS, EDUCATION_OPTIONS,
+} from "./filter-options";
+import { countryByCode } from "@/lib/countries";
+import { formatSalary } from "@/lib/format";
+
+export type FilterChip = { id: string; label: string; remove: (f: ClusterFilters) => ClusterFilters };
+
+function labelOf<T extends string>(opts: readonly { value: T; label: string }[], value: string): string {
+  return opts.find((o) => o.value === value)?.label ?? value;
+}
+
+function dropValue(f: ClusterFilters, key: keyof ClusterFilters, value: string): ClusterFilters {
+  const rest = ((f[key] as unknown as string[] | undefined) ?? []).filter((x) => x !== value);
+  const next = { ...f } as Record<string, unknown>;
+  if (rest.length) next[key] = rest;
+  else delete next[key];
+  return next as ClusterFilters;
+}
+
+function dropKeys(f: ClusterFilters, keys: (keyof ClusterFilters)[]): ClusterFilters {
+  const next: ClusterFilters = { ...f };
+  for (const k of keys) delete next[k];
+  return next;
+}
+
+const EXCLUDE_UNKNOWN_LABEL: Record<ExcludeUnknownField, string> = {
+  employment_type: "Has employment type",
+  seniority: "Has seniority",
+  remote_policy: "Has remote policy",
+  contract_term: "Has contract term",
+  visa_sponsorship: "Has visa info",
+  education_min: "Has education",
+  salary: "Has salary",
+  country: "Has country",
+  skills: "Has skills",
+};
+
+/**
+ * Flattens the active filter set into individually removable chips for the
+ * active-filters row. Multi-value filters yield one chip per value; salary is a
+ * single chip that clears all four salary fields together.
+ */
+export function toFilterChips(f: ClusterFilters): FilterChip[] {
+  const chips: FilterChip[] = [];
+  const arrayChips = <T extends string>(
+    key: keyof ClusterFilters, values: T[] | undefined, label: (v: T) => string,
+  ) => {
+    (values ?? []).forEach((v) =>
+      chips.push({ id: `${String(key)}:${v}`, label: label(v), remove: (cur) => dropValue(cur, key, v) }),
+    );
+  };
+
+  arrayChips("employment_type", f.employment_type, (v) => labelOf(EMPLOYMENT_OPTIONS, v));
+  arrayChips("remote_policy", f.remote_policy, (v) => labelOf(REMOTE_OPTIONS, v));
+  arrayChips("seniority", f.seniority, (v) => labelOf(SENIORITY_OPTIONS, v));
+  arrayChips("contract_term", f.contract_term, (v) => labelOf(CONTRACT_OPTIONS, v));
+  arrayChips("visa_sponsorship", f.visa_sponsorship, (v) => `Visa: ${labelOf(VISA_OPTIONS, v)}`);
+  arrayChips("country_iso2", f.country_iso2, (v) => {
+    const c = countryByCode(v);
+    return c ? `${c.flag} ${c.code}` : v;
+  });
+
+  if (f.education_min) {
+    chips.push({
+      id: "education_min",
+      label: `${labelOf(EDUCATION_OPTIONS, f.education_min)}+`,
+      remove: (cur) => dropKeys(cur, ["education_min"]),
+    });
+  }
+
+  if (f.salary_currency && f.salary_period) {
+    chips.push({
+      id: "salary",
+      label:
+        formatSalary(f.salary_min ?? null, f.salary_max ?? null, f.salary_currency, f.salary_period) ??
+        `${f.salary_currency} · ${f.salary_period}`,
+      remove: (cur) => dropKeys(cur, ["salary_min", "salary_max", "salary_currency", "salary_period"]),
+    });
+  }
+
+  arrayChips("skills", f.skills, (v) => v);
+  arrayChips("skills_exclude", f.skills_exclude, (v) => `not ${v}`);
+  arrayChips("exclude_unknown", f.exclude_unknown, (v) => EXCLUDE_UNKNOWN_LABEL[v as ExcludeUnknownField]);
+
+  return chips;
+}

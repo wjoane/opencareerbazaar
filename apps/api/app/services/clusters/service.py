@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import Text, cast, func, nullslast, select
+from sqlalchemy import Text, cast, func, nullslast, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.canonical import Job
@@ -19,7 +19,9 @@ from app.schemas.clusters import (
     ClusterSearchRequest,
     ClusterSearchResponse,
     ClusterSort,
+    ClusterSourcePortalSummary,
     ClusterSummary,
+    ExcludeUnknownField,
     SortDirection,
     SortField,
 )
@@ -48,17 +50,16 @@ class ClusterQueryService:
         self._s = session
 
     def search(self, request: ClusterSearchRequest) -> ClusterSearchResponse:
-        base = select(JobCluster)
-        base = self._apply_filters(base, request.filters)
-        base = self._apply_sort(base, request.sort)
+        filtered = self._apply_filters(select(JobCluster), request.filters)
 
         total: int = self._s.execute(
-            select(func.count()).select_from(base.subquery())
+            select(func.count()).select_from(filtered.subquery())
         ).scalar_one()
 
         rows = (
             self._s.execute(
-                base.options(selectinload(JobCluster.locations))
+                self._apply_sort(filtered, request.sort)
+                .options(selectinload(JobCluster.locations))
                 .limit(request.page.limit)
                 .offset(request.page.offset)
             )
@@ -66,11 +67,40 @@ class ClusterQueryService:
             .all()
         )
 
+        cluster_ids = [c.id for c in rows]
+        portals_by_cluster: dict[uuid.UUID, list[ClusterSourcePortalSummary]] = {
+            cid: [] for cid in cluster_ids
+        }
+        if cluster_ids:
+            join_rows = self._s.execute(
+                select(
+                    Job.cluster_id,
+                    IngestionPortal.portal_id,
+                    IngestionPortal.name,
+                    IngestionPortal.icon_filename,
+                )
+                .join(IngestionPortal, IngestionPortal.id == Job.portal_uid)
+                .where(Job.cluster_id.in_(cluster_ids))
+            ).all()
+            for cluster_id, portal_id, portal_name, icon_filename in join_rows:
+                bucket = portals_by_cluster.setdefault(cluster_id, [])
+                if len(bucket) < 5 and not any(p.portal_id == portal_id for p in bucket):
+                    bucket.append(
+                        ClusterSourcePortalSummary(
+                            portal_id=portal_id,
+                            portal_name=portal_name,
+                            portal_icon_filename=icon_filename,
+                        )
+                    )
+
         return ClusterSearchResponse(
             total=total,
             limit=request.page.limit,
             offset=request.page.offset,
-            items=[self._to_summary(c) for c in rows],
+            items=[
+                self._to_summary(c, portals_by_cluster.get(c.id, []))
+                for c in rows
+            ],
         )
 
     def get(self, cluster_id: uuid.UUID) -> ClusterDetailResponse | None:
@@ -108,6 +138,7 @@ class ClusterQueryService:
                 canonical_url=j.canonical_url,
                 portal_id=portals_by_id[j.portal_uid].portal_id,
                 portal_name=portals_by_id[j.portal_uid].name,
+                portal_icon_filename=portals_by_id[j.portal_uid].icon_filename,
             )
             for j in jobs
             if j.portal_uid in portals_by_id
@@ -215,6 +246,70 @@ class ClusterQueryService:
                     stmt = stmt.where(
                         func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%')
                     )
+        if filters.skills_exclude:
+            normalized_excl = [s.lower() for s in filters.skills_exclude]
+            try:
+                dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
+            except AttributeError:
+                dialect = "postgresql"
+            if dialect == "postgresql":
+                stmt = stmt.where(
+                    or_(
+                        JobCluster.skills.is_(None),
+                        ~JobCluster.skills.op("&&")(normalized_excl),
+                    )
+                )
+            else:
+                for skill in normalized_excl:
+                    stmt = stmt.where(
+                        or_(
+                            JobCluster.skills.is_(None),
+                            ~func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%'),
+                        )
+                    )
+        if filters.exclude_unknown:
+            simple_columns = {
+                ExcludeUnknownField.EMPLOYMENT_TYPE: JobCluster.employment_type,
+                ExcludeUnknownField.SENIORITY: JobCluster.seniority,
+                ExcludeUnknownField.REMOTE_POLICY: JobCluster.remote_policy,
+                ExcludeUnknownField.CONTRACT_TERM: JobCluster.contract_term,
+                ExcludeUnknownField.VISA_SPONSORSHIP: JobCluster.visa_sponsorship,
+                ExcludeUnknownField.EDUCATION_MIN: JobCluster.education_min,
+            }
+            try:
+                dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
+            except AttributeError:
+                dialect = "postgresql"
+            for field in filters.exclude_unknown:
+                if field in simple_columns:
+                    stmt = stmt.where(simple_columns[field].is_not(None))
+                elif field == ExcludeUnknownField.SALARY:
+                    stmt = stmt.where(
+                        or_(
+                            JobCluster.salary_min.is_not(None),
+                            JobCluster.salary_max.is_not(None),
+                        )
+                    )
+                elif field == ExcludeUnknownField.COUNTRY:
+                    stmt = stmt.where(
+                        select(JobClusterLocation.id)
+                        .where(
+                            JobClusterLocation.cluster_id == JobCluster.id,
+                            JobClusterLocation.country_iso2.is_not(None),
+                        )
+                        .exists()
+                    )
+                elif field == ExcludeUnknownField.SKILLS:
+                    if dialect == "postgresql":
+                        stmt = stmt.where(
+                            JobCluster.skills.is_not(None),
+                            func.coalesce(func.array_length(JobCluster.skills, 1), 0) > 0,
+                        )
+                    else:
+                        stmt = stmt.where(
+                            cast(JobCluster.skills, Text) != "null",
+                            func.length(cast(JobCluster.skills, Text)) > 2,
+                        )
         return stmt
 
     def _apply_sort(self, stmt: Any, sort: ClusterSort) -> Any:
@@ -222,7 +317,11 @@ class ClusterQueryService:
         direction = col.desc() if sort.direction == SortDirection.DESC else col.asc()
         return stmt.order_by(nullslast(direction))
 
-    def _to_summary(self, c: JobCluster) -> ClusterSummary:
+    def _to_summary(
+        self,
+        c: JobCluster,
+        source_portals: list[ClusterSourcePortalSummary],
+    ) -> ClusterSummary:
         return ClusterSummary(
             id=c.id,
             title=c.title,
@@ -244,4 +343,5 @@ class ClusterQueryService:
                 for loc in c.locations
             ],
             skills=list(c.skills) if c.skills else None,
+            source_portals=source_portals,
         )

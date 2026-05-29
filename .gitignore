@@ -1,5 +1,6 @@
 .idea
 .history
+.superpowers/
 .env
 .env.*
 !.env-example
@@ -33,3 +34,5 @@ models/*
 .qdrant/
 .postgres/
 .redis/
+apps/web/tsconfig.tsbuildinfo
+apps/web/next-env.d.ts

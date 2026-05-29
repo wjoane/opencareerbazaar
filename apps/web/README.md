@@ -1,51 +1,92 @@
 # Web application
 
-Status: Planned.
+Status: MVP shipped (M6).
 
-The current web application is a placeholder Next.js app. The sections below describe the intended product UI, not screens that exist today.
+## What's built
 
-## Responsibilities
+- Home page: cluster feed with a primary filter bar (employment type, remote policy, country, seniority + sort). Below `sm` the bar collapses to a single **Filters [N]** button + sort. Active filters render as removable chips beside the result count, with a **Clear all** control.
+- Advanced filters sheet: a complete filter surface — repeats the four primary filters and adds contract term, country, visa, salary, education, and skills (must-have / must-not-have), each with an exclude-unknown checkbox. Right-side sheet on desktop, bottom sheet on mobile. Buffered edits are validated (salary min ≤ max, no skill in both lists) and Apply is blocked with inline errors until valid; only Apply writes to the URL.
+- Cluster detail: full job description, sources list with portal icons, compensation, location, requirements, skills, languages. Apply links are restricted to `http(s)`; a 404 shows a not-found state while transient/network errors show a retry.
+- Intercepted modal route: clicking a row opens a fullscreen overlay; opening in a new tab renders the standalone page
+- Stub pages: About, How it works, FAQ, Contact, Privacy, Terms, Cookies, For employers, Sign in / Sign up / Reset password (auth deferred)
 
-- Resume upload and profile review.
-- Job browser with filters and match explanations.
-- Job detail pages with evidence and skill gaps.
-- Application assistant workflow.
-- Application pipeline tracker.
-- User feedback collection for ranking improvement.
+## Stack
 
-## Intended stack
+- Next.js 15 App Router, React 19
+- TypeScript strict
+- Tailwind CSS with CSS variables theming
+- shadcn/ui (Radix primitives)
+- TanStack Query v5 (RSC prefetch + HydrationBoundary)
+- Zod-free filter schema (plain TypeScript codec in `filter-schema.ts`)
+- `react-markdown` + `rehype-sanitize` for job description rendering
+- Vitest + React Testing Library for unit tests
+- Playwright for E2E (config present; tests wired in future milestone)
 
-- Next.js App Router
-- React
-- TypeScript
-- Tailwind CSS
-- shadcn/ui
-- TanStack Query
-- TanStack Table
-- Zod for frontend validation
-- Playwright for browser tests once product screens exist
+## Directory structure
 
-## Architecture
-
-```text
-app routes -> feature components -> API client -> FastAPI backend
-                       -> reusable UI components
+```
+src/
+  app/                    # Next.js App Router pages + parallel routes
+    @modal/               # Parallel route slot — cluster detail overlay
+    jobs/[id]/            # Standalone cluster detail page
+    about/ faq/ ...       # Stub content pages
+    page.tsx              # Home page (RSC with prefetch)
+    layout.tsx            # Root layout — Providers + modal slot
+    providers.tsx         # QueryClient + ThemeProvider
+  components/
+    layout/               # Header, Footer, Container
+    ui/                   # shadcn-generated primitives
+    stub-content.tsx      # Shared stub page shell
+    theme-provider.tsx
+  features/jobs/
+    api.ts                # Typed API client + all response types
+    filter-schema.ts      # URL ↔ FilterState codec, toApiRequest, validateFilters
+    filter-options.ts     # Shared enum option lists (DRY across bar + sheet)
+    components/
+      cluster-list.tsx    # Client component: query, filters, pagination
+      cluster-row.tsx     # Home page row with portal icon stack
+      cluster-detail.tsx  # Full job detail (used in both overlay and standalone)
+      cluster-detail-overlay.tsx
+      primary-filter-bar.tsx
+      advanced-filters-sheet.tsx
+      pagination-bar.tsx
+      portal-icon.tsx     # Portal logo with monogram fallback
+      portal-link.tsx     # Apply link with icon + hostname
+  lib/
+    api-client.ts         # apiFetch wrapper + ApiError
+    query-client.ts       # makeQueryClient factory
+    format.ts             # formatSalary, relativeTime
+    countries.ts          # ISO2 country list with flags
+    url.ts                # isSafeHttpUrl (http(s) allowlist for apply links)
+    use-is-mobile.ts      # matchMedia hook for responsive sheet side
+    utils.ts              # cn() Tailwind merge helper
+public/
+  portal-icons/           # Portal SVG icons (one per portal slug)
+tests/
+  unit/                   # Vitest + RTL unit tests
+  e2e/                    # Playwright E2E (config ready; tests in future milestone)
 ```
 
-Keep feature modules separated by product area:
+## Configuration
 
-- `features/jobs`
-- `features/profile`
-- `features/applications`
-- `features/documents`
-- `features/settings`
+Copy `.env-example` to `.env.local` and set:
+
+```
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+```
+
+## Development
+
+```bash
+npm install
+npm run dev        # Next.js dev server on :3000
+npm test           # Vitest unit tests
+npm run test:e2e   # Playwright E2E (requires running app + backend)
+npm run build      # Production build
+```
 
 ## Testing
 
-Run from the repository root:
-
 ```bash
-make test-web
+npm test           # 43 unit tests (filter schema, validateFilters, portal icon, cluster row, pagination bar, portal link, url allowlist, cluster detail error states, advanced filters sheet)
 ```
-
-`npm test` currently prints a placeholder reminder; there is no real frontend unit or browser test suite yet.

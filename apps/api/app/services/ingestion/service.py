@@ -376,15 +376,21 @@ class IngestionService:
                 portal_id=portal.id,
                 name=portal.name,
                 enabled=portal.enabled,
+                icon_filename=portal.icon,
                 created_at=self._clock(),
                 updated_at=self._clock(),
             )
             session.add(row)
             session.flush()
             return row
-        if row.name != portal.name or row.enabled != portal.enabled:
+        if (
+            row.name != portal.name
+            or row.enabled != portal.enabled
+            or row.icon_filename != portal.icon
+        ):
             row.name = portal.name
             row.enabled = portal.enabled
+            row.icon_filename = portal.icon
             row.updated_at = self._clock()
         return row
 

@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from jobfitengine_deduplication.enums import MatchReason
 from jobfitengine_normalization.enums import (
@@ -20,6 +20,18 @@ from jobfitengine_normalization.enums import (
     VisaSponsorship,
     WfaPolicy,
 )
+
+
+class ExcludeUnknownField(StrEnum):
+    EMPLOYMENT_TYPE = "employment_type"
+    SENIORITY = "seniority"
+    REMOTE_POLICY = "remote_policy"
+    CONTRACT_TERM = "contract_term"
+    VISA_SPONSORSHIP = "visa_sponsorship"
+    EDUCATION_MIN = "education_min"
+    SALARY = "salary"
+    COUNTRY = "country"
+    SKILLS = "skills"
 
 
 class SortDirection(StrEnum):
@@ -47,6 +59,22 @@ class ClusterFilters(BaseModel):
     salary_period: SalaryPeriod | None = None
     country_iso2: list[str] | None = None
     skills: list[str] | None = None
+    skills_exclude: list[str] | None = None
+    exclude_unknown: list[ExcludeUnknownField] | None = None
+
+    @model_validator(mode="after")
+    def _skills_no_overlap(self) -> "ClusterFilters":
+        if not self.skills or not self.skills_exclude:
+            return self
+        inc = {s.lower() for s in self.skills}
+        exc = {s.lower() for s in self.skills_exclude}
+        overlap = inc & exc
+        if overlap:
+            raise ValueError(
+                f"skills and skills_exclude must not overlap; "
+                f"same skill listed in both: {sorted(overlap)}"
+            )
+        return self
 
 
 class ClusterSort(BaseModel):
@@ -71,6 +99,12 @@ class ClusterLocationSummary(BaseModel):
     is_primary: bool
 
 
+class ClusterSourcePortalSummary(BaseModel):
+    portal_id: str
+    portal_name: str
+    portal_icon_filename: str | None = None
+
+
 class ClusterSummary(BaseModel):
     id: uuid.UUID
     title: str
@@ -85,6 +119,7 @@ class ClusterSummary(BaseModel):
     salary_period: SalaryPeriod | None
     locations: list[ClusterLocationSummary]
     skills: list[str] | None
+    source_portals: list[ClusterSourcePortalSummary] = Field(default_factory=list)
 
 
 class ClusterSearchResponse(BaseModel):
@@ -114,6 +149,7 @@ class ClusterMemberJob(BaseModel):
     canonical_url: str
     portal_id: str
     portal_name: str
+    portal_icon_filename: str | None = None
 
 
 class ClusterDetailResponse(BaseModel):

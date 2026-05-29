@@ -350,3 +350,78 @@ def test_find_due_portals_schedules_full_then_incremental(
     later = when.replace(hour=12, minute=20)
     due = svc.find_due_portal_ids([portal], now=later)
     assert due == [("lever-test", "incremental")]
+
+
+def _build_portal_config(tmp_path: Path, portal_id: str = "demo", icon: str | None = None) -> object:
+    icon_line = f"\n    icon: {icon}" if icon else ""
+    yaml_text = (
+        f"version: 1\nportals:\n"
+        f"  - id: {portal_id}\n"
+        f"    name: Demo {portal_id}\n"
+        f"    base_url: https://example.com\n"
+        f"    default_driver: json_api{icon_line}\n"
+        f"    discovery:\n"
+        f"      full:\n"
+        f"        start_urls: [\"/jobs\"]\n"
+        f"        items_path: \"$\"\n"
+        f"        external_id_path: \"id\"\n"
+        f"        listing_url_path: \"url\"\n"
+        f"    scraping:\n"
+        f"      driver: json_api\n"
+        f"      detail_url_template: \"/jobs/{{external_id}}\"\n"
+        f"      fields:\n"
+        f"        title: \"title\"\n"
+    )
+    cfg_path = tmp_path / f"p_{portal_id}.yml"
+    cfg_path.write_text(yaml_text, encoding="utf-8")
+    return load_portal_config(cfg_path, env={}).portals[0]
+
+
+def _build_minimal_service(engine_factory) -> "IngestionService":
+    from unittest.mock import MagicMock
+    from jobfitengine_ingestion import FakeHttpClient, FilesystemArtifactStore
+    import tempfile
+
+    session_factory = engine_factory()
+    http = FakeHttpClient()
+    tmp = tempfile.mkdtemp()
+    store = FilesystemArtifactStore(Path(tmp))
+    return IngestionService(
+        session_factory=session_factory,
+        http=http,
+        store=store,
+        clock=lambda: datetime(2026, 5, 28, 12, 0, tzinfo=timezone.utc),
+        policy_factory=lambda portal, h: h,
+    )
+
+
+def test_upsert_portal_writes_icon_filename(engine_factory, tmp_path: Path) -> None:
+    svc = _build_minimal_service(engine_factory)
+    portal_cfg = _build_portal_config(tmp_path, icon="demo.svg")
+
+    with svc._session_factory() as s:
+        row = svc._upsert_portal(s, portal_cfg)
+        s.commit()
+
+    with svc._session_factory() as s:
+        again = s.get(type(row), row.id)
+        assert again.icon_filename == "demo.svg"
+
+
+def test_upsert_portal_icon_filename_update(engine_factory, tmp_path: Path) -> None:
+    svc = _build_minimal_service(engine_factory)
+    cfg1 = _build_portal_config(tmp_path, portal_id="demo-upd", icon="old.svg")
+    cfg2 = _build_portal_config(tmp_path, portal_id="demo-upd", icon="new.svg")
+
+    with svc._session_factory() as s:
+        svc._upsert_portal(s, cfg1)
+        s.commit()
+    with svc._session_factory() as s:
+        svc._upsert_portal(s, cfg2)
+        s.commit()
+    with svc._session_factory() as s:
+        from sqlalchemy import select as sa_select
+        row = s.execute(
+            sa_select(IngestionPortal).where(IngestionPortal.portal_id == "demo-upd")
+        ).scalar_one()
+        assert row.icon_filename == "new.svg"

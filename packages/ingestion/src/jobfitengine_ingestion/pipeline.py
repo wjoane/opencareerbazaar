@@ -164,6 +164,7 @@ class IngestionPipeline:
                     listing_url=listing.listing_url,
                     canonical_url=listing.canonical_url,
                     external_id=listing.external_id,
+                    source_page_url=listing.source_page_url,
                     driver=portal.scraping.driver,
                     run_id=run.run_id,
                 )
