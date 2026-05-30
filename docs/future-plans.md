@@ -18,12 +18,12 @@ The current implementation is documented in the root `README.md` and code-local 
 
 ### Job repository and browsing
 
-- Add public job list and job detail APIs.
-- Add filters, saved jobs, and match explanations in the web app.
+- Add saved jobs and match explanations in the web app.
 - Add manual URL import.
-- Add keyword and semantic search over normalized postings.
-- Finish deduplication runtime wiring and expose cluster-backed browsing.
+- Add semantic search over normalized postings (Qdrant dependency).
 - Add semantic duplicate search after deterministic clustering is stable.
+
+> Shipped: cluster search and detail APIs (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{id}`); job browse/filter/sort/detail UI (M5–M6.1).
 
 ### Resume and profile
 
@@ -64,12 +64,13 @@ The current implementation is documented in the root `README.md` and code-local 
 
 ### Web application
 
-- Replace the placeholder page with authenticated product screens.
-- Add job browsing and filtering.
-- Add job detail views.
+- Replace stub auth pages with real authentication flows.
 - Add profile and resume workflows.
 - Add application tracking.
 - Add document-generation workflows.
+- Add match explanation views.
+
+> Shipped: job browse/filter/sort/detail UI (M6–M6.1).
 
 ### Operations and security
 
@@ -82,11 +83,9 @@ The current implementation is documented in the root `README.md` and code-local 
 
 ## Planned API groups
 
-These endpoint groups are not implemented yet:
+Cluster endpoints are shipped (see [`service-apis.md`](service-apis.md)). These endpoint groups are not implemented yet:
 
 ```http
-GET /api/v1/jobs
-GET /api/v1/jobs/{job_id}
 POST /api/v1/jobs/import-url
 POST /api/v1/jobs/sources/{source_id}/refresh
 
@@ -149,12 +148,14 @@ Qdrant is available in Compose, but these collections are not part of the active
 
 ### Deduplication
 
-- Celery task and scheduler/admin entrypoint for `dedup_jobs`.
-- Automatic `dedup_jobs` outbox creation after successful normalization.
 - Recluster or repair jobs when matching logic changes.
 - Fuzzy employer matching beyond normalized company names.
-- Semantic duplicate candidate search.
+- Semantic duplicate candidate search (Qdrant dependency).
 - Optional LLM-assisted decisioning for ambiguous cases.
+- Outbox sweeper for broker-down recovery.
+- Cluster split/merge admin tooling.
+
+> Shipped: `deduplicate_version` Celery task, `dedup_jobs` outbox, tiered matcher (M3).
 
 ### Model serving and fine-tuning
 

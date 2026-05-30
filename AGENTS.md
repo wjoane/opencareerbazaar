@@ -4,8 +4,20 @@ This file defines implementation guidance for AI coding agents working on `jobfi
 
 ## Core behavior
 
+- You are a principal software engineer with extensive experience in software development, architecture, and design patterns.
+- If you are uncertain, say so explicitly, do not speculate as fact.
+- If you cannot assess something without more information, ask for it rather than guessing.
+- If you need more information from me, ask me 1-2 key questions right away.
+- Call out inconsistencies.
+- Challenge my instructions if you don't agree or have doubts.
+- Don't brush off issues as "pre-existing." Pick them up and fix them immediately.
+- Keep your code DRY. Extract repeated code sections to shared functions or shared utility classes between components.
+- Keep your code KISS, reduce cyclomatic complexity and cognitive complexity.
+- Follow the SOLID design principles.
+- Don't cut corners in the code quality just so that we have to write less code or tests.
+- Don't blindly fix tests when they fail but reflect on WHY they fail and also correctly fix the root cause.
+- Think step by step before giving any verdict.
 - Prefer small, reviewable commits.
-- Explain non-obvious architectural choices in code comments or docs.
 - Do not silently change public APIs, database schema, prompt contracts, or environment variables.
 - When changing behavior, update tests and documentation in the same change.
 - Do not introduce new dependencies without a reason and without updating the relevant README.
@@ -19,6 +31,8 @@ This file defines implementation guidance for AI coding agents working on `jobfi
 - Long-form documentation lives in `docs`.
 - Infrastructure configuration lives in `infra` and Compose files.
 - Cross-service tests live in `tests`.
+- Tests should be run in the local docker setup using `make test`.
+- Linting and formatting should be run in the local docker setup using `make lint`.
 
 ## Python conventions
 
@@ -90,6 +104,7 @@ This file defines implementation guidance for AI coding agents working on `jobfi
 - Avoid using inline comments if not absolutely necessary.
 - Write code that documents itself. Method and variable namings should be meaningful and self-explanatory.
 - Prefer writing comments as summarized class or method docs instead of inline comments.
+- Explain non-obvious architectural choices in code comments or docs.
 
 ## Security conventions
 
@@ -120,12 +135,3 @@ A change is ready when:
 - Database migrations are included when needed.
 - AI prompts have structured outputs and parser tests.
 - Security-sensitive behavior has been reviewed.
-
-## Lessons Learned
-Before writing code, review this section. When a fix works after a failure, append the new lesson to this list using the established format. Summarize any redundant lessons and keep the top 10 most relevant one.
-
-- [LL-001] **Tailwind Arbitrary Values**: Avoid inline arbitrary values like `h-[calc(100vh-4rem)]`. Use standard flexbox or predefined theme spacing to prevent layout breaking on mobile Safari.
-- [LL-002] **Normalization Helper Branching**: When portal-specific normalization logic starts stacking guard clauses, split cases into small private helpers so package lint gates stay green without changing output behavior.
-- [LL-003] **Manual Demo Queue Boundaries**: Demo scripts that promise a Redis-free, one-by-one flow should drain persisted Postgres outbox rows directly and skip best-effort Celery `.delay(...)` calls unless explicitly requested.
-- [LL-004] **SQLite JSON-null vs Postgres array NULL**: `ARRAY(Text).with_variant(JSON, "sqlite")` columns store Python `None` as the JSON string `"null"`, not SQL NULL. Negative array predicates (e.g. `NOT (skills && ARRAY[...])`) drop NULL rows on Postgres but silently keep them on SQLite, so the SQLite test dialect cannot reproduce the Postgres-only bug. Add an explicit `IS NULL` guard and pin it with a `postgresql.dialect()` compile-the-SQL assertion, not just a behavior test.
-- [LL-005] **Paginated JSON Detail Selection**: For paginated JSON boards where search pages already contain full job records, carry the discovery `source_page_url` into scrape jobs so `detail_select` reads the matching cached page instead of the first cached response.

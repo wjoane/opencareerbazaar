@@ -1,10 +1,10 @@
 # System architecture
 
- Status: Partially implemented.
+Status: Partially implemented.
 
 `jobfitengine.com` is organized as a modular monolith with background workers and shared domain packages. This keeps the first implementation approachable while preserving clean service boundaries.
 
-The current runtime implements backend ingestion, normalization, raw artifact storage, canonical job persistence, and a deterministic deduplication backend service/schema. Product HTTP APIs, product UI screens, RAG, LLM labeling, ranking, application assistance, and authentication are planned.
+The current runtime implements backend ingestion, normalization, raw artifact storage, canonical job persistence, deterministic deduplication, cluster search and detail APIs, and a functional job search web UI. RAG, LLM labeling, ranking, application assistance, resume/profile flows, and authentication are planned.
 
 ## Current runtime
 
@@ -15,13 +15,13 @@ flowchart TD
     end
 
     subgraph Backend
-        Web[Next.js placeholder]
-        API[FastAPI API<br/>GET /health]
+        Web[Next.js job search UI]
+        API[FastAPI API<br/>GET /health<br/>POST /api/v1/clusters/search<br/>GET /api/v1/clusters/{id}]
         Worker[Celery Workers]
         Scheduler[Celery Beat]
         Ingestion[Ingestion service]
         Normalization[Normalization service]
-        Dedup[Deduplication service<br/>not worker-wired]
+        Dedup[Deduplication service<br/>deduplicate_version task]
     end
 
     subgraph Data
@@ -67,9 +67,9 @@ flowchart TD
 
 | Service | Current boundary |
 |---|---|
-| Web app | Placeholder Next.js app. Product screens are planned. |
-| API | FastAPI application with `GET /health`; product routes are planned. |
-| Worker | Celery beat/workers for ingestion dispatch and normalization tasks. Deduplication has a backend service but no registered worker task yet. |
+| Web app | Next.js job search UI with cluster feed, primary and advanced filters, sort, pagination, and cluster detail overlay. |
+| API | FastAPI application with `GET /health`, `POST /api/v1/clusters/search`, and `GET /api/v1/clusters/{cluster_id}`. Resume, profile, matching, and application routes are planned. |
+| Worker | Celery beat/workers for ingestion dispatch (`dispatch_due_portal_scans`, `run_portal_full_scan`, `run_portal_incremental_scan`, `rescrape_listing`), normalization (`normalize_listing`), and deduplication (`deduplicate_version`). |
 | PostgreSQL | Transactional state and versioned domain records. |
 | Qdrant | Available in Compose; semantic retrieval is planned. |
 | MinIO | Raw job artifacts today; uploads, generated documents, and model artifacts are planned. |

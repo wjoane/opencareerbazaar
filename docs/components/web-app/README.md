@@ -1,6 +1,17 @@
 # Web app
 
-Status: Planned. The current `apps/web` app is a placeholder page.
+Status: Partially implemented. The current `apps/web` app provides a functional job search UI backed by the cluster search API. Profile setup, match explanations, generated documents, and application tracking are planned.
+
+## Implemented
+
+- Home page: cluster feed with server-side prefetch (Next.js App Router RSC).
+- Primary filter bar: keyword, remote policy, employment type, portal selector.
+- Advanced filters sheet: skills include/exclude, exclude-unknown-field toggles.
+- Sort controls: posted date (desc/asc), title (asc/desc).
+- Pagination bar with cursor-based page navigation.
+- Cluster detail: full overlay via Next.js parallel `@modal` slot and `(.)jobs/[id]` intercepting route; also accessible as a standalone page at `/jobs/[id]`.
+- Portal icons alongside each cluster source link.
+- TanStack Query for client-side filter/page transitions; Zod for URL search-param validation.
 
 ## Role
 

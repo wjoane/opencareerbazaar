@@ -1,80 +1,89 @@
 # Implementation steps
 
-## Phase 1: Foundation
+Phases 1–2 and the job browsing portion of Phase 7 are complete. Active work can begin on Phase 3 (semantic indexing) or Phase 4 (resume and profile).
 
-- Create Docker development environment.
-- Add FastAPI health endpoint.
-- Add Next.js landing page.
-- Add PostgreSQL, Redis, Qdrant, MinIO, LiteLLM, Ollama, and MLflow.
-- Add CI checks for linting and tests.
+## Phase 1: Foundation ✓
 
-## Phase 2: Job repository
+- [x] Create Docker development environment.
+- [x] Add FastAPI health endpoint.
+- [x] Add Next.js landing page.
+- [x] Add PostgreSQL, Redis, Qdrant, MinIO, LiteLLM, Ollama, and MLflow.
+- [ ] Add CI checks for linting and tests.
 
-- Implement job source model.
-- Implement manual URL import.
-- Implement one static page parser.
-- Store raw and normalized jobs.
-- Add job versioning.
-- Add basic deterministic deduplication.
+## Phase 2: Job repository ✓
+
+- [x] Implement job source model (ingestion M1, normalization M2, deduplication M3).
+- [ ] Implement manual URL import.
+- [x] Implement one static page parser (JSON API, HTML, Playwright, RSS, filesystem, S3/MinIO drivers).
+- [x] Store raw and normalized jobs (Postgres + MinIO, canonical schema migration).
+- [x] Add job versioning (`job_versions` with `content_hash` uniqueness).
+- [x] Add basic deterministic deduplication (tiered URL → fingerprint → fuzzy-title matcher, `job_clusters`).
+
+## Phase 2.5: Cluster search and job browsing UI ✓ (M5–M6.1)
+
+- [x] Cluster search and detail API (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{id}`).
+- [x] Additive filters: keyword, remote policy, employment type, portal, skills include/exclude, exclude-unknown.
+- [x] Next.js job search UI: cluster feed, primary filter bar, advanced filters sheet, sort, pagination.
+- [x] Cluster detail overlay via Next.js intercepting routes.
+- [x] Portal icons.
 
 ## Phase 3: Semantic indexing
 
-- Add chunking for job descriptions.
-- Add embeddings through the AI package.
-- Store vectors in Qdrant.
-- Add semantic duplicate candidate search.
-- Add retrieval tests.
+- [ ] Add chunking for job descriptions.
+- [ ] Add embeddings through the AI package.
+- [ ] Store vectors in Qdrant.
+- [ ] Add semantic duplicate candidate search.
+- [ ] Add retrieval tests.
 
 ## Phase 4: Resume and profile
 
-- Add resume upload.
-- Parse PDF and DOCX.
-- Extract profile with structured LLM output.
-- Add profile review and edit UI.
-- Index resume chunks for retrieval.
+- [ ] Add resume upload.
+- [ ] Parse PDF and DOCX.
+- [ ] Extract profile with structured LLM output.
+- [ ] Add profile review and edit UI.
+- [ ] Index resume chunks for retrieval.
 
 ## Phase 5: LLM labeling
 
-- Define scoring rubric.
-- Implement LangGraph labeling workflow.
-- Store labels with prompt and model version.
-- Add evaluator checks.
-- Label a sample of jobs.
+- [ ] Define scoring rubric.
+- [ ] Implement LangGraph labeling workflow.
+- [ ] Store labels with prompt and model version.
+- [ ] Add evaluator checks.
+- [ ] Label a sample of jobs.
 
 ## Phase 6: Ranking model
 
-- Generate features.
-- Train baseline model.
-- Track experiments in MLflow.
-- Store feature datasets with DVC.
-- Batch score active jobs.
+- [ ] Generate features.
+- [ ] Train baseline model.
+- [ ] Track experiments in MLflow.
+- [ ] Store feature datasets with DVC.
+- [ ] Batch score active jobs.
 
-## Phase 7: Job browsing UI
+## Phase 7: Job browsing UI enhancements
 
-- Build ranked job browser.
-- Add filters and saved jobs.
-- Add match explanation page.
-- Collect user feedback.
+- [ ] Add saved jobs.
+- [ ] Add match explanation page.
+- [ ] Collect user feedback.
 
 ## Phase 8: Application assistant
 
-- Generate tailored resume draft.
-- Generate cover letter.
-- Add unsupported-claim audit.
-- Add ATS keyword coverage check.
-- Store generated documents.
+- [ ] Generate tailored resume draft.
+- [ ] Generate cover letter.
+- [ ] Add unsupported-claim audit.
+- [ ] Add ATS keyword coverage check.
+- [ ] Store generated documents.
 
 ## Phase 9: Self-hosting and fine-tuning
 
-- Add vLLM service for production-style serving.
-- Add fine-tuning data export.
-- Fine-tune one narrow task first, preferably job extraction.
-- Compare base model and fine-tuned model with evals.
+- [ ] Add vLLM service for production-style serving.
+- [ ] Add fine-tuning data export.
+- [ ] Fine-tune one narrow task first, preferably job extraction.
+- [ ] Compare base model and fine-tuned model with evals.
 
 ## Phase 10: Operations hardening
 
-- Add auth.
-- Add backups.
-- Add rate limiting.
-- Add observability dashboards.
-- Add security scan and upload validation.
+- [ ] Add auth.
+- [ ] Add backups.
+- [ ] Add rate limiting.
+- [ ] Add observability dashboards.
+- [ ] Add security scan and upload validation.

@@ -8,18 +8,18 @@ This repository is in active build-out. The current implementation covers the ba
 
 Implemented today:
 
-- FastAPI application with `GET /health`.
-- Celery worker and beat setup for scheduled ingestion dispatch.
+- FastAPI application with `GET /health`, `POST /api/v1/clusters/search`, and `GET /api/v1/clusters/{cluster_id}`.
+- Celery worker and beat setup for scheduled ingestion dispatch, normalization, and deduplication.
 - Portal-config driven ingestion package with JSON API, HTML, Playwright, RSS, filesystem, and S3/MinIO artifact-store support.
 - API-layer ingestion persistence with PostgreSQL tables and Alembic migration `0001_ingestion_state`.
 - Deterministic normalization package, API persistence service, Celery task, canonical job schema, and Alembic migration `0002_canonical_schema`.
-- Deterministic deduplication primitives, cluster schema, SQLAlchemy matchers/service, and Alembic migration `0003_dedup_schema`.
-- Local Docker Compose stack for API, worker, scheduler, web placeholder, PostgreSQL, Redis, Qdrant, MinIO, LiteLLM, Ollama, and MLflow.
-- Placeholder Next.js web application.
+- Deterministic deduplication primitives, cluster schema, SQLAlchemy matchers/service, Celery task, and Alembic migration `0003_dedup_schema`.
+- Cluster search and detail API with additive filters (remote policy, employment type, skills include/exclude, portal, keyword, exclude-unknown fields).
+- Next.js job search web UI with cluster feed, primary filter bar, advanced filters sheet, sort controls, pagination, portal icons, and cluster detail overlay (Next.js intercepting routes).
+- Local Docker Compose stack for API, worker, scheduler, web, PostgreSQL, Redis, Qdrant, MinIO, LiteLLM, Ollama, and MLflow.
 
 Not implemented yet as product APIs/UI:
 
-- Job browsing and job detail endpoints.
 - Resume upload, profile extraction, matching, applications, and feedback endpoints.
 - RAG indexing/retrieval, LLM labeling, ranking model training/scoring, and application-document generation.
 - Authentication and user-owned data flows.
@@ -49,7 +49,7 @@ flowchart TD
     I --> PG[(PostgreSQL)]
     I --> N[Normalizer]
     N --> PG
-    N -. planned outbox wiring .-> D[Deduplication Engine]
+    N --> D[Deduplication Engine]
     D --> PG
 
     R[Resume Upload - planned] --> RP[Resume Parser - planned]
@@ -66,7 +66,7 @@ flowchart TD
     MR -. planned .-> BS[Batch Scoring]
     BS -. planned .-> PG
 
-    WEB[Next.js Web App placeholder] --> API[FastAPI Backend]
+    WEB[Next.js Job Search UI] --> API[FastAPI Backend]
     API --> PG
     API -. planned .-> VDB
     API -. planned .-> AG[LangGraph Agents]

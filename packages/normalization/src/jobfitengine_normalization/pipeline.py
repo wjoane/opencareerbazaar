@@ -292,8 +292,11 @@ class NormalizationPipeline:
             salary_data = normalize_salary_from_regex(
                 raw_min=extracted.get("salary_min_raw"),
                 raw_max=extracted.get("salary_max_raw"),
+                currency_code=extracted.get("salary_currency_raw"),
                 currency_symbol="€" if envelope.get("portal_id") == "actiris-brussels" else None,
-                period_hint="hourly" if envelope.get("portal_id") == "actiris-brussels" else None,
+                period_hint=extracted.get("salary_period_raw") or (
+                    "hourly" if envelope.get("portal_id") == "actiris-brussels" else None
+                ),
             )
 
         languages = []

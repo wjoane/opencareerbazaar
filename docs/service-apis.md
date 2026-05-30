@@ -26,6 +26,45 @@ Response:
 {"status": "ok"}
 ```
 
+## Cluster search
+
+Implemented.
+
+```http
+POST /api/v1/clusters/search
+```
+
+Request body (`ClusterSearchRequest`):
+
+```json
+{
+  "filters": {
+    "q": "string",
+    "remote_policy": ["remote", "hybrid"],
+    "employment_type": ["full_time"],
+    "portal_ids": ["lever-palantir"],
+    "skills_include": ["python"],
+    "skills_exclude": ["java"],
+    "exclude_unknown": ["remote_policy"]
+  },
+  "sort": { "field": "posted_at", "direction": "desc" },
+  "page": 1,
+  "page_size": 20
+}
+```
+
+Returns a paginated `ClusterSearchResponse` with cluster rows and portal source links.
+
+## Cluster detail
+
+Implemented.
+
+```http
+GET /api/v1/clusters/{cluster_id}
+```
+
+Returns a `ClusterDetailResponse` with the full cluster record and all member job links (one per portal the role appears on).
+
 ## Internal worker commands
 
 Worker tasks are not public APIs. They should be triggered through service methods or administrative API endpoints.
@@ -37,9 +76,8 @@ Implemented Celery tasks:
 - `run_portal_incremental_scan(portal_id)`
 - `rescrape_listing(listing_ref_id, portal_id)`
 - `normalize_listing(normalizer_job_id)`
-
-The deduplication service and `dedup_jobs` table exist, but no Celery dedup task or public administrative route is registered yet.
+- `deduplicate_version(job_version_id)`
 
 ## Planned API groups
 
-Jobs, resume/profile, matching, application, and feedback endpoints are planned but not implemented. See [`future-plans.md#planned-api-groups`](future-plans.md#planned-api-groups) for the roadmap endpoint list.
+Resume/profile, matching, application, and feedback endpoints are planned but not implemented. See [`future-plans.md#planned-api-groups`](future-plans.md#planned-api-groups) for the roadmap endpoint list.
