@@ -1,27 +1,38 @@
-"""Factory that wires concrete dependencies for :class:`IngestionService`.
+"""Factories that wire concrete dependencies for M7 ingestion services.
 
-Celery tasks call :func:`build_ingestion_service` to obtain a service
-instance bound to:
+Production callers obtain:
 
-* the application's lazy SQLAlchemy session factory;
-* an ``httpx``-backed ``HttpClient`` with the configured timeout;
-* an :class:`S3ArtifactStore` pointed at MinIO / S3 via env-driven settings.
+* ``build_discovery_service`` — :class:`DiscoveryRunService` with S3 spool + httpx
+* ``build_scrape_worker`` — :class:`ScrapeWorkerService` with S3 artifact store + spool
+* ``build_dispatch_service`` — :class:`ScrapeDispatchService` wired to Celery send
+* ``build_scheduler_service`` — :class:`PortalSchedulerService` with DB only
+* ``build_spool_store`` — shared S3 or filesystem spool (environment-driven)
 
-Tests skip this factory and inject a ``FilesystemArtifactStore`` +
-``FakeHttpClient`` directly.
+Tests inject ``FilesystemArtifactStore`` / ``FilesystemSpoolStore`` + ``FakeHttpClient``
+directly into the service constructors, bypassing these factories.
 """
 
 from __future__ import annotations
 
+import os
+import socket
+import uuid
+from typing import Callable
+
 from jobfitengine_ingestion import (
+    FilesystemSpoolStore,
     HttpxClient,
     S3ArtifactStore,
+    S3SpoolStore,
     boto3_client_from_env,
 )
 
 from app.core.config import settings
 from app.db import get_session_factory
-from app.services.ingestion.service import IngestionService
+from app.services.ingestion.discovery_run import DiscoveryRunService
+from app.services.ingestion.dispatch import ScrapeDispatchService
+from app.services.ingestion.scheduler import PortalSchedulerService
+from app.services.ingestion.scrape_worker import ScrapeWorkerService
 
 
 def _ensure_bucket(s3_client: object, bucket: str) -> None:
@@ -33,35 +44,89 @@ def _ensure_bucket(s3_client: object, bucket: str) -> None:
     infrastructure-neutral.
     """
     try:
-        s3_client.create_bucket(Bucket=bucket)  # type: ignore[union-attr]
+        s3_client.create_bucket(Bucket=bucket)  # type: ignore[attr-defined]
     except Exception:  # noqa: BLE001
         pass
 
 
-def build_ingestion_service(*, http_timeout_seconds: float = 30.0) -> IngestionService:
-    """Construct a production-wired :class:`IngestionService`.
+def _install_lifecycle_rule(s3_client: object, bucket: str, prefix: str, ttl_seconds: int) -> None:
+    """Install an S3/MinIO lifecycle expiration rule on *prefix* as a TTL backstop.
 
-    The S3 client points at ``settings.s3_endpoint_url`` (MinIO in the
-    dev compose stack, AWS in production). Bucket and prefix come from
-    ``settings.s3_bucket_raw`` and ``settings.ingestion_artifact_prefix``.
+    Silently swallows errors so a missing permission or older MinIO version never
+    prevents the worker from starting. The TTL is rounded up to whole days.
     """
+    days = max(1, (ttl_seconds + 86_399) // 86_400)
+    try:
+        s3_client.put_bucket_lifecycle_configuration(  # type: ignore[attr-defined]
+            Bucket=bucket,
+            LifecycleConfiguration={
+                "Rules": [{
+                    "ID": "spool-ttl",
+                    "Status": "Enabled",
+                    "Filter": {"Prefix": f"{prefix}/" if prefix else ""},
+                    "Expiration": {"Days": days},
+                }],
+            },
+        )
+    except Exception:  # noqa: BLE001
+        pass
 
-    s3_client = boto3_client_from_env(
-        endpoint_url=settings.s3_endpoint_url,
-        region_name=settings.s3_region,
-        aws_access_key_id=settings.s3_access_key_id,
-        aws_secret_access_key=settings.s3_secret_access_key,
-        use_ssl=settings.s3_use_ssl,
-    )
-    _ensure_bucket(s3_client, settings.s3_bucket_raw)
-    store = S3ArtifactStore(
-        s3_client,
-        bucket=settings.s3_bucket_raw,
-        prefix=settings.ingestion_artifact_prefix,
-    )
-    http = HttpxClient(timeout_seconds=http_timeout_seconds)
-    return IngestionService(
+
+def build_spool_store() -> S3SpoolStore | FilesystemSpoolStore:
+    """Return an S3SpoolStore for production or FilesystemSpoolStore for dev/demo."""
+    if settings.s3_endpoint_url or settings.app_env != "development":
+        client = boto3_client_from_env(
+            endpoint_url=settings.s3_endpoint_url, region_name=settings.s3_region,
+            aws_access_key_id=settings.s3_access_key_id,
+            aws_secret_access_key=settings.s3_secret_access_key, use_ssl=settings.s3_use_ssl,
+        )
+        _ensure_bucket(client, settings.scrape_spool_bucket)
+        _install_lifecycle_rule(
+            client, settings.scrape_spool_bucket,
+            settings.scrape_spool_prefix, settings.scrape_spool_ttl_seconds,
+        )
+        return S3SpoolStore(client, bucket=settings.scrape_spool_bucket,
+                            prefix=settings.scrape_spool_prefix)
+    return FilesystemSpoolStore(settings.scrape_spool_root)
+
+
+def build_discovery_service(*, http_timeout_seconds: float = 30.0) -> DiscoveryRunService:
+    return DiscoveryRunService(
         session_factory=get_session_factory(),
-        http=http,
-        store=store,
+        http=HttpxClient(timeout_seconds=http_timeout_seconds),
+        spool=build_spool_store(),
+        max_attempts=settings.scrape_job_max_attempts,
     )
+
+
+def build_scrape_worker(*, http_timeout_seconds: float = 30.0) -> ScrapeWorkerService:
+    s3 = boto3_client_from_env(
+        endpoint_url=settings.s3_endpoint_url, region_name=settings.s3_region,
+        aws_access_key_id=settings.s3_access_key_id,
+        aws_secret_access_key=settings.s3_secret_access_key, use_ssl=settings.s3_use_ssl,
+    )
+    _ensure_bucket(s3, settings.s3_bucket_raw)
+    return ScrapeWorkerService(
+        session_factory=get_session_factory(), http=HttpxClient(timeout_seconds=http_timeout_seconds),
+        store=S3ArtifactStore(s3, bucket=settings.s3_bucket_raw,
+                              prefix=settings.ingestion_artifact_prefix),
+        spool=build_spool_store(), worker_id=f"{socket.gethostname()}:{os.getpid()}",
+        max_attempts=settings.scrape_job_max_attempts,
+        backoff_base=settings.scrape_retry_backoff_base_seconds,
+        backoff_cap=settings.scrape_retry_backoff_cap_seconds,
+        lease_seconds=settings.scrape_lease_seconds,
+    )
+
+
+def build_dispatch_service(send: Callable[[uuid.UUID], None]) -> ScrapeDispatchService:
+    return ScrapeDispatchService(
+        session_factory=get_session_factory(), send=send,
+        lease_seconds=settings.scrape_lease_seconds, batch_size=settings.scrape_dispatch_batch_size,
+    )
+
+
+def build_scheduler_service() -> PortalSchedulerService:
+    """Lightweight portal-scheduling service. Only needs DB access, no S3."""
+    return PortalSchedulerService(session_factory=get_session_factory())
+
+

@@ -1,0 +1,137 @@
+"""ScrapeDispatchService: reclaim stale leases, gate per-portal, and route jobs.
+
+Postgres is the queue. The dispatcher selects eligible scrape_jobs with
+FOR UPDATE SKIP LOCKED, leases them (status=in_progress + lease), and calls
+``send(job_id)`` (scrape_listing.delay). Only kind='remote' jobs are gated by
+per-portal concurrency + requests/minute; kind='spool' jobs are ungated.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Iterable, Sequence
+
+from sqlalchemy import Select, func, select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.models import IngestionPortal, ScrapeJob
+
+
+def _utcnow() -> datetime:
+    return datetime.now(tz=timezone.utc)
+
+
+def eligible_remote_query(*, portal_uid: uuid.UUID | None, limit: int) -> Select[tuple[uuid.UUID]]:
+    """SELECT ... FOR UPDATE SKIP LOCKED for queued remote jobs of a portal."""
+    stmt = (
+        select(ScrapeJob.id)
+        .where(ScrapeJob.kind == "remote", ScrapeJob.status == "queued")
+        .order_by(ScrapeJob.scheduled_at)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    )
+    if portal_uid is not None:
+        stmt = stmt.where(ScrapeJob.portal_uid == portal_uid)
+    return stmt
+
+
+def eligible_spool_query(*, limit: int) -> Select[tuple[uuid.UUID]]:
+    return (
+        select(ScrapeJob.id)
+        .where(ScrapeJob.kind == "spool", ScrapeJob.status == "queued")
+        .order_by(ScrapeJob.scheduled_at)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    )
+
+
+class ScrapeDispatchService:
+    def __init__(
+        self, *, session_factory: sessionmaker[Session], send: Callable[[uuid.UUID], None],
+        clock: Callable[[], datetime] = _utcnow, lease_seconds: int = 600, batch_size: int = 50,
+    ) -> None:
+        self._sf = session_factory
+        self._send = send
+        self._clock = clock
+        self._lease_seconds = lease_seconds
+        self._batch_size = batch_size
+
+    def dispatch(self, portals: Iterable[Any]) -> int:
+        self._reclaim_expired()
+        sent = self._dispatch_spool()
+        for portal in portals:
+            if getattr(portal, "enabled", True):
+                sent += self._dispatch_remote(portal)
+        return sent
+
+    def _reclaim_expired(self) -> None:
+        now = self._clock()
+        now_naive = now.replace(tzinfo=None)
+        with self._sf() as session:
+            session.execute(
+                update(ScrapeJob)
+                .where(ScrapeJob.status == "in_progress", ScrapeJob.lease_expires_at < now_naive)
+                .values(status="queued", lease_expires_at=None, locked_by=None)
+            )
+            session.commit()
+
+    def _dispatch_spool(self) -> int:
+        now = self._clock()
+        now_naive = now.replace(tzinfo=None)
+        with self._sf() as session:
+            stmt = eligible_spool_query(limit=self._batch_size).where(
+                ScrapeJob.available_at <= now_naive)
+            ids = list(session.scalars(stmt))
+            self._lease(session, ids, now)
+            session.commit()
+        for jid in ids:
+            self._send(jid)
+        return len(ids)
+
+    def _dispatch_remote(self, portal: Any) -> int:
+        now = self._clock()
+        now_naive = now.replace(tzinfo=None)
+        with self._sf() as session:
+            portal_row = session.execute(
+                select(IngestionPortal).where(IngestionPortal.portal_id == portal.id)
+            ).scalar_one_or_none()
+            if portal_row is None:
+                return 0
+            if portal_row.next_remote_release_at is not None \
+                    and _as_utc(portal_row.next_remote_release_at) > now:
+                return 0
+            in_flight_count = session.scalar(
+                select(func.count()).select_from(ScrapeJob).where(
+                    ScrapeJob.portal_uid == portal_row.id,
+                    ScrapeJob.kind == "remote",
+                    ScrapeJob.status == "in_progress",
+                )
+            )
+            slots = max(0, portal.rate_limit.concurrency - in_flight_count)
+            if slots == 0:
+                return 0
+            stmt = eligible_remote_query(portal_uid=portal_row.id, limit=slots).where(
+                ScrapeJob.available_at <= now_naive)
+            ids = list(session.scalars(stmt))
+            self._lease(session, ids, now)
+            if ids:
+                spacing = 60.0 / max(portal.rate_limit.requests_per_minute, 1)
+                portal_row.next_remote_release_at = now + timedelta(seconds=len(ids) * spacing)
+            session.commit()
+        for jid in ids:
+            self._send(jid)
+        return len(ids)
+
+    def _lease(self, session: Session, ids: Sequence[uuid.UUID], now: datetime) -> None:
+        if not ids:
+            return
+        session.execute(
+            update(ScrapeJob).where(ScrapeJob.id.in_(ids)).values(
+                status="in_progress", locked_by="dispatcher",
+                lease_expires_at=now + timedelta(seconds=self._lease_seconds), started_at=now,
+            )
+        )
+
+
+def _as_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)

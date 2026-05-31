@@ -1,11 +1,11 @@
 # Job ingestion
 
-> **Status: implementation complete (M1–M12 shipped, 2026-05-14 → 2026-05-15).**
+> **Status: implementation complete (M1–M12 + M7 decoupling shipped, 2026-05-14 → 2026-05-30).**
 > The component is live: discovery, scraping, raw artifact storage,
-> Postgres state, Celery wiring, MinIO storage, Playwright support, and
-> the crawler safety policy are all merged. See the iteration-by-iteration
-> notes in the [Status](#status) section and the
-> [Implementation history](#implementation-history) table.
+> Postgres state, Celery wiring, MinIO storage, Playwright support,
+> the crawler safety policy, and the M7 producer→consumer decoupling are
+> all merged. See the iteration-by-iteration notes in the [Status](#status)
+> section and the [Implementation history](#implementation-history) table.
 >
 > Downstream consumer: the implemented [normalization component](../normalization/README.md),
 > which drains `normalizer_jobs`.
@@ -23,11 +23,14 @@ semantic indexing, and matching remain separate components.
 ```text
 portals.yml
   -> portal config validation
-  -> scheduled full or incremental discovery run
-  -> scrape job queue
-  -> scraper driver
-  -> raw artifact store and ingestion metadata
-  -> normalizer_jobs outbox
+  -> scheduled full or incremental discovery run (DiscoveryRunService)
+      -> scrape_jobs table (Postgres durable queue)
+  -> ScrapeDispatchService (lease + rate gate, beat-driven)
+      -> scrape_listing Celery task (ScrapeWorkerService)
+          -> spool store (FilesystemSpoolStore / S3SpoolStore) for feed_split portals
+          -> scraper driver (json_api / html / playwright / rss_feed)
+          -> raw artifact store and ingestion metadata
+          -> normalizer_jobs outbox
 ```
 
 The reusable crawl, scrape, mapping, hashing, and storage interfaces live in
@@ -161,7 +164,16 @@ key.
 
 ## Scraping
 
-Scraping is idempotent. The package creates in-memory `ScrapeListingJob` values for each discovered listing; the API/Celery service currently runs full or incremental portal scans in one task, persists scrape metadata, and catches per-listing failures inside the run. A per-listing Celery task remains deferred until finer retry control is needed.
+Scraping is decoupled from discovery (M7). `DiscoveryRunService` enqueues one `scrape_jobs` row per discovered listing into Postgres. `ScrapeDispatchService` claims batches under a per-portal concurrency gate and RPM cap, then dispatches individual `scrape_listing` Celery tasks. `ScrapeWorkerService` processes one job per task: load → map → snapshot → finalize.
+
+Two scrape-job kinds are supported:
+
+- **remote**: fetch the listing URL directly at scrape time.
+- **spool**: read a per-listing byte slice from the object store that was written by `DiscoveryRunService` at discovery time (`feed_split` portals such as RSS and paginated JSON boards where the full feed is fetched once).
+
+The spool key is stored in `scrape_jobs.input_ref`. The spool store (`SpoolStore` protocol with `FilesystemSpoolStore` and `S3SpoolStore` implementations) writes to the `jobfitengine-spool` bucket / `scrape_spool_root` directory. Spool parts are ephemeral; they are deleted on job completion.
+
+Retry semantics: jobs are retried with exponential backoff (base 60s, cap 1h) up to `scrape_job_max_attempts` (default 5). Permanent failures (no retry, regardless of attempt count) are: any HTTP 4xx except 429, missing spool objects (`SpoolPartNotFound`), JSON decode errors, field-mapping errors, and unknown driver names. Transient failures that do retry are: HTTP 429 (rate-limited), HTTP 5xx, and storage errors that are not object-not-found. Listings returning 404 or 410 are additionally marked `possibly_inactive`. Stale leases older than `scrape_lease_seconds` are reclaimed by `ScrapeDispatchService._reclaim_expired()` on every dispatch tick.
 
 Driver hierarchy (as implemented in `packages/ingestion/src/jobfitengine_ingestion/scrapers/`):
 
@@ -232,7 +244,26 @@ where one or more required fields resolved to `null`.
 
 ## Storage
 
-**Today (shipped):** raw artifacts are written through the
+**Spool store (M7):** per-listing feed parts for `feed_split` portals are written
+to a dedicated spool store before the scrape job is enqueued. The `SpoolStore`
+protocol has two implementations:
+
+> **`fetch_cache` scope:** `DiscoveryService.fetch_cache` is an in-process
+> dict that maps start-URL → `HttpResponse`. It is populated during a single
+> `run_full` / `run_incremental` call and passed to `_enqueue` within the same
+> request. It is **not** shared across processes or containers. For
+> cross-process handoff the raw bytes are serialised into the spool store
+> (the `feed_split` path). Do not rely on `fetch_cache` surviving beyond the
+> lifetime of a single `run_for_portal` call.
+
+- `FilesystemSpoolStore` writes to `{scrape_spool_root}/{key}` (default `data/raw/spool/`).
+- `S3SpoolStore` writes to `s3://{scrape_spool_bucket}/{scrape_spool_prefix}/{key}`.
+
+Parts are automatically deleted after successful processing. The spool bucket
+(`jobfitengine-spool`) is separate from the artifact bucket so lifecycle
+policies can apply different TTLs.
+
+**Raw artifact store (shipped):** raw artifacts are written through the
 `RawArtifactStore` protocol. Two implementations ship:
 
 - `FilesystemArtifactStore` (default for the CLI demo) writes per-snapshot
@@ -303,37 +334,31 @@ raw payload that would be passed to the normalizer.
 
 ## Worker Tasks
 
-Celery tasks live in `apps/api/app/workers/ingestion_tasks.py` and
-are thin wrappers around :class:`app.services.ingestion.IngestionService`:
+Celery tasks live in `apps/api/app/workers/ingestion_tasks.py`. The
+surface is split between discovery tasks (enqueue work) and scraping
+tasks (execute work):
 
-- `dispatch_due_portal_scans`: scheduler tick (Celery beat, every 60s
-  by default) that creates due full or incremental scan jobs based on
-  `portals.yml` and persisted run state. Idempotent — running runs
-  in `ingestion_runs.status='running'` are skipped, so duplicate
-  ticks do not double-schedule.
-- `run_portal_full_scan(portal_id)`: discovers every active listing
-  and scrapes each. Persists the run + listing refs + snapshots +
-  normalizer jobs in the ingestion-state tables.
-- `run_portal_incremental_scan(portal_id)`: same shape as the full
-  scan but discovery uses the configured `incremental` stage and
-  stops on the first previously-seen `external_id` when configured.
-- `rescrape_listing(listing_ref_id, portal_id)`: refreshes one known
-  listing, compares the SHA-256 content hash against
-  `source_listing_refs.latest_content_hash`, writes a new
-  `raw_listing_snapshots` row and a `normalizer_jobs` row only on
-  change; otherwise just bumps `last_checked_at`.
+**Discovery (ingestion queue):**
 
-All tasks have `autoretry_for=(Exception,)` with exponential backoff
-and `max_retries=3`. The business logic lives in
-`apps/api/app/services/ingestion/service.py`; the package-level
-`IngestionPipeline` remains SQLAlchemy-free.
+- `dispatch_due_portal_scans`: beat tick (every 60s) that schedules due
+  full or incremental discovery runs based on `portals.yml` and persisted
+  run state. Idempotent — running runs are skipped so duplicate ticks are safe.
+- `run_portal_full_discovery(portal_id)`: drives `DiscoveryRunService` for
+  a full scan; enqueues one `scrape_jobs` row per discovered listing.
+- `run_portal_incremental_discovery(portal_id)`: same but uses the
+  configured `incremental` stage; stops on first previously-seen
+  `external_id` when `stop_when_seen` is true.
+- `dispatch_due_scrape_jobs`: beat tick (interval controlled by
+  `scrape_dispatch_interval_seconds`, default 10s) that drives
+  `ScrapeDispatchService`; claims eligible jobs, applies per-portal
+  concurrency and RPM gates, and dispatches `scrape_listing` tasks.
 
-The README originally also named `scrape_listing(scrape_job_id)` for
-per-listing retry; that hook is deferred until the production
-deployment needs it — the current full/incremental tasks scrape every
-discovered listing in a single Celery task and the pipeline already
-catches per-listing failures, so a single bad listing does not blow
-up the run.
+**Scraping (scraping queue, dedicated `scraper-worker` service):**
+
+- `scrape_listing(scrape_job_id)`: drives `ScrapeWorkerService` for one
+  job; handles both `remote` and `spool` kinds, writes the raw artifact,
+  and finalizes the scrape job (completed / retry / failed). Retry logic
+  and backoff live in the service, not the task.
 
 ## Observability and Safety
 
@@ -345,6 +370,18 @@ up the run.
 - Treat the portal configuration as an input contract validated by Pydantic.
 
 ## Status
+
+Iteration M7 (2026-05-30) decoupled discovery from scraping. `DiscoveryRunService`
+enqueues one `scrape_jobs` row per listing (kind `remote` or `spool`). `ScrapeDispatchService`
+drives a beat-scheduled tick that reclaims stale leases, applies per-portal concurrency and
+RPM gates via `FOR UPDATE SKIP LOCKED`, and dispatches individual `scrape_listing` Celery
+tasks consumed by the new dedicated `scraper-worker` container. `ScrapeWorkerService`
+processes each job: for `spool` jobs it reads a per-listing byte slice written by the
+producer from `SpoolStore` (`FilesystemSpoolStore` / `S3SpoolStore`), which avoids
+re-fetching the full feed N times. Retry semantics use exponential backoff (base 60s, cap 1h): permanent failures (HTTP 4xx except 429, missing spool objects, decode/mapping/driver errors) are never retried; transient failures (HTTP 429, 5xx, non-key S3 errors) retry up to `scrape_job_max_attempts`. The Alembic migration
+`0005_ingestion_decoupling` adds the new columns and the partial unique index
+`uq_scrape_jobs_open_per_listing`. The demo script was rewritten to exercise the
+producer→drain path without Celery or Redis.
 
 Iteration 1 (2026-05-14) shipped the package-level vertical slice:
 portal config loader, JSON API discovery + scraper drivers, filesystem
@@ -448,42 +485,37 @@ session. The package-level `IngestionPipeline` still has zero
 SQLAlchemy dependency; persistence is the Celery layer's job (iteration
 10).
 
-Iteration 10 (2026-05-15) wired the Celery task surface
-(`dispatch_due_portal_scans`, `run_portal_full_scan`,
-`run_portal_incremental_scan`, `rescrape_listing`) and the service
-layer that backs them. `app.services.ingestion.IngestionService` wraps
-`IngestionPipeline` with SQLAlchemy persistence: on every full /
-incremental run it upserts the portal + listing refs, writes one
-`raw_listing_snapshots` row per scrape, and enqueues a
-`normalizer_jobs` row only when the content hash changes. Rescrape is
-hash-based — same hash bumps `last_checked_at`, different hash writes
-a new snapshot and enqueues normalization. Celery beat runs the
-dispatcher every 60s; the dispatcher is idempotent (consults
-persisted run state) so duplicate ticks are safe. Tasks reload
-`portals.yml` on every invocation so config changes propagate without
-worker restarts. `tests/test_ingestion_service.py` covers the
-full → unchanged-rerun → changed-rerun → rescrape → schedule loop
-against in-memory SQLite + `FilesystemArtifactStore` +
-`FakeHttpClient`.
+Iteration 10 (2026-05-15) wired the Celery task surface and the
+service layer that backs it. Persistence is handled by three
+collaborating services: `DiscoveryRunService` (producer — paginates
+the portal, upserts listing refs, enqueues `scrape_jobs`),
+`ScrapeDispatchService` (dispatcher — leases eligible jobs, routes to
+`scrape_listing`), and `ScrapeWorkerService` (consumer — fetches,
+maps, deduplicates by content hash, writes `raw_listing_snapshots`,
+and enqueues `normalizer_jobs` on change). Celery beat exposes
+`dispatch_due_portal_scans`, `run_portal_full_discovery`,
+`run_portal_incremental_discovery`, `dispatch_due_scrape_jobs`, and
+`scrape_listing`. Tasks reload `portals.yml` on every invocation so
+config changes propagate without worker restarts.
 
 Iteration 11 (2026-05-15) added the end-to-end integration test
 suite at `tests/integration/test_ingestion_e2e.py`. The tests run
 against the real Postgres + MinIO services in the dev compose stack
 (`make dev-up && make test-integration`), apply the Alembic
-migrations programmatically, drive the `IngestionService` through a
-`FakeHttpClient` so real career portals are never touched, and verify
-both the persisted state (portals / runs / listings / snapshots /
-normalizer jobs in Postgres) *and* the artifacts (objects in
-MinIO). A second test invokes the `run_portal_full_scan` Celery task
-via its underlying Python callable, exercising the task → service →
-pipeline chain without a live broker. The suite skips cleanly when
-`INGESTION_INTEGRATION_TEST=1` is not set or when the required
-services are unreachable, so plain `pytest tests/integration/` is
-safe outside Docker.
+migrations programmatically, drive `DiscoveryRunService` and
+`ScrapeWorkerService` through a `FakeHttpClient` so real career
+portals are never touched, and verify both the persisted state
+(portals / runs / listings / snapshots / normalizer jobs in Postgres)
+*and* the artifacts (objects in MinIO). A second test invokes the
+`run_portal_full_discovery` and `scrape_listing` Celery tasks via
+their underlying Python callables without a live broker. The suite
+skips cleanly when `INGESTION_INTEGRATION_TEST=1` is not set or when
+the required services are unreachable, so plain
+`pytest tests/integration/` is safe outside Docker.
 
 ## Implementation history
 
-Status as of 2026-05-15: **all 12 steps complete**. See the iteration-by-iteration notes in the [Status](#status) section above for what each iteration added.
+Status as of 2026-05-30: **all 12 original steps + M7 decoupling complete**. See the iteration-by-iteration notes in the [Status](#status) section above for what each iteration added.
 
 | Step | What                                                                                              | Status |
 |------|---------------------------------------------------------------------------------------------------|--------|
@@ -500,6 +532,7 @@ Status as of 2026-05-15: **all 12 steps complete**. See the iteration-by-iterati
 | 10   | End-to-end integration test wired through Docker compose services                                  | done   |
 | 11   | Playwright driver — both scraping and browser-driven discovery (`click_button` + `load_more`)     | done   |
 | 12   | Crawler safety policy: `rate_limit.requests_per_minute` pacing + `CRAWLER_RESPECT_ROBOTS_TXT`     | done   |
+| M7   | Producer→consumer decoupling: `scrape_jobs` durable queue, `ScrapeDispatchService` with lease/reclaim/rate-gate, per-listing `scrape_listing` task, `SpoolStore` for `feed_split` portals, dedicated `scraper-worker` container | done   |
 
 ## File Placement (current)
 
@@ -507,7 +540,7 @@ Status as of 2026-05-15: **all 12 steps complete**. See the iteration-by-iterati
 packages/ingestion/
   src/jobfitengine_ingestion/
     __init__.py
-    config.py              # portal config Pydantic + loader
+    config.py              # portal config Pydantic + loader (incl. ScrapingConfig.input)
     contracts.py
     urls.py
     hashing.py
@@ -526,55 +559,64 @@ packages/ingestion/
       page_fetcher.py
       rss_feed.py
       registry.py
+      parts.py             # select_part (producer seam) + map_part (consumer seam)
     storage/
-      artifacts.py         # RawArtifactStore protocol
-      filesystem.py
+      artifacts.py         # RawArtifactStore protocol + S3ArtifactStore
+      filesystem.py        # FilesystemArtifactStore
+      s3.py                # S3Client protocol + S3ArtifactStore
+      spool.py             # SpoolStore protocol + FilesystemSpoolStore + S3SpoolStore
   tests/
     conftest.py
     fixtures/
-    test_*.py              # tests across config, urls, hashing, mapping,
-                            # discovery, scrapers, pagination, stores, and
-                            # pipeline fixtures
+    test_*.py
 ```
 
 Operational glue:
 
 ```text
 apps/api/
-  alembic.ini                              # Alembic config
+  alembic.ini
   alembic/
-    env.py                                 # reads settings.database_url
-    script.py.mako                         # migration template
+    env.py
     versions/
       0001_ingestion_state.py              # baseline: six ingestion tables
+      0005_ingestion_decoupling.py         # M7: kind/input_ref/lease columns + indexes
   app/
-    core/config.py                         # PORTALS_CONFIG_PATH + S3/Celery settings
+    core/config.py                         # spool + dispatch settings added in M7
     db/
       __init__.py
-      base.py                              # DeclarativeBase
-      session.py                           # lazy engine + SessionLocal + get_session
+      base.py
+      session.py
     models/
-      __init__.py                          # imports register Base.metadata
-      ingestion.py                         # six SQLAlchemy 2 models
+      __init__.py
+      ingestion.py                         # models incl. M7 columns on ScrapeJob/IngestionPortal/IngestionRun
+    services/
+      ingestion/
+        discovery_run.py                   # DiscoveryRunService (producer)
+        scrape_worker.py                   # ScrapeWorkerService (consumer)
+        dispatch.py                        # ScrapeDispatchService + lease queries
+        persistence.py                     # shared DB helpers (upsert_portal, record_snapshot, …)
+        factories.py                       # build_discovery_service / build_scrape_worker / build_dispatch_service
     workers/
-      ingestion_tasks.py
+      celery_app.py                        # routes + beat schedule incl. dispatch_due_scrape_jobs
+      ingestion_tasks.py                   # discovery + scraping + dispatch tasks
   tests/
-    test_ingestion_models.py               # migration + model unit tests
+    test_ingestion_models.py
+    test_ingest_demo_script.py
 ```
 
 Demo + reference:
 
 ```text
-config/portals.example.yml
+config/portals.example.yml              # input: remote / feed_split annotated
 config/portals-yml-reference.md
-apps/api/app/scripts/ingest_demo.py    # Postgres + MinIO/S3 demo (`make ingest-demo`)
-scripts/run_ingestion_demo.py          # filesystem-only iteration demo (`make ingest-files-demo`)
+apps/api/app/scripts/ingest_demo.py    # producer→drain demo (no Celery/Redis required)
+scripts/run_ingestion_demo.py          # filesystem-only iteration demo
 ```
 
-The dev-stack demo (`make ingest-demo`) runs inside the api container,
-writes raw artifacts to MinIO/S3 through the production-wired
-`IngestionService`, and persists ingestion runs, listing refs, snapshots,
-and `normalizer_jobs` outbox rows in Postgres.
+The dev-stack demo (`make ingest-demo`) uses `DiscoveryRunService` to enqueue
+`scrape_jobs` and `ScrapeWorkerService` to drain them in-process, exercising the
+full producer→consumer path without a running Celery broker.
 
 The filesystem-only iteration script (`make ingest-files-demo`) runs on
 the host Python, contacts the live portals, and produces JSON envelopes

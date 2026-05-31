@@ -69,12 +69,13 @@ Returns a `ClusterDetailResponse` with the full cluster record and all member jo
 
 Worker tasks are not public APIs. They should be triggered through service methods or administrative API endpoints.
 
-Implemented Celery tasks:
+Implemented Celery tasks (M7 decoupled architecture):
 
-- `dispatch_due_portal_scans`
-- `run_portal_full_scan(portal_id)`
-- `run_portal_incremental_scan(portal_id)`
-- `rescrape_listing(listing_ref_id, portal_id)`
+- `dispatch_due_portal_scans` — beat tick: enqueues discovery tasks for due portals
+- `run_portal_full_discovery(portal_id)` — paginate portal, upsert refs, enqueue scrape jobs (full)
+- `run_portal_incremental_discovery(portal_id)` — same as above, incremental mode
+- `dispatch_due_scrape_jobs` — beat tick: lease eligible scrape_jobs, route to scrape_listing
+- `scrape_listing(scrape_job_id)` — process one leased scrape_jobs row
 - `normalize_listing(normalizer_job_id)`
 - `deduplicate_version(job_version_id)`
 

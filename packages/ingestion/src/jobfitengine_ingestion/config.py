@@ -293,6 +293,7 @@ class FeedSelect(_Strict):
 
 class ScrapingConfig(_Strict):
     driver: str
+    input: Literal["remote", "feed_split"] = "remote"
     detail_url_template: str | None = None
     detail_select: DetailSelect | None = None
     feed: FeedSelect | None = None
@@ -304,10 +305,33 @@ class ScrapingConfig(_Strict):
     inter_request_delay_ms: int = 0
 
     @model_validator(mode="after")
-    def _either_template_or_select(self) -> "ScrapingConfig":
+    def _validate_input_mode(self) -> "ScrapingConfig":
         if self.detail_url_template is None and self.detail_select is None:
             raise ValueError(
                 "scraping must define detail_url_template or detail_select"
+            )
+        if self.input == "feed_split":
+            if self.driver == "json_api" and self.detail_select is None:
+                raise ValueError(
+                    "scraping.input=feed_split with driver=json_api requires detail_select"
+                )
+            if self.driver == "rss_feed" and self.feed is None:
+                raise ValueError(
+                    "scraping.input=feed_split with driver=rss_feed requires feed"
+                )
+            if self.driver not in ("json_api", "rss_feed"):
+                raise ValueError(
+                    f"scraping.input=feed_split is not supported for driver {self.driver!r}"
+                )
+        if (
+            self.input == "remote"
+            and self.detail_select is not None
+            and self.detail_url_template is None
+        ):
+            raise ValueError(
+                "scraping.input=remote with detail_select requires detail_url_template; "
+                "the decoupled worker cannot reuse the discovery fetch cache — "
+                "use input=feed_split instead"
             )
         return self
 

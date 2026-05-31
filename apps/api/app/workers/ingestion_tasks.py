@@ -1,27 +1,14 @@
-"""Celery tasks orchestrating ingestion.
+"""Celery tasks orchestrating ingestion (M7 decoupled architecture).
 
-Each task is a thin wrapper around :class:`IngestionService`. Tasks:
+Task surface:
 
-* keep no module-level service state — they call
-  :func:`build_ingestion_service` on demand so a worker that has been
-  alive for hours always picks up fresh settings / clients;
-* load the validated portal config from ``settings.portals_config_path``
-  every tick — config changes propagate to running workers without
-  a redeploy;
-* return a small JSON-serialisable summary so Celery's result backend
-  carries useful state.
-
-The Celery surface deliberately matches the README:
-
-* :func:`dispatch_due_portal_scans` — scheduler tick.
-* :func:`run_portal_full_scan` / :func:`run_portal_incremental_scan` —
-  single-portal run with persisted state.
-* :func:`rescrape_listing` — refresh one known listing, enqueue
-  normalization on content change.
-
-(The README also names ``scrape_listing(scrape_job_id)`` — that hook is
-deferred until per-job retry semantics are needed in production; today
-the pipeline scrapes every discovered listing inside one task.)
+* :func:`dispatch_due_portal_scans` — scheduler tick: enqueues discovery tasks
+  for portals that are due.
+* :func:`run_portal_full_discovery` / :func:`run_portal_incremental_discovery`
+  — discovery producer: paginates one portal, upserts refs, enqueues scrape jobs.
+* :func:`dispatch_due_scrape_jobs` — beat-driven dispatcher: leases eligible
+  scrape_jobs and routes each to :func:`scrape_listing`.
+* :func:`scrape_listing` — consumer: processes one leased scrape_jobs row.
 """
 
 from __future__ import annotations
@@ -35,21 +22,20 @@ from jobfitengine_ingestion import load_portal_config
 from jobfitengine_ingestion.config import PortalConfig
 
 from app.core.config import settings
-from app.services.ingestion import build_ingestion_service
-from app.services.ingestion.service import RunSummary
+from app.services.ingestion import (
+    build_discovery_service,
+    build_dispatch_service,
+    build_scheduler_service,
+    build_scrape_worker,
+)
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
 
-# Set of config paths already logged as missing, keyed by path so a
-# config-path change still warns once for the new path. Bounds the
-# log volume from the 60s beat tick.
 _missing_portals_paths_warned: set[str] = set()
 
 
 def _find_portal(portal_id: str) -> PortalConfig:
-    """Load and validate ``portals.yml`` and return the matching portal."""
-
     doc = load_portal_config(settings.portals_config_path)
     for portal in doc.portals:
         if portal.id == portal_id:
@@ -57,24 +43,24 @@ def _find_portal(portal_id: str) -> PortalConfig:
     raise ValueError(f"unknown portal_id {portal_id!r}")
 
 
+def _portal_id_for_job(scrape_job_id: str) -> str | None:
+    from app.db import get_session_factory
+    from app.models import IngestionPortal, ScrapeJob
+    sf = get_session_factory()
+    with sf() as session:
+        job = session.get(ScrapeJob, uuid.UUID(scrape_job_id))
+        if job is None:
+            return None
+        portal = session.get(IngestionPortal, job.portal_uid)
+        return portal.portal_id if portal else None
+
+
 @celery_app.task(  # type: ignore[untyped-decorator]
     name="app.workers.ingestion_tasks.dispatch_due_portal_scans",
     bind=False,
 )
 def dispatch_due_portal_scans() -> dict[str, Any]:
-    """Scheduler tick: enqueue full / incremental scans for due portals.
-
-    The compose stack starts a Celery beat that fires this task every
-    60 seconds. A fresh ``.env`` copied from the template points
-    ``PORTALS_CONFIG_PATH`` at a file operators are expected to author;
-    if it's missing we no-op rather than raise, otherwise a default
-    ``make dev-up`` would crash-loop the scheduler service.
-
-    The missing-path warning fires once per path; if the path later
-    appears and then disappears again, the discard below ensures a
-    fresh warning rather than silent skipping.
-    """
-
+    """Scheduler tick: enqueue discovery tasks for due portals."""
     config_path = settings.portals_config_path
     if not os.path.exists(config_path):
         if config_path not in _missing_portals_paths_warned:
@@ -86,89 +72,74 @@ def dispatch_due_portal_scans() -> dict[str, Any]:
         return {"due": 0, "dispatched": [], "reason": "config_missing"}
     _missing_portals_paths_warned.discard(config_path)
     doc = load_portal_config(settings.portals_config_path)
-    service = build_ingestion_service()
+    service = build_scheduler_service()
     due = service.find_due_portal_ids(doc.enabled_portals())
     dispatched: list[dict[str, str]] = []
     for portal_id, mode in due:
         if mode == "full":
-            task = run_portal_full_scan
+            task = run_portal_full_discovery
         else:
-            task = run_portal_incremental_scan
+            task = run_portal_incremental_discovery
         async_result = task.delay(portal_id)
-        dispatched.append(
-            {"portal_id": portal_id, "mode": mode, "task_id": async_result.id}
-        )
-    logger.info(
-        "dispatch_due_portal_scans",
-        extra={"due_count": len(due), "dispatched": dispatched},
-    )
+        dispatched.append({"portal_id": portal_id, "mode": mode, "task_id": async_result.id})
+    logger.info("dispatch_due_portal_scans",
+                extra={"due_count": len(due), "dispatched": dispatched})
     return {"due": len(due), "dispatched": dispatched}
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
-    name="app.workers.ingestion_tasks.run_portal_full_scan",
+    name="app.workers.ingestion_tasks.run_portal_full_discovery",
     bind=False,
     autoretry_for=(Exception,),
     retry_backoff=True,
     retry_kwargs={"max_retries": 3},
 )
-def run_portal_full_scan(portal_id: str) -> dict[str, Any]:
-    """Discover all active listings + scrape each + persist."""
-
+def run_portal_full_discovery(portal_id: str) -> dict[str, Any]:
+    """Discovery producer: paginate portal, upsert refs, enqueue scrape jobs (full mode)."""
     portal = _find_portal(portal_id)
-    service = build_ingestion_service()
-    summary = service.run_full_for_portal(portal)
-    return _summary_to_dict(summary)
+    summary = build_discovery_service().run_for_portal(portal, mode="full")
+    return {"run_id": str(summary.run_id), "portal_id": portal_id,
+            "discovered": summary.discovered, "enqueued": summary.enqueued}
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
-    name="app.workers.ingestion_tasks.run_portal_incremental_scan",
+    name="app.workers.ingestion_tasks.run_portal_incremental_discovery",
     bind=False,
     autoretry_for=(Exception,),
     retry_backoff=True,
     retry_kwargs={"max_retries": 3},
 )
-def run_portal_incremental_scan(portal_id: str) -> dict[str, Any]:
-    """Discover newest listings + scrape new ones + persist."""
-
+def run_portal_incremental_discovery(portal_id: str) -> dict[str, Any]:
+    """Discovery producer: paginate portal, upsert refs, enqueue scrape jobs (incremental)."""
     portal = _find_portal(portal_id)
-    service = build_ingestion_service()
-    summary = service.run_incremental_for_portal(portal)
-    return _summary_to_dict(summary)
+    summary = build_discovery_service().run_for_portal(portal, mode="incremental")
+    return {"run_id": str(summary.run_id), "portal_id": portal_id,
+            "discovered": summary.discovered, "enqueued": summary.enqueued}
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
-    name="app.workers.ingestion_tasks.rescrape_listing",
+    name="app.workers.ingestion_tasks.scrape_listing",
     bind=False,
-    autoretry_for=(Exception,),
-    retry_backoff=True,
-    retry_kwargs={"max_retries": 3},
 )
-def rescrape_listing(listing_ref_id: str, portal_id: str) -> dict[str, Any]:
-    """Refresh one known listing; enqueue normalization on hash change."""
-
-    portal = _find_portal(portal_id)
-    service = build_ingestion_service()
-    snapshot = service.rescrape_listing(uuid.UUID(listing_ref_id), portal)
-    if snapshot is None:
-        return {"listing_ref_id": listing_ref_id, "changed": False}
-    return {
-        "listing_ref_id": listing_ref_id,
-        "changed": True,
-        "snapshot_id": str(snapshot.id),
-        "content_hash": snapshot.content_hash,
-        "storage_key": snapshot.storage_key,
-    }
+def scrape_listing(scrape_job_id: str) -> dict[str, Any]:
+    """Consumer: process one leased scrape_jobs row."""
+    worker = build_scrape_worker()
+    portal_id = _portal_id_for_job(scrape_job_id)
+    if portal_id is None:
+        return {"scrape_job_id": scrape_job_id, "skipped": True}
+    worker.run_one(uuid.UUID(scrape_job_id), _find_portal(portal_id))
+    return {"scrape_job_id": scrape_job_id}
 
 
-def _summary_to_dict(summary: RunSummary) -> dict[str, Any]:
-    return {
-        "run_id": str(summary.run_id),
-        "portal_id": summary.portal_id,
-        "mode": summary.mode,
-        "status": summary.status,
-        "discovered": summary.discovered,
-        "scraped": summary.scraped,
-        "partial": summary.partial,
-        "failed": summary.failed,
-    }
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.ingestion_tasks.dispatch_due_scrape_jobs",
+    bind=False,
+)
+def dispatch_due_scrape_jobs() -> dict[str, Any]:
+    """Beat-driven dispatcher: lease eligible scrape_jobs and route to scrape_listing."""
+    if not os.path.exists(settings.portals_config_path):
+        return {"dispatched": 0, "reason": "config_missing"}
+    doc = load_portal_config(settings.portals_config_path)
+    svc = build_dispatch_service(send=lambda jid: scrape_listing.delay(str(jid)))
+    count = svc.dispatch(doc.enabled_portals())
+    return {"dispatched": count}

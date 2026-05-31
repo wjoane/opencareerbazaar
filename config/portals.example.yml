@@ -46,6 +46,7 @@ portals:
         stop_when_seen: true
     scraping:
       driver: json_api
+      input: remote
       detail_url_template: "/v0/postings/palantir/{external_id}?mode=json"
       fields:
         title: "text"
@@ -115,6 +116,7 @@ portals:
         stop_when_seen: true
     scraping:
       driver: json_api
+      input: feed_split
       detail_url_template: "/posting-api/job-board/ashby?includeCompensation=true"
       detail_select:
         by: external_id
@@ -186,6 +188,7 @@ portals:
           stop_when_empty: true
     scraping:
       driver: html
+      input: remote
       detail_url_template: "/jobs/{external_id}"
       fields:
         title:
@@ -282,6 +285,7 @@ portals:
         ##max_listings: 60
     scraping:
       driver: html
+      input: remote
       detail_url_template: "/job/{external_id}/"
       fields:
         title:
@@ -371,6 +375,7 @@ portals:
         ##max_listings: 60
     scraping:
       driver: html
+      input: remote
       detail_url_template: "/fr/citoyens/detail-offre-d-emploi/?reference={external_id}"
       fields:
         title:
@@ -468,6 +473,7 @@ portals:
           posted_at_selector: "pubDate"
     scraping:
       driver: rss_feed
+      input: feed_split
       detail_url_template: "/remote-jobs.rss"
       feed:
         items_selector: "item"
@@ -558,6 +564,7 @@ portals:
           posted_at_selector: "pubDate"
     scraping:
       driver: rss_feed
+      input: feed_split
       detail_url_template: "/remote-jobs/feed"
       feed:
         items_selector: "item"

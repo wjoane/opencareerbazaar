@@ -22,6 +22,15 @@ services:
       - ./data:/data
       - ./config:/app/config
 
+  scraper-worker:
+    build:
+      target: development
+    volumes:
+      - ./apps/api:/app
+      - ./packages:/packages
+      - ./data:/data
+      - ./config:/app/config
+
   scheduler:
     build:
       target: development

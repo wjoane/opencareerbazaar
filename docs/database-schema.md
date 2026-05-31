@@ -2,7 +2,7 @@
 
 Status: Partially implemented.
 
-The current relational schema is defined by Alembic migrations `0001_ingestion_state`, `0002_canonical_schema`, and `0003_dedup_schema`. It stores ingestion state, canonical normalized jobs, and deterministic deduplication clusters. Qdrant is available in Compose, but product retrieval collections are planned.
+The current relational schema is defined by Alembic migrations `0001_ingestion_state`, `0002_canonical_schema`, `0003_dedup_schema`, `0004_add_portal_icon`, and `0005_ingestion_decoupling`. It stores ingestion state, canonical normalized jobs, and deterministic deduplication clusters. Qdrant is available in Compose, but product retrieval collections are planned.
 
 ## Current entities
 
@@ -11,7 +11,7 @@ The current relational schema is defined by Alembic migrations `0001_ingestion_s
 | `ingestion_portals` | Validated portal identity and last config hash. |
 | `ingestion_runs` | Full, incremental, and rescrape run lifecycle state. |
 | `source_listing_refs` | Durable per-portal listing identity and active/inactive state. |
-| `scrape_jobs` | Idempotent scrape work metadata for a run/listing pair. |
+| `scrape_jobs` | Durable scrape queue: one row per listing per run, with `kind` (`remote`/`spool`), `input_ref`, lease columns, and retry backoff. |
 | `raw_listing_snapshots` | Raw artifact pointers, content hash, driver, HTTP status, and source trace. |
 | `normalizer_jobs` | Outbox rows consumed by the normalization worker. |
 | `companies` | Canonical employer records produced by normalization. |

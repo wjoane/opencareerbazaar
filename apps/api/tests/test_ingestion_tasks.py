@@ -1,9 +1,8 @@
 """Unit tests for Celery-wrapped ingestion tasks.
 
-The tasks are thin wrappers around :class:`IngestionService`; this
-module focuses on behaviours the wrapper layer adds on top of the
-service — chiefly the safety guards needed for the scheduler tick that
-runs every 60 seconds in the dev compose stack.
+Focuses on behaviours the task layer adds on top of the M7 services —
+chiefly the safety guards needed for the scheduler tick that runs every
+60 seconds in the dev compose stack.
 """
 
 from __future__ import annotations
@@ -92,13 +91,13 @@ def test_dispatch_rewarns_when_path_disappears_again(
 
     def _stub_dependencies() -> None:
         # When the file exists, the dispatcher proceeds to
-        # ``load_portal_config`` + ``build_ingestion_service``. Replace
+        # ``load_portal_config`` + ``build_scheduler_service``. Replace
         # both so the test doesn't need a real portals doc / DB.
         monkeypatch.setattr(
             ingestion_tasks, "load_portal_config", lambda _p: _StubDoc()
         )
         monkeypatch.setattr(
-            ingestion_tasks, "build_ingestion_service", lambda: _StubService()
+            ingestion_tasks, "build_scheduler_service", lambda: _StubService()
         )
 
     class _StubDoc:
@@ -130,3 +129,9 @@ def test_dispatch_rewarns_when_path_disappears_again(
         dispatch_due_portal_scans()
         dispatch_due_portal_scans()
         assert warn_mock.call_count == 2
+
+
+def test_dispatch_due_scrape_jobs_no_ops_when_config_missing(monkeypatch) -> None:
+    import app.workers.ingestion_tasks as t
+    monkeypatch.setattr(t.settings, "portals_config_path", "/nonexistent.yml")
+    assert t.dispatch_due_scrape_jobs()["reason"] == "config_missing"

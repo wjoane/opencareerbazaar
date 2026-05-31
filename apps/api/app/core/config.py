@@ -44,6 +44,21 @@ class Settings(BaseSettings):
     normalization_fuzzy_max_l_dist: int = Field(default=1, ge=0)
     normalization_fuzzy_min_length: int = Field(default=5, ge=0)
 
+    # Scrape spool (ephemeral per-listing input blobs for feed_split portals).
+    scrape_spool_bucket: str = "jobfitengine-spool"
+    scrape_spool_prefix: str = "spool"
+    scrape_spool_ttl_seconds: int = 86_400
+    # Filesystem spool root for demos/tests (mirrors the bucket layout).
+    scrape_spool_root: str = "data/raw/spool"
+
+    # Scrape dispatcher + worker.
+    scrape_dispatch_interval_seconds: float = 10.0
+    scrape_dispatch_batch_size: int = 50
+    scrape_job_max_attempts: int = 5
+    scrape_lease_seconds: int = 600
+    scrape_retry_backoff_base_seconds: int = 60
+    scrape_retry_backoff_cap_seconds: int = 3600
+
     # Celery
     celery_broker_url: str | None = None
     celery_result_backend: str | None = None

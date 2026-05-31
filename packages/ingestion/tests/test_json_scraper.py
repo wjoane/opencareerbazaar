@@ -50,6 +50,7 @@ portals:
         listing_url_path: "url"
     scraping:
       driver: json_api
+      input: feed_split
       detail_select:
         items_path: "jobs"
         id_path: "id"

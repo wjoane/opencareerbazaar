@@ -251,6 +251,7 @@ how many pages were walked. Useful for:
 ```yaml
 scraping:
   driver: json_api | html | playwright
+  input: remote | feed_split               # default: remote; see below
   detail_url_template: "/jobs/{external_id}"    # see below
   detail_select: { ... }                         # json_api only; see below
   fields: { ... }                                # required
@@ -261,6 +262,12 @@ scraping:
   navigation_timeout_ms: 30000
   inter_request_delay_ms: 500
 ```
+
+- `input` (`remote` | `feed_split`, default `remote`): how discovery materializes
+  scrape jobs. `remote` enqueues each listing's own detail URL for the scraper to
+  fetch. `feed_split` fetches the feed once, splits it into per-listing parts in the
+  spool, and enqueues one part-backed job per listing (no repeated portal hits for
+  detail fetches). `feed_split` requires `detail_select` (json_api) or `feed` (rss_feed).
 
 Validation requires `detail_url_template` OR `detail_select`. Drivers
 interpret them differently:

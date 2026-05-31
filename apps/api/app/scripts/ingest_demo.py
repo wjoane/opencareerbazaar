@@ -1,10 +1,10 @@
-"""Persisted ingestion demo for the dev compose stack.
+"""Persisted ingestion demo for the dev compose stack (M7 decoupled flow).
 
 Runs one synchronous full or incremental ingestion pass per selected
-portal through the production-backed :class:`IngestionService`. Raw
-artifacts are written to S3/MinIO via :func:`build_ingestion_service`
-and ingestion state is persisted to Postgres exactly like the Celery
-task does.
+portal using the producer→drain flow: DiscoveryRunService enqueues
+scrape_jobs, then ScrapeWorkerService processes each job in-process
+(no Celery/Redis required). Raw artifacts are written to the filesystem
+artifact store and ingestion state is persisted to Postgres/SQLite.
 
 Typical container invocation:
 
@@ -26,29 +26,29 @@ import argparse
 import json
 import logging
 import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
-from jobfitengine_ingestion import load_portal_config
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from jobfitengine_ingestion import FilesystemArtifactStore, FilesystemSpoolStore, HttpClient, RawArtifactStore, SpoolStore, load_portal_config
+from jobfitengine_ingestion.config import PortalConfig
+from jobfitengine_ingestion.http import HttpxClient
 
 from app.core.config import settings
+from app.db import get_session_factory
+from app.models import ScrapeJob
 from app.scripts._demo_utils import add_common_args, configure_logging
-from app.services.ingestion import build_ingestion_service
+from app.services.ingestion.discovery_run import DiscoveryRunService
+from app.services.ingestion.scrape_worker import ScrapeWorkerService
 
 log = logging.getLogger(__name__)
 
 
 def _default_output_root() -> Path:
-    """Pick an output root the host can actually read.
-
-    Inside the dev compose ``api`` container the host's ``./data``
-    directory is bind-mounted at ``/data``. Outside the container
-    (tests, direct host invocations) ``/data`` is absent and the
-    operator expects the summary under ``./data/processed/...``
-    relative to the working directory.
-    """
-
     container_root = Path("/data")
     if container_root.is_dir():
         return container_root / "processed" / "ingestion"
@@ -78,6 +78,67 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _lease_for_demo(session_factory: sessionmaker[Session], job_id: uuid.UUID, now: datetime) -> None:
+    from datetime import timedelta
+    with session_factory() as s:
+        job = s.get(ScrapeJob, job_id)
+        if job and job.status == "queued":
+            job.status = "in_progress"
+            job.locked_by = "dispatcher"
+            job.lease_expires_at = now + timedelta(hours=1)
+            s.commit()
+
+
+def run_demo(
+    portal: PortalConfig, *, mode: str, session_factory: sessionmaker[Session],
+    http: HttpClient, store: RawArtifactStore, spool: SpoolStore,
+    policy_factory: Any = None,
+) -> dict[str, Any]:
+    """Run the producer→drain flow for one portal in-process."""
+    from app.models import IngestionPortal
+    discovery = DiscoveryRunService(
+        session_factory=session_factory, http=http, spool=spool,
+        policy_factory=policy_factory,
+    )
+    try:
+        summary = discovery.run_for_portal(portal, mode=mode)
+    except Exception as exc:  # noqa: BLE001
+        return {"portal_id": portal.id, "mode": mode, "status": "error",
+                "run_id": None, "enqueued": 0, "completed": 0, "failed": 0,
+                "error": str(exc)}
+
+    worker = ScrapeWorkerService(
+        session_factory=session_factory, http=http, store=store, spool=spool,
+        worker_id="demo", policy_factory=policy_factory,
+    )
+    now = datetime.now(tz=timezone.utc)
+    with session_factory() as s:
+        portal_row = s.execute(
+            select(IngestionPortal).where(IngestionPortal.portal_id == portal.id)
+        ).scalar_one_or_none()
+        job_ids = list(s.scalars(
+            select(ScrapeJob.id).where(
+                ScrapeJob.portal_uid == portal_row.id,
+                ScrapeJob.status == "queued",
+            )
+        )) if portal_row else []
+
+    completed = failed = 0
+    for jid in job_ids:
+        _lease_for_demo(session_factory, jid, now)
+        worker.run_one(jid, portal)
+        with session_factory() as s:
+            job = s.get(ScrapeJob, jid)
+            if job and job.status == "completed":
+                completed += 1
+            else:
+                failed += 1
+
+    return {"portal_id": portal.id, "mode": mode, "status": "completed",
+            "run_id": str(summary.run_id), "enqueued": summary.enqueued,
+            "completed": completed, "failed": failed}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     configure_logging(args)
@@ -100,73 +161,40 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
 
-    service = build_ingestion_service()
-    runs: list[dict[str, Any]] = []
+    session_factory = get_session_factory()
+    http = HttpxClient(timeout_seconds=30.0)
+    store = FilesystemArtifactStore(settings.raw_artifact_root)
+    spool = FilesystemSpoolStore(settings.scrape_spool_root)
 
+    runs: list[dict[str, Any]] = []
     for portal in selected:
         log.info("Running %s ingestion for portal=%s", args.mode, portal.id)
-        try:
-            if args.mode == "full":
-                summary = service.run_full_for_portal(portal)
-            else:
-                summary = service.run_incremental_for_portal(portal)
-        except Exception as exc:  # noqa: BLE001
-            log.error("portal=%s aborted: %s", portal.id, exc)
-            runs.append(
-                {
-                    "portal_id": portal.id,
-                    "mode": args.mode,
-                    "status": "error",
-                    "run_id": None,
-                    "discovered": 0,
-                    "scraped": 0,
-                    "partial": 0,
-                    "failed": 0,
-                    "error": str(exc),
-                }
-            )
-            continue
-        runs.append(
-            {
-                "portal_id": summary.portal_id,
-                "mode": summary.mode,
-                "status": summary.status,
-                "run_id": str(summary.run_id),
-                "discovered": summary.discovered,
-                "scraped": summary.scraped,
-                "partial": summary.partial,
-                "failed": summary.failed,
-            }
-        )
-        log.info(
-            "portal=%s discovered=%d scraped=%d partial=%d failed=%d",
-            summary.portal_id,
-            summary.discovered,
-            summary.scraped,
-            summary.partial,
-            summary.failed,
-        )
+        result = run_demo(portal, mode=args.mode,
+                          session_factory=session_factory, http=http, store=store, spool=spool)
+        runs.append(result)
+        if result["status"] == "completed":
+            log.info("portal=%s enqueued=%d completed=%d failed=%d",
+                     portal.id, result["enqueued"], result["completed"], result["failed"])
+        else:
+            log.error("portal=%s aborted: %s", portal.id, result.get("error"))
 
     out_root = Path(args.out) if args.out else _default_output_root()
     out_root.mkdir(parents=True, exist_ok=True)
-    total_scraped = sum(r["scraped"] for r in runs)
+    total_completed = sum(r.get("completed", 0) for r in runs)
     summary_doc = {
         "generated_at": datetime.now(tz=timezone.utc).isoformat(),
         "config_path": str(args.config),
         "mode": args.mode,
         "selected_portals": [p.id for p in selected],
-        "total_scraped": total_scraped,
+        "total_completed": total_completed,
         "runs": runs,
     }
     summary_path = out_root / "_summary.json"
     summary_path.write_text(json.dumps(summary_doc, indent=2, sort_keys=True))
     log.info("summary at %s", summary_path)
 
-    if total_scraped == 0:
-        log.error(
-            "Every selected portal scraped zero listings. "
-            "Treating this as a failure."
-        )
+    if total_completed == 0:
+        log.error("Every selected portal completed zero listings. Treating this as a failure.")
         return 1
     return 0
 

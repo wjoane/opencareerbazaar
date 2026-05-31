@@ -114,6 +114,7 @@ def test_models_round_trip(engine: Engine) -> None:
             source_listing_ref_uid=listing.id,
             run_uid=run.id,
             driver="json_api",
+            input_ref="https://example.com/jobs/abc123",
             scheduled_at=_utc(),
         )
         session.add(scrape)
@@ -250,6 +251,7 @@ def test_unique_scrape_job_per_run_listing(engine: Engine) -> None:
                 source_listing_ref_uid=listing.id,
                 run_uid=run.id,
                 driver="json_api",
+                input_ref="https://example.com/jobs/x",
                 scheduled_at=_utc(),
             )
         )
@@ -260,6 +262,7 @@ def test_unique_scrape_job_per_run_listing(engine: Engine) -> None:
                 source_listing_ref_uid=listing.id,
                 run_uid=run.id,
                 driver="json_api",
+                input_ref="https://example.com/jobs/x",
                 scheduled_at=_utc(),
             )
         )
@@ -331,3 +334,85 @@ def test_ingestion_portal_icon_filename_nullable(engine: Engine) -> None:
         session.add(portal)
         session.flush()
         assert portal.icon_filename is None
+
+
+def test_scrape_job_new_columns_default(db):
+    portal = IngestionPortal(portal_id="p1", name="P1")
+    db.add(portal)
+    db.flush()
+    ref = SourceListingRef(
+        portal_uid=portal.id, external_id="x1",
+        canonical_url="https://e/x1", listing_url="https://e/x1",
+    )
+    db.add(ref)
+    db.flush()
+    job = ScrapeJob(
+        portal_uid=portal.id, source_listing_ref_uid=ref.id,
+        driver="json_api", kind="remote", input_ref="https://e/x1",
+    )
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    assert job.status == "queued"
+    assert job.kind == "remote"
+    assert job.input_ref == "https://e/x1"
+    assert job.max_attempts == 5
+    assert job.available_at is not None
+    assert job.lease_expires_at is None
+
+
+def test_open_job_unique_per_listing(db):
+    portal = IngestionPortal(portal_id="p2", name="P2")
+    db.add(portal)
+    db.flush()
+    ref = SourceListingRef(
+        portal_uid=portal.id, external_id="x1",
+        canonical_url="https://e/x1", listing_url="https://e/x1",
+    )
+    db.add(ref)
+    db.flush()
+    db.add(ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
+                     driver="json_api", kind="remote", input_ref="u"))
+    db.commit()
+    db.add(ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
+                     driver="json_api", kind="remote", input_ref="u"))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+def test_open_job_index_allows_requeue_after_completion(db):
+    portal = IngestionPortal(portal_id="p3", name="P3")
+    db.add(portal)
+    db.flush()
+    ref = SourceListingRef(
+        portal_uid=portal.id, external_id="x1",
+        canonical_url="https://e/x1", listing_url="https://e/x1",
+    )
+    db.add(ref)
+    db.flush()
+    first = ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
+                      driver="json_api", kind="remote", input_ref="u",
+                      status="completed")
+    db.add(first)
+    db.commit()
+    db.add(ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
+                     driver="json_api", kind="remote", input_ref="u"))
+    db.commit()  # no IntegrityError: only one *open* job exists
+
+
+def test_scrape_job_requires_input_ref(db):
+    """input_ref has no default — omitting it must fail the NOT NULL constraint."""
+    portal = IngestionPortal(portal_id="p4", name="P4")
+    db.add(portal)
+    db.flush()
+    ref = SourceListingRef(
+        portal_uid=portal.id, external_id="x1",
+        canonical_url="https://e/x1", listing_url="https://e/x1",
+    )
+    db.add(ref)
+    db.flush()
+    db.add(ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
+                     driver="json_api", kind="remote"))  # no input_ref
+    with pytest.raises(IntegrityError):
+        db.commit()

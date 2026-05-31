@@ -24,19 +24,22 @@ celery_app.conf.task_routes = {
     "app.workers.tasks.ingest_source": {"queue": "ingestion"},
     "app.workers.tasks.score_jobs": {"queue": "matching"},
     "app.workers.ingestion_tasks.dispatch_due_portal_scans": {"queue": "ingestion"},
-    "app.workers.ingestion_tasks.run_portal_full_scan": {"queue": "ingestion"},
-    "app.workers.ingestion_tasks.run_portal_incremental_scan": {"queue": "ingestion"},
-    "app.workers.ingestion_tasks.rescrape_listing": {"queue": "ingestion"},
+    "app.workers.ingestion_tasks.run_portal_full_discovery": {"queue": "ingestion"},
+    "app.workers.ingestion_tasks.run_portal_incremental_discovery": {"queue": "ingestion"},
+    "app.workers.ingestion_tasks.dispatch_due_scrape_jobs": {"queue": "ingestion"},
+    "app.workers.ingestion_tasks.scrape_listing": {"queue": "scraping"},
     "app.workers.normalization_tasks.normalize_listing": {"queue": "normalization"},
     "app.workers.dedup_tasks.deduplicate_version": {"queue": "deduplication"},
 }
 
-# Celery beat: run the dispatcher every minute. The dispatcher itself
-# is idempotent — it consults persistent run state to decide what to
-# enqueue, so multiple beat instances or duplicate ticks are safe.
+# Celery beat schedules.
 celery_app.conf.beat_schedule = {
     "ingestion-dispatch-due-portal-scans": {
         "task": "app.workers.ingestion_tasks.dispatch_due_portal_scans",
         "schedule": 60.0,
+    },
+    "ingestion-dispatch-due-scrape-jobs": {
+        "task": "app.workers.ingestion_tasks.dispatch_due_scrape_jobs",
+        "schedule": settings.scrape_dispatch_interval_seconds,
     },
 }

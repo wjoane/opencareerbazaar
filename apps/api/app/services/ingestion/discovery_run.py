@@ -1,0 +1,220 @@
+"""DiscoveryRunService: the ingestion producer.
+
+Paginates a portal, upserts source_listing_refs, and commits queued
+scrape_jobs. For feed_split portals it splits the fetched feed into per-listing
+spool parts and enqueues spool-backed jobs. It performs no detail scraping.
+"""
+from __future__ import annotations
+
+import contextlib
+import logging
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Callable
+from urllib.parse import urljoin
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from jobfitengine_ingestion import (
+    DiscoveredListing,
+    HttpClient,
+    PortalConfig,
+    SpoolStore,
+)
+from jobfitengine_ingestion.http import HttpResponse
+from jobfitengine_ingestion.crawler_policy import PolicyHttpClient
+from jobfitengine_ingestion.discovery.service import DiscoveryService
+from jobfitengine_ingestion.scrapers.parts import select_part
+
+from app.models import IngestionRun, ScrapeJob, SourceListingRef
+from app.services.ingestion import persistence as P
+from app.services.ingestion._error_utils import _sanitize_error
+
+logger = logging.getLogger(__name__)
+
+PolicyFactory = Callable[[PortalConfig, HttpClient], HttpClient]
+
+
+def _utcnow() -> datetime:
+    return datetime.now(tz=timezone.utc)
+
+
+@dataclass
+class DiscoverySummary:
+    run_id: uuid.UUID
+    portal_id: str
+    mode: str
+    discovered: int
+    enqueued: int
+
+
+class DiscoveryRunService:
+    def __init__(
+        self, *, session_factory: sessionmaker[Session], http: HttpClient,
+        spool: SpoolStore, clock: Callable[[], datetime] = _utcnow,
+        policy_factory: PolicyFactory | None = None, max_attempts: int = 5,
+    ) -> None:
+        self._sf = session_factory
+        self._http = http
+        self._spool = spool
+        self._clock = clock
+        self._policy_factory = policy_factory or (lambda portal, h: PolicyHttpClient(h, portal))
+        self._max_attempts = max_attempts
+
+    def run_for_portal(self, portal: PortalConfig, *, mode: str) -> DiscoverySummary:
+        now = self._clock()
+        with self._sf() as session:
+            portal_row = P.upsert_portal(session, portal, now=now)
+            run = IngestionRun(portal_uid=portal_row.id, mode=mode, status="running",
+                               started_at=now)
+            session.add(run)
+            session.commit()
+            run_id, portal_uid = run.id, portal_row.id
+
+        http = self._policy_factory(portal, self._http)
+        discovery = DiscoveryService(http, clock=self._clock)
+        try:
+            if mode == "full":
+                disco = discovery.run_full(portal)
+            else:
+                seen = self._seen_external_ids(portal_uid)
+                disco = discovery.run_incremental(portal, seen_external_ids=seen)
+            enqueued = self._enqueue(portal, portal_uid, run_id, disco.listings, discovery.fetch_cache)
+            with self._sf() as session:
+                run_row = session.get(IngestionRun, run_id)
+                assert run_row is not None
+                run_row.status = "completed"
+                run_row.completed_at = self._clock()
+                run_row.listings_discovered = len(disco.listings)
+                run_row.listings_enqueued = enqueued
+                session.commit()
+        except Exception as exc:  # noqa: BLE001 - boundary: record + reraise
+            self._fail_run(run_id, str(exc))
+            raise
+
+        return DiscoverySummary(run_id=run_id, portal_id=portal.id, mode=mode,
+                                discovered=len(disco.listings), enqueued=enqueued)
+
+    def _enqueue(
+        self, portal: PortalConfig, portal_uid: uuid.UUID, run_id: uuid.UUID,
+        listings: list[DiscoveredListing], feed_cache: dict[str, HttpResponse],
+    ) -> int:
+        """Insert one queued ScrapeJob per listing that has no open job.
+
+        Spool parts are written *before* the corresponding job row is committed
+        so a queued row always has a backing spool object. If the savepoint-based
+        job insert loses the race (concurrent discovery), the pre-written part is
+        deleted. If the outer commit fails, all parts written in this call are
+        rolled back via best-effort deletes.
+        """
+        now = self._clock()
+        enqueued = 0
+        written_spool_keys: list[str] = []
+        with self._sf() as session:
+            open_refs = self._listings_with_open_jobs(session, portal_uid)
+            for listing in listings:
+                ref = P.upsert_listing_ref(
+                    session, portal_uid=portal_uid, external_id=listing.external_id,
+                    canonical_url=listing.canonical_url, listing_url=listing.listing_url, now=now,
+                )
+                session.flush()
+                if ref.id in open_refs:
+                    continue
+                kind, input_ref, source_page_url, spool_bytes = self._job_input_plan(
+                    portal, listing, run_id, feed_cache)
+                if spool_bytes is not None:
+                    self._spool.put_part(input_ref, spool_bytes, content_type="application/octet-stream")
+                    written_spool_keys.append(input_ref)
+                try:
+                    sp = session.begin_nested()
+                    session.add(ScrapeJob(
+                        portal_uid=portal_uid, source_listing_ref_uid=ref.id, run_uid=run_id,
+                        driver=portal.scraping.driver, status="queued", kind=kind,
+                        input_ref=input_ref, source_page_url=source_page_url,
+                        scheduled_at=now, available_at=now, max_attempts=self._max_attempts,
+                    ))
+                    session.flush()
+                    sp.commit()
+                except Exception:  # noqa: BLE001 - unique index conflict from concurrent discovery
+                    sp.rollback()
+                    if spool_bytes is not None:
+                        written_spool_keys.remove(input_ref)
+                        with contextlib.suppress(Exception):
+                            self._spool.delete_part(input_ref)
+                    continue
+                open_refs.add(ref.id)
+                enqueued += 1
+            try:
+                session.commit()
+            except Exception:
+                for key in written_spool_keys:
+                    with contextlib.suppress(Exception):
+                        self._spool.delete_part(key)
+                raise
+        return enqueued
+
+    def _job_input_plan(
+        self, portal: PortalConfig, listing: DiscoveredListing,
+        run_id: uuid.UUID, feed_cache: dict[str, HttpResponse],
+    ) -> tuple[str, str, str | None, bytes | None]:
+        """Compute job kind, input_ref, source_page_url, and spool bytes (if any).
+
+        Returns spool bytes in-memory rather than writing them so the caller
+        can defer the write until after the job row is durably committed.
+        """
+        if portal.scraping.input == "feed_split":
+            feed_bytes = self._feed_bytes_for(listing, feed_cache)
+            part = select_part(portal, feed_bytes, listing.external_id)
+            key = f"{portal.id}/{run_id}/{_safe(listing.external_id)}.part"
+            return "spool", key, listing.source_page_url, part
+        return "remote", self._remote_url(portal, listing), None, None
+
+    @staticmethod
+    def _feed_bytes_for(listing: DiscoveredListing, feed_cache: dict[str, HttpResponse]) -> bytes:
+        resp = feed_cache.get(listing.source_page_url) or next(iter(feed_cache.values()), None)
+        if resp is None:
+            raise RuntimeError(
+                f"no cached feed for listing {listing.external_id!r} "
+                f"(source_page_url={listing.source_page_url!r})"
+            )
+        return resp.content
+
+    @staticmethod
+    def _remote_url(portal: PortalConfig, listing: DiscoveredListing) -> str:
+        tmpl = portal.scraping.detail_url_template
+        if tmpl is None:
+            return str(listing.listing_url)
+        url = str(tmpl).format(external_id=listing.external_id)
+        if url.startswith("http://") or url.startswith("https://"):
+            return url
+        return urljoin(str(portal.base_url) + "/", url.lstrip("/"))
+
+    def _seen_external_ids(self, portal_uid: uuid.UUID) -> set[str]:
+        with self._sf() as session:
+            return set(session.scalars(
+                select(SourceListingRef.external_id).where(SourceListingRef.portal_uid == portal_uid)
+            ))
+
+    @staticmethod
+    def _listings_with_open_jobs(session: Session, portal_uid: uuid.UUID) -> set[uuid.UUID]:
+        return set(session.scalars(
+            select(ScrapeJob.source_listing_ref_uid).where(
+                ScrapeJob.portal_uid == portal_uid,
+                ScrapeJob.status.in_(("queued", "in_progress")),
+            )
+        ))
+
+    def _fail_run(self, run_id: uuid.UUID, error: str) -> None:
+        with self._sf() as session:
+            run = session.get(IngestionRun, run_id)
+            if run is not None:
+                run.status = "failed"
+                run.error = _sanitize_error(error)[:2000]
+                run.completed_at = self._clock()
+                session.commit()
+
+
+def _safe(value: str) -> str:
+    return "".join(c if c.isalnum() or c in "-_" else "_" for c in value) or "unknown"

@@ -28,6 +28,19 @@ services:
     networks:
       - jobfitengine
 
+  scraper-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    command: celery -A app.workers.celery_app worker --queues scraping --concurrency 4 --loglevel INFO
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    networks:
+      - jobfitengine
+
   scheduler:
     build:
       context: .

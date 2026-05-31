@@ -69,7 +69,7 @@ flowchart TD
 |---|---|
 | Web app | Next.js job search UI with cluster feed, primary and advanced filters, sort, pagination, and cluster detail overlay. |
 | API | FastAPI application with `GET /health`, `POST /api/v1/clusters/search`, and `GET /api/v1/clusters/{cluster_id}`. Resume, profile, matching, and application routes are planned. |
-| Worker | Celery beat/workers for ingestion dispatch (`dispatch_due_portal_scans`, `run_portal_full_scan`, `run_portal_incremental_scan`, `rescrape_listing`), normalization (`normalize_listing`), and deduplication (`deduplicate_version`). |
+| Worker | Celery beat/workers for ingestion (M7 decoupled): `dispatch_due_portal_scans`, `run_portal_full_discovery`, `run_portal_incremental_discovery`, `dispatch_due_scrape_jobs`, `scrape_listing`; normalization: `normalize_listing`; deduplication: `deduplicate_version`. |
 | PostgreSQL | Transactional state and versioned domain records. |
 | Qdrant | Available in Compose; semantic retrieval is planned. |
 | MinIO | Raw job artifacts today; uploads, generated documents, and model artifacts are planned. |

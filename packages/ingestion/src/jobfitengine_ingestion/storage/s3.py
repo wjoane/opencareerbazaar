@@ -38,6 +38,8 @@ class S3Client(Protocol):
 
     def get_object(self, *, Bucket: str, Key: str) -> Any: ...
 
+    def delete_object(self, *, Bucket: str, Key: str) -> Any: ...
+
 
 class S3ArtifactStore:
     """``RawArtifactStore`` that writes JSON envelopes to S3 / MinIO.

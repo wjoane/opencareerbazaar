@@ -43,6 +43,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -73,6 +74,9 @@ class IngestionPortal(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     icon_filename: Mapped[str | None] = mapped_column(String(64), nullable=True)
     last_config_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    next_remote_release_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
@@ -123,6 +127,7 @@ class IngestionRun(Base):
     listings_scraped: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     listings_partial: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     listings_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    listings_enqueued: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     portal: Mapped[IngestionPortal] = relationship(back_populates="runs")
 
@@ -172,7 +177,7 @@ class SourceListingRef(Base):
     latest_content_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     latest_snapshot_uid: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
-        ForeignKey("raw_listing_snapshots.id", ondelete="SET NULL"),
+        ForeignKey("raw_listing_snapshots.id", ondelete="SET NULL", use_alter=True),
         nullable=True,
     )
 
@@ -238,12 +243,31 @@ class ScrapeJob(Base):
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="remote")
+    input_ref: Mapped[str] = mapped_column(String(2048), nullable=False)
+    available_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    locked_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_page_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
             "run_uid", "source_listing_ref_uid", name="uq_scrape_jobs_run_listing"
         ),
         Index("ix_scrape_jobs_status", "status"),
+        Index("ix_scrape_jobs_dispatch", "status", "available_at"),
+        Index(
+            "uq_scrape_jobs_open_per_listing",
+            "source_listing_ref_uid",
+            unique=True,
+            sqlite_where=text("status IN ('queued', 'in_progress')"),
+            postgresql_where=text("status IN ('queued', 'in_progress')"),
+        ),
     )
 
 

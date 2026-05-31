@@ -171,3 +171,85 @@ def test_portal_icon_invalid_rejected(tmp_path: Path, bad_icon: str) -> None:
     path = _write(tmp_path, body)
     with pytest.raises(Exception):
         load_portal_config(path, env={})
+
+
+def _scraping(**kw):
+    from jobfitengine_ingestion.config import ScrapingConfig
+    base = {"driver": "json_api", "fields": {"title": "text"}}
+    base.update(kw)
+    return ScrapingConfig(**base)
+
+
+def test_scraping_input_defaults_to_remote():
+    cfg = _scraping(detail_url_template="/jobs/{external_id}")
+    assert cfg.input == "remote"
+
+
+def test_feed_split_requires_detail_select():
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError, match="feed_split"):
+        _scraping(input="feed_split", detail_url_template="/feed")
+
+
+def test_feed_split_accepts_detail_select():
+    from jobfitengine_ingestion.config import DetailSelect
+    cfg = _scraping(
+        input="feed_split",
+        detail_select=DetailSelect(items_path="jobs", id_path="id"),
+    )
+    assert cfg.input == "feed_split"
+
+
+def test_remote_detail_select_without_template_rejected():
+    from jobfitengine_ingestion.config import DetailSelect
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError, match="detail_url_template"):
+        _scraping(
+            input="remote",
+            detail_select=DetailSelect(items_path="jobs", id_path="id"),
+        )
+
+
+def test_feed_split_detail_select_without_template_accepted():
+    from jobfitengine_ingestion.config import DetailSelect
+    cfg = _scraping(
+        input="feed_split",
+        detail_select=DetailSelect(items_path="jobs", id_path="id"),
+    )
+    assert cfg.input == "feed_split"
+    assert cfg.detail_url_template is None
+
+
+def test_json_api_feed_split_without_detail_select_rejected():
+    """json_api + feed_split with only feed (no detail_select) must fail validation."""
+    from jobfitengine_ingestion.config import FeedSelect
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError, match="detail_select"):
+        _scraping(
+            driver="json_api",
+            input="feed_split",
+            feed=FeedSelect(),
+        )
+
+
+def test_rss_feed_split_without_feed_rejected():
+    """rss_feed + feed_split with only detail_select (no feed) must fail validation."""
+    from jobfitengine_ingestion.config import DetailSelect
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError, match="feed"):
+        _scraping(
+            driver="rss_feed",
+            input="feed_split",
+            detail_select=DetailSelect(items_path="items", id_path="id"),
+        )
+
+
+def test_unsupported_driver_feed_split_rejected():
+    """Drivers other than json_api and rss_feed must not be paired with feed_split."""
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError, match="feed_split"):
+        _scraping(
+            driver="html_scraper",
+            input="feed_split",
+            detail_url_template="/jobs/{external_id}",
+        )

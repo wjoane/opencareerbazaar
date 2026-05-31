@@ -23,9 +23,10 @@ from app.core.config import settings
 def build_raw_artifact_store() -> RawArtifactStore:
     """Construct the production-wired :class:`S3ArtifactStore`.
 
-    Mirrors :func:`app.services.ingestion.factories.build_ingestion_service`
+    Mirrors the artifact-store wiring in
+    :func:`app.services.ingestion.factories.build_scrape_worker`
     so the normalization worker reads from the same bucket and prefix
-    the ingestion service writes to.
+    that the scrape worker writes to.
     """
 
     s3_client = boto3_client_from_env(

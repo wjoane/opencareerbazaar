@@ -42,6 +42,30 @@ from jobfitengine_ingestion.scrapers.base import BaseScraperDriver
 from jobfitengine_ingestion.scrapers.html import _apply_html_field_map
 
 
+def find_feed_item(soup: Any, feed_cfg: Any, external_id: str) -> Any:
+    """Return the <item> whose id matches external_id, or None."""
+    pattern = re.compile(feed_cfg.id_pattern) if feed_cfg.id_pattern else None
+    for item in soup.select(feed_cfg.items_selector):
+        id_el = item.select_one(feed_cfg.id_selector)
+        if id_el is None:
+            continue
+        raw_value = read_element_value(id_el, feed_cfg.id_value)
+        if raw_value is None:
+            continue
+        candidate: str | None
+        if pattern is not None:
+            m = pattern.search(raw_value)
+            if not m:
+                continue
+            groups = m.groupdict()
+            candidate = groups.get("id") or (m.group(1) if m.groups() else None)
+        else:
+            candidate = raw_value.strip() or None
+        if candidate == external_id:
+            return item
+    return None
+
+
 class RssFeedScraperDriver(BaseScraperDriver):
     name = "rss_feed"
 
@@ -67,29 +91,7 @@ class RssFeedScraperDriver(BaseScraperDriver):
         from bs4 import BeautifulSoup
 
         soup = BeautifulSoup(response.text, "lxml-xml")
-        cfg = scraping.feed
-        pattern = re.compile(cfg.id_pattern) if cfg.id_pattern else None
-
-        target: Any = None
-        for item in soup.select(cfg.items_selector):
-            id_el = item.select_one(cfg.id_selector)
-            if id_el is None:
-                continue
-            raw_value = read_element_value(id_el, cfg.id_value)
-            if raw_value is None:
-                continue
-            candidate: str | None
-            if pattern is not None:
-                m = pattern.search(raw_value)
-                if not m:
-                    continue
-                groups = m.groupdict()
-                candidate = groups.get("id") or (m.group(1) if m.groups() else None)
-            else:
-                candidate = raw_value.strip() or None
-            if candidate == job.external_id:
-                target = item
-                break
+        target = find_feed_item(soup, scraping.feed, job.external_id)
 
         if target is None:
             raise RuntimeError(

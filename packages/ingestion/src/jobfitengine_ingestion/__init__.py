@@ -20,6 +20,11 @@ from jobfitengine_ingestion.pipeline import (
     PipelineUnchanged,
 )
 from jobfitengine_ingestion.scrapers.html import HtmlScraperDriver
+from jobfitengine_ingestion.scrapers.parts import (
+    PartSelectionError,
+    map_part,
+    select_part,
+)
 from jobfitengine_ingestion.scrapers.json_api import JsonApiScraperDriver
 from jobfitengine_ingestion.scrapers.page_fetcher import PageFetcher, PlaywrightPageFetcher
 from jobfitengine_ingestion.scrapers.playwright_driver import PlaywrightScraperDriver
@@ -31,6 +36,12 @@ from jobfitengine_ingestion.storage.s3 import (
     S3ArtifactStore,
     S3Client,
     boto3_client_from_env,
+)
+from jobfitengine_ingestion.storage.spool import (
+    FilesystemSpoolStore,
+    S3SpoolStore,
+    SpoolPartNotFound,
+    SpoolStore,
 )
 
 __all__ = [
@@ -45,7 +56,10 @@ __all__ = [
     "HttpxClient",
     "IngestionPipeline",
     "JsonApiScraperDriver",
+    "PartSelectionError",
     "PageFetcher",
+    "map_part",
+    "select_part",
     "PipelineResult",
     "PipelineUnchanged",
     "PlaywrightPageFetcher",
@@ -60,8 +74,12 @@ __all__ = [
     "RssFeedScraperDriver",
     "S3ArtifactStore",
     "S3Client",
+    "S3SpoolStore",
     "ScrapeListingJob",
+    "SpoolPartNotFound",
+    "SpoolStore",
     "boto3_client_from_env",
     "default_registry",
+    "FilesystemSpoolStore",
     "load_portal_config",
 ]

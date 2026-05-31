@@ -1,16 +1,15 @@
-"""End-to-end ingestion integration test.
+"""End-to-end ingestion integration test (M7 decoupled architecture).
 
-Runs the full ingestion stack against the dev compose services:
+Runs the full M7 stack against the dev compose services:
 
 * Postgres at ``$DATABASE_URL`` (state tables created via Alembic).
-* MinIO/S3 at ``$S3_ENDPOINT_URL`` (raw artifacts written through the
+* MinIO/S3 at ``$S3_ENDPOINT_URL`` (raw artifacts written through
   ``S3ArtifactStore``).
 
 Real career portals are never contacted: the test injects a
-``FakeHttpClient`` into the service so every HTTP fetch resolves
-locally. The Celery task functions are invoked synchronously (their
-plain Python callable) — that exercises the production code path
-without requiring a running worker / broker.
+``FakeHttpClient`` into the services so every HTTP fetch resolves
+locally. Task functions are invoked synchronously as plain callables —
+this exercises the production code path without a running broker.
 
 The test cleans up its own rows + artifacts so it can run repeatedly
 against the same Postgres + MinIO without interference.
@@ -18,7 +17,6 @@ against the same Postgres + MinIO without interference.
 
 from __future__ import annotations
 
-import os
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -33,10 +31,14 @@ from alembic.config import Config
 
 from jobfitengine_ingestion import (
     FakeHttpClient,
+    FilesystemSpoolStore,
     S3ArtifactStore,
     boto3_client_from_env,
     load_portal_config,
 )
+from jobfitengine_ingestion.config import RateLimit
+
+import os
 
 from app.db.base import Base  # noqa: F401  (imports register models)
 from app.models import (
@@ -46,7 +48,9 @@ from app.models import (
     RawListingSnapshot,
     SourceListingRef,
 )
-from app.services.ingestion.service import IngestionService
+from app.services.ingestion.discovery_run import DiscoveryRunService
+from app.services.ingestion.dispatch import ScrapeDispatchService
+from app.services.ingestion.scrape_worker import ScrapeWorkerService
 
 pytestmark = pytest.mark.usefixtures("integration_env_or_skip")
 
@@ -153,7 +157,6 @@ def s3_store(s3_settings):
         use_ssl=s3_settings["use_ssl"],
     )
     bucket = s3_settings["bucket"]
-    # Create the bucket idempotently. MinIO returns BucketAlreadyOwnedByYou.
     try:
         client.create_bucket(Bucket=bucket)
     except Exception:  # noqa: BLE001 - exception class depends on backend
@@ -171,36 +174,66 @@ def portal(tmp_path: Path):
 @contextmanager
 def _cleanup_after(session_factory, portal_id: str):
     """Delete every row this test inserts so reruns stay clean."""
-
     yield
     with session_factory() as session:
         row = session.execute(
             select(IngestionPortal).where(IngestionPortal.portal_id == portal_id)
         ).scalar_one_or_none()
         if row is not None:
-            # Cascade deletes wipe runs + listing refs + snapshots + jobs.
             session.delete(row)
             session.commit()
 
 
 def test_full_run_persists_to_postgres_and_minio(
-    session_factory, s3_store, portal, s3_settings
+    session_factory, s3_store, portal, tmp_path
 ) -> None:
+    """M7 flow: discovery → dispatch → worker writes snapshots to Postgres + MinIO."""
     when = datetime(2026, 5, 15, 12, 0, tzinfo=timezone.utc)
-    svc = IngestionService(
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    http = _wire_http()
+
+    discovery = DiscoveryRunService(
         session_factory=session_factory,
-        http=_wire_http(),
-        store=s3_store,
+        http=http,
+        spool=spool,
         clock=lambda: when,
         policy_factory=_passthrough_policy,
     )
 
+    dispatched_ids: list[uuid.UUID] = []
+    # Use a higher concurrency limit than the portal default (1) so all jobs
+    # are dispatched in a single pass without waiting for in-flight counts to drop.
+    portal_unlimited = portal.model_copy(
+        update={"rate_limit": RateLimit(requests_per_minute=60, concurrency=10)}
+    )
+    dispatcher = ScrapeDispatchService(
+        session_factory=session_factory,
+        send=dispatched_ids.append,
+        clock=lambda: when,
+        lease_seconds=600,
+    )
+
+    worker = ScrapeWorkerService(
+        session_factory=session_factory,
+        http=http,
+        store=s3_store,
+        spool=spool,
+        clock=lambda: when,
+        policy_factory=_passthrough_policy,
+        worker_id="test-worker",
+        max_attempts=5,
+    )
+
     with _cleanup_after(session_factory, _PORTAL_ID):
-        summary = svc.run_full_for_portal(portal)
-        assert summary.status == "completed"
+        summary = discovery.run_for_portal(portal, mode="full")
         assert summary.discovered == 2
-        assert summary.scraped == 2
-        assert summary.failed == 0
+        assert summary.enqueued == 2
+
+        dispatcher.dispatch([portal_unlimited])
+        assert len(dispatched_ids) == 2
+
+        for job_id in dispatched_ids:
+            worker.run_one(job_id, portal)
 
         with session_factory() as session:
             portal_row = session.execute(
@@ -208,52 +241,34 @@ def test_full_run_persists_to_postgres_and_minio(
                     IngestionPortal.portal_id == _PORTAL_ID
                 )
             ).scalar_one()
-            run_rows = (
-                session.execute(
-                    select(IngestionRun).where(
-                        IngestionRun.portal_uid == portal_row.id
-                    )
-                )
-                .scalars()
-                .all()
-            )
+            run_rows = session.scalars(
+                select(IngestionRun).where(IngestionRun.portal_uid == portal_row.id)
+            ).all()
             assert len(run_rows) == 1
-            assert run_rows[0].listings_scraped == 2
+            assert run_rows[0].listings_discovered == 2
+            assert run_rows[0].listings_enqueued == 2
 
-            listing_rows = (
-                session.execute(
-                    select(SourceListingRef).where(
-                        SourceListingRef.portal_uid == portal_row.id
-                    )
+            listing_rows = session.scalars(
+                select(SourceListingRef).where(
+                    SourceListingRef.portal_uid == portal_row.id
                 )
-                .scalars()
-                .all()
-            )
+            ).all()
             assert {r.external_id for r in listing_rows} == {"int-1", "int-2"}
 
-            snap_rows = (
-                session.execute(
-                    select(RawListingSnapshot).where(
-                        RawListingSnapshot.portal_uid == portal_row.id
-                    )
+            snap_rows = session.scalars(
+                select(RawListingSnapshot).where(
+                    RawListingSnapshot.portal_uid == portal_row.id
                 )
-                .scalars()
-                .all()
-            )
+            ).all()
             assert len(snap_rows) == 2
 
-            norm_rows = (
-                session.execute(
-                    select(NormalizerJob).where(
-                        NormalizerJob.portal_uid == portal_row.id
-                    )
+            norm_rows = session.scalars(
+                select(NormalizerJob).where(
+                    NormalizerJob.portal_uid == portal_row.id
                 )
-                .scalars()
-                .all()
-            )
+            ).all()
             assert len(norm_rows) == 2
 
-            # Every snapshot resolves to a real object in MinIO.
             for snap_row in snap_rows:
                 result = s3_store.get(snap_row.storage_key)
                 assert result.external_id == snap_row.storage_key.split("/")[-2]
@@ -263,40 +278,78 @@ def test_full_run_persists_to_postgres_and_minio(
 def test_celery_task_callable_runs_end_to_end(
     session_factory, s3_store, portal, monkeypatch, tmp_path
 ) -> None:
-    """Invoke ``run_portal_full_scan`` via its underlying Python callable.
+    """Invoke M7 tasks as plain callables to exercise the full task wrapper path.
 
-    Bypasses the broker — we don't need Redis live for this test — but
-    exercises the real task wrapper, including the ``_find_portal``
-    config load and the ``build_ingestion_service`` factory hook.
+    Bypasses the broker — no Redis required — but calls the real task functions
+    (``run_portal_full_discovery``, ``scrape_listing``) with pre-wired service
+    instances injected via monkeypatch. The dispatch step runs inline without
+    Celery so scrape_listing can be called synchronously.
     """
-
     cfg_path = tmp_path / "portals.yml"
     cfg_path.write_text(_PORTAL_YAML, encoding="utf-8")
 
-    # Point settings at our test config + at our pre-built service.
     from app.core.config import settings
-
     monkeypatch.setattr(settings, "portals_config_path", str(cfg_path))
 
     when = datetime(2026, 5, 15, 13, 0, tzinfo=timezone.utc)
-    svc = IngestionService(
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    http = _wire_http()
+
+    discovery_svc = DiscoveryRunService(
         session_factory=session_factory,
-        http=_wire_http(),
-        store=s3_store,
+        http=http,
+        spool=spool,
         clock=lambda: when,
         policy_factory=_passthrough_policy,
     )
-    import app.workers.ingestion_tasks as tasks
+    worker_svc = ScrapeWorkerService(
+        session_factory=session_factory,
+        http=http,
+        store=s3_store,
+        spool=spool,
+        clock=lambda: when,
+        policy_factory=_passthrough_policy,
+        worker_id="test-worker",
+        max_attempts=5,
+    )
 
-    monkeypatch.setattr(tasks, "build_ingestion_service", lambda: svc)
+    import app.workers.ingestion_tasks as tasks
+    monkeypatch.setattr(tasks, "build_discovery_service", lambda: discovery_svc)
+    monkeypatch.setattr(tasks, "build_scrape_worker", lambda: worker_svc)
+
+    portal_unlimited = portal.model_copy(
+        update={"rate_limit": RateLimit(requests_per_minute=60, concurrency=10)}
+    )
 
     with _cleanup_after(session_factory, _PORTAL_ID):
-        # ``celery_app.task`` returns a Task object — its ``.run`` invokes
-        # the underlying function in-process.
-        result = tasks.run_portal_full_scan.run(_PORTAL_ID)
-
-        assert result["status"] == "completed"
+        result = tasks.run_portal_full_discovery.run(_PORTAL_ID)
         assert result["portal_id"] == _PORTAL_ID
-        assert result["scraped"] == 2
-        # The returned run_id parses as a UUID.
+        assert result["discovered"] == 2
+        assert result["enqueued"] == 2
         uuid.UUID(result["run_id"])
+
+        # Dispatch inline (no Celery broker needed) and scrape each job.
+        dispatched_ids: list[uuid.UUID] = []
+        ScrapeDispatchService(
+            session_factory=session_factory,
+            send=dispatched_ids.append,
+            clock=lambda: when,
+            lease_seconds=600,
+        ).dispatch([portal_unlimited])
+        assert len(dispatched_ids) == 2
+
+        for job_id in dispatched_ids:
+            tasks.scrape_listing.run(str(job_id))
+
+        with session_factory() as session:
+            portal_row = session.execute(
+                select(IngestionPortal).where(
+                    IngestionPortal.portal_id == _PORTAL_ID
+                )
+            ).scalar_one()
+            snap_rows = session.scalars(
+                select(RawListingSnapshot).where(
+                    RawListingSnapshot.portal_uid == portal_row.id
+                )
+            ).all()
+            assert len(snap_rows) == 2

@@ -43,7 +43,6 @@ from app.core.config import settings
 from app.db import session as db_session
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.scripts import dedup_demo, ingest_demo, normalize_demo
-from app.services.ingestion.service import IngestionService
 from app.workers import normalization_tasks
 from jobfitengine_normalization.enums import NormalizationStatus
 
@@ -216,18 +215,19 @@ def test_demo_flow_chains_ingestion_normalization_dedup(
     monkeypatch.setattr(settings, "portals_config_path", str(portals_yml))
 
     # 3. Inject a FakeHttpClient + our test-prefixed S3 store into
-    #    ``build_ingestion_service`` so no real portal is contacted.
+    #    ``run_demo`` so no real portal is contacted and artifacts go to
+    #    the test-scoped MinIO prefix rather than the local filesystem.
     portal = load_portal_config(portals_yml, env={}).portals[0]
+    _real_run_demo = ingest_demo.run_demo
 
-    def _factory():
-        return IngestionService(
-            session_factory=session_factory,
-            http=_wire_http(),
-            store=s3_store,
+    def _stubbed_run_demo(p, *, mode, session_factory, http, store, spool, policy_factory=None):
+        return _real_run_demo(
+            p, mode=mode, session_factory=session_factory,
+            http=_wire_http(), store=s3_store, spool=spool,
             policy_factory=_passthrough_policy,
         )
 
-    monkeypatch.setattr(ingest_demo, "build_ingestion_service", _factory)
+    monkeypatch.setattr(ingest_demo, "run_demo", _stubbed_run_demo)
 
     # 4. The normalize step's worker callable falls back to
     #    ``build_raw_artifact_store()``; point it at the same prefix the
