@@ -11,7 +11,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from jobfitengine_shared.fuzzy import (
+    DEFAULT_MAX_EDIT_DISTANCE,
+    DEFAULT_MIN_LENGTH,
+    ENUM_FUZZY_CONFIG,
+    FuzzyStringMatcher,
+    bounded_distance,
+)
+
 from ..config import EnumFieldMapping
+
+_MATCHER = FuzzyStringMatcher(ENUM_FUZZY_CONFIG)
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,8 +34,8 @@ class EnumFuzzyDefaults:
     when building the pipeline.
     """
 
-    max_l_dist: int = 1
-    min_length: int = 5
+    max_l_dist: int = DEFAULT_MAX_EDIT_DISTANCE
+    min_length: int = DEFAULT_MIN_LENGTH
 
     def __post_init__(self) -> None:
         if self.max_l_dist < 0 or self.min_length < 0:
@@ -37,7 +47,7 @@ class EnumFuzzyDefaults:
 
 @dataclass(frozen=True, slots=True)
 class _ResolvedRule:
-    source_lower: str
+    source_normalized: str
     source_original: str
     canonical: str
     max_l_dist: int
@@ -55,22 +65,34 @@ class MatchResult:
 def _resolve_rules(
     field: EnumFieldMapping, defaults: EnumFuzzyDefaults,
 ) -> list[_ResolvedRule]:
-    """Bake field-default + per-key override + global default into one tuple per rule."""
+    """Bake field-default + per-key override + global default into one tuple per rule.
+
+    Raises ``ValueError`` when two source keys normalize to the same string —
+    a configuration error that would otherwise silently drop one mapping.
+    """
     field_max_l_dist = (
         field.fuzzy.max_l_dist if (field.fuzzy and field.fuzzy.max_l_dist is not None)
         else defaults.max_l_dist
     )
     field_enabled = field.fuzzy.enabled if field.fuzzy else True
 
+    seen: dict[str, str] = {}  # normalized key -> original source
     rules: list[_ResolvedRule] = []
     for source, rule in field.mappings.items():
+        normalized = _MATCHER.normalize(source)
+        if normalized in seen:
+            raise ValueError(
+                f"Source keys {seen[normalized]!r} and {source!r} both normalize to "
+                f"{normalized!r}; deduplicate or disambiguate the mapping."
+            )
+        seen[normalized] = source
         key_max_l_dist = (
             rule.fuzzy.max_l_dist if (rule.fuzzy and rule.fuzzy.max_l_dist is not None)
             else field_max_l_dist
         )
         key_enabled = rule.fuzzy.enabled if rule.fuzzy else True
         rules.append(_ResolvedRule(
-            source_lower=source.strip().lower(),
+            source_normalized=normalized,
             source_original=source,
             canonical=rule.canonical,
             max_l_dist=key_max_l_dist,
@@ -95,12 +117,12 @@ class EnumFuzzyMatcher:
     def __init__(self, field: EnumFieldMapping, defaults: EnumFuzzyDefaults) -> None:
         self._rules: list[_ResolvedRule] = _resolve_rules(field, defaults)
         self._exact: dict[str, _ResolvedRule] = {
-            rule.source_lower: rule for rule in self._rules
+            rule.source_normalized: rule for rule in self._rules
         }
         self._gate_min_length: int = _resolve_min_length(field, defaults)
 
     def match(self, raw: str) -> MatchResult | None:
-        candidate = raw.strip().lower()
+        candidate = _MATCHER.normalize(raw)
         if not candidate:
             return None
         hit = self._exact.get(candidate)
@@ -130,14 +152,13 @@ class EnumFuzzyMatcher:
         Ties resolve to the first-declared rule via the stable iteration
         order of self._rules.
         """
-        from rapidfuzz.distance import Levenshtein
 
         best: tuple[int, _ResolvedRule] | None = None
         for rule in self._rules:
             if not rule.fuzzy_enabled:
                 continue
-            distance = Levenshtein.distance(
-                candidate, rule.source_lower, score_cutoff=rule.max_l_dist + 1,
+            distance = bounded_distance(
+                candidate, rule.source_normalized, max_distance=rule.max_l_dist,
             )
             if distance > rule.max_l_dist:
                 continue

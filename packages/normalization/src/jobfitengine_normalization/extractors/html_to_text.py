@@ -12,10 +12,10 @@ is the final conversion step.
 
 from __future__ import annotations
 
-import re
-
 import bleach
 from bs4 import BeautifulSoup
+
+from jobfitengine_shared.text import collapse_blank_lines, collapse_inline_whitespace
 
 from ..config import FieldStrategy
 from .base import ExtractionResult, ExtractorContext, _resolve_path
@@ -27,8 +27,6 @@ _ALLOWED_TAGS = [
 ]
 _ALLOWED_ATTRS = {"a": ["href", "title"], "img": ["src", "alt", "title"]}
 _DROP_TAGS = ("script", "style", "iframe", "object", "embed", "noscript")
-_BLANK_LINES_RE = re.compile(r"\n{3,}")
-_HORIZONTAL_WS_RE = re.compile(r"[ ​  \t ]+")
 
 
 def _drop_unsafe_subtrees(html: str) -> str:
@@ -54,8 +52,8 @@ def _to_plain_text(html: str) -> str:
     soup = BeautifulSoup(sanitized, "lxml")
     text = soup.get_text(separator=" ", strip=True)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = "\n".join(_HORIZONTAL_WS_RE.sub(" ", line).strip() for line in text.split("\n"))
-    text = _BLANK_LINES_RE.sub("\n\n", text)
+    text = collapse_inline_whitespace(text)
+    text = collapse_blank_lines(text)
     return text.strip()
 
 

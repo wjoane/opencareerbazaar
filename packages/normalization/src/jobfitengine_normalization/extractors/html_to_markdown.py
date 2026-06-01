@@ -13,6 +13,8 @@ import bleach
 from bs4 import BeautifulSoup
 from markdownify import markdownify as _md
 
+from jobfitengine_shared.text import collapse_blank_lines, collapse_inline_whitespace
+
 from ..config import FieldStrategy
 from .base import ExtractionResult, ExtractorContext, _resolve_path
 
@@ -24,8 +26,6 @@ _ALLOWED_TAGS = [
 _ALLOWED_ATTRS = {"a": ["href", "title"], "img": ["src", "alt", "title"]}
 _DROP_TAGS = ("script", "style", "iframe", "object", "embed", "noscript")
 _WHITESPACE_RE = re.compile(r"[ \t]+\n")
-_BLANK_LINES_RE = re.compile(r"\n{3,}")
-_HORIZONTAL_WS_RE = re.compile(r"[ ​  \t ]+")
 
 
 def _drop_unsafe_subtrees(html: str) -> str:
@@ -48,9 +48,9 @@ def _clean(html: str) -> str:
     )
     md = _md(sanitized, heading_style="ATX")
     md = md.replace("\r\n", "\n").replace("\r", "\n")
-    md = "\n".join(_HORIZONTAL_WS_RE.sub(" ", line).strip() for line in md.split("\n"))
+    md = collapse_inline_whitespace(md)
     md = _WHITESPACE_RE.sub("\n", md)
-    md = _BLANK_LINES_RE.sub("\n\n", md)
+    md = collapse_blank_lines(md)
     return md.strip()
 
 

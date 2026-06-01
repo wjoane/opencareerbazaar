@@ -7,7 +7,6 @@ import pytest
 
 from jobfitengine_deduplication.fuzzy_title import (
     normalize_title,
-    title_fuzzy_match,
     title_fuzzy_ratio,
 )
 
@@ -44,20 +43,5 @@ def test_title_fuzzy_ratio_distinct_titles() -> None:
     assert ratio < 75
 
 
-def test_title_fuzzy_match_default_threshold() -> None:
-    # Default threshold from spec is 90.
-    assert title_fuzzy_match("Senior Engineer", "Senior Engineer") is True
-    assert title_fuzzy_match("Senior Software Engineer", "Senior Software Architect") is False
-    assert title_fuzzy_match("Senior Engineer", "Junior Designer") is False
-
-
-def test_title_fuzzy_match_custom_threshold() -> None:
-    assert title_fuzzy_match("Senior Engineer", "Senior Engr", threshold=70) is True
-    assert title_fuzzy_match("Senior Engineer", "Senior Engr", threshold=100) is False
-
-
-def test_title_fuzzy_match_empty_strings() -> None:
-    # Two empty titles should NOT be considered a fuzzy match — that
-    # would cluster every "title-less" job together.
-    assert title_fuzzy_match("", "") is False
-    assert title_fuzzy_match("Senior Engineer", "") is False
+def test_title_fuzzy_ratio_folds_accents() -> None:
+    assert title_fuzzy_ratio("Señor Engineer", "Senor Engineer") == 100

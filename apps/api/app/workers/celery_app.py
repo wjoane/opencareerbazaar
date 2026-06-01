@@ -1,6 +1,9 @@
 from celery import Celery
+from celery.signals import task_postrun, task_prerun, worker_process_init
 
 from app.core.config import settings
+from app.core.logging_setup import setup_logging
+from jobfitengine_shared.logging import clear_correlation_id, set_correlation_id
 
 # ``celery_broker_url`` / ``celery_result_backend`` override ``redis_url``
 # when set, so production can pin a dedicated DB index. Falls back to the
@@ -43,3 +46,18 @@ celery_app.conf.beat_schedule = {
         "schedule": settings.scrape_dispatch_interval_seconds,
     },
 }
+
+
+@worker_process_init.connect  # type: ignore[untyped-decorator]
+def _configure_worker_logging(**_kwargs: object) -> None:
+    setup_logging()
+
+
+@task_prerun.connect  # type: ignore[untyped-decorator]
+def on_task_prerun(task_id: str | None = None, **_kwargs: object) -> None:
+    set_correlation_id(task_id[:8] if task_id else None)
+
+
+@task_postrun.connect  # type: ignore[untyped-decorator]
+def on_task_postrun(**_kwargs: object) -> None:
+    clear_correlation_id()

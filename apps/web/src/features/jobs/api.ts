@@ -32,7 +32,7 @@ export interface ClusterFilters {
   include_unknown?: IncludeUnknownField[];
 }
 
-export interface ClusterSearchRequest {
+interface ClusterSearchRequest {
   filters?: ClusterFilters;
   sort?: { field: SortField; direction: SortDirection };
   page?: { limit: number; offset: number };
@@ -67,14 +67,14 @@ export interface ClusterSummary {
   source_portals: ClusterSourcePortalSummary[];
 }
 
-export interface ClusterSearchResponse {
+interface ClusterSearchResponse {
   total: number;
   limit: number;
   offset: number;
   items: ClusterSummary[];
 }
 
-export interface ClusterMemberJob {
+interface ClusterMemberJob {
   job_id: string;
   canonical_url: string;
   portal_id: string;
@@ -82,7 +82,7 @@ export interface ClusterMemberJob {
   portal_icon_filename: string | null;
 }
 
-export interface ClusterLocationDetail {
+interface ClusterLocationDetail {
   country_iso2: string | null;
   region: string | null;
   city: string | null;
@@ -90,14 +90,14 @@ export interface ClusterLocationDetail {
   is_primary: boolean;
 }
 
-export interface ClusterLanguageDetail {
+interface ClusterLanguageDetail {
   language_iso639_1: string;
   level: string | null;
   requirement: string;
   raw_text: string;
 }
 
-export interface ClusterDetailResponse {
+interface ClusterDetailResponse {
   id: string;
   title: string;
   description_markdown: string;

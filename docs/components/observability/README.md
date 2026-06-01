@@ -1,6 +1,14 @@
 # Observability
 
-Status: Planned.
+Status: Logging implemented (file logs); metrics/traces/dashboards planned.
+
+## Structured logging (implemented)
+
+Plain-text file logging lives in `jobfitengine_shared.logging`
+(loguru-backed). Logs land at `<LOG_DIR>/<component>/<domain>/<date>.log`.
+Levels are env-configured (`LOG_LEVEL`, `LOG_<COMPONENT>_LEVEL`). The
+`LogSink` interface leaves room for JSON / OpenTelemetry / bucket targets
+later without touching call sites. See ADR 0002.
 
 ## Role
 
@@ -23,7 +31,7 @@ Emit structured logs, metrics, traces, and eval outputs -> visualize and alert.
 
 ## Recommended tech stack
 
-OpenTelemetry, Prometheus, Grafana, structured JSON logs, MLflow, Evidently.
+OpenTelemetry, Prometheus, Grafana, structured plain-text file logs (ADR 0002), MLflow, Evidently.
 
 ## Implementation guidance
 

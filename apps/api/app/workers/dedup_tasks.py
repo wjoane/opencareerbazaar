@@ -13,7 +13,6 @@ any partial cluster mutations), then uses a fresh session via
 
 from __future__ import annotations
 
-import logging
 import uuid
 from typing import Any, Callable
 
@@ -25,8 +24,9 @@ from app.models import cluster as cluster_models
 from app.services.deduplication.service import DeduplicationService
 from app.workers.celery_app import celery_app
 from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_shared.logging import get_logger
 
-log = logging.getLogger(__name__)
+log = get_logger("deduplication", "general")
 
 
 def _mark_outbox_failed(factory: Callable[..., Any], version_uid: uuid.UUID, error_msg: str) -> None:
@@ -42,10 +42,11 @@ def _mark_outbox_failed(factory: Callable[..., Any], version_uid: uuid.UUID, err
                 outbox.attempt_count = (outbox.attempt_count or 0) + 1
                 outbox.last_error = error_msg
                 s.commit()
-    except Exception:
-        log.exception(
+    except Exception as exc:
+        log.error(
             "failed to record dedup failure in outbox",
-            extra={"job_version_id": str(version_uid)},
+            job_version_id=str(version_uid),
+            exc=exc,
         )
 
 
@@ -62,10 +63,7 @@ def deduplicate_version_callable(
             DeduplicationService(s).deduplicate_version(version_uid)
             s.commit()
         except Exception as exc:
-            log.exception(
-                "deduplication failed",
-                extra={"job_version_id": job_version_id},
-            )
+            log.error("deduplication failed", job_version_id=job_version_id, exc=exc)
             s.rollback()
             _mark_outbox_failed(factory, version_uid, str(exc)[:1000])
             raise

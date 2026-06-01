@@ -19,3 +19,8 @@ def test_none_passthrough() -> None:
 
 def test_collapses_runs_of_blank_lines() -> None:
     assert clean_string("a\n\n\n\nb") == "a\n\nb"
+
+
+def test_collapses_line_and_paragraph_separators() -> None:
+    # U+2028 (line sep) and U+2029 (para sep) inside a line now collapse.
+    assert clean_string("a b") == "a b"

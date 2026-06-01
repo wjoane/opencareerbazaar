@@ -2,15 +2,16 @@
 
 The fingerprint is *not* the same as the upstream ``content_hash`` (which
 covers the raw scrape). It's intended for future cross-portal dedup,
-which is why we normalize case + whitespace before hashing.
+which is why we normalize case + whitespace + accents before hashing.
 """
 
 from __future__ import annotations
 
 import hashlib
-import re
 from decimal import Decimal
 from typing import Any
+
+from jobfitengine_shared.text import normalize_for_match
 
 
 def _norm(s: Any) -> str:
@@ -18,9 +19,7 @@ def _norm(s: Any) -> str:
         return ""
     if isinstance(s, Decimal):
         return format(s.normalize(), "f")
-    text = str(s).strip().lower()
-    text = re.sub(r"\s+", " ", text)
-    return text
+    return normalize_for_match(str(s))
 
 
 def compute_fingerprint(  # noqa: PLR0913

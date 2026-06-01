@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from jobfitengine_normalization.config import EnumFieldMapping
 from jobfitengine_normalization.extractors.enum_fuzzy import (
     EnumFuzzyDefaults,
@@ -200,3 +202,48 @@ def test_max_l_dist_zero_is_exact_only() -> None:
     )
     assert matcher.match("Full-time") is not None
     assert matcher.match("Full-tyme") is None
+
+
+def test_accented_input_matches_ascii_key_exactly() -> None:
+    matcher = EnumFuzzyMatcher(_mapping(**{"remote": "remote"}), EnumFuzzyDefaults())
+    result = matcher.match("rémote")  # folds to "remote" -> exact
+    assert result is not None
+    assert result.mode == "exact"
+    assert result.canonical == "remote"
+
+
+def test_internal_whitespace_collapsed_before_match() -> None:
+    matcher = EnumFuzzyMatcher(_mapping(**{"full time": "full_time"}), EnumFuzzyDefaults())
+    result = matcher.match("full   time")  # collapses to "full time" -> exact
+    assert result is not None
+    assert result.canonical == "full_time"
+
+
+def test_defaults_unchanged_after_refactor() -> None:
+    d = EnumFuzzyDefaults()
+    assert d.max_l_dist == 1
+    assert d.min_length == 5
+
+
+def test_duplicate_source_keys_that_normalize_identically_raise() -> None:
+    """Two source keys normalizing to the same string is a config error."""
+    field = EnumFieldMapping.model_validate({
+        "mappings": {
+            "Resume": {"canonical": "resume"},
+            "résumé": {"canonical": "resume"},
+        }
+    })
+    with pytest.raises(ValueError, match="normalize"):
+        EnumFuzzyMatcher(field, EnumFuzzyDefaults())
+
+
+def test_duplicate_source_keys_with_different_canonicals_raise() -> None:
+    """Ambiguous normalization collision — would silently drop a mapping."""
+    field = EnumFieldMapping.model_validate({
+        "mappings": {
+            "Full Time": {"canonical": "full_time"},
+            "full  time": {"canonical": "permanent"},  # extra space collapses to same key
+        }
+    })
+    with pytest.raises(ValueError, match="normalize"):
+        EnumFuzzyMatcher(field, EnumFuzzyDefaults())

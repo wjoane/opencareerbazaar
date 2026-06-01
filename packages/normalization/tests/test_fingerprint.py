@@ -109,3 +109,9 @@ def test_loose_fingerprint_differs_from_strict() -> None:
         title="t", company_name="c", primary_country="US", primary_city="X",
     )
     assert loose != strict
+
+
+def test_fingerprint_folds_accents() -> None:
+    a = compute_fingerprint(title="Señor Engineer", company_name="Nestlé")
+    b = compute_fingerprint(title="Senor Engineer", company_name="Nestle")
+    assert a == b

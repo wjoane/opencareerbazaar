@@ -1,0 +1,1 @@
+# Keeps the host log-mount target in git. Actual *.log files here are gitignored.

@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import logging
 import sys
 import uuid
 from datetime import datetime, timezone
@@ -37,6 +36,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from jobfitengine_ingestion import FilesystemArtifactStore, FilesystemSpoolStore, HttpClient, RawArtifactStore, SpoolStore, load_portal_config
 from jobfitengine_ingestion.config import PortalConfig
 from jobfitengine_ingestion.http import HttpxClient
+from jobfitengine_shared.logging import get_logger
 
 from app.core.config import settings
 from app.db import get_session_factory
@@ -45,7 +45,7 @@ from app.scripts._demo_utils import add_common_args, configure_logging
 from app.services.ingestion.discovery_run import DiscoveryRunService
 from app.services.ingestion.scrape_worker import ScrapeWorkerService
 
-log = logging.getLogger(__name__)
+log = get_logger("ingestion", "general")
 
 
 def _default_output_root() -> Path:
@@ -149,15 +149,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         wanted = set(args.portals)
         unknown = wanted - {p.id for p in doc.portals}
         if unknown:
-            log.error("Unknown portal id(s): %s", ", ".join(sorted(unknown)))
+            log.error("unknown portal ids", ids=", ".join(sorted(unknown)))
             return 2
         selected = [p for p in selected if p.id in wanted]
 
     if not selected:
         log.error(
-            "No portals selected. Check --portal and the 'enabled: true' "
-            "flags in %s.",
-            args.config,
+            "no portals selected; check --portal and the 'enabled: true' flags",
+            config=str(args.config),
         )
         return 2
 
@@ -168,15 +167,19 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     runs: list[dict[str, Any]] = []
     for portal in selected:
-        log.info("Running %s ingestion for portal=%s", args.mode, portal.id)
+        get_logger("ingestion", portal.id).info("running ingestion", mode=args.mode)
         result = run_demo(portal, mode=args.mode,
                           session_factory=session_factory, http=http, store=store, spool=spool)
         runs.append(result)
         if result["status"] == "completed":
-            log.info("portal=%s enqueued=%d completed=%d failed=%d",
-                     portal.id, result["enqueued"], result["completed"], result["failed"])
+            get_logger("ingestion", portal.id).info(
+                "portal run complete",
+                enqueued=result["enqueued"],
+                completed=result["completed"],
+                failed=result["failed"],
+            )
         else:
-            log.error("portal=%s aborted: %s", portal.id, result.get("error"))
+            get_logger("ingestion", portal.id).error("portal aborted", error=result.get("error"))
 
     out_root = Path(args.out) if args.out else _default_output_root()
     out_root.mkdir(parents=True, exist_ok=True)
@@ -191,10 +194,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
     summary_path = out_root / "_summary.json"
     summary_path.write_text(json.dumps(summary_doc, indent=2, sort_keys=True))
-    log.info("summary at %s", summary_path)
+    log.info("summary written", path=str(summary_path))
 
     if total_completed == 0:
-        log.error("Every selected portal completed zero listings. Treating this as a failure.")
+        log.error("every selected portal completed zero listings; treating as failure")
         return 1
     return 0
 

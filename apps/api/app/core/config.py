@@ -16,6 +16,10 @@ class Settings(BaseSettings):
             return [o.strip() for o in v.split(",") if o.strip()]
         return v  # type: ignore[return-value]
 
+    # Logging
+    log_level: str = "INFO"
+    log_dir: str = "/var/log/jobfitengine"
+
     database_url: str = "postgresql+psycopg://jobfitengine:jobfitengine@postgres:5432/jobfitengine"
     redis_url: str = "redis://redis:6379/0"
     qdrant_url: str = "http://qdrant:6333"

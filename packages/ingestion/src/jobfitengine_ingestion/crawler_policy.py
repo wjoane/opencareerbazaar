@@ -20,7 +20,7 @@ against transient outages on the target site.
 
 from __future__ import annotations
 
-import logging
+from jobfitengine_shared.logging import get_logger
 import os
 import time
 import urllib.robotparser
@@ -30,7 +30,7 @@ from urllib.parse import urlsplit
 from jobfitengine_ingestion.config import PortalConfig
 from jobfitengine_ingestion.http import HttpClient, HttpResponse
 
-logger = logging.getLogger(__name__)
+logger = get_logger("ingestion", "general")
 
 
 class RobotsDisallowed(RuntimeError):
@@ -158,7 +158,7 @@ class PolicyHttpClient:
             # (robots is a one-off bootstrap fetch, not a portal page).
             response = self._http.get(robots_url)
         except Exception as exc:
-            logger.warning("robots.txt fetch failed for %s: %s", host, exc)
+            logger.warn("robots.txt fetch failed", host=host, exc=exc)
             return None
         if response.status_code >= 400:
             return None
@@ -166,6 +166,6 @@ class PolicyHttpClient:
         try:
             parser.parse(response.text.splitlines())
         except Exception as exc:  # pragma: no cover - defensive
-            logger.warning("robots.txt parse failed for %s: %s", host, exc)
+            logger.warn("robots.txt parse failed", host=host, exc=exc)
             return None
         return parser

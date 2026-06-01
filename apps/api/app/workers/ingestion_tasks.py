@@ -13,13 +13,13 @@ Task surface:
 
 from __future__ import annotations
 
-import logging
 import os
 import uuid
 from typing import Any
 
 from jobfitengine_ingestion import load_portal_config
 from jobfitengine_ingestion.config import PortalConfig
+from jobfitengine_shared.logging import get_logger
 
 from app.core.config import settings
 from app.services.ingestion import (
@@ -30,7 +30,7 @@ from app.services.ingestion import (
 )
 from app.workers.celery_app import celery_app
 
-logger = logging.getLogger(__name__)
+logger = get_logger("ingestion", "general")
 
 _missing_portals_paths_warned: set[str] = set()
 
@@ -64,9 +64,9 @@ def dispatch_due_portal_scans() -> dict[str, Any]:
     config_path = settings.portals_config_path
     if not os.path.exists(config_path):
         if config_path not in _missing_portals_paths_warned:
-            logger.warning(
+            logger.warn(
                 "dispatch_due_portal_scans: portals config not found, skipping",
-                extra={"portals_config_path": config_path},
+                portals_config_path=config_path,
             )
             _missing_portals_paths_warned.add(config_path)
         return {"due": 0, "dispatched": [], "reason": "config_missing"}
@@ -82,8 +82,7 @@ def dispatch_due_portal_scans() -> dict[str, Any]:
             task = run_portal_incremental_discovery
         async_result = task.delay(portal_id)
         dispatched.append({"portal_id": portal_id, "mode": mode, "task_id": async_result.id})
-    logger.info("dispatch_due_portal_scans",
-                extra={"due_count": len(due), "dispatched": dispatched})
+    logger.info("dispatch_due_portal_scans", due_count=len(due), dispatched=len(dispatched))
     return {"due": len(due), "dispatched": dispatched}
 
 

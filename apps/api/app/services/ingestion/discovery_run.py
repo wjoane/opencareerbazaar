@@ -7,7 +7,6 @@ spool parts and enqueues spool-backed jobs. It performs no detail scraping.
 from __future__ import annotations
 
 import contextlib
-import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -31,8 +30,6 @@ from jobfitengine_ingestion.scrapers.parts import select_part
 from app.models import IngestionRun, ScrapeJob, SourceListingRef
 from app.services.ingestion import persistence as P
 from app.services.ingestion._error_utils import _sanitize_error
-
-logger = logging.getLogger(__name__)
 
 PolicyFactory = Callable[[PortalConfig, HttpClient], HttpClient]
 

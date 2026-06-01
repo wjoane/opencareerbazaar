@@ -1,4 +1,4 @@
-export type Country = { code: string; name: string; flag: string };
+type Country = { code: string; name: string; flag: string };
 
 export const COUNTRIES: readonly Country[] = [
   { code: "BE", name: "Belgium", flag: "🇧🇪" },

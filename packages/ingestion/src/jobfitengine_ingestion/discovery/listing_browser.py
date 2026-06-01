@@ -10,7 +10,6 @@ The protocol is small on purpose so tests can drop in a fake.
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Callable, Protocol
 
 from jobfitengine_ingestion.http import HttpResponse
@@ -20,8 +19,6 @@ from jobfitengine_ingestion.playwright_runtime import (
     install_auth_scope_route,
     launch_context,
 )
-
-logger = logging.getLogger(__name__)
 
 
 class ListingPageBrowser(Protocol):

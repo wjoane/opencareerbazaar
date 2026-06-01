@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 from jobfitengine_normalization.enums import CefrLevel, LanguageRequirement
-from jobfitengine_normalization.normalizers.language import parse_actiris_languages_html
+from jobfitengine_normalization.normalizers.language import (
+    _LANG_MAP,
+    _requirement_from_hint,
+    parse_actiris_languages_html,
+)
 
 
 def test_actiris_two_languages_with_cefr_breakdown() -> None:
@@ -42,3 +46,16 @@ def test_actiris_two_languages_with_cefr_breakdown() -> None:
 def test_empty_html_returns_empty() -> None:
     assert parse_actiris_languages_html("") == []
     assert parse_actiris_languages_html(None) == []
+
+
+def test_lang_map_keys_are_accent_folded() -> None:
+    for key in _LANG_MAP:
+        assert key == key.encode("ascii", "ignore").decode("ascii"), (
+            f"key {key!r} contains non-ASCII — accent folding not applied"
+        )
+    assert _LANG_MAP.get("francais") == "fr"
+
+
+def test_requirement_hint_accent_insensitive() -> None:
+    assert _requirement_from_hint("Préférable") == LanguageRequirement.PREFERRED
+    assert _requirement_from_hint("preferable") == LanguageRequirement.PREFERRED

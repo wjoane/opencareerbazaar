@@ -29,7 +29,6 @@ storage-key containment themselves.
 
 from __future__ import annotations
 
-import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,9 +48,10 @@ from jobfitengine_normalization import (
     load_normalization_configs,
 )
 from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
+from jobfitengine_shared.logging import get_logger
 
-log = logging.getLogger(__name__)
-NORMALIZER_VERSION = "0.1.0"
+log = get_logger("normalization", "general")
+NORMALIZER_VERSION = "0.2.0"
 
 
 class NormalizationConfigError(Exception):
@@ -126,10 +126,7 @@ def normalize_listing_callable(  # noqa: PLR0913
             if version is not None:
                 dedup_version_id = str(version.id)
         except Exception as exc:  # noqa: BLE001
-            log.exception(
-                "normalization failed",
-                extra={"normalizer_job_id": str(job_uid)},
-            )
+            log.error("normalization failed", normalizer_job_id=str(job_uid), exc=exc)
             s.rollback()
             norm_job.status = "failed"
             norm_job.last_error = str(exc)[:1000]
@@ -148,9 +145,9 @@ def normalize_listing_callable(  # noqa: PLR0913
 
                 deduplicate_version.delay(dedup_version_id)
             except Exception:  # noqa: BLE001
-                log.warning(
+                log.warn(
                     "dedup enqueue failed; DedupJob outbox will be drained by retry scan",
-                    extra={"version_id": dedup_version_id},
+                    version_id=dedup_version_id,
                 )
 
 

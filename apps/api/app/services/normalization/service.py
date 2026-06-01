@@ -22,6 +22,8 @@ from datetime import datetime, timezone
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from jobfitengine_shared.text import normalize_for_match
+
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from jobfitengine_deduplication.enums import DedupJobStatus
 from jobfitengine_normalization.contracts import (
@@ -164,7 +166,7 @@ class NormalizationService:
         return version
 
     def _upsert_company(self, nv: NormalizedJobVersion) -> canonical.Company:
-        name_canonical = nv.company.name.strip().lower()
+        name_canonical = normalize_for_match(nv.company.name)
         existing = self._s.execute(
             select(canonical.Company).where(canonical.Company.name_canonical == name_canonical)
         ).scalar_one_or_none()

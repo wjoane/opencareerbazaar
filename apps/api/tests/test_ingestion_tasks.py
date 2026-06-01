@@ -52,23 +52,23 @@ def test_dispatch_warns_once_per_missing_path(
     missing_b = tmp_path / "b.yml"
     monkeypatch.setattr(ingestion_tasks, "_missing_portals_paths_warned", set())
 
-    with patch.object(ingestion_tasks.logger, "warning") as warn_mock:
+    with patch.object(ingestion_tasks, "logger") as logger_mock:
         monkeypatch.setattr(settings, "portals_config_path", str(missing_a))
         dispatch_due_portal_scans()
         dispatch_due_portal_scans()
         dispatch_due_portal_scans()
-        assert warn_mock.call_count == 1
+        assert logger_mock.warn.call_count == 1
 
         # Switching to a different missing path emits one fresh warning.
         monkeypatch.setattr(settings, "portals_config_path", str(missing_b))
         dispatch_due_portal_scans()
         dispatch_due_portal_scans()
-        assert warn_mock.call_count == 2
+        assert logger_mock.warn.call_count == 2
 
         # The two warnings recorded distinct paths.
         warned_paths = {
-            call.kwargs.get("extra", {}).get("portals_config_path")
-            for call in warn_mock.call_args_list
+            call.kwargs.get("portals_config_path")
+            for call in logger_mock.warn.call_args_list
         }
         assert warned_paths == {str(missing_a), str(missing_b)}
 
@@ -110,11 +110,11 @@ def test_dispatch_rewarns_when_path_disappears_again(
 
     _stub_dependencies()
 
-    with patch.object(ingestion_tasks.logger, "warning") as warn_mock:
+    with patch.object(ingestion_tasks, "logger") as logger_mock:
         # 1. Missing -> one warning.
         dispatch_due_portal_scans()
         dispatch_due_portal_scans()
-        assert warn_mock.call_count == 1
+        assert logger_mock.warn.call_count == 1
         assert str(path) in ingestion_tasks._missing_portals_paths_warned
 
         # 2. File now exists -> dispatcher proceeds, set is cleared.
@@ -122,13 +122,13 @@ def test_dispatch_rewarns_when_path_disappears_again(
         result = dispatch_due_portal_scans()
         assert result["reason"] != "config_missing" if "reason" in result else True
         assert str(path) not in ingestion_tasks._missing_portals_paths_warned
-        assert warn_mock.call_count == 1  # no new warning while present
+        assert logger_mock.warn.call_count == 1  # no new warning while present
 
         # 3. File removed again -> fresh warning fires.
         path.unlink()
         dispatch_due_portal_scans()
         dispatch_due_portal_scans()
-        assert warn_mock.call_count == 2
+        assert logger_mock.warn.call_count == 2
 
 
 def test_dispatch_due_scrape_jobs_no_ops_when_config_missing(monkeypatch) -> None:

@@ -3,6 +3,14 @@ import pytest
 from jobfitengine_normalization.normalizers.boolean import normalize_boolean
 
 
+def test_boolean_handles_padding() -> None:
+    assert normalize_boolean("  YES  ") is True
+
+
+def test_boolean_handles_space_variant_of_not_offered() -> None:
+    assert normalize_boolean("not offered") is False
+
+
 @pytest.mark.parametrize(
     "raw, expected",
     [

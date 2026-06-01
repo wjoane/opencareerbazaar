@@ -6,7 +6,7 @@ import {
 import { countryByCode } from "@/lib/countries";
 import { formatSalary } from "@/lib/format";
 
-export type FilterChip = { id: string; label: string; remove: (f: ClusterFilters) => ClusterFilters };
+type FilterChip = { id: string; label: string; remove: (f: ClusterFilters) => ClusterFilters };
 
 function labelOf<T extends string>(opts: readonly { value: T; label: string }[], value: string): string {
   return opts.find((o) => o.value === value)?.label ?? value;

@@ -21,10 +21,8 @@ from sqlalchemy.orm import Session
 
 from app.models import canonical, cluster as cluster_models
 from jobfitengine_deduplication.enums import MatchReason
-from jobfitengine_deduplication.fuzzy_title import (
-    DEFAULT_THRESHOLD,
-    title_fuzzy_ratio,
-)
+from jobfitengine_deduplication.fuzzy_title import title_fuzzy_ratio
+from jobfitengine_shared.fuzzy import DEFAULT_SIMILARITY_THRESHOLD
 from jobfitengine_normalization.enums import NormalizationStatus
 
 
@@ -127,7 +125,7 @@ class FuzzyTitleTier:
 
     name: MatchReason = MatchReason.FUZZY_TITLE
 
-    def __init__(self, *, threshold: int = DEFAULT_THRESHOLD) -> None:
+    def __init__(self, *, threshold: int = DEFAULT_SIMILARITY_THRESHOLD) -> None:
         self._threshold = threshold
 
     def find_candidates(

@@ -65,3 +65,20 @@ def test_regex_extraction_us_range_yearly() -> None:
 def test_ashby_with_no_salary_component_returns_empty() -> None:
     got = normalize_salary_from_ashby_compensation({"summaryComponents": [], "compensationTiers": []})
     assert got == NormalizedSalary()
+
+
+def test_interval_with_extra_whitespace_resolves() -> None:
+    got = normalize_salary_from_regex(raw_min="100", period_hint="  YEARLY  ")
+    assert got.salary_period == SalaryPeriod.YEARLY
+
+
+def test_ashby_interval_collapses_internal_whitespace() -> None:
+    comp = {
+        "summaryComponents": [
+            {"compensationType": "Salary", "interval": "1   YEAR",
+             "currencyCode": "USD", "minValue": 100, "maxValue": 200},
+        ],
+        "compensationTiers": [],
+    }
+    got = normalize_salary_from_ashby_compensation(comp)
+    assert got.salary_period == SalaryPeriod.YEARLY

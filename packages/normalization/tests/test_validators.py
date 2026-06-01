@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_normalization.validators import (
-    is_iso_currency,
+from jobfitengine_normalization.validators import is_iso_currency, is_valid_url
+from jobfitengine_normalization.validators.format_check import (
     is_iso_country,
     is_iso_language,
     is_valid_email,
-    is_valid_url,
-    salary_in_range,
 )
+from jobfitengine_normalization.validators.range_check import salary_in_range
 
 
 @pytest.mark.parametrize("v, ok", [

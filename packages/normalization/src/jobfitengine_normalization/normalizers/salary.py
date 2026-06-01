@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from jobfitengine_shared.text import normalize_for_match
+
 from ..enums import SalaryPeriod
 
 _CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY",
@@ -65,7 +67,7 @@ class NormalizedSalary:
 def _interval_to_period(interval: str | None) -> SalaryPeriod | None:
     if not interval:
         return None
-    key = interval.strip().lower()
+    key = normalize_for_match(interval)
     return _PERIOD_HINTS.get(key) or _PERIOD_HINTS.get(key.replace(" ", "_"))
 
 
@@ -110,7 +112,9 @@ def normalize_salary_from_regex(
     period_hint: str | None = None,
 ) -> NormalizedSalary:
     currency = (currency_code or "").upper() or _CURRENCY_SYMBOLS.get(currency_symbol or "")
-    period = _PERIOD_HINTS.get((period_hint or "").lower()) if period_hint else None
+    period = (
+        _PERIOD_HINTS.get(normalize_for_match(period_hint)) if period_hint else None
+    )
     return NormalizedSalary(
         salary_min=_to_decimal(raw_min),
         salary_max=_to_decimal(raw_max),

@@ -10,6 +10,9 @@ services:
       # Mount the host's config/ so editing portals.yml on the host
       # propagates into the running containers without a rebuild.
       - ./config:/app/config
+      - ./config:/config
+      - ./scripts:/scripts
+      - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
     ports:
       - "8000:8000"
 
@@ -21,6 +24,7 @@ services:
       - ./packages:/packages
       - ./data:/data
       - ./config:/app/config
+      - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
 
   scraper-worker:
     build:
@@ -30,6 +34,7 @@ services:
       - ./packages:/packages
       - ./data:/data
       - ./config:/app/config
+      - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
 
   scheduler:
     build:
@@ -39,6 +44,7 @@ services:
       - ./packages:/packages
       - ./data:/data
       - ./config:/app/config
+      - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
 
   web:
     build:

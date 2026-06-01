@@ -32,15 +32,15 @@ Exits non-zero if any selected portal yields zero successful scrapes.
 from __future__ import annotations
 
 import argparse
-import logging
 import sys
 from pathlib import Path
 
-# Allow running from a clone without installing the package.
+# Allow running from a clone without installing the packages.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-_PACKAGE_SRC = _REPO_ROOT / "packages" / "ingestion" / "src"
-if _PACKAGE_SRC.exists() and str(_PACKAGE_SRC) not in sys.path:
-    sys.path.insert(0, str(_PACKAGE_SRC))
+for _sub in ("shared", "ingestion"):
+    _src = _REPO_ROOT / "packages" / _sub / "src"
+    if _src.exists() and str(_src) not in sys.path:
+        sys.path.insert(0, str(_src))
 
 from jobfitengine_ingestion import (  # noqa: E402  (path manipulation above)
     FilesystemArtifactStore,
@@ -48,6 +48,7 @@ from jobfitengine_ingestion import (  # noqa: E402  (path manipulation above)
     IngestionPipeline,
     load_portal_config,
 )
+from jobfitengine_shared.logging import configure, get_logger  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -77,11 +78,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    logging.basicConfig(
-        level=args.log_level.upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    log = logging.getLogger("ingestion-demo")
+    configure(level=args.log_level)
+    log = get_logger("ingestion", "general")
 
     doc = load_portal_config(args.config)
     selected = doc.enabled_portals()
@@ -90,11 +88,11 @@ def main() -> int:
         selected = [p for p in selected if p.id in wanted]
         missing = wanted - {p.id for p in doc.portals}
         if missing:
-            log.error("Unknown portal id(s): %s", ", ".join(sorted(missing)))
+            log.error("unknown portal ids", ids=", ".join(sorted(missing)))
             return 2
 
     if not selected:
-        log.error("No portals selected. Check --portal and 'enabled: true' flags.")
+        log.error("no portals selected; check --portal and 'enabled: true' flags")
         return 2
 
     store = FilesystemArtifactStore(args.out)
@@ -103,24 +101,24 @@ def main() -> int:
     with HttpxClient(timeout_seconds=30.0) as http:
         pipeline = IngestionPipeline(http=http, store=store)
         for portal in selected:
-            log.info("Running full ingestion for portal=%s", portal.id)
+            portal_log = get_logger("ingestion", portal.id)
+            portal_log.info("running full ingestion")
             result = pipeline.run_full(portal)
 
-            log.info(
-                "portal=%s discovered=%d scraped=%d partial=%d failed=%d",
-                portal.id,
-                result.discovered,
-                result.scraped,
-                result.partial,
-                len(result.failures),
+            portal_log.info(
+                "portal run complete",
+                discovered=result.discovered,
+                scraped=result.scraped,
+                partial=result.partial,
+                failed=len(result.failures),
             )
             for snap in result.snapshots[:3]:
-                log.info("  sample artifact: %s", store.root / snap.storage_key)
+                portal_log.info("sample artifact", path=str(store.root / snap.storage_key))
             for failure in result.failures[:5]:
-                log.warning(
-                    "  failure: external_id=%s error=%s",
-                    failure.listing.external_id,
-                    failure.error,
+                portal_log.warn(
+                    "scrape failure",
+                    external_id=failure.listing.external_id,
+                    error=failure.error,
                 )
             if result.scraped == 0:
                 overall_ok = False

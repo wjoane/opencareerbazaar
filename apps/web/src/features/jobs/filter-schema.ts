@@ -42,7 +42,7 @@ export const defaultState: FilterState = {
  * into URL state, the API request, or the active-filter chips — otherwise the UI
  * shows a salary filter that has no effect.
  */
-export function normalizeFilters(f: ClusterFilters): ClusterFilters {
+function normalizeFilters(f: ClusterFilters): ClusterFilters {
   const next = { ...f };
   const hasSalaryContext =
     f.salary_currency != null || f.salary_period != null || f.salary_min != null || f.salary_max != null;
@@ -70,7 +70,7 @@ export function normalizeFilters(f: ClusterFilters): ClusterFilters {
   return next;
 }
 
-export type FilterErrors = { salary?: string; skills?: string };
+type FilterErrors = { salary?: string; skills?: string };
 
 /**
  * Field-level validation for the advanced filters form. Mirrors the backend

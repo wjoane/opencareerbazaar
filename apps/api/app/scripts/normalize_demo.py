@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import logging
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -41,8 +40,9 @@ from app.workers.normalization_tasks import (
     NORMALIZER_VERSION,
     normalize_listing_callable,
 )
+from jobfitengine_shared.logging import get_logger
 
-log = logging.getLogger(__name__)
+log = get_logger("normalization", "general")
 
 
 def _default_output_root() -> Path:
@@ -107,16 +107,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         targets = s.execute(stmt).all()
 
     if not targets:
-        retry_hint = " (or --retry-failed to retry previously failed jobs)" if not args.retry_failed else ""
         log.error(
-            "No queued normalizer_jobs match %s. "
-            "Run `make ingest-demo` first%s.",
-            _scope_label(args.portals),
-            retry_hint,
+            "no queued normalizer_jobs match; run `make ingest-demo` first",
+            scope=_scope_label(args.portals),
+            retry_failed=args.retry_failed,
         )
         return 2
 
-    log.info("Found %d queued normalizer_jobs.", len(targets))
+    log.info("found queued normalizer_jobs", count=len(targets))
     portal_histogram: Counter[str] = Counter()
     completed = 0
     failed = 0
@@ -130,14 +128,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 config_path=args.config,
                 enqueue_dedup_task=False,
             )
-        except Exception:
+        except Exception as exc:
             # The callable already marked the row failed inside its own
             # transaction. We swallow here so one bad listing doesn't
             # abort the whole demo; the final status check below
             # categorizes the outcome.
-            log.exception(
+            log.error(
                 "normalize_listing_callable raised",
-                extra={"normalizer_job_id": str(job_id)},
+                normalizer_job_id=str(job_id),
+                exc=exc,
             )
         with factory() as s:
             status = s.scalars(
@@ -150,9 +149,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif status == "failed":
             failed += 1
             log.error(
-                "normalizer_job=%s portal=%s ended in failed",
-                str(job_id),
-                portal_slug,
+                "normalizer_job ended in failed",
+                normalizer_job=str(job_id),
+                portal=portal_slug,
             )
 
     out_root = Path(args.out) if args.out else _default_output_root()
@@ -168,7 +167,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
     summary_path = out_root / "_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True))
-    log.info("summary at %s", summary_path)
+    log.info("summary written", path=str(summary_path))
 
     return 1 if failed else 0
 

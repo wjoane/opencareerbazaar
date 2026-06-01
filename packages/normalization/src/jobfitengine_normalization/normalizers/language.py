@@ -11,21 +11,28 @@ import re
 
 from bs4 import BeautifulSoup
 
+from jobfitengine_shared.text import normalize_for_match
+
 from ..contracts import NormalizedLanguage
 from ..enums import CefrLevel, LanguageRequirement
 
 _LANG_MAP = {
-    "français": "fr", "francais": "fr",
-    "néérlandais": "nl", "neerlandais": "nl", "néerlandais": "nl",
-    "anglais": "en", "allemand": "de", "espagnol": "es",
-    "italien": "it", "portugais": "pt",
-    "french": "fr", "dutch": "nl", "english": "en", "german": "de",
-    "spanish": "es", "italian": "it", "portuguese": "pt",
+    normalize_for_match(k): v
+    for k, v in {
+        "francais": "fr", "neerlandais": "nl", "anglais": "en",
+        "allemand": "de", "espagnol": "es", "italien": "it", "portugais": "pt",
+        "french": "fr", "dutch": "nl", "english": "en", "german": "de",
+        "spanish": "es", "italian": "it", "portuguese": "pt",
+    }.items()
 }
 _SKILL_MAP = {
-    "comprendre": "understand", "écrire": "write", "ecrire": "write",
-    "lire": "read", "parler": "speak",
-    "understand": "understand", "write": "write", "read": "read", "speak": "speak",
+    normalize_for_match(k): v
+    for k, v in {
+        "comprendre": "understand", "ecrire": "write",
+        "lire": "read", "parler": "speak",
+        "understand": "understand", "write": "write",
+        "read": "read", "speak": "speak",
+    }.items()
 }
 _CEFR_RE = re.compile(r"\b(A1|A2|B1|B2|C1|C2)\b", re.IGNORECASE)
 _REQUIREMENT_HINT_RE = re.compile(r"\(([^)]+)\)")
@@ -38,8 +45,8 @@ def _min_cefr(levels: list[CefrLevel]) -> CefrLevel | None:
 
 
 def _requirement_from_hint(hint: str) -> LanguageRequirement:
-    h = hint.strip().lower()
-    if h in {"atout", "préférable", "preferable", "preferred", "nice"}:
+    h = normalize_for_match(hint)
+    if h in {"atout", "preferable", "preferred", "nice"}:
         return LanguageRequirement.PREFERRED
     if h in {"obligatoire", "required"}:
         return LanguageRequirement.REQUIRED
@@ -56,7 +63,7 @@ def parse_actiris_languages_html(html: str | None) -> list[NormalizedLanguage]:
         title = h4.get_text(" ", strip=True)
         hint_match = _REQUIREMENT_HINT_RE.search(title)
         hint = hint_match.group(1) if hint_match else ""
-        name = _REQUIREMENT_HINT_RE.sub("", title).strip().lower()
+        name = normalize_for_match(_REQUIREMENT_HINT_RE.sub("", title))
         iso = _LANG_MAP.get(name)
         if not iso:
             continue
@@ -68,7 +75,7 @@ def parse_actiris_languages_html(html: str | None) -> list[NormalizedLanguage]:
                 parts = txt.split(":", 1)
                 if len(parts) != 2:
                     continue
-                skill_key = _SKILL_MAP.get(parts[0].strip().lower())
+                skill_key = _SKILL_MAP.get(normalize_for_match(parts[0]))
                 cefr_match = _CEFR_RE.search(parts[1])
                 if skill_key and cefr_match:
                     skills_breakdown[skill_key] = cefr_match.group(1).lower()

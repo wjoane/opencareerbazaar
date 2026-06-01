@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import logging
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -40,8 +39,9 @@ from app.scripts._demo_utils import add_common_args, configure_logging, scope_la
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.service import DeduplicationService
 from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_shared.logging import get_logger
 
-log = logging.getLogger(__name__)
+log = get_logger("deduplication", "general")
 
 
 def _default_output_root() -> Path:
@@ -168,13 +168,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     targets = _select_pending(factory, args.portals)
     if not targets:
         log.error(
-            "No pending dedup_jobs match %s. "
-            "Run `make normalize-demo` first (or pass --reset).",
-            _scope_label(args.portals),
+            "no pending dedup_jobs match; run `make normalize-demo` first (or pass --reset)",
+            scope=_scope_label(args.portals),
         )
         return 2
 
-    log.info("Found %d pending dedup_jobs.", len(targets))
+    log.info("found pending dedup_jobs", count=len(targets))
     success = 0
     failed = 0
     for version_id, portal_slug in targets:
@@ -185,10 +184,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 success += 1
             except Exception as exc:  # noqa: BLE001 - boundary
                 log.error(
-                    "dedup failed portal=%s version=%s error=%s",
-                    portal_slug,
-                    version_id,
-                    exc,
+                    "dedup failed",
+                    portal=portal_slug,
+                    version=str(version_id),
+                    exc=exc,
                 )
                 s.rollback()
                 failed += 1
@@ -204,7 +203,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     out_root.mkdir(parents=True, exist_ok=True)
     summary_path = out_root / "_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True))
-    log.info("summary at %s", summary_path)
+    log.info("summary written", path=str(summary_path))
     print(json.dumps(summary, indent=2, sort_keys=True))
 
     return 1 if failed else 0

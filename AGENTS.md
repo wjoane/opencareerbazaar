@@ -82,6 +82,21 @@ This file defines implementation guidance for AI coding agents working on `jobfi
 - Add explicit failure states and retry limits.
 - Log every external call with correlation IDs.
 
+## Logging conventions
+
+- Use the shared facade `from jobfitengine_shared.logging import get_logger`. Never use stdlib `logging.getLogger`, and never call loguru directly, in backend code.
+- Get a logger per unit of work: `log = get_logger(component, domain)`. `component` is the service (`ingestion`, `normalization`, `deduplication`, `api`); `domain` is the portal id for ingestion and `"general"` everywhere else (the default).
+- Six levels, lowest to highest severity: `trace`, `debug`, `info`, `warn`, `error`, `fatal` (note: `warn`/`fatal`, not `warning`/`critical`). Each is a method on the logger.
+- Keep the message a short, static string. Put variable data in keyword context, not interpolated strings: `log.info("scan complete", jobs=42)`, not `log.info(f"scan complete: {n} jobs")`.
+- Pass exceptions with `exc=`; never format a traceback into the message: `log.error("scrape failed", exc=err)`. Stack traces are written only when that component's configured level is `TRACE`.
+- Do not pass correlation ids by hand. They flow through contextvars set by the FastAPI middleware and Celery signals. In standalone scripts or entrypoints, wrap the work in `correlation_context()`.
+- Logs are plain-text files at `<LOG_DIR>/<component>/<domain>/<date>.log`. One line per event; multi-line only for stack traces. Not JSON.
+- Configure levels via env: `LOG_LEVEL` (global) and `LOG_<COMPONENT>_LEVEL` per component (`LOG_INGESTION_LEVEL`, `LOG_NORMALIZATION_LEVEL`, `LOG_DEDUPLICATION_LEVEL`, `LOG_API_LEVEL`); `LOG_DIR` sets the output root. Update `.env-example` when adding a component or variable.
+- Never put secrets or sensitive personal data in a message or context. Key-name redaction masks known sensitive keys (including compound keys like `s3_secret_access_key`); exception message text is additionally scanned for `key=value` and bearer-token patterns. Both are backstops, not a license to log them. See Security conventions.
+- Log timestamps use local wall-clock time for operator readability. This is the one place we deviate from the UTC rule; database timestamps stay UTC (see Database conventions).
+- The engine (loguru) sits behind the `LogSink` interface; only `FileLogSink` exists today. Add new targets (terminal, remote, bucket) as a new `LogSink`, not by changing call sites.
+- See ADR `docs/decisions/0002-structured-plain-text-logging.md` and `packages/shared/README.md`.
+
 ## Database conventions
 
 - Every schema change requires an Alembic migration.
@@ -105,6 +120,13 @@ This file defines implementation guidance for AI coding agents working on `jobfi
 - Write code that documents itself. Method and variable namings should be meaningful and self-explanatory.
 - Prefer writing comments as summarized class or method docs instead of inline comments.
 - Explain non-obvious architectural choices in code comments or docs.
+
+## Version control conventions
+- Use Git for version control.
+- Use a feature branch with an incremental number for new features (feature/M<#>-short-description)
+- Use a bugfix branch with an incremental number for bug fixes (bugfix/M<#>-short-description)
+- After the feature development or bugfix is complete and the changes approved, merge squash commits into the master branch, keep the feature/ bugfix branches unchanged.
+- Use descriptive commit messages.
 
 ## Security conventions
 

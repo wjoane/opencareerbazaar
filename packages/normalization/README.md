@@ -15,6 +15,27 @@ pip install -e ".[dev]"
 pytest
 ```
 
+## Public API
+
+The package `__init__` exports the primary entry points:
+
+```python
+from jobfitengine_normalization import NormalizationPipeline, load_normalization_configs, NormalizedJobVersion
+```
+
+Sub-package façades export only the symbols consumed by production code:
+
+- `jobfitengine_normalization.normalizers` — `normalize_date`,
+  `parse_actiris_languages_html`, `normalize_locations`, `NormalizedSalary`,
+  `normalize_salary_from_ashby_compensation`, `normalize_salary_from_regex`.
+- `jobfitengine_normalization.validators` — `is_iso_currency`, `is_valid_url`.
+
+Symbols only used in tests (`is_iso_country`, `is_iso_language`,
+`is_valid_email`, `salary_in_range`, `normalize_boolean`) were intentionally
+removed from the `__init__` façades after the M8 dead-code sweep. Tests
+import them directly from their concrete submodule
+(`validators.format_check`, `validators.range_check`, `normalizers.boolean`).
+
 ## Boundary
 
 This package does not touch SQLAlchemy. Persistence lives in `apps/api/app/services/normalization`.

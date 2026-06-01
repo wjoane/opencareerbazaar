@@ -146,6 +146,14 @@ The field-level `min_length` (with fallback to `defaults.min_length`) is compute
 
 ## 5. Matching engine
 
+> **Superseded (2026-05-31, M8):** normalization and the Levenshtein
+> distance call now delegate to `jobfitengine_shared`
+> (`FuzzyStringMatcher` / `bounded_distance`), and `source_lower` is now
+> `source_normalized` (accent-folded). See
+> `2026-05-31-shared-fuzzy-string-matching-design.md`. The engine's
+> orchestration (exact-first, per-key overrides, min-length gate,
+> tie-break) is unchanged.
+
 New module `packages/normalization/src/jobfitengine_normalization/extractors/enum_fuzzy.py`:
 
 ```python

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import logging
 import os
 import sys
 from collections import Counter
@@ -28,7 +27,7 @@ from pathlib import Path
 from typing import Iterable
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-for sub in ("ingestion", "normalization"):
+for sub in ("shared", "ingestion", "normalization"):
     src = _REPO_ROOT / "packages" / sub / "src"
     if src.exists() and str(src) not in sys.path:
         sys.path.insert(0, str(src))
@@ -38,6 +37,7 @@ from jobfitengine_normalization import (  # noqa: E402
     load_normalization_configs,
 )
 from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults  # noqa: E402
+from jobfitengine_shared.logging import configure, get_logger  # noqa: E402
 
 NORMALIZER_VERSION = "0.1.0"
 
@@ -61,11 +61,8 @@ def _iter_artifacts(in_dir: Path, portal: str) -> Iterable[Path]:
 
 def main() -> int:
     args = parse_args()
-    logging.basicConfig(
-        level=args.log_level.upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    log = logging.getLogger("normalization-demo")
+    configure(level=args.log_level)
+    log = get_logger("normalization", "general")
 
     configs = load_normalization_configs(args.config)
     in_dir = Path(args.in_dir)
@@ -76,7 +73,7 @@ def main() -> int:
     if args.portal:
         selected_portals = [p for p in selected_portals if p in set(args.portal)]
     if not selected_portals:
-        log.error("No portals selected.")
+        log.error("no portals selected")
         return 2
 
     pipeline = NormalizationPipeline(
@@ -94,7 +91,7 @@ def main() -> int:
         if args.limit:
             artifacts = artifacts[: args.limit]
         if not artifacts:
-            log.warning("portal=%s no artifacts found under %s", portal, in_dir / portal)
+            log.warn("no artifacts found", portal=portal, path=str(in_dir / portal))
             continue
 
         counts = {"processed": 0, "completed": 0, "partial": 0, "failed": 0}
@@ -105,7 +102,7 @@ def main() -> int:
             try:
                 envelope = json.loads(src.read_text(encoding="utf-8"))
             except json.JSONDecodeError as exc:
-                log.error("invalid JSON at %s: %s", src, exc)
+                log.error("invalid JSON", portal=portal, path=str(src), exc=exc)
                 counts["failed"] += 1
                 continue
             nv = pipeline.run(envelope=envelope, config=configs[portal])
@@ -128,9 +125,14 @@ def main() -> int:
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(nv.model_dump_json(indent=2), encoding="utf-8")
 
-        log.info("portal=%s processed=%d completed=%d partial=%d failed=%d",
-                 portal, counts["processed"], counts["completed"],
-                 counts["partial"], counts["failed"])
+        log.info(
+            "portal processed",
+            portal=portal,
+            processed=counts["processed"],
+            completed=counts["completed"],
+            partial=counts["partial"],
+            failed=counts["failed"],
+        )
         if counts["completed"] == 0:
             overall_ok = False
         summary[portal] = {
@@ -145,7 +147,7 @@ def main() -> int:
         "normalizer_version": NORMALIZER_VERSION,
         "portals": summary,
     }, indent=2), encoding="utf-8")
-    log.info("summary at %s", summary_path)
+    log.info("summary written", path=str(summary_path))
     return 0 if overall_ok else 1
 
 

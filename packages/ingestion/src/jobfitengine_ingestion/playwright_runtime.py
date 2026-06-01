@@ -12,7 +12,7 @@ entry points cannot drift.
 
 from __future__ import annotations
 
-import logging
+from jobfitengine_shared.logging import get_logger
 from dataclasses import dataclass
 from typing import Any, Callable
 from urllib.parse import urlsplit
@@ -26,7 +26,7 @@ __all__ = [
     "same_origin",
 ]
 
-logger = logging.getLogger(__name__)
+logger = get_logger("ingestion", "general")
 
 
 def same_origin(target: str, allowed_origin: str) -> bool:
@@ -184,4 +184,4 @@ def close_handles(
         if playwright is not None:
             playwright.stop()
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("playwright cleanup failed: %s", exc)
+        logger.warn("playwright cleanup failed", exc=exc)

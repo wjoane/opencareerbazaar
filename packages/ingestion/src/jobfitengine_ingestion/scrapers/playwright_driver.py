@@ -18,7 +18,6 @@ For deterministic tests, inject a custom ``PageFetcher`` — see
 
 from __future__ import annotations
 
-import logging
 import time
 from datetime import datetime, timezone
 from typing import Callable
@@ -29,8 +28,6 @@ from jobfitengine_ingestion.http import HttpClient, HttpResponse
 from jobfitengine_ingestion.scrapers.base import BaseScraperDriver
 from jobfitengine_ingestion.scrapers.html import _apply_html_field_map, _parse_jsonld_blocks
 from jobfitengine_ingestion.scrapers.page_fetcher import PageFetcher, PlaywrightPageFetcher
-
-logger = logging.getLogger(__name__)
 
 
 def _now_utc() -> datetime:

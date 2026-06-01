@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from jobfitengine_shared.text import normalize_for_match
+
 _TRUE = {"true", "yes", "y", "1", "on", "enabled", "offered", "available"}
-_FALSE = {"false", "no", "n", "0", "off", "disabled", "not_offered", "unavailable"}
+_FALSE = {
+    "false", "no", "n", "0", "off", "disabled",
+    "not_offered", "not offered", "unavailable",
+}
 
 
 def normalize_boolean(value: object) -> bool | None:
@@ -14,7 +19,7 @@ def normalize_boolean(value: object) -> bool | None:
     if isinstance(value, (int, float)):
         return bool(value)
     if isinstance(value, str):
-        v = value.strip().lower()
+        v = normalize_for_match(value)
         if v in _TRUE:
             return True
         if v in _FALSE:

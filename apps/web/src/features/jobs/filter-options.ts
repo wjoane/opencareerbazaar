@@ -3,7 +3,7 @@ import type {
   VisaSponsorship, EducationLevel, SalaryPeriod, SortField, SortDirection,
 } from "./api";
 
-export type Option<T extends string> = { value: T; label: string };
+type Option<T extends string> = { value: T; label: string };
 
 export const EMPLOYMENT_OPTIONS: Option<EmploymentType>[] = [
   { value: "full_time", label: "Full-time" },

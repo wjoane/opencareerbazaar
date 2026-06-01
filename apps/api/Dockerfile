@@ -24,22 +24,19 @@ COPY packages /packages
 COPY config/portals.example.yml /app/config/portals.example.yml
 COPY tests /tests
 
-# Install the API project AND the in-repo ``jobfitengine-ingestion``,
-# ``jobfitengine-normalization``, and ``jobfitengine-deduplication``
-# packages — the worker and ORM models import all three, and a bare
-# ``pip install -e .`` on /app would not pick them up.
+# Install the API project AND the in-repo packages. Order matters: the
+# dependency chain is shared -> ingestion -> normalization -> deduplication,
+# so install shared first so pip never tries to fetch a non-existent
+# published version from PyPI.
 # The ``[s3,playwright]`` extras on ingestion pull in boto3 (for the S3
 # artifact store) and the Playwright Python package (required by
 # browser-driven discovery and the playwright scraper).
-# Order matters: install ingestion before normalization (normalization
-# depends on ingestion) and normalization before deduplication
-# (deduplication depends on normalization), so pip never tries to fetch a
-# non-existent published version from PyPI.
 # ``playwright install --with-deps chromium`` then downloads the Chromium
 # binary + apt-installs the shared libraries it links against; without
 # this step, any portal whose discovery or scraping driver hits Playwright
 # errors out at first run.
 RUN pip install --upgrade pip \
+    && pip install -e /packages/shared \
     && pip install -e .[dev] \
     && pip install -e /packages/ingestion[s3,playwright] \
     && pip install -e /packages/normalization \

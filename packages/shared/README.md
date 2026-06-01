@@ -1,25 +1,66 @@
-# Shared package
+# jobfitengine-shared
 
-Status: Planned.
+Cross-package utilities. Depend on this package instead of
+reimplementing string normalization or fuzzy matching.
 
-Shared constants, schemas, utilities, error types, and cross-service contracts.
+## Modules
 
-## Design principles
+### `jobfitengine_shared.text` (stdlib only)
 
-- Keep package code independent from FastAPI route handlers.
-- Expose small service interfaces.
-- Use Pydantic models for input and output contracts.
-- Add unit tests before connecting package code to background workers.
-- Do not call external systems directly from deep utility functions. Inject clients instead.
+- `normalize_for_match(value, *, case_sensitive=False, fold_accents=True,
+  collapse_ws=True)` — the single string-identity normalizer. Use it
+  for any "canonicalize a string before comparing or looking it up"
+  need (lowercasing, accent folding, whitespace collapse). Idempotent.
+- `collapse_whitespace(value)` — collapse all whitespace runs to one
+  space and strip.
+- `strip_accents(value)` — drop combining marks (NFKD).
+- `collapse_inline_whitespace(text)` / `collapse_blank_lines(text)` —
+  multi-line cleaners that preserve newlines; used by the HTML/text
+  extractors.
 
-## Suggested internal layout
+Importing this module does NOT pull in rapidfuzz.
 
-```text
-README.md
-src/
-  __init__.py
-  services/
-  schemas/
-  clients/
-  tests/
+### `jobfitengine_shared.fuzzy` (rapidfuzz)
+
+- `FuzzyStringMatcher(config)` with:
+  - `similarity(left, right) -> int` — a 0-100 score (no decision).
+  - `matches(left, right) -> bool` — a decision (threshold/distance and
+    `min_length` gate applied internally; empty never matches).
+  - `distance(left, right, *, max_distance=None) -> int`.
+  - `normalize(value) -> str`.
+- Presets: `DEFAULT_FUZZY_CONFIG`, `TITLE_FUZZY_CONFIG` (similarity ≥ 90),
+  `ENUM_FUZZY_CONFIG` (edit-distance ≤ 1, min length 5).
+- Defaults: `DEFAULT_SIMILARITY_THRESHOLD=90`, `DEFAULT_MAX_EDIT_DISTANCE=1`,
+  `DEFAULT_MIN_LENGTH=5`.
+
+### `jobfitengine_shared.logging` (loguru)
+
+Structured plain-text file logging. One line per event at
+`<LOG_DIR>/<component>/<domain>/<YYYY-MM-DD>.log`.
+
+```python
+from jobfitengine_shared.logging import get_logger
+log = get_logger("ingestion", "workew")   # domain = portal id, or "general"
+log.info("scan complete", jobs=42)
+log.error("scrape failed", exc=err)        # one-line error="..."; traceback only at TRACE verbosity
 ```
+
+- Levels: `trace/debug/info/warn/error/fatal`.
+- Config (env): `LOG_LEVEL` global; `LOG_<COMPONENT>_LEVEL` per component
+  (`LOG_INGESTION_LEVEL`, `LOG_NORMALIZATION_LEVEL`, `LOG_DEDUPLICATION_LEVEL`,
+  `LOG_API_LEVEL`); `LOG_DIR` root. Or
+  `configure(level=..., component_levels=..., log_dir=...)`.
+- Targets are pluggable via the `LogSink` interface; only `FileLogSink` ships today.
+- Correlation id: set via the API middleware / Celery hook, rendered in its own bracket.
+- Secrets are redacted by key name (including compound keys like ``s3_secret_access_key``); exception message text is additionally scanned for ``key=value`` and ``Bearer <token>`` patterns.
+
+## When to use which
+
+- Need a **score**? `similarity`.
+- Need a **yes/no**? `matches` (or `bounded_distance` ≤ N for a custom
+  engine like the enum matcher).
+- Need a **canonical key** for a dict/DB lookup, no fuzziness?
+  `text.normalize_for_match`.
+
+Defaults fold accents and collapse whitespace. Override per call (text)
+or per `FuzzyConfig` (fuzzy) when a component needs different behavior.

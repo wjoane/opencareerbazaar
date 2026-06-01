@@ -7,7 +7,6 @@ store (filesystem for demos, S3/MinIO for the worker stack).
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Callable
@@ -24,8 +23,7 @@ from jobfitengine_ingestion.discovery.service import DiscoveryService
 from jobfitengine_ingestion.http import HttpClient, HttpResponse
 from jobfitengine_ingestion.scrapers.registry import DriverRegistry, default_registry
 from jobfitengine_ingestion.storage.artifacts import RawArtifactStore
-
-logger = logging.getLogger(__name__)
+from jobfitengine_shared.logging import get_logger
 
 
 PolicyFactory = Callable[[PortalConfig, HttpClient], HttpClient]
@@ -171,14 +169,11 @@ class IngestionPipeline:
                 try:
                     scrape = driver.scrape(job, portal)
                 except Exception as exc:  # noqa: BLE001 - boundary; log + continue
-                    logger.warning(
+                    get_logger("ingestion", portal.id).warn(
                         "scrape failed",
-                        extra={
-                            "portal_id": portal.id,
-                            "external_id": listing.external_id,
-                            "run_id": run.run_id,
-                            "error": str(exc),
-                        },
+                        exc=exc,
+                        external_id=listing.external_id,
+                        run_id=run.run_id,
                     )
                     result.failures.append(PipelineFailure(listing=listing, error=str(exc)))
                     continue

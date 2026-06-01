@@ -5,23 +5,18 @@ DC := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" ||
 COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env dev-up dev-build dev-down dev-logs prod-up prod-down api-shell web-shell db-migrate db-revision seed test test-api test-web test-packages test-ingestion test-normalization test-integration lint lint-packages lint-ingestion lint-normalization format clean ingest-demo ingest-demo-portal normalize-demo normalize-demo-portal test-deduplication lint-deduplication dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal
+.PHONY: help env dev-up dev-build dev-up-core dev-build-core dev-down dev-logs prod-up prod-down api-shell web-shell db-migrate db-revision seed test test-api test-web test-packages test-shared test-ingestion test-normalization test-integration lint lint-packages lint-shared lint-ingestion lint-normalization format clean ingest-demo ingest-demo-portal normalize-demo normalize-demo-portal test-deduplication lint-deduplication dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal
 
-# Local Python interpreter used to run package-level tests/linters. Falls
-# back to ``python3`` on PATH when the in-repo virtualenv is missing so
-# the targets work both inside and outside the dev container. The path
-# is resolved to an absolute one so ``cd packages/...`` subshells can
-# still invoke it.
-REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-LOCAL_PY ?= $(shell test -x $(REPO_ROOT)/.venv/bin/python && echo $(REPO_ROOT)/.venv/bin/python || command -v python3)
 
 help:
 	@echo "jobfitengine.com developer commands"
 	@echo ""
 	@echo "Environment:"
 	@echo "  make env                  Copy .env-example to .env if missing"
-	@echo "  make dev-up               Start development stack"
-	@echo "  make dev-build            Build development images"
+	@echo "  make dev-up               Start full development stack"
+	@echo "  make dev-build            Build all development images"
+	@echo "  make dev-up-core          Start core services only (postgres minio api web)"
+	@echo "  make dev-build-core       Build core service images only"
 	@echo "  make dev-down             Stop development stack"
 	@echo "  make dev-logs             Tail development logs"
 	@echo "  make prod-up              Start production-style stack"
@@ -41,12 +36,14 @@ help:
 	@echo "  make test-api             Run API tests"
 	@echo "  make test-web             Run web tests"
 	@echo "  make test-packages        Run tests for all repo packages"
+	@echo "  make test-shared          Run shared package tests"
 	@echo "  make test-ingestion       Run ingestion package tests"
 	@echo "  make test-normalization   Run normalization package tests"
 	@echo "  make test-deduplication   Run deduplication package tests"
 	@echo "  make test-integration     Run integration tests"
 	@echo "  make lint                 Run linters (API, web, packages)"
 	@echo "  make lint-packages        Run linters for all repo packages"
+	@echo "  make lint-shared          Run shared package linters"
 	@echo "  make lint-ingestion       Run ingestion package linters"
 	@echo "  make lint-normalization   Run normalization package linters"
 	@echo "  make lint-deduplication   Run deduplication package linters"
@@ -62,8 +59,8 @@ help:
 	@echo "  make dedup-demo-portal portal=<id>         Same, restricted to one portal"
 	@echo "  make dedup-demo-reset                      Wipe clusters and re-run dedup from scratch"
 	@echo ""
-	@echo "Package demos (host Python, filesystem only, no Postgres):"
-	@echo "  make ingest-files-demo                     Scrape enabled portals into data/raw/ingestion on the host"
+	@echo "Package demos (filesystem only, no Postgres):"
+	@echo "  make ingest-files-demo                     Scrape enabled portals into data/raw/ingestion"
 	@echo "  make normalize-files-demo                  Normalize raw artifacts from data/raw/ingestion into data/processed/normalization"
 	@echo "  make normalize-files-demo-portal portal=<id>  Same, restricted to one portal"
 
@@ -76,10 +73,16 @@ _dev_cmd = $(COMPOSE_DEV)
 _prod_cmd = $(COMPOSE_PROD)
 
 dev-up: _dev_env
-	$(_dev_cmd) up -d
+	$(_dev_cmd) up -d --build
 
 dev-build: _dev_env
 	$(_dev_cmd) build
+
+dev-up-core: _dev_env
+	$(_dev_cmd) up -d --build --no-deps postgres minio api web
+
+dev-build-core: _dev_env
+	$(_dev_cmd) build --no-deps postgres minio api web
 
 dev-down:
 	$(_dev_cmd) down
@@ -117,16 +120,16 @@ test-api:
 test-web:
 	$(_dev_cmd) exec web npm test
 
-# Package-level tests run on the host Python so they can be invoked
-# without spinning up the dev compose stack. CI is expected to pip
-# install each package's dev extras before invoking these targets.
-test-packages: test-ingestion test-normalization test-deduplication
+test-packages: test-shared test-ingestion test-normalization test-deduplication
+
+test-shared:
+	$(_dev_cmd) exec -w /packages/shared api python -m pytest
 
 test-ingestion:
-	cd packages/ingestion && $(LOCAL_PY) -m pytest
+	$(_dev_cmd) exec -w /packages/ingestion api python -m pytest
 
 test-normalization:
-	cd packages/normalization && $(LOCAL_PY) -m pytest
+	$(_dev_cmd) exec -w /packages/normalization api python -m pytest
 
 test-integration:
 	$(_dev_cmd) exec \
@@ -138,17 +141,26 @@ lint: lint-packages
 	$(_dev_cmd) exec api ruff check .
 	$(_dev_cmd) exec api mypy app
 	$(_dev_cmd) exec api pylint app tests
+	$(_dev_cmd) exec api python -m vulture /app/app --min-confidence 80
 	$(_dev_cmd) exec web npm run lint
+	$(_dev_cmd) exec web npm run knip
 
-lint-packages: lint-ingestion lint-normalization lint-deduplication
+lint-packages: lint-shared lint-ingestion lint-normalization lint-deduplication
+
+lint-shared:
+	$(_dev_cmd) exec -w /packages/shared api ruff check .
+	$(_dev_cmd) exec -w /packages/shared api python -m pylint src/jobfitengine_shared tests
+	$(_dev_cmd) exec api python -m vulture /packages/shared/src /packages/ingestion/src /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/jobfitengine_ingestion/storage/s3.py"
 
 lint-ingestion:
-	cd packages/ingestion && $(LOCAL_PY) -m ruff check .
-	cd packages/ingestion && $(LOCAL_PY) -m pylint src/jobfitengine_ingestion tests
+	$(_dev_cmd) exec -w /packages/ingestion api ruff check .
+	$(_dev_cmd) exec -w /packages/ingestion api python -m pylint src/jobfitengine_ingestion tests
+	$(_dev_cmd) exec api python -m vulture /packages/ingestion/src /packages/normalization/src /app/app --min-confidence 80 --exclude /packages/ingestion/src/jobfitengine_ingestion/storage/s3.py
 
 lint-normalization:
-	cd packages/normalization && $(LOCAL_PY) -m ruff check .
-	cd packages/normalization && $(LOCAL_PY) -m pylint src/jobfitengine_normalization tests
+	$(_dev_cmd) exec -w /packages/normalization api ruff check .
+	$(_dev_cmd) exec -w /packages/normalization api python -m pylint src/jobfitengine_normalization tests
+	$(_dev_cmd) exec api python -m vulture /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80
 
 format:
 	$(_dev_cmd) exec api ruff format .
@@ -173,11 +185,12 @@ normalize-demo-portal:
 	$(_dev_cmd) exec api python -m app.scripts.normalize_demo --config config/portals.yml --portal $(portal) --retry-failed
 
 test-deduplication:
-	cd packages/deduplication && $(LOCAL_PY) -m pytest
+	$(_dev_cmd) exec -w /packages/deduplication api python -m pytest
 
 lint-deduplication:
-	cd packages/deduplication && $(LOCAL_PY) -m ruff check .
-	cd packages/deduplication && $(LOCAL_PY) -m pylint src/jobfitengine_deduplication tests
+	$(_dev_cmd) exec -w /packages/deduplication api ruff check .
+	$(_dev_cmd) exec -w /packages/deduplication api python -m pylint src/jobfitengine_deduplication tests
+	$(_dev_cmd) exec api python -m vulture /packages/deduplication/src /app/app --min-confidence 80
 
 dedup-demo:
 	$(_dev_cmd) exec api python -m app.scripts.dedup_demo
@@ -189,15 +202,12 @@ dedup-demo-portal:
 dedup-demo-reset:
 	$(_dev_cmd) exec api python -m app.scripts.dedup_demo --reset
 
-# Package-iteration demos: host Python, filesystem-only, no Postgres.
-# Useful while iterating on a portal config or scraper driver before
-# wiring the change through the Compose stack.
 ingest-files-demo:
-	$(LOCAL_PY) scripts/run_ingestion_demo.py
+	$(_dev_cmd) exec api python /scripts/run_ingestion_demo.py
 
 normalize-files-demo:
-	$(LOCAL_PY) scripts/run_normalization_demo.py
+	$(_dev_cmd) exec api python /scripts/run_normalization_demo.py
 
 normalize-files-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make normalize-files-demo-portal portal=lever-palantir" && exit 1)
-	$(LOCAL_PY) scripts/run_normalization_demo.py --portal $(portal)
+	$(_dev_cmd) exec api python /scripts/run_normalization_demo.py --portal $(portal)

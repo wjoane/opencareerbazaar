@@ -8,7 +8,6 @@ requeued-with-backoff.
 from __future__ import annotations
 
 import json
-import logging
 import random
 import re
 import uuid
@@ -29,8 +28,6 @@ from jobfitengine_ingestion.storage.spool import SpoolPartNotFound
 from app.models import ScrapeJob, SourceListingRef
 from app.services.ingestion import persistence as P
 from app.services.ingestion._error_utils import _sanitize_error
-
-logger = logging.getLogger(__name__)
 
 PolicyFactory = Callable[[PortalConfig, HttpClient], HttpClient]
 

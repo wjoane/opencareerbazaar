@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import argparse
-import logging
 from typing import Sequence
+
+from jobfitengine_shared.logging import configure
 
 
 def scope_label(portals: Sequence[str] | None) -> str:
@@ -24,7 +25,4 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
 
 
 def configure_logging(args: argparse.Namespace) -> None:
-    logging.basicConfig(
-        level=args.log_level.upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure(level=args.log_level)

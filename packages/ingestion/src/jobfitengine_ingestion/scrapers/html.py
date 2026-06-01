@@ -25,7 +25,7 @@ of the artifact.
 from __future__ import annotations
 
 import json
-import logging
+from jobfitengine_shared.logging import get_logger
 from typing import Any
 
 from bs4 import BeautifulSoup, Tag
@@ -35,7 +35,7 @@ from jobfitengine_ingestion.contracts import RawScrapeResult, ScrapeListingJob
 from jobfitengine_ingestion.mapping import extract
 from jobfitengine_ingestion.scrapers.base import BaseScraperDriver
 
-logger = logging.getLogger(__name__)
+logger = get_logger("ingestion", "general")
 
 
 class HtmlScraperDriver(BaseScraperDriver):
@@ -72,7 +72,7 @@ def _parse_jsonld_blocks(soup: BeautifulSoup) -> list[dict[str, Any]]:
         try:
             data = json.loads(text)
         except json.JSONDecodeError as exc:
-            logger.debug("ld+json parse failed: %s", exc)
+            logger.debug("ld+json parse failed", exc=exc)
             continue
         if isinstance(data, list):
             out.extend(item for item in data if isinstance(item, dict))

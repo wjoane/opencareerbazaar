@@ -1,6 +1,8 @@
 name: jobfitengine
 
 services:
+  # App services write structured logs to LOG_DIR (default /var/log/jobfitengine).
+  # Mount a host path or named volume there in production to persist them.
   api:
     build:
       context: .
