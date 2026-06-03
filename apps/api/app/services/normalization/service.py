@@ -22,10 +22,8 @@ from datetime import datetime, timezone
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.logging import Logger, get_logger
 from jobfitengine_shared.text import normalize_for_match
-
-log = get_logger("normalization", "general")
 
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from jobfitengine_deduplication.enums import DedupJobStatus
@@ -43,8 +41,15 @@ def _utcnow() -> datetime:
 class NormalizationService:
     """Stateless service. Flushes only — the caller commits or rolls back."""
 
+    _loggers: dict[str, Logger] = {}
+
     def __init__(self, session: Session) -> None:
         self._s = session
+
+    def _logger_for(self, portal_id: str) -> Logger:
+        if portal_id not in self._loggers:
+            self._loggers[portal_id] = get_logger("normalization", portal_id)
+        return self._loggers[portal_id]
 
     def persist(
         self,
@@ -93,10 +98,10 @@ class NormalizationService:
                 dedup_job.last_error = None
                 dedup_job.processed_at = None
                 self._s.flush()
-                log.info("failed dedup job reset to pending", portal_id=nv.portal_id,
+                self._logger_for(nv.portal_id).info("failed dedup job reset to pending", portal_id=nv.portal_id,
                          external_id=nv.external_id, version_id=str(existing.id))
                 return existing
-            log.debug("normalization skipped (duplicate)", portal_id=nv.portal_id,
+            self._logger_for(nv.portal_id).debug("normalization skipped (duplicate)", portal_id=nv.portal_id,
                       external_id=nv.external_id, content_hash=nv.content_hash)
             return None
 
@@ -170,7 +175,7 @@ class NormalizationService:
             self._s.add(self._language_row(version.id, lang))
 
         self._s.flush()
-        log.info("job version persisted", portal_id=nv.portal_id, external_id=nv.external_id,
+        self._logger_for(nv.portal_id).info("job version persisted", portal_id=nv.portal_id, external_id=nv.external_id,
                  version_id=str(version.id),
                  normalization_status=nv.normalization_status.value)
         return version

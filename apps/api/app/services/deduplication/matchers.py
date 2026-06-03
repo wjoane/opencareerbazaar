@@ -23,9 +23,7 @@ from app.models import canonical, cluster as cluster_models
 from jobfitengine_deduplication.enums import MatchReason
 from jobfitengine_deduplication.fuzzy_title import title_fuzzy_ratio
 from jobfitengine_shared.fuzzy import DEFAULT_SIMILARITY_THRESHOLD
-from jobfitengine_shared.logging import get_logger
-
-log = get_logger("deduplication", "general")
+from jobfitengine_shared.logging import Logger, get_logger
 from jobfitengine_normalization.enums import NormalizationStatus
 
 
@@ -172,8 +170,15 @@ class FuzzyTitleTier:
 class TieredMatcher:
     """Walks tiers in priority order; short-circuits on first non-empty result."""
 
+    _loggers: dict[str, Logger] = {}
+
     def __init__(self, tiers: Iterable[MatcherTier]) -> None:
         self._tiers: tuple[MatcherTier, ...] = tuple(tiers)
+
+    def _logger_for(self, portal_id: str) -> Logger:
+        if portal_id not in self._loggers:
+            self._loggers[portal_id] = get_logger("deduplication", portal_id)
+        return self._loggers[portal_id]
 
     @classmethod
     def default(cls) -> "TieredMatcher":
@@ -185,12 +190,12 @@ class TieredMatcher:
         ))
 
     def find_or_create(
-        self, *, version: canonical.JobVersion, session: Session,
+        self, *, version: canonical.JobVersion, session: Session, portal_id: str = "general",
     ) -> tuple[cluster_models.JobCluster, MatchReason]:
         for tier in self._tiers:
             candidates = tier.find_candidates(version=version, session=session)
             if not candidates:
-                log.debug("tier produced no candidates",
+                self._logger_for(portal_id).debug("tier produced no candidates",
                           version_id=str(version.id), tier=tier.name.value)
                 continue
 
@@ -217,7 +222,7 @@ class TieredMatcher:
                 if c.id in locked_ids
             ]
             if not revalidated:
-                log.debug("tier candidates voided after lock",
+                self._logger_for(portal_id).debug("tier candidates voided after lock",
                           version_id=str(version.id), tier=tier.name.value,
                           candidates_before=len(candidates), candidates_after=0)
                 continue
@@ -226,12 +231,12 @@ class TieredMatcher:
             if not clustered:
                 continue
             picked = self._pick_cluster(clustered, session=session)
-            log.debug("cluster matched via tier", version_id=str(version.id),
+            self._logger_for(portal_id).debug("cluster matched via tier", version_id=str(version.id),
                       tier=tier.name.value, cluster_id=str(picked.id),
                       candidate_count=len(revalidated))
             return picked, tier.name
         singleton = self._create_singleton(version=version, session=session)
-        log.debug("no tier matched, singleton created",
+        self._logger_for(portal_id).debug("no tier matched, singleton created",
                   version_id=str(version.id), cluster_id=str(singleton.id))
         return singleton, MatchReason.SINGLETON
 

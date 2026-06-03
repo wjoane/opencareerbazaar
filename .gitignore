@@ -28,6 +28,7 @@ data/processed/*
 data/labels/*
 data/features/*
 !data/**/.gitkeep
+apps/api/data
 models/*
 !models/.gitkeep
 .minio/

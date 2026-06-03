@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import canonical, cluster as cluster_models
+from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.matchers import TieredMatcher
 from jobfitengine_deduplication.contracts import (
     ClusterCanonicalView,
@@ -23,9 +23,7 @@ from jobfitengine_deduplication.contracts import (
     ClusterMember,
 )
 from jobfitengine_deduplication.enums import DedupJobStatus, MatchReason
-from jobfitengine_shared.logging import get_logger
-
-log = get_logger("deduplication", "general")
+from jobfitengine_shared.logging import Logger, get_logger
 from jobfitengine_deduplication.merge import (
     MergeStrategy,
     RecencyFillStrategy,
@@ -46,6 +44,8 @@ class DeduplicationService:
     failure bookkeeping survives a subsequent caller rollback.
     """
 
+    _loggers: dict[str, Logger] = {}
+
     def __init__(
         self,
         session: Session,
@@ -57,10 +57,15 @@ class DeduplicationService:
         self._merge = merge_strategy or RecencyFillStrategy()
         self._matcher = matcher or TieredMatcher.default()
 
+    def _logger_for(self, portal_id: str) -> Logger:
+        if portal_id not in self._loggers:
+            self._loggers[portal_id] = get_logger("deduplication", portal_id)
+        return self._loggers[portal_id]
+
     def deduplicate_version(self, version_id: uuid.UUID) -> None:
         outbox = self._lock_outbox(version_id)
         if outbox.status == DedupJobStatus.DONE:
-            log.debug("dedup skipped (already done)", version_id=str(version_id))
+            self._logger_for("general").debug("dedup skipped (already done)", version_id=str(version_id))
             return
 
         outbox.status = DedupJobStatus.IN_PROGRESS
@@ -72,39 +77,45 @@ class DeduplicationService:
             version = self._s.get(canonical.JobVersion, version_id)
             assert version is not None, f"missing JobVersion {version_id}"
 
-            if version.normalization_status != NormalizationStatus.COMPLETED:
-                log.debug("dedup skipped (normalization not completed)",
-                          version_id=str(version_id),
-                          normalization_status=getattr(
-                              version.normalization_status, "value",
-                              version.normalization_status,
-                          ))
-                self._finish_outbox(outbox)
-                return
-
             job = self._s.get(canonical.Job, version.job_id)
             assert job is not None
+            portal = self._s.get(ing.IngestionPortal, job.portal_uid)
+            portal_id = portal.portal_id if portal is not None else "general"
+
+            if version.normalization_status != NormalizationStatus.COMPLETED:
+                self._logger_for(portal_id).debug(
+                    "dedup skipped (normalization not completed)",
+                    version_id=str(version_id),
+                    normalization_status=getattr(
+                        version.normalization_status, "value",
+                        version.normalization_status,
+                    ))
+                self._finish_outbox(outbox)
+                return
 
             if job.cluster_id is None:
                 cluster_obj, reason = self._matcher.find_or_create(
                     version=version,
                     session=self._s,
+                    portal_id=portal_id,
                 )
                 job.cluster_id = cluster_obj.id
                 job.cluster_match_reason = reason
                 self._s.flush()
                 if reason == MatchReason.SINGLETON:
-                    log.info("new cluster created", version_id=str(version_id),
-                             cluster_id=str(cluster_obj.id), reason=reason.value)
+                    self._logger_for(portal_id).info(
+                        "new cluster created", version_id=str(version_id),
+                        cluster_id=str(cluster_obj.id), reason=reason.value)
                 else:
-                    log.info("job assigned to existing cluster", version_id=str(version_id),
-                             cluster_id=str(cluster_obj.id), reason=reason.value)
+                    self._logger_for(portal_id).info(
+                        "job assigned to existing cluster", version_id=str(version_id),
+                        cluster_id=str(cluster_obj.id), reason=reason.value)
             else:
                 fetched = self._s.get(cluster_models.JobCluster, job.cluster_id)
                 assert fetched is not None
                 cluster_obj = fetched
 
-            self._refresh_snapshot(cluster_obj)
+            self._refresh_snapshot(cluster_obj, portal_id)
             self._finish_outbox(outbox)
         except Exception:
             raise
@@ -122,7 +133,7 @@ class DeduplicationService:
         outbox.processed_at = _utcnow()
         self._s.flush()
 
-    def _refresh_snapshot(self, cluster_obj: cluster_models.JobCluster) -> None:
+    def _refresh_snapshot(self, cluster_obj: cluster_models.JobCluster, portal_id: str) -> None:
         members = self._load_members(cluster_obj.id)
         merged = self._merge.merge(members, match_reason=cluster_obj.match_reason)
 
@@ -200,7 +211,7 @@ class DeduplicationService:
                 )
             )
         self._s.flush()
-        log.debug("cluster snapshot refreshed", cluster_id=str(cluster_obj.id),
+        self._logger_for(portal_id).debug("cluster snapshot refreshed", cluster_id=str(cluster_obj.id),
                   member_count=len(members))
 
     def _load_members(self, cluster_id: uuid.UUID) -> list[ClusterMember]:

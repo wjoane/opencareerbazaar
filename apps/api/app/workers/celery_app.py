@@ -16,7 +16,6 @@ celery_app = Celery(
     broker=broker_url,
     backend=result_backend,
     include=[
-        "app.workers.tasks",
         "app.workers.ingestion_tasks",
         "app.workers.normalization_tasks",
         "app.workers.dedup_tasks",
@@ -24,8 +23,6 @@ celery_app = Celery(
 )
 
 celery_app.conf.task_routes = {
-    "app.workers.tasks.ingest_source": {"queue": "ingestion"},
-    "app.workers.tasks.score_jobs": {"queue": "matching"},
     "app.workers.ingestion_tasks.dispatch_due_portal_scans": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.run_portal_full_discovery": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.run_portal_incremental_discovery": {"queue": "ingestion"},

@@ -11,7 +11,7 @@ from typing import Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0006_drop_input_ref_server_default"
+revision: str = "0006_drop_input_ref_srv_default"
 down_revision: Union[str, None] = "0005_ingestion_decoupling"
 branch_labels = None
 depends_on = None

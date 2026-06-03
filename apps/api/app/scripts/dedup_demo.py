@@ -204,7 +204,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     summary_path = out_root / "_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True))
     log.info("summary written", path=str(summary_path))
-    print(json.dumps(summary, indent=2, sort_keys=True))
 
     return 1 if failed else 0
 

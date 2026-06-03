@@ -50,7 +50,6 @@ from jobfitengine_normalization import (
 from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
 from jobfitengine_shared.logging import get_logger
 
-log = get_logger("normalization", "general")
 NORMALIZER_VERSION = "0.2.0"
 
 
@@ -96,6 +95,7 @@ def normalize_listing_callable(  # noqa: PLR0913
         norm_job.completed_at = None
         s.commit()
 
+        task_log = get_logger("normalization", portal.portal_id)
         dedup_version_id: str | None = None
         try:
             configs = load_normalization_configs(config_path)
@@ -126,7 +126,7 @@ def normalize_listing_callable(  # noqa: PLR0913
             if version is not None:
                 dedup_version_id = str(version.id)
         except Exception as exc:  # noqa: BLE001
-            log.error("normalization failed", normalizer_job_id=str(job_uid), exc=exc)
+            task_log.error("normalization failed", normalizer_job_id=str(job_uid), exc=exc)
             s.rollback()
             norm_job.status = "failed"
             norm_job.last_error = str(exc)[:1000]
@@ -145,7 +145,7 @@ def normalize_listing_callable(  # noqa: PLR0913
 
                 deduplicate_version.delay(dedup_version_id)
             except Exception:  # noqa: BLE001
-                log.warn(
+                task_log.warn(
                     "dedup enqueue failed; DedupJob outbox will be drained by retry scan",
                     version_id=dedup_version_id,
                 )

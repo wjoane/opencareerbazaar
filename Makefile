@@ -79,7 +79,7 @@ dev-build: _dev_env
 	$(_dev_cmd) build
 
 dev-up-core: _dev_env
-	$(_dev_cmd) up -d --build --no-deps postgres minio api web
+	$(_dev_cmd) up -d --no-deps postgres minio api web
 
 dev-build-core: _dev_env
 	$(_dev_cmd) build --no-deps postgres minio api web

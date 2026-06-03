@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from typing import Sequence
 
 from jobfitengine_shared.logging import configure
@@ -21,8 +22,8 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Override output directory for _summary.json.",
     )
-    parser.add_argument("--log-level", default="INFO")
+    parser.add_argument("--log-level", default=os.environ.get("LOG_LEVEL", "INFO"))
 
 
 def configure_logging(args: argparse.Namespace) -> None:
-    configure(level=args.log_level)
+    configure(level=args.log_level, log_dir=os.environ.get("LOG_DIR", "logs"))

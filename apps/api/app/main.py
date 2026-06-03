@@ -1,11 +1,15 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.correlation_middleware import CorrelationIdMiddleware
 from app.core.logging_setup import setup_logging
 from app.routers.clusters import router as clusters_router
 from app.routers.health import router as health_router
+from jobfitengine_shared.logging import get_logger
+
+_log = get_logger("api", "general")
 
 app = FastAPI(
     title="jobfitengine API",
@@ -26,3 +30,9 @@ app.add_middleware(CorrelationIdMiddleware)
 
 app.include_router(health_router, prefix="/health", tags=["health"])
 app.include_router(clusters_router, prefix="/api/v1/clusters", tags=["clusters"])
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    _log.error("unhandled exception", path=str(request.url.path), exc=exc)
+    return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})

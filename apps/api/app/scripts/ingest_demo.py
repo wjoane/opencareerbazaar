@@ -33,7 +33,7 @@ from typing import Any, Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from jobfitengine_ingestion import FilesystemArtifactStore, FilesystemSpoolStore, HttpClient, RawArtifactStore, SpoolStore, load_portal_config
+from jobfitengine_ingestion import HttpClient, RawArtifactStore, SpoolStore, load_portal_config
 from jobfitengine_ingestion.config import PortalConfig
 from jobfitengine_ingestion.http import HttpxClient
 from jobfitengine_shared.logging import get_logger
@@ -43,6 +43,7 @@ from app.db import get_session_factory
 from app.models import ScrapeJob
 from app.scripts._demo_utils import add_common_args, configure_logging
 from app.services.ingestion.discovery_run import DiscoveryRunService
+from app.services.ingestion.factories import build_raw_artifact_store, build_spool_store
 from app.services.ingestion.scrape_worker import ScrapeWorkerService
 
 log = get_logger("ingestion", "general")
@@ -162,8 +163,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     session_factory = get_session_factory()
     http = HttpxClient(timeout_seconds=30.0)
-    store = FilesystemArtifactStore(settings.raw_artifact_root)
-    spool = FilesystemSpoolStore(settings.scrape_spool_root)
+    store = build_raw_artifact_store()
+    spool = build_spool_store()
 
     runs: list[dict[str, Any]] = []
     for portal in selected:

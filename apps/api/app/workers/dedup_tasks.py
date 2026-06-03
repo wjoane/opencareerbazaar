@@ -20,16 +20,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_session_factory
-from app.models import cluster as cluster_models
+from app.models import canonical as can, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.service import DeduplicationService
 from app.workers.celery_app import celery_app
 from jobfitengine_deduplication.enums import DedupJobStatus
 from jobfitengine_shared.logging import get_logger
 
-log = get_logger("deduplication", "general")
-
-
-def _mark_outbox_failed(factory: Callable[..., Any], version_uid: uuid.UUID, error_msg: str) -> None:
+def _mark_outbox_failed(
+    factory: Callable[..., Any],
+    version_uid: uuid.UUID,
+    error_msg: str,
+    portal_id: str = "general",
+) -> None:
     try:
         with factory() as s:
             outbox = s.execute(
@@ -43,7 +45,7 @@ def _mark_outbox_failed(factory: Callable[..., Any], version_uid: uuid.UUID, err
                 outbox.last_error = error_msg
                 s.commit()
     except Exception as exc:
-        log.error(
+        get_logger("deduplication", portal_id).error(
             "failed to record dedup failure in outbox",
             job_version_id=str(version_uid),
             exc=exc,
@@ -59,13 +61,19 @@ def deduplicate_version_callable(
     version_uid = uuid.UUID(job_version_id)
 
     with factory() as s:
+        version = s.get(can.JobVersion, version_uid)
+        job = s.get(can.Job, version.job_id) if version is not None else None
+        portal = s.get(ing.IngestionPortal, job.portal_uid) if job is not None else None
+        portal_id = portal.portal_id if portal is not None else "general"
+        task_log = get_logger("deduplication", portal_id)
+
         try:
             DeduplicationService(s).deduplicate_version(version_uid)
             s.commit()
         except Exception as exc:
-            log.error("deduplication failed", job_version_id=job_version_id, exc=exc)
+            task_log.error("deduplication failed", job_version_id=job_version_id, exc=exc)
             s.rollback()
-            _mark_outbox_failed(factory, version_uid, str(exc)[:1000])
+            _mark_outbox_failed(factory, version_uid, str(exc)[:1000], portal_id=portal_id)
             raise
 
 

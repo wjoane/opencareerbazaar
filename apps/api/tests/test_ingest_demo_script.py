@@ -36,8 +36,8 @@ def _patch_infra(monkeypatch):
     """Stub out the four infrastructure constructors called in main()."""
     monkeypatch.setattr(ingest_demo, "get_session_factory", lambda: object())
     monkeypatch.setattr(ingest_demo, "HttpxClient", lambda **kw: object())
-    monkeypatch.setattr(ingest_demo, "FilesystemArtifactStore", lambda _: object())
-    monkeypatch.setattr(ingest_demo, "FilesystemSpoolStore", lambda _: object())
+    monkeypatch.setattr(ingest_demo, "build_raw_artifact_store", lambda: object())
+    monkeypatch.setattr(ingest_demo, "build_spool_store", lambda: object())
 
 
 def _make_run_demo_stub(completed_by_portal: dict[str, int]):

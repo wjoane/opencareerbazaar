@@ -99,6 +99,23 @@ def build_discovery_service(*, http_timeout_seconds: float = 30.0) -> DiscoveryR
     )
 
 
+def build_raw_artifact_store() -> S3ArtifactStore:
+    """Construct the S3ArtifactStore for raw ingestion artifacts.
+
+    Both the scrape worker and the normalization worker must use the same
+    bucket and prefix, or the normalizer will 404 on keys the scrape worker
+    wrote. Use this factory wherever raw artifacts are read or written.
+    """
+    s3 = boto3_client_from_env(
+        endpoint_url=settings.s3_endpoint_url, region_name=settings.s3_region,
+        aws_access_key_id=settings.s3_access_key_id,
+        aws_secret_access_key=settings.s3_secret_access_key, use_ssl=settings.s3_use_ssl,
+    )
+    _ensure_bucket(s3, settings.s3_bucket_raw)
+    return S3ArtifactStore(s3, bucket=settings.s3_bucket_raw,
+                           prefix=settings.ingestion_artifact_prefix)
+
+
 def build_scrape_worker(*, http_timeout_seconds: float = 30.0) -> ScrapeWorkerService:
     s3 = boto3_client_from_env(
         endpoint_url=settings.s3_endpoint_url, region_name=settings.s3_region,

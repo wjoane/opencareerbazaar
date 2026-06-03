@@ -1,4 +1,4 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8088";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

@@ -17,6 +17,7 @@ Implemented today:
 - Cluster search and detail API with additive filters (remote policy, employment type, skills include/exclude, portal, keyword, exclude-unknown fields).
 - Next.js job search web UI with cluster feed, primary filter bar, advanced filters sheet, sort controls, pagination, portal icons, and cluster detail overlay (Next.js intercepting routes).
 - Local Docker Compose stack for API, worker, scheduler, web, PostgreSQL, Redis, Qdrant, MinIO, LiteLLM, Ollama, and MLflow.
+- Structured plain-text logging across services and packages via the shared `jobfitengine_shared.logging` facade (loguru-backed, per-component/per-domain log files, env-configured levels, secret redaction, and correlation IDs). See [`docs/components/observability/README.md`](docs/components/observability/README.md) and ADR [`0002-structured-plain-text-logging.md`](docs/decisions/0002-structured-plain-text-logging.md).
 
 Not implemented yet as product APIs/UI:
 
@@ -195,13 +196,13 @@ Run backend unit tests inside the API container:
 make test-api
 ```
 
-Run the current frontend test placeholder inside the web container:
+Run the frontend unit tests (Vitest) inside the web container:
 
 ```bash
 make test-web
 ```
 
-The web app does not yet have a real browser/unit test suite; `npm test` currently prints a reminder.
+The web app has a Vitest unit suite under `apps/web/tests/unit`; `make test-web` runs `npm test` (`vitest run`). Playwright end-to-end tests live under `apps/web/tests/e2e`.
 
 Run all tests:
 
@@ -222,6 +223,16 @@ make dev-up
 make db-migrate
 make test
 ```
+
+## Continuous integration
+
+GitHub Actions runs the same Docker-based quality gates on every push to
+`master`/`main` and on pull requests. The workflow
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) builds the core
+service images, starts `postgres`, `minio`, `api`, and `web`, then runs
+`make lint`, `make test`, and `make test-integration`. It deliberately skips
+the heavy `ollama`/`litellm`/`qdrant`/`mlflow` images, which no lint or test
+target needs.
 
 ## Useful Make targets
 

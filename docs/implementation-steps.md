@@ -1,6 +1,13 @@
 # Implementation steps
 
-Phases 1–2 and the job browsing portion of Phase 7 are complete. Active work can begin on Phase 3 (semantic indexing) or Phase 4 (resume and profile).
+Phases 1–2 and the job browsing portion of Phase 7 are complete, along with the cross-cutting foundations below. Active product work can begin on Phase 3 (semantic indexing) or Phase 4 (resume and profile).
+
+## Cross-cutting foundations ✓
+
+These milestones harden the shipped pipeline rather than adding a new product phase.
+
+- [x] Ingestion producer/consumer decoupling: durable `scrape_jobs` queue, `ScrapeDispatchService` (lease/reclaim/rate-gate), per-listing `scrape_listing` task, `SpoolStore` for feed-split portals, dedicated `scraper-worker` container (M7, migrations `0005`/`0006`).
+- [x] Shared structured logging: `jobfitengine_shared.logging` facade over loguru, per-component/per-domain plain-text files, env-configured levels, secret redaction, and correlation IDs propagated through FastAPI middleware and Celery signals (M8–M9.1). See ADR [`0002-structured-plain-text-logging.md`](decisions/0002-structured-plain-text-logging.md).
 
 ## Phase 1: Foundation ✓
 
@@ -8,7 +15,7 @@ Phases 1–2 and the job browsing portion of Phase 7 are complete. Active work c
 - [x] Add FastAPI health endpoint.
 - [x] Add Next.js landing page.
 - [x] Add PostgreSQL, Redis, Qdrant, MinIO, LiteLLM, Ollama, and MLflow.
-- [ ] Add CI checks for linting and tests.
+- [x] Add CI checks for linting and tests (GitHub Actions: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs `make lint`, `make test`, and `make test-integration` against the Docker core stack).
 
 ## Phase 2: Job repository ✓
 

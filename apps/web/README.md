@@ -72,8 +72,12 @@ tests/
 Copy `.env-example` to `.env.local` and set:
 
 ```
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+API_BASE_URL=http://localhost:8088
 ```
+
+`API_BASE_URL` is the single source of truth for the API URL, shared with the
+backend via the root `.env`. `next.config.mjs` exposes it to the browser bundle
+as `NEXT_PUBLIC_API_BASE_URL`, which is what `src/lib/api-client.ts` reads.
 
 ## Development
 

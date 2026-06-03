@@ -2,7 +2,7 @@
 
 Status: Partially implemented.
 
-The current relational schema is defined by Alembic migrations `0001_ingestion_state`, `0002_canonical_schema`, `0003_dedup_schema`, `0004_add_portal_icon`, and `0005_ingestion_decoupling`. It stores ingestion state, canonical normalized jobs, and deterministic deduplication clusters. Qdrant is available in Compose, but product retrieval collections are planned.
+The current relational schema is defined by Alembic migrations `0001_ingestion_state`, `0002_canonical_schema`, `0003_dedup_schema`, `0004_add_portal_icon`, `0005_ingestion_decoupling`, and `0006_drop_input_ref_srv_default`. It stores ingestion state, canonical normalized jobs, and deterministic deduplication clusters. Qdrant is available in Compose, but product retrieval collections are planned.
 
 ## Current entities
 
