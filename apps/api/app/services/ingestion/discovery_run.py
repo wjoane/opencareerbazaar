@@ -27,6 +27,8 @@ from jobfitengine_ingestion.crawler_policy import PolicyHttpClient
 from jobfitengine_ingestion.discovery.service import DiscoveryService
 from jobfitengine_ingestion.scrapers.parts import select_part
 
+from jobfitengine_shared.logging import get_logger
+
 from app.models import IngestionRun, ScrapeJob, SourceListingRef
 from app.services.ingestion import persistence as P
 from app.services.ingestion._error_utils import _sanitize_error
@@ -70,6 +72,9 @@ class DiscoveryRunService:
             session.commit()
             run_id, portal_uid = run.id, portal_row.id
 
+        log = get_logger("ingestion", portal.id)
+        log.info("discovery run started", portal_id=portal.id, mode=mode, run_id=str(run_id))
+
         http = self._policy_factory(portal, self._http)
         discovery = DiscoveryService(http, clock=self._clock)
         try:
@@ -78,6 +83,8 @@ class DiscoveryRunService:
             else:
                 seen = self._seen_external_ids(portal_uid)
                 disco = discovery.run_incremental(portal, seen_external_ids=seen)
+            log.info("listings discovered", portal_id=portal.id, mode=mode, run_id=str(run_id),
+                     discovered=len(disco.listings))
             enqueued = self._enqueue(portal, portal_uid, run_id, disco.listings, discovery.fetch_cache)
             with self._sf() as session:
                 run_row = session.get(IngestionRun, run_id)
@@ -87,7 +94,11 @@ class DiscoveryRunService:
                 run_row.listings_discovered = len(disco.listings)
                 run_row.listings_enqueued = enqueued
                 session.commit()
+            log.info("discovery run completed", portal_id=portal.id, mode=mode, run_id=str(run_id),
+                     discovered=len(disco.listings), enqueued=enqueued)
         except Exception as exc:  # noqa: BLE001 - boundary: record + reraise
+            log.error("discovery run failed", portal_id=portal.id, mode=mode,
+                      run_id=str(run_id), exc=exc)
             self._fail_run(run_id, str(exc))
             raise
 
@@ -109,6 +120,7 @@ class DiscoveryRunService:
         now = self._clock()
         enqueued = 0
         written_spool_keys: list[str] = []
+        log = get_logger("ingestion", portal.id)
         with self._sf() as session:
             open_refs = self._listings_with_open_jobs(session, portal_uid)
             for listing in listings:
@@ -118,12 +130,14 @@ class DiscoveryRunService:
                 )
                 session.flush()
                 if ref.id in open_refs:
+                    log.debug("job skipped (open job exists)", external_id=listing.external_id)
                     continue
                 kind, input_ref, source_page_url, spool_bytes = self._job_input_plan(
                     portal, listing, run_id, feed_cache)
                 if spool_bytes is not None:
                     self._spool.put_part(input_ref, spool_bytes, content_type="application/octet-stream")
                     written_spool_keys.append(input_ref)
+                    log.debug("spool part written", key=input_ref)
                 try:
                     sp = session.begin_nested()
                     session.add(ScrapeJob(
@@ -140,12 +154,14 @@ class DiscoveryRunService:
                         written_spool_keys.remove(input_ref)
                         with contextlib.suppress(Exception):
                             self._spool.delete_part(input_ref)
+                    log.debug("job skipped (concurrent enqueue)", external_id=listing.external_id)
                     continue
                 open_refs.add(ref.id)
                 enqueued += 1
             try:
                 session.commit()
             except Exception:
+                log.warn("spool cleanup on commit failure", keys_count=len(written_spool_keys))
                 for key in written_spool_keys:
                     with contextlib.suppress(Exception):
                         self._spool.delete_part(key)

@@ -24,6 +24,7 @@ from jobfitengine_ingestion.http import HttpClient, HttpResponse
 from jobfitengine_ingestion.mapping import extract
 from jobfitengine_ingestion.request_headers import build_request_headers
 from jobfitengine_ingestion.urls import canonicalize_url
+from jobfitengine_shared.logging import get_logger
 
 
 @dataclass
@@ -116,6 +117,9 @@ class DiscoveryService:
     ) -> DiscoveryRun:
         run_id = self._run_id_factory()
         started_at = self._clock()
+        get_logger("ingestion", portal.id).debug(
+            "discovery run started", portal_id=portal.id, mode=mode, run_id=run_id,
+        )
         if stage.requires_browser:
             return self._run_browser(
                 portal, stage, mode=mode, seen_external_ids=seen_external_ids,
@@ -141,6 +145,7 @@ class DiscoveryService:
         headers = self._request_headers(portal)
         emitted_external_ids: set[str] = set()
         pagination = _resolve_pagination(stage)
+        log = get_logger("ingestion", portal.id)
 
         stop = False
         for start_url in stage.start_urls:
@@ -158,6 +163,8 @@ class DiscoveryService:
                     self.fetch_cache[current_url] = response
 
                 if response.status_code >= 400:
+                    log.warn("page fetch failed", portal_id=portal.id,
+                             url=current_url, status_code=response.status_code)
                     break
 
                 new_count, stop = self._absorb_listings(
@@ -168,6 +175,8 @@ class DiscoveryService:
                     mode=mode,
                     seen=seen_external_ids,
                 )
+                log.debug("page fetched", portal_id=portal.id,
+                          url=current_url, new_count=new_count)
                 if stop:
                     break
                 if pagination.strategy is None:
@@ -184,6 +193,8 @@ class DiscoveryService:
                     break
                 current_url = next_url
 
+        log.info("discovery run complete", portal_id=portal.id, mode=mode,
+                 listings=len(listings), pages=len(fetched_urls))
         return DiscoveryRun(
             portal_id=portal.id,
             mode=mode,
@@ -224,6 +235,7 @@ class DiscoveryService:
         listings: list[DiscoveredListing] = []
         fetched_urls: list[str] = []
         emitted_external_ids: set[str] = set()
+        log = get_logger("ingestion", portal.id)
         browser_cfg = stage.browser
         assert browser_cfg is not None  # guaranteed by requires_browser branch
         browser = self._build_listing_browser(portal)
@@ -278,6 +290,8 @@ class DiscoveryService:
         finally:
             browser.close()
 
+        log.info("discovery run complete (browser)", portal_id=portal.id,
+                 mode=mode, listings=len(listings))
         return DiscoveryRun(
             portal_id=portal.id,
             mode=mode,

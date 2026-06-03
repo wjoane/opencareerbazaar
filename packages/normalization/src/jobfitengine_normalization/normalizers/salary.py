@@ -17,7 +17,10 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from jobfitengine_shared.logging import get_logger
 from jobfitengine_shared.text import normalize_for_match
+
+_log = get_logger("normalization", "general")
 
 from ..enums import SalaryPeriod
 
@@ -87,7 +90,7 @@ def normalize_salary_from_ashby_compensation(comp: dict[str, Any]) -> Normalized
     )
 
     if salary_summary:
-        return NormalizedSalary(
+        result = NormalizedSalary(
             salary_min=_to_decimal(salary_summary.get("minValue")),
             salary_max=_to_decimal(salary_summary.get("maxValue")),
             salary_currency=(salary_summary.get("currencyCode") or "").upper() or None,
@@ -96,11 +99,20 @@ def normalize_salary_from_ashby_compensation(comp: dict[str, Any]) -> Normalized
             salary_commission=has_commission or None,
             salary_tiers_raw=tiers or None,
         )
-    return NormalizedSalary(
-        salary_equity=has_equity or None,
-        salary_commission=has_commission or None,
-        salary_tiers_raw=tiers or None,
+    else:
+        result = NormalizedSalary(
+            salary_equity=has_equity or None,
+            salary_commission=has_commission or None,
+            salary_tiers_raw=tiers or None,
+        )
+    _log.trace(
+        "ashby salary normalized",
+        min=str(result.salary_min),
+        max=str(result.salary_max),
+        currency=result.salary_currency,
+        period=result.salary_period.value if result.salary_period else None,
     )
+    return result
 
 
 def normalize_salary_from_regex(
@@ -115,9 +127,19 @@ def normalize_salary_from_regex(
     period = (
         _PERIOD_HINTS.get(normalize_for_match(period_hint)) if period_hint else None
     )
-    return NormalizedSalary(
+    result = NormalizedSalary(
         salary_min=_to_decimal(raw_min),
         salary_max=_to_decimal(raw_max),
         salary_currency=currency or None,
         salary_period=period,
     )
+    _log.trace(
+        "regex salary normalized",
+        raw_min=raw_min,
+        raw_max=raw_max,
+        min=str(result.salary_min),
+        max=str(result.salary_max),
+        currency=result.salary_currency,
+        period=result.salary_period.value if result.salary_period else None,
+    )
+    return result

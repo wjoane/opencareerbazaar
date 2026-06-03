@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
+from jobfitengine_shared.logging import get_logger
+
 from ..contracts import (
     ClusterCanonicalView,
     ClusterLanguageRow,
@@ -12,6 +14,8 @@ from ..contracts import (
     MergedCluster,
 )
 from ..enums import MatchReason
+
+_log = get_logger("deduplication", "general")
 
 
 _SCALAR_FIELDS = (
@@ -57,6 +61,8 @@ class RecencyFillStrategy:
         if not members:
             raise ValueError("RecencyFillStrategy.merge requires at least one member")
 
+        _log.debug("merge started", member_count=len(members), match_reason=match_reason.value)
+
         ordered = sorted(members, key=lambda m: (m.normalized_at, str(m.job_id)), reverse=True)
 
         scalar_kwargs: dict[str, Any] = {}
@@ -74,12 +80,20 @@ class RecencyFillStrategy:
         locations = self._merge_locations(ordered)
         languages = self._merge_languages(ordered)
 
-        return MergedCluster(
+        result = MergedCluster(
             canonical=canonical_view,
             locations=locations,
             languages=languages,
             match_reason=match_reason,
         )
+        _log.debug(
+            "merge complete",
+            member_count=len(members),
+            skills_count=len(result.canonical.skills or []),
+            locations_count=len(result.locations),
+            languages_count=len(result.languages),
+        )
+        return result
 
     @staticmethod
     def _first_non_null(ordered: list[ClusterMember], field: str) -> Any:

@@ -10,6 +10,9 @@ import re
 from datetime import datetime, timezone
 
 from dateutil import parser as _dateutil
+from jobfitengine_shared.logging import get_logger
+
+_log = get_logger("normalization", "general")
 
 _FR_MONTHS = {
     "janvier": "January", "février": "February", "fevrier": "February",
@@ -57,6 +60,7 @@ def normalize_date(value: object, *, locale_hint: str | None = None) -> datetime
     if value is None:
         return None
 
+    input_repr = repr(value)[:80]
     normalized_date: datetime | None = None
     if isinstance(value, datetime):
         normalized_date = value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
@@ -64,4 +68,8 @@ def normalize_date(value: object, *, locale_hint: str | None = None) -> datetime
         normalized_date = _coerce_epoch_ms(value)
     elif isinstance(value, str):
         normalized_date = _normalize_string_date(value, locale_hint=locale_hint)
+    if normalized_date is None:
+        _log.trace("date parse failed", input=input_repr)
+    else:
+        _log.trace("date parsed", input=input_repr, output=normalized_date.isoformat())
     return normalized_date

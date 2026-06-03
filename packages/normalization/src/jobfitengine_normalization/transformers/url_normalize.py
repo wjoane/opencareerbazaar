@@ -15,6 +15,9 @@ from __future__ import annotations
 from urllib.parse import urlparse
 
 from jobfitengine_ingestion.urls import canonicalize_url
+from jobfitengine_shared.logging import get_logger
+
+_log = get_logger("normalization", "general")
 
 
 def normalize_url(value: str | None) -> str | None:
@@ -22,5 +25,8 @@ def normalize_url(value: str | None) -> str | None:
         return None
     parsed = urlparse(value)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        _log.trace("url rejected", input=value)
         return None
-    return canonicalize_url(value)
+    result = canonicalize_url(value)
+    _log.trace("url normalized", input=value, output=result)
+    return result

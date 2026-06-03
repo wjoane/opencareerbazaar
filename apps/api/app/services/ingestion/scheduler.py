@@ -12,8 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from jobfitengine_ingestion.config import PortalConfig
+from jobfitengine_shared.logging import get_logger
 
 from app.models import IngestionPortal, IngestionRun
+
+log = get_logger("ingestion", "general")
 
 
 def _utcnow() -> datetime:
@@ -66,6 +69,7 @@ class PortalSchedulerService:
             select(IngestionPortal).where(IngestionPortal.portal_id == portal.id)
         ).scalar_one_or_none()
         if portal_row is None:
+            log.info("portal due (full scan, first time)", portal_id=portal.id)
             return (portal.id, "full")
         running = session.execute(
             select(IngestionRun).where(
@@ -74,6 +78,7 @@ class PortalSchedulerService:
             )
         ).first()
         if running is not None:
+            log.debug("portal skipped (run in progress)", portal_id=portal.id)
             return None
         has_full = session.execute(
             select(IngestionRun).where(
@@ -83,6 +88,7 @@ class PortalSchedulerService:
             )
         ).first()
         if has_full is None:
+            log.info("portal due (full scan, first time)", portal_id=portal.id)
             return (portal.id, "full")
         incremental = portal.discovery.incremental
         if incremental is None or incremental.interval_minutes is None:
@@ -93,13 +99,21 @@ class PortalSchedulerService:
             .order_by(IngestionRun.started_at.desc())
             .limit(1)
         ).scalars().first()
-        is_due = last_any is None
-        if last_any is not None:
-            started_at = last_any.started_at
-            if started_at.tzinfo is None:
-                started_at = started_at.replace(tzinfo=timezone.utc)
-            is_due = (now - started_at).total_seconds() >= incremental.interval_minutes * 60
-        return (portal.id, "incremental") if is_due else None
+        if last_any is None:
+            log.info("portal due (incremental)", portal_id=portal.id, elapsed_minutes=None)
+            return (portal.id, "incremental")
+        started_at = last_any.started_at
+        if started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=timezone.utc)
+        elapsed_seconds = (now - started_at).total_seconds()
+        threshold_seconds = incremental.interval_minutes * 60
+        if elapsed_seconds >= threshold_seconds:
+            log.info("portal due (incremental)", portal_id=portal.id,
+                     elapsed_minutes=round(elapsed_seconds / 60, 1))
+            return (portal.id, "incremental")
+        log.debug("portal not yet due", portal_id=portal.id,
+                  remaining_minutes=round((threshold_seconds - elapsed_seconds) / 60, 1))
+        return None
 
 
 def build_scheduler_service(session_factory: sessionmaker[Session]) -> PortalSchedulerService:

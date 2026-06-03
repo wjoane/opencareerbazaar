@@ -46,6 +46,9 @@ from .normalizers.salary import (
 from .transformers.string_cleanup import clean_string
 from .transformers.url_normalize import normalize_url
 from .validators.format_check import is_iso_currency, is_valid_url
+from jobfitengine_shared.logging import get_logger
+
+log = get_logger("normalization", "general")
 
 
 _URL_FIELDS = frozenset({"company_logo", "apply_url"})
@@ -140,7 +143,7 @@ class NormalizationPipeline:
                        extracted=extracted, config=config)
         partial = bool(errors)
 
-        return NormalizedJobVersion(
+        nv = NormalizedJobVersion(
             portal_id=envelope["portal_id"],
             external_id=envelope["external_id"],
             canonical_url=envelope["canonical_url"],
@@ -201,6 +204,30 @@ class NormalizationPipeline:
             ),
         )
 
+        if errors:
+            log.warn(
+                "normalization partial or failed",
+                portal_id=envelope["portal_id"],
+                external_id=envelope["external_id"],
+                fields_failed=len(errors),
+                failed_fields=[e.field for e in errors],
+                status=nv.normalization_status.value,
+            )
+        else:
+            fields_ok = sum(
+                1 for v in meta.values()
+                if isinstance(v, dict) and v.get("validation_status") == ValidationStatus.VALID.value
+            )
+            log.info(
+                "normalization complete",
+                portal_id=envelope["portal_id"],
+                external_id=envelope["external_id"],
+                fields_ok=fields_ok,
+                fields_failed=0,
+                status=nv.normalization_status.value,
+            )
+        return nv
+
     @staticmethod
     def _apply_enum_mapping(
         result: ExtractionResult, *, matcher: EnumFuzzyMatcher,
@@ -245,6 +272,8 @@ class NormalizationPipeline:
             else:
                 res = extractor.extract(spec, ctx)
             outcome = _classify(res)
+            log.trace("field extraction attempt",
+                      field=field, strategy=spec.strategy, outcome=outcome)
             attempts.append({
                 "strategy": spec.strategy,
                 "source_path": res.source_path,

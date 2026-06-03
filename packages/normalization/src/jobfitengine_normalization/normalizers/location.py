@@ -14,6 +14,9 @@ from __future__ import annotations
 import re
 
 import pycountry
+from jobfitengine_shared.logging import get_logger
+
+_log = get_logger("normalization", "general")
 
 from ..contracts import NormalizedLocation
 
@@ -121,4 +124,10 @@ def normalize_locations(
                     country_locations = _normalize_country_list(text, parts)
                     if country_locations:
                         result = country_locations
+    _log.trace(
+        "locations parsed",
+        raw=raw[:80],
+        count=len(result),
+        result=[f"{loc.country_iso2}:{loc.city}" for loc in result],
+    )
     return result

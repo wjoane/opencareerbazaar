@@ -153,6 +153,9 @@ class IngestionPipeline:
             portal_id=portal.id, run_id=run.run_id, mode=mode, discovered=len(run.listings),
             scraped=0, partial=0,
         )
+        get_logger("ingestion", portal.id).debug(
+            "pipeline run started", portal_id=portal.id, mode=mode,
+        )
 
         priors = seen_content_hashes or {}
         try:
@@ -193,4 +196,13 @@ class IngestionPipeline:
                     result.partial += 1
         finally:
             driver.close()
+        get_logger("ingestion", portal.id).info(
+            "pipeline run complete",
+            portal_id=portal.id,
+            mode=mode,
+            discovered=result.discovered,
+            scraped=result.scraped,
+            unchanged=len(result.unchanged),
+            failures=len(result.failures),
+        )
         return result

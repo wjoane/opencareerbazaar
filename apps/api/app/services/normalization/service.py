@@ -22,7 +22,10 @@ from datetime import datetime, timezone
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from jobfitengine_shared.logging import get_logger
 from jobfitengine_shared.text import normalize_for_match
+
+log = get_logger("normalization", "general")
 
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from jobfitengine_deduplication.enums import DedupJobStatus
@@ -90,7 +93,11 @@ class NormalizationService:
                 dedup_job.last_error = None
                 dedup_job.processed_at = None
                 self._s.flush()
+                log.info("failed dedup job reset to pending", portal_id=nv.portal_id,
+                         external_id=nv.external_id, version_id=str(existing.id))
                 return existing
+            log.debug("normalization skipped (duplicate)", portal_id=nv.portal_id,
+                      external_id=nv.external_id, content_hash=nv.content_hash)
             return None
 
         self._s.execute(
@@ -163,6 +170,9 @@ class NormalizationService:
             self._s.add(self._language_row(version.id, lang))
 
         self._s.flush()
+        log.info("job version persisted", portal_id=nv.portal_id, external_id=nv.external_id,
+                 version_id=str(version.id),
+                 normalization_status=nv.normalization_status.value)
         return version
 
     def _upsert_company(self, nv: NormalizedJobVersion) -> canonical.Company:

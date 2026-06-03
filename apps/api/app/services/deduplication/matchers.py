@@ -23,6 +23,9 @@ from app.models import canonical, cluster as cluster_models
 from jobfitengine_deduplication.enums import MatchReason
 from jobfitengine_deduplication.fuzzy_title import title_fuzzy_ratio
 from jobfitengine_shared.fuzzy import DEFAULT_SIMILARITY_THRESHOLD
+from jobfitengine_shared.logging import get_logger
+
+log = get_logger("deduplication", "general")
 from jobfitengine_normalization.enums import NormalizationStatus
 
 
@@ -187,6 +190,8 @@ class TieredMatcher:
         for tier in self._tiers:
             candidates = tier.find_candidates(version=version, session=session)
             if not candidates:
+                log.debug("tier produced no candidates",
+                          version_id=str(version.id), tier=tier.name.value)
                 continue
 
             # Lock self + candidates in deterministic order so concurrent
@@ -212,14 +217,23 @@ class TieredMatcher:
                 if c.id in locked_ids
             ]
             if not revalidated:
+                log.debug("tier candidates voided after lock",
+                          version_id=str(version.id), tier=tier.name.value,
+                          candidates_before=len(candidates), candidates_after=0)
                 continue
 
             clustered = [locked[c.id] for c in revalidated if locked[c.id].cluster_id is not None]
             if not clustered:
                 continue
             picked = self._pick_cluster(clustered, session=session)
+            log.debug("cluster matched via tier", version_id=str(version.id),
+                      tier=tier.name.value, cluster_id=str(picked.id),
+                      candidate_count=len(revalidated))
             return picked, tier.name
-        return self._create_singleton(version=version, session=session), MatchReason.SINGLETON
+        singleton = self._create_singleton(version=version, session=session)
+        log.debug("no tier matched, singleton created",
+                  version_id=str(version.id), cluster_id=str(singleton.id))
+        return singleton, MatchReason.SINGLETON
 
     @staticmethod
     def _pick_cluster(

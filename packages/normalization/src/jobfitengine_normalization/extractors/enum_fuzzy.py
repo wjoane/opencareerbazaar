@@ -19,7 +19,11 @@ from jobfitengine_shared.fuzzy import (
     bounded_distance,
 )
 
+from jobfitengine_shared.logging import get_logger
+
 from ..config import EnumFieldMapping
+
+_log = get_logger("normalization", "general")
 
 _MATCHER = FuzzyStringMatcher(ENUM_FUZZY_CONFIG)
 
@@ -127,24 +131,30 @@ class EnumFuzzyMatcher:
             return None
         hit = self._exact.get(candidate)
         if hit is not None:
-            return MatchResult(
+            result = MatchResult(
                 canonical=hit.canonical,
                 source_key=hit.source_original,
                 mode="exact",
                 distance=0,
             )
+            _log.trace("enum exact match", input=raw, canonical=result.canonical)
+            return result
         if len(candidate) < self._gate_min_length:
+            _log.trace("enum match failed", input=raw)
             return None
         best = self._best_fuzzy(candidate)
         if best is None:
+            _log.trace("enum match failed", input=raw)
             return None
         distance, rule = best
-        return MatchResult(
+        result = MatchResult(
             canonical=rule.canonical,
             source_key=rule.source_original,
             mode="fuzzy",
             distance=distance,
         )
+        _log.trace("enum fuzzy match", input=raw, canonical=result.canonical, distance=distance)
+        return result
 
     def _best_fuzzy(self, candidate: str) -> tuple[int, _ResolvedRule] | None:
         """Walk enabled rules; return (distance, rule) with the minimum distance.

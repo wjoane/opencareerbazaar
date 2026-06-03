@@ -97,6 +97,8 @@ def run_portal_full_discovery(portal_id: str) -> dict[str, Any]:
     """Discovery producer: paginate portal, upsert refs, enqueue scrape jobs (full mode)."""
     portal = _find_portal(portal_id)
     summary = build_discovery_service().run_for_portal(portal, mode="full")
+    logger.info("discovery complete", portal_id=portal_id, run_id=str(summary.run_id),
+                discovered=summary.discovered, enqueued=summary.enqueued)
     return {"run_id": str(summary.run_id), "portal_id": portal_id,
             "discovered": summary.discovered, "enqueued": summary.enqueued}
 
@@ -112,6 +114,8 @@ def run_portal_incremental_discovery(portal_id: str) -> dict[str, Any]:
     """Discovery producer: paginate portal, upsert refs, enqueue scrape jobs (incremental)."""
     portal = _find_portal(portal_id)
     summary = build_discovery_service().run_for_portal(portal, mode="incremental")
+    logger.info("discovery complete", portal_id=portal_id, run_id=str(summary.run_id),
+                discovered=summary.discovered, enqueued=summary.enqueued)
     return {"run_id": str(summary.run_id), "portal_id": portal_id,
             "discovered": summary.discovered, "enqueued": summary.enqueued}
 
@@ -125,6 +129,7 @@ def scrape_listing(scrape_job_id: str) -> dict[str, Any]:
     worker = build_scrape_worker()
     portal_id = _portal_id_for_job(scrape_job_id)
     if portal_id is None:
+        logger.warn("job skipped (portal not found)", scrape_job_id=scrape_job_id)
         return {"scrape_job_id": scrape_job_id, "skipped": True}
     worker.run_one(uuid.UUID(scrape_job_id), _find_portal(portal_id))
     return {"scrape_job_id": scrape_job_id}

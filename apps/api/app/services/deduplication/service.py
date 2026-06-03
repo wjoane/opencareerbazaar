@@ -22,7 +22,10 @@ from jobfitengine_deduplication.contracts import (
     ClusterLocationRow,
     ClusterMember,
 )
-from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_deduplication.enums import DedupJobStatus, MatchReason
+from jobfitengine_shared.logging import get_logger
+
+log = get_logger("deduplication", "general")
 from jobfitengine_deduplication.merge import (
     MergeStrategy,
     RecencyFillStrategy,
@@ -57,6 +60,7 @@ class DeduplicationService:
     def deduplicate_version(self, version_id: uuid.UUID) -> None:
         outbox = self._lock_outbox(version_id)
         if outbox.status == DedupJobStatus.DONE:
+            log.debug("dedup skipped (already done)", version_id=str(version_id))
             return
 
         outbox.status = DedupJobStatus.IN_PROGRESS
@@ -69,6 +73,12 @@ class DeduplicationService:
             assert version is not None, f"missing JobVersion {version_id}"
 
             if version.normalization_status != NormalizationStatus.COMPLETED:
+                log.debug("dedup skipped (normalization not completed)",
+                          version_id=str(version_id),
+                          normalization_status=getattr(
+                              version.normalization_status, "value",
+                              version.normalization_status,
+                          ))
                 self._finish_outbox(outbox)
                 return
 
@@ -83,6 +93,12 @@ class DeduplicationService:
                 job.cluster_id = cluster_obj.id
                 job.cluster_match_reason = reason
                 self._s.flush()
+                if reason == MatchReason.SINGLETON:
+                    log.info("new cluster created", version_id=str(version_id),
+                             cluster_id=str(cluster_obj.id), reason=reason.value)
+                else:
+                    log.info("job assigned to existing cluster", version_id=str(version_id),
+                             cluster_id=str(cluster_obj.id), reason=reason.value)
             else:
                 fetched = self._s.get(cluster_models.JobCluster, job.cluster_id)
                 assert fetched is not None
@@ -184,6 +200,8 @@ class DeduplicationService:
                 )
             )
         self._s.flush()
+        log.debug("cluster snapshot refreshed", cluster_id=str(cluster_obj.id),
+                  member_count=len(members))
 
     def _load_members(self, cluster_id: uuid.UUID) -> list[ClusterMember]:
         jobs = (

@@ -14,7 +14,7 @@ services:
       - ./scripts:/scripts
       - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
     ports:
-      - "8000:8000"
+      - "8088:8000"
 
   worker:
     build:

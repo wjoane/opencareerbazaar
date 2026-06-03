@@ -14,7 +14,11 @@ from typing import Any, Callable, Iterable, Sequence
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from jobfitengine_shared.logging import get_logger
+
 from app.models import IngestionPortal, ScrapeJob
+
+log = get_logger("ingestion", "general")
 
 
 def _utcnow() -> datetime:
@@ -68,12 +72,17 @@ class ScrapeDispatchService:
         now = self._clock()
         now_naive = now.replace(tzinfo=None)
         with self._sf() as session:
-            session.execute(
+            result = session.execute(
                 update(ScrapeJob)
                 .where(ScrapeJob.status == "in_progress", ScrapeJob.lease_expires_at < now_naive)
                 .values(status="queued", lease_expires_at=None, locked_by=None)
             )
             session.commit()
+        reclaimed = result.rowcount  # type: ignore[attr-defined]
+        if reclaimed > 0:
+            log.info("expired leases reclaimed", reclaimed=reclaimed)
+        else:
+            log.debug("expired leases reclaimed", reclaimed=0)
 
     def _dispatch_spool(self) -> int:
         now = self._clock()
@@ -84,6 +93,7 @@ class ScrapeDispatchService:
             ids = list(session.scalars(stmt))
             self._lease(session, ids, now)
             session.commit()
+        log.debug("spool batch dispatched", dispatched=len(ids))
         for jid in ids:
             self._send(jid)
         return len(ids)
@@ -99,6 +109,7 @@ class ScrapeDispatchService:
                 return 0
             if portal_row.next_remote_release_at is not None \
                     and _as_utc(portal_row.next_remote_release_at) > now:
+                log.debug("portal skipped (rate-limited)", portal_id=portal.id)
                 return 0
             in_flight_count = session.scalar(
                 select(func.count()).select_from(ScrapeJob).where(
@@ -109,6 +120,8 @@ class ScrapeDispatchService:
             )
             slots = max(0, portal.rate_limit.concurrency - in_flight_count)
             if slots == 0:
+                log.debug("portal skipped (concurrency full)", portal_id=portal.id,
+                          in_flight=in_flight_count)
                 return 0
             stmt = eligible_remote_query(portal_uid=portal_row.id, limit=slots).where(
                 ScrapeJob.available_at <= now_naive)
@@ -118,6 +131,8 @@ class ScrapeDispatchService:
                 spacing = 60.0 / max(portal.rate_limit.requests_per_minute, 1)
                 portal_row.next_remote_release_at = now + timedelta(seconds=len(ids) * spacing)
             session.commit()
+        if ids:
+            log.info("remote batch dispatched", portal_id=portal.id, dispatched=len(ids))
         for jid in ids:
             self._send(jid)
         return len(ids)

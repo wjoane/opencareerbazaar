@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from jobfitengine_shared.logging import get_logger
 from jobfitengine_shared.text import collapse_blank_lines, collapse_inline_whitespace
+
+_log = get_logger("normalization", "general")
 
 # ZWSP (U+200B), ZWNJ (U+200C), ZWJ (U+200D), BOM (U+FEFF), soft hyphen (U+00AD).
 _INVISIBLE_RE = re.compile("[​‌‍﻿­]")
@@ -19,4 +22,7 @@ def clean_string(value: str | None) -> str | None:
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = collapse_inline_whitespace(text)
     text = collapse_blank_lines(text)
-    return text.strip()
+    result = text.strip()
+    if result != value:
+        _log.trace("string cleaned", before=value[:120], after=result[:120])
+    return result
