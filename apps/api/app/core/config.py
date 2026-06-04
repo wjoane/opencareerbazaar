@@ -44,9 +44,10 @@ class Settings(BaseSettings):
     # The worker stack reads raw envelopes through the configured artifact store.
     raw_artifact_root: str = "data/raw/ingestion"
 
-    # Normalization
-    normalization_fuzzy_max_l_dist: int = Field(default=1, ge=0)
-    normalization_fuzzy_min_length: int = Field(default=5, ge=0)
+    # Fuzzy matching — global; applies to enum normalization and title dedup.
+    fuzzy_title_threshold: int = Field(default=90, ge=0, le=100)
+    fuzzy_enum_max_dist: int = Field(default=1, ge=0)
+    fuzzy_min_length: int = Field(default=5, ge=0)
 
     # Scrape spool (ephemeral per-listing input blobs for feed_split portals).
     scrape_spool_bucket: str = "jobfitengine-spool"

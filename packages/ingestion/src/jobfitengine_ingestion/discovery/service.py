@@ -142,7 +142,6 @@ class DiscoveryService:
     ) -> DiscoveryRun:
         listings: list[DiscoveredListing] = []
         fetched_urls: list[str] = []
-        headers = self._request_headers(portal)
         emitted_external_ids: set[str] = set()
         pagination = _resolve_pagination(stage)
         log = get_logger("ingestion", portal.id)
@@ -159,7 +158,9 @@ class DiscoveryService:
                 if current_url in self.fetch_cache:
                     response = self.fetch_cache[current_url]
                 else:
-                    response = self._http.get(current_url, headers=headers)
+                    response = self._http.get(
+                        current_url, headers=self._request_headers(portal)
+                    )
                     self.fetch_cache[current_url] = response
 
                 if response.status_code >= 400:

@@ -6,12 +6,9 @@ Thin adapter over ``jobfitengine_shared.fuzzy``.
 
 from __future__ import annotations
 
-from jobfitengine_shared.fuzzy import (
-    TITLE_FUZZY_CONFIG,
-    FuzzyStringMatcher,
-)
+from jobfitengine_shared.fuzzy import FuzzyStringMatcher
 
-_MATCHER = FuzzyStringMatcher(TITLE_FUZZY_CONFIG)
+_MATCHER = FuzzyStringMatcher()
 
 
 def normalize_title(title: str) -> str:

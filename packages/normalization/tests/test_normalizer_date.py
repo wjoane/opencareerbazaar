@@ -35,6 +35,18 @@ def test_french_locale_date() -> None:
 
 
 def test_unparseable_returns_none() -> None:
-    assert normalize_date("circa Q2 2030") is None
+    # date.py parses with fuzzy=True, so any string carrying a date-shaped
+    # token (e.g. a bare year) now resolves; "unparseable" means no date
+    # signal at all.
+    assert normalize_date("not a date at all") is None
     assert normalize_date(None) is None
     assert normalize_date("") is None
+
+
+def test_fuzzy_extracts_date_from_noisy_text() -> None:
+    # fuzzy=True pulls a complete date out of surrounding prose. Only inputs
+    # whose date fields are all present are asserted here; partial dates fall
+    # back to "today" for the missing fields and are intentionally run-date
+    # dependent.
+    assert normalize_date("posted on 2026-05-06 by admin") == _utc(2026, 5, 6)
+    assert normalize_date("deadline 14 May 2026 apply now") == _utc(2026, 5, 14)

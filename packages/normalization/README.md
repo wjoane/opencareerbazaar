@@ -52,6 +52,12 @@ These approaches were considered but not implemented in the MVP. Each is a viabl
 
 These are drop-in normalizers that sit after a text extraction step and require no training data.
 
+#### Dateparser assessment
+
+`dateparser` is a good deferred replacement for the current date normalizer when broader locale or relative-date support is needed. The current implementation in `normalizers/date.py` keeps explicit `datetime` and epoch-millisecond handling, manually translates a small French month table, strips a few French prefixes, and then falls back to `python-dateutil` fuzzy parsing. A future implementation should keep the deterministic fast paths for `datetime` and epoch milliseconds, then use `dateparser.parse()` with explicit languages/locales instead of open language detection. For `locale_hint="fr"`, pass French directly instead of translating month names to English.
+
+Use explicit settings for UTC behavior, such as `TIMEZONE`, `TO_TIMEZONE`, and `RETURN_AS_TIMEZONE_AWARE`, so parsed values continue to normalize to UTC. If the pipeline needs to reject incomplete dates or track date granularity, prefer `DateDataParser` because it exposes the parsed period. Avoid using `search_dates` as a general long-text scanner until portal-specific tests cover it; the upstream documentation describes that feature as limited. The benefit is lower custom parsing code and better locale/relative-date coverage, not guaranteed runtime speed. When adopting it, update `pyproject.toml`, this README, and the date normalizer tests in the same change.
+
 ### Gazetteer / dictionary lookup
 
 Pre-built lists of known values (job titles, skills, locations, industries) matched with `spaCy`'s `PhraseMatcher` or the [Aho-Corasick](https://pypi.org/project/pyahocorasick/) algorithm.

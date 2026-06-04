@@ -79,8 +79,8 @@ def main() -> int:
     pipeline = NormalizationPipeline(
         normalizer_version=NORMALIZER_VERSION,
         enum_fuzzy_defaults=EnumFuzzyDefaults(
-            max_l_dist=int(os.getenv("NORMALIZATION_FUZZY_MAX_L_DIST", "1")),
-            min_length=int(os.getenv("NORMALIZATION_FUZZY_MIN_LENGTH", "5")),
+            max_l_dist=int(os.getenv("FUZZY_ENUM_MAX_DIST", "1")),
+            min_length=int(os.getenv("FUZZY_MIN_LENGTH", "5")),
         ),
     )
     summary: dict[str, dict[str, int | dict]] = {}

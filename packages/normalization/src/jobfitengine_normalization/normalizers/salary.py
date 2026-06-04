@@ -20,9 +20,9 @@ from typing import Any
 from jobfitengine_shared.logging import get_logger
 from jobfitengine_shared.text import normalize_for_match
 
-_log = get_logger("normalization", "general")
-
 from ..enums import SalaryPeriod
+
+_log = get_logger("normalization", "general")
 
 _CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY",
                      "₹": "INR", "C$": "CAD", "A$": "AUD", "CHF": "CHF"}

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
-
 from jobfitengine_normalization.config import EnumFieldMapping, FieldStrategy
 from jobfitengine_normalization.extractors import ExtractorContext
 from jobfitengine_normalization.extractors.enum_fuzzy import (
@@ -18,13 +16,9 @@ def _ctx(raw: dict) -> ExtractorContext:
 def _build_extractor(
     mappings: dict[str, str],
     *,
-    fuzzy: dict[str, Any] | None = None,
     defaults: EnumFuzzyDefaults | None = None,
 ) -> EnumMappingExtractor:
-    blob: dict = {"mappings": mappings}
-    if fuzzy is not None:
-        blob["fuzzy"] = fuzzy
-    field = EnumFieldMapping.model_validate(blob)
+    field = EnumFieldMapping.model_validate({"mappings": mappings})
     matcher = EnumFuzzyMatcher(field, defaults or EnumFuzzyDefaults())
     return EnumMappingExtractor(matcher)
 
@@ -57,9 +51,9 @@ def test_case_insensitive_match() -> None:
     assert res.found and res.raw_value == "remote"
 
 
-def test_fuzzy_match_when_enabled_at_field_level() -> None:
+def test_fuzzy_match_with_global_defaults() -> None:
     ext = _build_extractor(
-        _REMOTE_MAPPINGS, fuzzy={"max_l_dist": 1, "min_length": 5},
+        _REMOTE_MAPPINGS, defaults=EnumFuzzyDefaults(max_l_dist=1, min_length=5),
     )
     res = ext.extract(
         FieldStrategy(strategy="enum_mapping", path="raw.kind"),
@@ -71,7 +65,7 @@ def test_fuzzy_match_when_enabled_at_field_level() -> None:
 
 def test_no_match_returns_not_found_with_enum_mapping_prefix() -> None:
     ext = _build_extractor(
-        _REMOTE_MAPPINGS, fuzzy={"max_l_dist": 0, "min_length": 5},
+        _REMOTE_MAPPINGS, defaults=EnumFuzzyDefaults(max_l_dist=0, min_length=5),
     )
     res = ext.extract(
         FieldStrategy(strategy="enum_mapping", path="raw.kind"),

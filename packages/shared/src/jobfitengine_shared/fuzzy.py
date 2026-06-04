@@ -51,12 +51,6 @@ class FuzzyConfig:
 
 
 DEFAULT_FUZZY_CONFIG = FuzzyConfig()
-TITLE_FUZZY_CONFIG = FuzzyConfig(
-    threshold=DEFAULT_SIMILARITY_THRESHOLD, min_length=0,
-)
-ENUM_FUZZY_CONFIG = FuzzyConfig(
-    max_edit_distance=DEFAULT_MAX_EDIT_DISTANCE, min_length=DEFAULT_MIN_LENGTH,
-)
 
 
 def similarity_score(left: str, right: str) -> int:

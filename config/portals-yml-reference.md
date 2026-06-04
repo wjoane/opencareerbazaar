@@ -437,18 +437,13 @@ normalization:
         path: <restricted JSON path>   # required by most strategies
         pattern: "<regex>"             # required by `regex`
         value: <any>                   # `literal`, `heuristic`, `css_selector`
+        mapping:                       # inline enum table; canonicalizes this field
+          <source string>: <canonical value>
         # `llm` extras (deferred):
         # prompt: <prompt id>
         # timeout_seconds: 10.0
       - strategy: <fallback strategy>  # tried only if the previous failed
         ...
-  enum_mappings:                       # optional
-    <target_field>:
-      mappings:
-        <source string>: <canonical value>
-      fuzzy:                           # optional field-level fuzzy knobs
-        max_l_dist: 1
-        min_length: 5
   llm:                                 # optional, reserved for the deferred LLM path
     prompt_key: <id>
     timeout_seconds: 10.0
@@ -468,7 +463,7 @@ value. A field that fails every strategy ends up in
 | `regex`            | `path`, `pattern`       | `re.search` of `pattern` against the string at `path`. Returns group 1 if any, otherwise the full match. Non-string `path` → fails.     |
 | `html_to_markdown` | `path`                  | Sanitizes HTML at `path` (drops `<script>/<style>/<iframe>` subtrees + bleach allow-list), then converts to markdown via `markdownify`. |
 | `css_selector`     | `path`, `value`         | `value` is `"<css selector>#<mode>"` where mode is `text`, `html`, `attr:<name>`, or `texts` (list).                                    |
-| `enum_mapping`     | `path`                  | Reads the string at `path`, looks it up in `enum_mappings.<target_field>`. Case-insensitive exact first, then Levenshtein-distance fuzzy (see `enum_mappings` below). |
+| `enum_mapping`     | `path`, `mapping`       | Reads the string at `path`, looks it up in the strategy's inline `mapping:` table. Case-insensitive exact first, then Levenshtein-distance fuzzy (see [`mapping`](#mapping) below). |
 | `literal`          | `value`                 | Returns `value` verbatim. Use for "always full-time" or constant company names.                                                          |
 | `heuristic`        | `path`, `value`         | `value` selects a built-in heuristic: `first_email` or `first_url` (matched against the string at `path`).                              |
 | `llm`              | `prompt`, `path`?, …    | Stub today — always returns `found=false`. Reserved so configs validate ahead of the LLM gateway landing.                                |
@@ -479,46 +474,60 @@ time. Unknown strategies raise `ConfigValidationError`. The
 `jmespath` and `xpath` strategy names are accepted by the schema but no
 extractor implements them today.
 
-### `enum_mappings`
+### `mapping`
 
-Per-target dictionaries used only by the `enum_mapping` strategy.
+Enum tables are declared **inline** on the strategy that produces the field, via
+a `mapping:` key. There is no separate top-level `enum_mappings:` block — supplying
+one is a load-time error. Each field has exactly one `mapping:` (one matcher per
+field); declaring two on the same field is rejected.
 
-Each field's block requires a `mappings:` key containing the source→canonical
-pairs. An optional `fuzzy:` block configures field-level matching thresholds,
-and individual keys can carry their own `fuzzy:` override:
+The simplest form is a flat `source → canonical` table. It is an exact-match
+shorthand that still inherits the global fuzzy defaults:
 
 ```yaml
-enum_mappings:
-  employment_type:
-    mappings:
-      Full-time: full_time     # shorthand: value is the canonical string
+employment_type:
+  - strategy: enum_mapping
+    path: raw.employment_type
+    mapping:
+      Full-time: full_time     # value is the canonical string
       Part-time: part_time
-      Internship:
-        canonical: internship
-        fuzzy:
-          max_l_dist: 3        # per-key override: allow up to 3 edits
-    fuzzy:
-      max_l_dist: 1            # field default: 1 edit allowed
-      min_length: 5            # inputs shorter than 5 chars skip fuzzy
-  remote_policy:
-    mappings:
-      TELECOMMUTE: remote
-      HYBRID: hybrid
-    fuzzy:
-      enabled: false           # disable fuzzy for this field entirely
 ```
 
-The legacy flat form (`employment_type: {Full-time: full_time}`) is still
-accepted and transparently promoted to the nested form at load time.
+`mapping:` is not limited to the `enum_mapping` strategy. On any other strategy
+(`regex`, `jsonpath`, …) the table is applied as **post-extraction
+canonicalization**: the strategy extracts a raw string, then the matcher maps it
+to the canonical value. This is the `extract substring then canonicalize` pattern:
 
-**Matching algorithm** (M2.2, `EnumFuzzyMatcher`): case-insensitive exact
-lookup first, then a Levenshtein-distance fuzzy pass (`rapidfuzz.distance.
-Levenshtein.distance`) gated by `min_length` on the raw input. The
-effective threshold resolves as:
-`key.fuzzy.max_l_dist ?? field.fuzzy.max_l_dist ?? NORMALIZATION_FUZZY_MAX_L_DIST`.
+```yaml
+employment_type:
+  - strategy: regex
+    path: raw.body_text
+    pattern: "Temps de travail\\s*:\\s*(Temps plein|Temps partiel)"
+    mapping:
+      Temps plein:   full_time
+      Temps partiel: part_time
+```
 
-Global defaults (`NORMALIZATION_FUZZY_MAX_L_DIST=1`, `NORMALIZATION_FUZZY_MIN_LENGTH=5`)
-are set in `.env` and validated as non-negative integers at startup.
+#### Fuzzy matching (global)
+
+Fuzziness is configured **globally**, not per-field or per-key. A `mapping:`
+table is a plain `source → canonical` set of entries — there are no `fuzzy:`
+knobs inside it, and supplying one (at field or per-key level) is a load-time
+validation error.
+
+**Matching algorithm** (`EnumFuzzyMatcher`): case-insensitive exact lookup
+first, then a Levenshtein-distance fuzzy pass (`rapidfuzz.distance.
+Levenshtein.distance`) gated by `min_length` on the normalized input. The edit
+budget and gate come from two global env vars:
+
+- `FUZZY_ENUM_MAX_DIST` (default `1`) — maximum Levenshtein edits; set `0` to
+  make enum matching exact-only across the board.
+- `FUZZY_MIN_LENGTH` (default `5`) — inputs shorter than this never fuzzy-match
+  (exact lookup still applies).
+
+Both are set in `.env` and validated as non-negative integers at startup. See
+`.env-example`. (The same `FUZZY_MIN_LENGTH` gate, plus `FUZZY_TITLE_THRESHOLD`,
+also governs tier-4 title deduplication.)
 
 Canonical values (the right-hand side) **must** be one of the values listed in
 [Canonical enums](#canonical-enums) below — otherwise the persisted
@@ -568,8 +577,8 @@ on `NormalizedJobVersion`.
 
 ### Canonical enums
 
-`enum_mapping` canonical values (right-hand side of every
-`enum_mappings.<field>` entry) must be drawn from the enums below, which
+Canonical values (the right-hand side of every inline `mapping:` entry)
+must be drawn from the enums below, which
 are the single source of truth for the canonical schema. See
 [`packages/normalization/src/jobfitengine_normalization/enums.py`](../packages/normalization/src/jobfitengine_normalization/enums.py).
 
@@ -605,13 +614,14 @@ normalization:
     apply_url:         [{strategy: jsonpath, path: raw.apply_url}]
     posted_at:         [{strategy: jsonpath, path: raw.posted_at}]
     primary_location:  [{strategy: jsonpath, path: raw.location}]
-    employment_type:   [{strategy: enum_mapping, path: raw.commitment}]
-  enum_mappings:
     employment_type:
-      Full-time: full_time
-      Part-time: part_time
-      Contract:  contract
-      Intern:    internship
+      - strategy: enum_mapping
+        path: raw.commitment
+        mapping:
+          Full-time: full_time
+          Part-time: part_time
+          Contract:  contract
+          Intern:    internship
 ```
 
 #### Ashby `compensation` salary
@@ -620,14 +630,15 @@ normalization:
 normalization:
   fields:
     salary_ashby:    [{strategy: jsonpath, path: raw.compensation}]
-    employment_type: [{strategy: enum_mapping, path: raw.employment_type}]
-  enum_mappings:
     employment_type:
-      FullTime:  full_time
-      PartTime:  part_time
-      Contract:  contract
-      Intern:    internship
-      Temporary: temporary
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          FullTime:  full_time
+          PartTime:  part_time
+          Contract:  contract
+          Intern:    internship
+          Temporary: temporary
 ```
 
 The `salary_ashby` target name is the trigger — the pipeline pulls
@@ -646,12 +657,22 @@ normalization:
     primary_location:  [{strategy: regex,
                           path: raw.body_text,
                           pattern: "Lieu\\s*:\\s*([^\\n]+)"}]
-    contract_term:     [{strategy: regex,
-                          path: raw.body_text,
-                          pattern: "Type de contrat\\s*:\\s*([^\\n]+)"}]
-    employment_type:   [{strategy: regex,
-                          path: raw.body_text,
-                          pattern: "Temps de travail\\s*:\\s*([^\\n]+)"}]
+    contract_term:
+      - strategy: regex
+        path: raw.body_text
+        pattern: "Type de contrat\\s*:\\s*([^\\n]+)"
+        mapping:
+          Durée indéterminée: permanent
+          Durée déterminée:   fixed_term
+          Apprentissage:      apprenticeship
+          Saisonnier:         seasonal
+    employment_type:
+      - strategy: regex
+        path: raw.body_text
+        pattern: "Temps de travail\\s*:\\s*([^\\n]+)"
+        mapping:
+          Temps plein:   full_time
+          Temps partiel: part_time
     salary_min_raw:    [{strategy: regex,
                           path: raw.body_text,
                           pattern: "€\\s*([\\d.,]+)\\s*/\\s*u"}]
@@ -659,23 +680,12 @@ normalization:
                           path: raw.info_block,
                           pattern: "Créé le (\\d{1,2} \\w+ \\d{4})"}]
     languages_html:    [{strategy: jsonpath, path: raw.body_html}]
-  enum_mappings:
-    employment_type:
-      Temps plein:   full_time
-      Temps partiel: part_time
-    contract_term:
-      Durée indéterminée: permanent
-      Durée déterminée:   fixed_term
-      Apprentissage:      apprenticeship
-      Saisonnier:         seasonal
 ```
 
-Note the regex extractor produces a string; for fields that need
-canonical enum values (`employment_type`, `contract_term`) you typically
-chain `regex` then `enum_mapping` on the same source string. The
-current example uses regex alone and relies on the assembly stage
-silently dropping unrecognised values — a future iteration may make this
-strict.
+The regex extractor produces a string; for fields that need canonical
+enum values (`employment_type`, `contract_term`) the strategy carries an
+inline `mapping:`, which the pipeline applies as post-extraction
+canonicalization on the captured substring.
 
 #### Fallback chain
 

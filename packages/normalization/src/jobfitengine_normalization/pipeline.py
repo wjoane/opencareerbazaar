@@ -113,10 +113,6 @@ class NormalizationPipeline:
             result, attempts = self._try_strategies(
                 field, strategies, ctx, enum_mapping_per_field,
             )
-            if (result.found
-                    and field in config.enum_mappings
-                    and not result.strategy.startswith("enum_mapping")):
-                result = self._apply_enum_mapping(result, matcher=matchers[field])
             meta[field] = {
                 "strategy": result.strategy,
                 "raw_value": _shorten(result.raw_value),
@@ -227,29 +223,6 @@ class NormalizationPipeline:
                 status=nv.normalization_status.value,
             )
         return nv
-
-    @staticmethod
-    def _apply_enum_mapping(
-        result: ExtractionResult, *, matcher: EnumFuzzyMatcher,
-    ) -> ExtractionResult:
-        """Post-process: canonicalize a string-typed extraction via the field's matcher.
-
-        Same engine the enum_mapping strategy uses — so a regex / jsonpath
-        result feeding an enum-typed field gets fuzzy matching too (per
-        the 2026-05-18 spec §6.2 unification).
-        """
-        if not isinstance(result.raw_value, str):
-            return result
-        m = matcher.match(result.raw_value)
-        if m is None:
-            return result
-        suffix = "exact" if m.mode == "exact" else f"fuzzy:dist={m.distance}"
-        return ExtractionResult(
-            found=True,
-            raw_value=m.canonical,
-            strategy=f"{result.strategy}+enum_mapping[{suffix}]",
-            source_path=result.source_path,
-        )
 
     def _try_strategies(
         self,

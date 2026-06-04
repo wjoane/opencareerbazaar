@@ -7,12 +7,12 @@
 > - **M2.1 (recursive & iterative extraction):** implemented.
 >   Adds `extracted.<field>` path syntax, blank-aware iterative fall-through with
 >   per-attempt provenance, and an `html_to_text` extractor.
-> - **M2.2 (per-rule fuzzy enum matching):** implemented.
->   `enum_mappings` blocks declare `fuzzy:` defaults at field level and `fuzzy:`
->   overrides per source key; the matcher is shared by the `enum_mapping`
->   strategy and the pipeline's post-extraction canonicalization step. Defaults
->   come from `NORMALIZATION_FUZZY_MAX_L_DIST` / `NORMALIZATION_FUZZY_MIN_LENGTH`
->   in `.env`.
+> - **M2.2 (fuzzy enum matching):** implemented.
+>   The inline `mapping:` table is a flat `source → canonical` set; the matcher
+>   is shared by the `enum_mapping` strategy and the pipeline's post-extraction
+>   canonicalization step. Fuzziness is **global** (M10) — the edit budget and
+>   gate come from `FUZZY_ENUM_MAX_DIST` / `FUZZY_MIN_LENGTH` in `.env`; there
+>   are no per-field or per-key `fuzzy:` knobs.
 >
 > Specs and plans:
 >
@@ -114,16 +114,45 @@ portals:
         description_html:[{strategy: jsonpath, path: raw.description_html}]
         posted_at:       [{strategy: jsonpath, path: raw.posted_at}]
         primary_location:[{strategy: jsonpath, path: raw.location}]
-        employment_type: [{strategy: enum_mapping, path: raw.commitment}]
-      enum_mappings:
         employment_type:
-          fuzzy: { max_l_dist: 1, min_length: 5 }   # optional; inherits .env defaults
-          mappings:
-            Full-time: full_time
-            Part-time: part_time
+          - strategy: enum_mapping
+            path: raw.commitment
+            mapping:
+              Full-time: full_time
+              Part-time: part_time
 ```
 
-Each entry in `fields` is an ordered fallback list — the pipeline tries strategies in order and stops on the first that returns a value (spec §8). Fuzzy enum matching is on by default (rapidfuzz Levenshtein distance, `max_l_dist=1` / `min_length=5`); per-rule overrides via `fuzzy:` blocks at the field or per-key level. See the [M2.2 spec](../../superpowers/specs/2026-05-18-fuzzy-enum-matching-design.md) for the full schema.
+Each entry in `fields` is an ordered fallback list — the pipeline tries strategies in order and stops on the first that returns a value (spec §8). Fuzzy enum matching is on by default (rapidfuzz Levenshtein distance, `FUZZY_ENUM_MAX_DIST=1` / `FUZZY_MIN_LENGTH=5`), configured globally via env vars — there are no per-field or per-key knobs. See the [M2.2 spec](../../superpowers/specs/2026-05-18-fuzzy-enum-matching-design.md) for the matcher and [`.env-example`](../../../.env-example) for the knobs.
+
+### Inline enum mappings
+
+Enum tables are declared **inline** on the strategy that produces the field, via a
+`mapping:` key — there is no separate top-level `enum_mappings:` block (supplying one
+is a load-time error). The simplest form is a flat `source → canonical` table, an
+exact-match table that is also matched fuzzily under the global defaults:
+
+```yaml
+fields:
+  employment_type:
+    - strategy: enum_mapping
+      path: raw.employment_type
+      mapping:
+        FULL_TIME:  full_time
+        PART_TIME:  part_time
+        CONTRACTOR: contract
+        Permanent:  full_time
+```
+
+Fuzziness is global (env vars `FUZZY_ENUM_MAX_DIST` / `FUZZY_MIN_LENGTH`); a
+`fuzzy:` block inside `mapping:` is no longer accepted and fails validation.
+
+`mapping:` may sit on any strategy, not just `enum_mapping`. On a `regex`/`jsonpath`
+strategy the table is applied as post-extraction canonicalization — the strategy
+extracts a raw string and the matcher maps it to the canonical value. The loader
+rejects two inline `mapping:` tables on one field (a field has exactly one matcher)
+and an `enum_mapping` strategy with no inline `mapping:` table. See
+[`config/portals-yml-reference.md`](../../../config/portals-yml-reference.md#mapping)
+for the full schema.
 
 ## Extractor strategies
 

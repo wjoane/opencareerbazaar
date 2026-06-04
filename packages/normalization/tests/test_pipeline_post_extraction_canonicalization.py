@@ -1,9 +1,8 @@
-"""Regression: post-extraction enum canonicalization is fuzzy (spec M2.2 §6.2).
+"""Regression: enum canonicalization works via chained strategies.
 
-A non-enum_mapping strategy (here: regex) extracts a string that maps to
-an enum-canonical value. The pipeline's _apply_enum_mapping post-step
-must run that string through the same EnumFuzzyMatcher the enum_mapping
-extractor would have used.
+A ``regex`` strategy extracts a raw string into an intermediate field; a
+subsequent ``enum_mapping`` strategy reads from ``extracted.<field_raw>``
+and canonicalizes the value, including fuzzy matching.
 """
 
 from __future__ import annotations
@@ -32,33 +31,34 @@ def _config() -> FieldMappingConfig:
         "fields": {
             "title": [{"strategy": "jsonpath", "path": "raw.title"}],
             "company_name": [{"strategy": "jsonpath", "path": "raw.company"}],
-            "employment_type": [
+            "employment_type_raw": [
                 {"strategy": "regex", "path": "raw.commitment_blob",
                  "pattern": r"Type:\s+(\S+)"},
             ],
-        },
-        "enum_mappings": {
-            "employment_type": {
-                "fuzzy": {"max_l_dist": 1, "min_length": 5},
-                "mappings": {"Full-time": "full_time"},
-            },
+            "employment_type": [
+                {"strategy": "enum_mapping", "path": "extracted.employment_type_raw",
+                 "mapping": {"Full-time": "full_time"}},
+            ],
         },
     })
 
 
-def test_post_extraction_fuzzy_canonicalization() -> None:
+def test_chained_fuzzy_canonicalization() -> None:
     pipeline = NormalizationPipeline(
         normalizer_version="test",
         enum_fuzzy_defaults=EnumFuzzyDefaults(max_l_dist=1, min_length=5),
     )
     result = pipeline.run(envelope=_envelope("Full-tyme"), config=_config())
     meta = result.extraction_metadata["employment_type"]
-    assert meta["strategy"].endswith("+enum_mapping[fuzzy:dist=1]")
-    assert meta["raw_value"] == "full_time" or meta["normalized_value"] == "full_time"
+    assert meta["strategy"] == "enum_mapping"
+    assert "fuzzy" in (meta["source_path"] or "")
+    assert meta["raw_value"] == "full_time"
 
 
-def test_post_extraction_exact_canonicalization() -> None:
+def test_chained_exact_canonicalization() -> None:
     pipeline = NormalizationPipeline(normalizer_version="test")
     result = pipeline.run(envelope=_envelope("Full-time"), config=_config())
     meta = result.extraction_metadata["employment_type"]
-    assert meta["strategy"].endswith("+enum_mapping[exact]")
+    assert meta["strategy"] == "enum_mapping"
+    assert "exact" in (meta["source_path"] or "")
+    assert meta["raw_value"] == "full_time"

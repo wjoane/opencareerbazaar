@@ -1,6 +1,7 @@
 """Enum-mapping extractor: thin shim over EnumFuzzyMatcher.
 
-Mappings come from the per-portal config (``enum_mappings.<field>``).
+Mappings come from the strategy's inline ``mapping:`` table, which the config
+loader resolves into the per-portal ``enum_mappings.<field>`` matcher source.
 The pipeline builds one EnumFuzzyMatcher per field and hands it to one
 EnumMappingExtractor instance.
 """

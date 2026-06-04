@@ -19,8 +19,10 @@ from typing import Any, Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_session_factory
 from app.models import canonical as can, cluster as cluster_models, ingestion as ing
+from app.services.deduplication.matchers import TieredMatcher
 from app.services.deduplication.service import DeduplicationService
 from app.workers.celery_app import celery_app
 from jobfitengine_deduplication.enums import DedupJobStatus
@@ -68,7 +70,11 @@ def deduplicate_version_callable(
         task_log = get_logger("deduplication", portal_id)
 
         try:
-            DeduplicationService(s).deduplicate_version(version_uid)
+            matcher = TieredMatcher.default(
+                title_threshold=settings.fuzzy_title_threshold,
+                min_length=settings.fuzzy_min_length,
+            )
+            DeduplicationService(s, matcher=matcher).deduplicate_version(version_uid)
             s.commit()
         except Exception as exc:
             task_log.error("deduplication failed", job_version_id=job_version_id, exc=exc)

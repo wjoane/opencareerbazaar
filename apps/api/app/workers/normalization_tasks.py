@@ -42,6 +42,7 @@ from app.db.session import get_session_factory
 from app.models import ingestion as ing
 from app.services.normalization import NormalizationService, build_raw_artifact_store
 from app.workers.celery_app import celery_app
+from app.workers.dedup_tasks import deduplicate_version
 from jobfitengine_ingestion import RawArtifactStore
 from jobfitengine_normalization import (
     NormalizationPipeline,
@@ -109,8 +110,8 @@ def normalize_listing_callable(  # noqa: PLR0913
             pipeline = NormalizationPipeline(
                 normalizer_version=normalizer_version,
                 enum_fuzzy_defaults=EnumFuzzyDefaults(
-                    max_l_dist=settings.normalization_fuzzy_max_l_dist,
-                    min_length=settings.normalization_fuzzy_min_length,
+                    max_l_dist=settings.fuzzy_enum_max_dist,
+                    min_length=settings.fuzzy_min_length,
                 ),
             )
             nv = pipeline.run(envelope=envelope, config=configs[portal.portal_id])
@@ -141,8 +142,6 @@ def normalize_listing_callable(  # noqa: PLR0913
 
         if dedup_version_id is not None and enqueue_dedup_task:
             try:
-                from app.workers.dedup_tasks import deduplicate_version
-
                 deduplicate_version.delay(dedup_version_id)
             except Exception:  # noqa: BLE001
                 task_log.warn(

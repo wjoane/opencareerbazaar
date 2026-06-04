@@ -52,69 +52,30 @@ class LLMNormalizationConfig(BaseModel):
     max_retries: int = 2
 
 
-class EnumFieldFuzzy(BaseModel):
-    """Field-level fuzzy knobs. None on a knob means 'inherit from global defaults'."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    max_l_dist: int | None = None
-    min_length: int | None = None
-    enabled: bool = True
-
-    @field_validator("max_l_dist", "min_length")
-    @classmethod
-    def _non_negative(cls, v: int | None) -> int | None:
-        if v is not None and v < 0:
-            raise ValueError("must be >= 0")
-        return v
-
-
-class EnumKeyFuzzy(BaseModel):
-    """Per-key override. min_length is intentionally not accepted here:
-    the gate is field-level only. Use ``enabled: false`` to suppress
-    fuzz on a single short key.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    max_l_dist: int | None = None
-    enabled: bool = True
-
-    @field_validator("max_l_dist")
-    @classmethod
-    def _non_negative(cls, v: int | None) -> int | None:
-        if v is not None and v < 0:
-            raise ValueError("must be >= 0")
-        return v
-
-
 class EnumKeyRule(BaseModel):
-    """One source → canonical entry with optional override."""
+    """One source → canonical entry."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     canonical: str
-    fuzzy: EnumKeyFuzzy | None = None
 
 
 class EnumFieldMapping(BaseModel):
-    """All mappings + field-level fuzzy defaults for one enum-mapped field."""
+    """All source→canonical mappings for one enum-mapped field."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    fuzzy: EnumFieldFuzzy | None = None
     mappings: dict[str, EnumKeyRule]
 
     @model_validator(mode="before")
     @classmethod
     def _accept_legacy_flat(cls, v: Any) -> Any:
-        """Rewrite the pre-M2.2 flat ``{source: canonical}`` form to ``{mappings: {…}}``.
+        """Rewrite a flat ``{source: canonical}`` block to ``{mappings: {…}}``.
 
-        A dict without a ``mappings`` key and without a ``fuzzy`` key is treated
-        as a legacy flat mapping block and promoted automatically. This keeps
-        existing portals.yml files valid after the M2.2 schema change.
+        A dict without a ``mappings`` key is treated as a legacy flat mapping
+        block and promoted automatically.
         """
-        if isinstance(v, dict) and "mappings" not in v and "fuzzy" not in v:
+        if isinstance(v, dict) and "mappings" not in v:
             return {"mappings": v}
         return v
 
@@ -149,6 +110,99 @@ class FieldMappingConfig(BaseModel):
     fields: dict[str, list[FieldStrategy]] = Field(default_factory=dict)
     enum_mappings: dict[str, EnumFieldMapping] = Field(default_factory=dict)
     llm: LLMNormalizationConfig | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _enum_mappings_from_inline(cls, data: Any) -> Any:
+        """Build ``enum_mappings`` from inline ``mapping:`` keys on strategies.
+
+        Enum tables are declared next to the strategy that consumes them; the
+        standalone ``enum_mappings:`` block is no longer a valid input shape::
+
+            employment_type:
+              - strategy: enum_mapping
+                path: raw.employment_type
+                mapping:                       # exact-match table (shorthand)
+                  FULL_TIME: full_time
+                  Permanent: full_time
+
+        The ``mapping:`` value accepts the full :class:`EnumFieldMapping` shape,
+        so the fuzzy knobs stay reachable inline — a field-level ``fuzzy:`` block
+        and per-key overrides::
+
+            remote_policy:
+              - strategy: enum_mapping
+                path: raw.workplace
+                mapping:
+                  fuzzy: {max_l_dist: 2, min_length: 4}
+                  mappings:
+                    TELECOMMUTE: remote
+                    Hybrid: {canonical: hybrid, fuzzy: {max_l_dist: 1}}
+
+        ``mapping:`` is only allowed on the ``enum_mapping`` strategy. To
+        canonicalize a value extracted by another strategy (e.g. ``regex``),
+        chain a separate ``enum_mapping`` step that reads from
+        ``extracted.<field_raw>``.
+
+        Raises when a standalone ``enum_mappings`` block is supplied, when
+        ``mapping`` appears on a non-``enum_mapping`` strategy, when one field
+        carries two inline ``mapping`` tables (a field has exactly one matcher),
+        or when an ``enum_mapping`` strategy has no inline table.
+        """
+        if not isinstance(data, dict):
+            return data
+        if "enum_mappings" in data:
+            raise ValueError(
+                "top-level 'enum_mappings' is no longer supported; declare the "
+                "table inline via a 'mapping:' key on the strategy that uses it "
+                "(see config/portals-yml-reference.md)"
+            )
+        if not isinstance(data.get("fields"), dict):
+            return data
+
+        promoted: dict[str, Any] = {}
+        new_fields: dict[str, Any] = {}
+
+        for field_name, strategies in data["fields"].items():
+            if not isinstance(strategies, list):
+                new_fields[field_name] = strategies
+                continue
+            rebuilt: list[Any] = []
+            for spec in strategies:
+                if not isinstance(spec, dict) or "mapping" not in spec:
+                    rebuilt.append(spec)
+                    continue
+                if spec.get("strategy") != "enum_mapping":
+                    raise ValueError(
+                        f"field {field_name!r}: 'mapping' is only allowed on the "
+                        f"'enum_mapping' strategy, not {spec.get('strategy')!r}; "
+                        f"chain a separate 'enum_mapping' strategy to canonicalize "
+                        f"the extracted value"
+                    )
+                if field_name in promoted:
+                    raise ValueError(
+                        f"field {field_name!r} declares more than one inline "
+                        f"'mapping'; a field has exactly one enum table"
+                    )
+                promoted[field_name] = spec["mapping"]
+                rebuilt.append({k: v for k, v in spec.items() if k != "mapping"})
+            new_fields[field_name] = rebuilt
+
+        for field_name, strategies in new_fields.items():
+            if not isinstance(strategies, list) or field_name in promoted:
+                continue
+            if any(
+                isinstance(spec, dict) and spec.get("strategy") == "enum_mapping"
+                for spec in strategies
+            ):
+                raise ValueError(
+                    f"field {field_name!r} uses the 'enum_mapping' strategy but "
+                    f"has no inline 'mapping:' table"
+                )
+
+        if not promoted:
+            return data
+        return {**data, "fields": new_fields, "enum_mappings": promoted}
 
 
 def load_normalization_configs(path: str | Path) -> dict[str, FieldMappingConfig]:

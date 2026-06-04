@@ -8,13 +8,14 @@ from jobfitengine_shared.fuzzy import (
     DEFAULT_MAX_EDIT_DISTANCE,
     DEFAULT_MIN_LENGTH,
     DEFAULT_SIMILARITY_THRESHOLD,
-    ENUM_FUZZY_CONFIG,
-    TITLE_FUZZY_CONFIG,
     FuzzyConfig,
     FuzzyStringMatcher,
     bounded_distance,
     similarity_score,
 )
+
+_TITLE_CFG = FuzzyConfig(threshold=90, min_length=0)
+_ENUM_CFG = FuzzyConfig(max_edit_distance=1, min_length=5)
 
 
 def test_canonical_defaults() -> None:
@@ -37,17 +38,6 @@ def test_config_is_frozen() -> None:
     cfg = FuzzyConfig()
     with pytest.raises(dataclasses.FrozenInstanceError):
         cfg.threshold = 50  # type: ignore[misc]
-
-
-def test_title_preset() -> None:
-    assert TITLE_FUZZY_CONFIG.threshold == 90
-    assert TITLE_FUZZY_CONFIG.min_length == 0
-    assert TITLE_FUZZY_CONFIG.max_edit_distance is None
-
-
-def test_enum_preset() -> None:
-    assert ENUM_FUZZY_CONFIG.max_edit_distance == 1
-    assert ENUM_FUZZY_CONFIG.min_length == 5
 
 
 @pytest.mark.parametrize("bad", [-1, 101])
@@ -95,50 +85,50 @@ def test_bounded_distance_unbounded_when_none() -> None:
 
 
 def test_matcher_normalize_folds_accents_and_whitespace() -> None:
-    m = FuzzyStringMatcher(TITLE_FUZZY_CONFIG)
+    m = FuzzyStringMatcher(_TITLE_CFG)
     assert m.normalize("  Señor   Engineer ") == "senor engineer"
 
 
 def test_matcher_similarity_is_a_score() -> None:
-    m = FuzzyStringMatcher(TITLE_FUZZY_CONFIG)
+    m = FuzzyStringMatcher(_TITLE_CFG)
     assert m.similarity("Senior Engineer", "senior engineer") == 100
 
 
 def test_matcher_matches_is_a_decision() -> None:
-    m = FuzzyStringMatcher(TITLE_FUZZY_CONFIG)
+    m = FuzzyStringMatcher(_TITLE_CFG)
     assert m.matches("Senior Engineer", "Senior Engineer") is True
     assert m.matches("Senior Software Engineer", "Senior Software Architect") is False
 
 
 def test_matcher_matches_empty_is_false() -> None:
-    m = FuzzyStringMatcher(TITLE_FUZZY_CONFIG)
+    m = FuzzyStringMatcher(_TITLE_CFG)
     assert m.matches("", "") is False
     assert m.matches("Senior Engineer", "") is False
 
 
 def test_matcher_distance_mode_decision() -> None:
-    m = FuzzyStringMatcher(ENUM_FUZZY_CONFIG)
+    m = FuzzyStringMatcher(_ENUM_CFG)
     assert m.matches("full-time", "full-tyme") is True
     assert m.matches("full-time", "fll-tymee") is False
 
 
 def test_matcher_min_length_gate_blocks_short_fuzzy() -> None:
-    m = FuzzyStringMatcher(ENUM_FUZZY_CONFIG)  # min_length=5
+    m = FuzzyStringMatcher(_ENUM_CFG)  # min_length=5
     assert m.matches("part", "pari") is False
 
 
 def test_matcher_accent_fold_lets_input_reach_ascii_key() -> None:
-    m = FuzzyStringMatcher(ENUM_FUZZY_CONFIG)
+    m = FuzzyStringMatcher(_ENUM_CFG)
     assert m.matches("rémote", "remote") is True
 
 
 def test_matcher_distance_helper_normalizes() -> None:
-    m = FuzzyStringMatcher(ENUM_FUZZY_CONFIG)
+    m = FuzzyStringMatcher(_ENUM_CFG)
     assert m.distance("Full-Time", "full-tyme", max_distance=1) == 1
 
 
 def test_matcher_exact_short_input_matches_despite_min_length_gate() -> None:
     """Exact normalized pairs must match even when below min_length."""
-    m = FuzzyStringMatcher(ENUM_FUZZY_CONFIG)  # min_length=5
+    m = FuzzyStringMatcher(_ENUM_CFG)  # min_length=5
     assert m.matches("PT", "PT") is True    # len 2, would fail the gate without exact check
     assert m.matches("PT", "px") is False   # non-identical short pair still blocked

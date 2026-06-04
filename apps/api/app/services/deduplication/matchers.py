@@ -21,8 +21,12 @@ from sqlalchemy.orm import Session
 
 from app.models import canonical, cluster as cluster_models
 from jobfitengine_deduplication.enums import MatchReason
-from jobfitengine_deduplication.fuzzy_title import title_fuzzy_ratio
-from jobfitengine_shared.fuzzy import DEFAULT_SIMILARITY_THRESHOLD
+from jobfitengine_deduplication.fuzzy_title import normalize_title
+from jobfitengine_shared.fuzzy import (
+    DEFAULT_MIN_LENGTH,
+    DEFAULT_SIMILARITY_THRESHOLD,
+    similarity_score,
+)
 from jobfitengine_shared.logging import Logger, get_logger
 from jobfitengine_normalization.enums import NormalizationStatus
 
@@ -122,12 +126,22 @@ def _primary_country_for(version: canonical.JobVersion) -> str | None:
 
 
 class FuzzyTitleTier:
-    """Tier 4: rapidfuzz title match inside a (company_id, country) block."""
+    """Tier 4: rapidfuzz title match inside a (company_id, country) block.
+
+    Titles whose normalized form is shorter than ``min_length`` are not
+    fuzzy-compared — the tier yields no candidates for them.
+    """
 
     name: MatchReason = MatchReason.FUZZY_TITLE
 
-    def __init__(self, *, threshold: int = DEFAULT_SIMILARITY_THRESHOLD) -> None:
+    def __init__(
+        self,
+        *,
+        threshold: int = DEFAULT_SIMILARITY_THRESHOLD,
+        min_length: int = DEFAULT_MIN_LENGTH,
+    ) -> None:
         self._threshold = threshold
+        self._min_length = min_length
 
     def find_candidates(
         self, *, version: canonical.JobVersion, session: Session,
@@ -137,6 +151,9 @@ class FuzzyTitleTier:
             return []
         country = _primary_country_for(version)
         if country is None:
+            return []
+        self_title = normalize_title(version.title)
+        if len(self_title) < self._min_length:
             return []
 
         stmt = (
@@ -160,8 +177,10 @@ class FuzzyTitleTier:
         for job, candidate_version in session.execute(stmt).all():
             if job.id in seen:
                 continue
-            ratio = title_fuzzy_ratio(version.title, candidate_version.title)
-            if ratio >= self._threshold:
+            cand_title = normalize_title(candidate_version.title)
+            if len(cand_title) < self._min_length:
+                continue
+            if similarity_score(self_title, cand_title) >= self._threshold:
                 seen.add(job.id)
                 results.append(job)
         return results
@@ -181,12 +200,17 @@ class TieredMatcher:
         return self._loggers[portal_id]
 
     @classmethod
-    def default(cls) -> "TieredMatcher":
+    def default(
+        cls,
+        *,
+        title_threshold: int = DEFAULT_SIMILARITY_THRESHOLD,
+        min_length: int = DEFAULT_MIN_LENGTH,
+    ) -> "TieredMatcher":
         return cls((
             UrlMatcherTier(),
             StrictFingerprintTier(),
             LooseFingerprintTier(),
-            FuzzyTitleTier(),
+            FuzzyTitleTier(threshold=title_threshold, min_length=min_length),
         ))
 
     def find_or_create(

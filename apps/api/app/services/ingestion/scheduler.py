@@ -99,21 +99,20 @@ class PortalSchedulerService:
             .order_by(IngestionRun.started_at.desc())
             .limit(1)
         ).scalars().first()
-        if last_any is None:
-            log.info("portal due (incremental)", portal_id=portal.id, elapsed_minutes=None)
-            return (portal.id, "incremental")
-        started_at = last_any.started_at
-        if started_at.tzinfo is None:
-            started_at = started_at.replace(tzinfo=timezone.utc)
-        elapsed_seconds = (now - started_at).total_seconds()
-        threshold_seconds = incremental.interval_minutes * 60
-        if elapsed_seconds >= threshold_seconds:
-            log.info("portal due (incremental)", portal_id=portal.id,
-                     elapsed_minutes=round(elapsed_seconds / 60, 1))
-            return (portal.id, "incremental")
-        log.debug("portal not yet due", portal_id=portal.id,
-                  remaining_minutes=round((threshold_seconds - elapsed_seconds) / 60, 1))
-        return None
+        elapsed_minutes: float | None = None
+        if last_any is not None:
+            started_at = last_any.started_at
+            if started_at.tzinfo is None:
+                started_at = started_at.replace(tzinfo=timezone.utc)
+            elapsed_seconds = (now - started_at).total_seconds()
+            threshold_seconds = incremental.interval_minutes * 60
+            if elapsed_seconds < threshold_seconds:
+                log.debug("portal not yet due", portal_id=portal.id,
+                          remaining_minutes=round((threshold_seconds - elapsed_seconds) / 60, 1))
+                return None
+            elapsed_minutes = round(elapsed_seconds / 60, 1)
+        log.info("portal due (incremental)", portal_id=portal.id, elapsed_minutes=elapsed_minutes)
+        return (portal.id, "incremental")
 
 
 def build_scheduler_service(session_factory: sessionmaker[Session]) -> PortalSchedulerService:
