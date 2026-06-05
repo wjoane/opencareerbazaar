@@ -1,0 +1,15 @@
+key: normalization/job_department
+version: 1
+description: Extract the company department the role belongs to from a job description.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, identify the company department the role
+  belongs to (e.g. 'Engineering', 'Marketing', 'Finance', 'Operations', 'Sales',
+  'Product', 'Legal', 'People & Culture').
+  Output only the department name or 'cannot_determine' if it is not mentioned.
+  Do not include extra text or explanation.
+
+  Job description:
+  {extracted.description_plain}

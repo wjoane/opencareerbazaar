@@ -8,6 +8,8 @@ These milestones harden the shipped pipeline rather than adding a new product ph
 
 - [x] Ingestion producer/consumer decoupling: durable `scrape_jobs` queue, `ScrapeDispatchService` (lease/reclaim/rate-gate), per-listing `scrape_listing` task, `SpoolStore` for feed-split portals, dedicated `scraper-worker` container (M7, migrations `0005`/`0006`).
 - [x] Shared structured logging: `jobfitengine_shared.logging` facade over loguru, per-component/per-domain plain-text files, env-configured levels, secret redaction, and correlation IDs propagated through FastAPI middleware and Celery signals (M8–M9.1). See ADR [`0002-structured-plain-text-logging.md`](decisions/0002-structured-plain-text-logging.md).
+- [x] Global fuzzy-match configuration: three env knobs (`FUZZY_TITLE_THRESHOLD`, `FUZZY_ENUM_MAX_DIST`, `FUZZY_MIN_LENGTH`) wire shared defaults into the dedup title matcher and the normalization enum matcher; no per-field overrides are accepted (M10). See [`docs/superpowers/plans/2026-06-04-global-fuzzy-config.md`](superpowers/plans/2026-06-04-global-fuzzy-config.md).
+- [x] LLM completion gateway, versioned prompts, and first LLM extractor: `packages/llm_gateway` (`CompletionClient` Protocol, `LiteLLMCompletionClient`, `DeterministicFakeCompletionClient`); versioned YAML prompt library in `packages/ai` (input-contract + output-schema + refusal-condition per prompt); `llm` extractor strategy wired into `NormalizationPipeline` as an optional dependency; full `CANONICAL_FIELD_COERCERS` registry so any extractor can fill any canonical field (M11). See [`docs/superpowers/plans/2026-06-05-llm-extractor.md`](superpowers/plans/2026-06-05-llm-extractor.md).
 
 ## Phase 1: Foundation ✓
 

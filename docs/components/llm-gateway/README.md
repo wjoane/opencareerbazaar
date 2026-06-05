@@ -1,47 +1,41 @@
 # LLM gateway
 
-Status: Planned. LiteLLM and Ollama are available in Compose, but feature code does not call them yet.
+Status: Completion surface implemented (M11). Embedding surface planned.
 
 ## Role
 
-Centralize all chat, structured output, and embedding calls behind one internal interface.
+Centralize all chat, structured output, and embedding calls behind one internal interface so feature code never imports a provider SDK directly.
 
 ## Architecture
 
 ```text
-Input boundary
-  -> validation
-  -> domain service
-  -> repository or external client
-  -> result contract
-  -> observability event
+Feature service
+  -> CompletionClient (Protocol)
+       -> LiteLLMCompletionClient  (HTTP POST /chat/completions via LiteLLM proxy)
+            -> LiteLLM -> Ollama / vLLM / external provider
+       OR  -> DeterministicFakeCompletionClient  (tests)
+  -> CompletionResponse (Pydantic)
 ```
 
-## How it works
+## Package
 
-Feature service -> gateway client -> LiteLLM -> Ollama, vLLM, or external provider -> validated response.
+Lives in `packages/llm_gateway` (`jobfitengine-llm-gateway`). SQLAlchemy-free; depends only on `pydantic` and `httpx`. See [`packages/llm_gateway/README.md`](../../../packages/llm_gateway/README.md) for the full API reference.
 
-## Recommended tech stack
+Key modules:
 
-LiteLLM Proxy, Ollama, vLLM, Pydantic, retry policies, structured output adapters.
+- `clients/base.py` — `CompletionClient` Protocol (`complete`, `complete_text`).
+- `clients/litellm.py` — `LiteLLMCompletionClient`. Per-call timeout, no internal retry, never logs prompt or response text.
+- `clients/fake.py` — `DeterministicFakeCompletionClient`. Substring-routed canned replies for deterministic tests.
+- `contracts.py` — `CompletionRequest`, `CompletionResponse`.
+- `errors.py` — `LLMGatewayError`, `CompletionError`.
 
-## Implementation guidance
+## Configuration
 
-- Define clear Pydantic input and output schemas.
-- Keep side effects behind injected clients or repositories.
-- Add unit tests before connecting to workers or routes.
-- Add integration tests for database, queue, vector DB, or object storage behavior when relevant.
-- Log correlation IDs and workflow IDs.
-- Update `.env-example` when new configuration is needed.
+`LITELLM_BASE_URL`, `LITELLM_MASTER_KEY`, `LLM_COMPLETION_TIMEOUT_SECONDS` in `.env`. The caller passes the model alias; routing to Ollama, vLLM, or an external provider is decided by `infra/litellm/config.yaml`.
 
-## First implementation tasks
+## Current callers
 
-1. Define domain schemas.
-2. Implement one happy-path service method.
-3. Add fake clients for tests.
-4. Add repository methods or API client methods.
-5. Wire the service into a route or worker task.
-6. Document expected failure modes.
+- `packages/normalization` — `LLMExtractor` renders a versioned prompt from `packages/ai`, resolves input vars from earlier-extracted fields, and calls `CompletionClient.complete_text`. The gateway is injected as an optional dependency; when unconfigured the strategy returns `found=False` and the pipeline falls through.
 
 ## Failure modes to handle
 

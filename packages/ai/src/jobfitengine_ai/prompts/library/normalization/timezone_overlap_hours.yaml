@@ -1,0 +1,16 @@
+key: normalization/timezone_overlap_hours
+version: 1
+description: Extract the minimum required timezone overlap hours from a job description.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, extract the minimum number of daily hours
+  of timezone overlap with a reference timezone that the employer explicitly requires
+  (e.g. "at least 4 hours overlap with CET" → '4').
+  Output only an integer between 0 and 24.
+  Output 'cannot_determine' if no overlap requirement is stated.
+  Do not include any units or additional text.
+
+  Job description:
+  {extracted.description_plain}

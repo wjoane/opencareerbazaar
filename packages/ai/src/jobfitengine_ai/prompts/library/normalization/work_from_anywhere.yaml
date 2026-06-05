@@ -1,0 +1,20 @@
+key: normalization/work_from_anywhere
+version: 2
+description: Classify whether a job allows work-from-anywhere.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "none"
+  - "unlimited"
+  - "capped"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, classify the work-from-anywhere policy.
+  'none' means no work-from-anywhere is allowed. 'unlimited' means the employee may
+  work from any location worldwide without restriction. 'capped' means some days per
+  year working from anywhere are allowed but the total is limited.
+  Answer with exactly one of: 'none', 'unlimited', 'capped', 'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}

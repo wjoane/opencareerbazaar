@@ -10,7 +10,7 @@ used by the ingestion HTML scraper):
 
 from __future__ import annotations
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from ..config import FieldStrategy
 from .base import ExtractionResult, ExtractorContext, _resolve_path
@@ -43,7 +43,7 @@ class CssSelectorExtractor:
             source_path=source_path,
         )
 
-    def _extract_single_match(self, match: object, mode: str, source_path: str) -> ExtractionResult:
+    def _extract_single_match(self, match: Tag, mode: str, source_path: str) -> ExtractionResult:
         if mode == "text":
             return ExtractionResult(
                 found=True,
@@ -79,6 +79,7 @@ class CssSelectorExtractor:
                 error=spec_error,
             )
 
+        assert spec.path is not None  # guaranteed by _validate_spec
         selector, mode = spec.value.rsplit("#", 1)
         html = _resolve_path(spec.path, ctx)
         if not isinstance(html, str):

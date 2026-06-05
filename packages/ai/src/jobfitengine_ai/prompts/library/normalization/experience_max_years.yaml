@@ -1,0 +1,15 @@
+key: normalization/experience_max_years
+version: 1
+description: Extract the maximum years of experience from a job description range.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, extract the maximum years of experience
+  stated as the upper bound of a range (e.g. "3-5 years experience" → '5').
+  Output only a number (integer or one decimal place, e.g. '5', '7.5').
+  Output 'cannot_determine' if no range upper bound is stated.
+  Do not include any units or additional text.
+
+  Job description:
+  {extracted.description_plain}

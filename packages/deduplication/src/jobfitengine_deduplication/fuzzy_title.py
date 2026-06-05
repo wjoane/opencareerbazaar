@@ -14,10 +14,12 @@ _MATCHER = FuzzyStringMatcher()
 def normalize_title(title: str) -> str:
     """Lowercase + fold accents + collapse whitespace + strip."""
 
-    return _MATCHER.normalize(title)
+    normalized: str = _MATCHER.normalize(title)
+    return normalized
 
 
 def title_fuzzy_ratio(left: str, right: str) -> int:
     """Return full-string normalized Levenshtein similarity (0-100)."""
 
-    return _MATCHER.similarity(left, right)
+    ratio: int = _MATCHER.similarity(left, right)
+    return ratio

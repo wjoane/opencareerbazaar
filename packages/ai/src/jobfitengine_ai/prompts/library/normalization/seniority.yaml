@@ -1,0 +1,28 @@
+key: normalization/seniority
+version: 1
+description: Classify the required seniority level from a job description.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "intern"
+  - "junior"
+  - "mid"
+  - "senior"
+  - "lead"
+  - "principal"
+  - "staff"
+  - "director"
+  - "executive"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, classify the required seniority level.
+  Use 'intern' for student or recent-graduate roles. 'junior' for 0-2 years experience.
+  'mid' for 2-5 years. 'senior' for 5+ years individual contributor. 'lead' for a
+  team-leading IC role. 'principal' or 'staff' for distinguished IC tracks.
+  'director' for people-management leadership. 'executive' for C-level or VP roles.
+  Answer with exactly one of: 'intern', 'junior', 'mid', 'senior', 'lead', 'principal',
+  'staff', 'director', 'executive', 'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}

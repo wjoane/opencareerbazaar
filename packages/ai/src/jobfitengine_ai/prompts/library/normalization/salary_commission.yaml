@@ -1,0 +1,20 @@
+key: normalization/salary_commission
+version: 1
+description: Classify whether the job includes a commission or variable pay component.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "true"
+  - "false"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, say whether the role includes a commission,
+  bonus, or variable performance-based pay component on top of base salary.
+  Answer 'true' if commission or variable pay is explicitly mentioned.
+  Answer 'false' if the listing explicitly states fixed salary only or no commission.
+  Answer 'cannot_determine' if variable pay is not mentioned.
+  Answer with exactly one of: 'true', 'false', 'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}

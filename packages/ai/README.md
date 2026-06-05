@@ -1,25 +1,30 @@
-# AI package
+# jobfitengine_ai
 
-Status: Planned.
+The application-AI layer. Today it owns **versioned prompts**; RAG, agents, and
+evaluators are planned siblings. Depends on `pydantic` + `PyYAML`. It does **not**
+import domain packages — `PromptTemplate.render` takes a plain dict.
 
-LLM gateway integrations, RAG pipelines, LangGraph workflows, prompts, structured output parsers, and AI evaluators.
+## Prompts
 
-## Design principles
+Prompts are versioned YAML under `src/jobfitengine_ai/prompts/library/<key>.yaml`
+and loaded via `get_prompt(key)`. Per AGENTS.md, every prompt declares an input
+contract, an output schema, and a refusal condition:
 
-- Keep package code independent from FastAPI route handlers.
-- Expose small service interfaces.
-- Use Pydantic models for input and output contracts.
-- Add unit tests before connecting package code to background workers.
-- Do not call external systems directly from deep utility functions. Inject clients instead.
-
-## Suggested internal layout
-
-```text
-README.md
-src/
-  __init__.py
-  services/
-  schemas/
-  clients/
-  tests/
+```yaml
+key: normalization/work_from_anywhere
+version: 1
+description: Classify whether a job allows work-from-anywhere.
+input_vars: ["extracted.description_plain"]
+allowed_outputs: ["Cannot tell", "No it does not", "Yes unrestricted", "Yes with restrictions"]
+refusal_output: "Cannot tell"
+template: |
+  ... {extracted.description_plain}
 ```
+
+**Validation:** the `{placeholder}` tokens in `template` must exactly equal
+`input_vars` (checked on load). `render(values)` substitutes them; a missing
+value raises `PromptError`.
+
+**Adding a prompt:** create the YAML file, choose a stable `key` matching its path,
+start at `version: 1`, and bump `version` on meaningful wording changes (git is the
+history). Reference it from portal config via `prompt_key`.

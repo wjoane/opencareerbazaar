@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Protocol, cast
 
 from jobfitengine_ingestion.config import is_valid_portal_id
 from jobfitengine_ingestion.contracts import RawScrapeResult, RawSnapshot
@@ -148,17 +148,20 @@ def boto3_client_from_env(
     """
 
     try:
-        import boto3  # type: ignore[import-not-found]
+        import boto3
     except ImportError as exc:  # pragma: no cover - exercised via extras
         raise ImportError(
             "boto3 is required for S3ArtifactStore. Install with "
             "'pip install jobfitengine-ingestion[s3]'."
         ) from exc
-    return boto3.client(
-        "s3",
-        endpoint_url=endpoint_url,
-        region_name=region_name,
-        aws_access_key_id=aws_access_key_id,
-        aws_secret_access_key=aws_secret_access_key,
-        use_ssl=use_ssl,
+    return cast(
+        S3Client,
+        boto3.client(
+            "s3",
+            endpoint_url=endpoint_url,
+            region_name=region_name,
+            aws_access_key_id=aws_access_key_id,
+            aws_secret_access_key=aws_secret_access_key,
+            use_ssl=use_ssl,
+        ),
     )

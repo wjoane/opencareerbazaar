@@ -73,13 +73,13 @@ flowchart TD
 | PostgreSQL | Transactional state and versioned domain records. |
 | Qdrant | Available in Compose; semantic retrieval is planned. |
 | MinIO | Raw job artifacts today; uploads, generated documents, and model artifacts are planned. |
-| LiteLLM | Available in Compose; feature model calls are planned. |
+| LiteLLM | Completion calls active via `packages/llm_gateway` (M11); routes to Ollama locally. Embedding and labeling calls planned. |
 | MLflow | Available in Compose; ranking experiments are planned. |
 
 ## Design choices
 
 - Start with a modular monolith instead of microservices.
-- Keep all model calls behind `packages/ai/llm_gateway`.
+- Keep all model calls behind `packages/llm_gateway`.
 - Use LangGraph only for multi-step stateful workflows.
 - Use deterministic tests with fake LLM clients.
 - Store raw, normalized, labeled, and generated data separately.

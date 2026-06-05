@@ -1,0 +1,20 @@
+key: normalization/relocation_offered
+version: 1
+description: Classify whether the job explicitly offers relocation assistance.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "true"
+  - "false"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, say whether the employer explicitly offers
+  relocation assistance or a relocation package to the successful candidate.
+  Answer 'true' only if relocation support is explicitly mentioned as available.
+  Answer 'false' if the listing explicitly states no relocation is provided.
+  Answer 'cannot_determine' if relocation is not mentioned at all.
+  Answer with exactly one of: 'true', 'false', 'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}

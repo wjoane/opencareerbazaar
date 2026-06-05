@@ -82,7 +82,7 @@ def _parse_jsonld_blocks(soup: BeautifulSoup) -> list[dict[str, Any]]:
 
 
 def _apply_html_field_map(
-    soup: BeautifulSoup,
+    soup: Tag,
     ld_blobs: list[dict[str, Any]],
     field_map: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, str], bool]:
@@ -118,7 +118,7 @@ def _apply_html_field_map(
     return raw, paths, partial
 
 
-def _extract_css(soup: BeautifulSoup, spec: dict[str, Any]) -> tuple[Any, str]:
+def _extract_css(soup: Tag, spec: dict[str, Any]) -> tuple[Any, str]:
     selector = spec["selector"]
     if not isinstance(selector, str):
         raise TypeError("'selector' must be a string")

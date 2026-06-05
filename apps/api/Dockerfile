@@ -37,6 +37,8 @@ COPY tests /tests
 # errors out at first run.
 RUN pip install --upgrade pip \
     && pip install -e /packages/shared \
+    && pip install -e /packages/llm_gateway \
+    && pip install -e /packages/ai \
     && pip install -e .[dev] \
     && pip install -e /packages/ingestion[s3,playwright] \
     && pip install -e /packages/normalization \

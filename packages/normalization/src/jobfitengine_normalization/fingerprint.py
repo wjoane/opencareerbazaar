@@ -19,7 +19,8 @@ def _norm(s: Any) -> str:
         return ""
     if isinstance(s, Decimal):
         return format(s.normalize(), "f")
-    return normalize_for_match(str(s))
+    normalized: str = normalize_for_match(str(s))
+    return normalized
 
 
 def compute_fingerprint(  # noqa: PLR0913

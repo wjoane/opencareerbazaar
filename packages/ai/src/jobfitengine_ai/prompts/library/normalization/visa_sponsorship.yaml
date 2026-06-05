@@ -1,0 +1,22 @@
+key: normalization/visa_sponsorship
+version: 1
+description: Classify whether the job offers visa sponsorship.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "offered"
+  - "not_offered"
+  - "case_by_case"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, classify whether the employer offers visa
+  sponsorship for the role. 'offered' means sponsorship is explicitly available.
+  'not_offered' means the listing explicitly states no sponsorship or requires
+  existing work authorisation. 'case_by_case' means sponsorship is considered
+  depending on the candidate.
+  Answer with exactly one of: 'offered', 'not_offered', 'case_by_case',
+  'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}

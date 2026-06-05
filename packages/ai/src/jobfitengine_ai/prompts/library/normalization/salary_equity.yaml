@@ -1,0 +1,20 @@
+key: normalization/salary_equity
+version: 1
+description: Classify whether the job includes equity as part of compensation.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "true"
+  - "false"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, say whether the role includes equity
+  compensation such as stock options, RSUs, ESOP, or similar ownership stakes.
+  Answer 'true' if equity is explicitly mentioned as part of the package.
+  Answer 'false' if the listing explicitly states no equity is offered.
+  Answer 'cannot_determine' if equity is not mentioned.
+  Answer with exactly one of: 'true', 'false', 'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}

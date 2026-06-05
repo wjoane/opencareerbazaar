@@ -1,0 +1,15 @@
+key: normalization/skills_raw
+version: 1
+description: Extract required technical skills from a job description as a comma-separated list.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, extract all required or preferred technical
+  skills, tools, frameworks, programming languages, and technologies.
+  Output them as a comma-separated list (e.g. 'Python, PostgreSQL, Docker, Kubernetes').
+  Output 'cannot_determine' if no technical skills are mentioned.
+  Do not include soft skills, general competencies, or years of experience.
+
+  Job description:
+  {extracted.description_plain}

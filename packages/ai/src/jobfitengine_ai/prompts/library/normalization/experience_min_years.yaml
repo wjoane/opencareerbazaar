@@ -1,0 +1,15 @@
+key: normalization/experience_min_years
+version: 1
+description: Extract the minimum years of experience required from a job description.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, extract the minimum years of relevant work
+  experience explicitly required or stated as a range lower bound.
+  Output only a number (integer or one decimal place, e.g. '2', '3.5', '0').
+  Output 'cannot_determine' if no experience requirement is stated.
+  Do not include any units or additional text.
+
+  Job description:
+  {extracted.description_plain}

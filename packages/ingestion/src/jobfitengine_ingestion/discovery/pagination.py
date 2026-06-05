@@ -18,7 +18,8 @@ from jobfitengine_ingestion.http import HttpResponse
 
 
 class PaginationStrategy(Protocol):
-    name: str
+    @property
+    def name(self) -> str: ...
 
     def next_url(
         self,

@@ -1,0 +1,15 @@
+key: normalization/wfa_days_per_year
+version: 1
+description: Extract the number of days per year the role allows working from anywhere.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, extract the number of days per year the role
+  explicitly allows working from any location worldwide (not tied to a specific office
+  or country). Output only an integer (e.g. '30', '60', '365').
+  Output 'cannot_determine' if no such allowance is stated.
+  Do not include any units or additional text.
+
+  Job description:
+  {extracted.description_plain}

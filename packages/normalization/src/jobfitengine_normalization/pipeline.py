@@ -35,6 +35,7 @@ from .extractors.literal import LiteralExtractor
 from .extractors.llm import LLMExtractor
 from .extractors.regex import RegexExtractor
 from .fingerprint import compute_fingerprint, compute_loose_fingerprint
+from .normalizers.coerce import CANONICAL_FIELD_COERCERS
 from .normalizers.date import normalize_date
 from .normalizers.language import parse_actiris_languages_html
 from .normalizers.location import normalize_locations
@@ -46,6 +47,7 @@ from .normalizers.salary import (
 from .transformers.string_cleanup import clean_string
 from .transformers.url_normalize import normalize_url
 from .validators.format_check import is_iso_currency, is_valid_url
+from jobfitengine_llm_gateway import CompletionClient
 from jobfitengine_shared.logging import get_logger
 
 log = get_logger("normalization", "general")
@@ -75,6 +77,8 @@ class NormalizationPipeline:
         self, *,
         normalizer_version: str,
         enum_fuzzy_defaults: EnumFuzzyDefaults | None = None,
+        completion_client: CompletionClient | None = None,
+        completion_model: str | None = None,
     ) -> None:
         self._version = normalizer_version
         self._enum_defaults = enum_fuzzy_defaults or EnumFuzzyDefaults()
@@ -86,7 +90,7 @@ class NormalizationPipeline:
             "css_selector": CssSelectorExtractor(),
             "literal": LiteralExtractor(),
             "heuristic": HeuristicExtractor(),
-            "llm": LLMExtractor(),
+            "llm": LLMExtractor(completion_client, completion_model),
         }
 
     def run(
@@ -159,6 +163,17 @@ class NormalizationPipeline:
             employment_type=assembled["employment_type"],
             contract_term=assembled["contract_term"],
             remote_policy=assembled["remote_policy"],
+            language_of_listing=assembled["language_of_listing"],
+            seniority=assembled["seniority"],
+            work_from_anywhere=assembled["work_from_anywhere"],
+            wfa_days_per_year=assembled["wfa_days_per_year"],
+            timezone_overlap_hours=assembled["timezone_overlap_hours"],
+            relocation_offered=assembled["relocation_offered"],
+            visa_sponsorship=assembled["visa_sponsorship"],
+            experience_min_years=assembled["experience_min_years"],
+            experience_max_years=assembled["experience_max_years"],
+            education_min=assembled["education_min"],
+            skills=assembled["skills"],
             category=assembled["category"],
             job_team=assembled["job_team"],
             job_department=assembled["job_department"],
@@ -318,7 +333,7 @@ class NormalizationPipeline:
             else None
         )
 
-        return {
+        assembled: dict[str, Any] = {
             "title": clean_string(extracted.get("title")),
             "company_name": clean_string(raw_company_name),
             "company_logo": normalize_url(extracted.get("company_logo")),
@@ -347,6 +362,9 @@ class NormalizationPipeline:
             "locations": normalize_locations(raw_locations, country_hint=country_hint),
             "languages": languages,
         }
+        for field, coerce in CANONICAL_FIELD_COERCERS.items():
+            assembled[field] = coerce(extracted.get(field))
+        return assembled
 
 
     def _validate(  # noqa: PLR0913
@@ -389,6 +407,9 @@ class NormalizationPipeline:
             elif field in _CURRENCY_FIELDS:
                 if normalized is not None and not is_iso_currency(normalized):
                     invalid_reason = "not a known ISO 4217 currency"
+            elif field in CANONICAL_FIELD_COERCERS:
+                if normalized is None and not _is_blank(extracted.get(field)):
+                    invalid_reason = "value could not be coerced to the canonical type"
 
             if invalid_reason is not None:
                 meta[field]["validation_status"] = ValidationStatus.INVALID.value

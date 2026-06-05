@@ -36,6 +36,25 @@ removed from the `__init__` façades after the M8 dead-code sweep. Tests
 import them directly from their concrete submodule
 (`validators.format_check`, `validators.range_check`, `normalizers.boolean`).
 
+## LLM extractor and canonical-field coercion
+
+The `llm` strategy (`extractors/llm.py`) renders a **versioned prompt** from
+`jobfitengine_ai` (selected by `prompt_key`), resolves its `input_vars` from
+earlier-extracted fields, and calls the completion gateway
+(`jobfitengine_llm_gateway`). The gateway is injected into `NormalizationPipeline`
+as an optional dependency; when it is not configured the strategy returns
+`found=False` and the pipeline falls through to the next strategy. The extractor
+never logs prompt or response text. See `config/portals-yml-reference.md` for the
+config surface and a worked work-from-anywhere example.
+
+Every modeled `job_versions` canonical field is producible through the pipeline:
+`normalizers/coerce.py` holds a declarative `{field: coercer}` registry
+(`CANONICAL_FIELD_COERCERS`) that maps an extracted raw value to its typed
+canonical value (enum / int / Decimal / bool / list / clean string) or `None`.
+Any extractor (`jsonpath`, `regex`, `llm`, …) can therefore fill any canonical
+field; a value that cannot be coerced becomes `None` and is flagged `INVALID` in
+`extraction_metadata`.
+
 ## Boundary
 
 This package does not touch SQLAlchemy. Persistence lives in `apps/api/app/services/normalization`.

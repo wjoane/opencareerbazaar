@@ -1,0 +1,15 @@
+key: normalization/job_team
+version: 1
+description: Extract the specific team name from a job description if mentioned.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, identify the specific team name if it is
+  explicitly mentioned (e.g. 'Core Platform Team', 'Growth Team', 'Backend
+  Infrastructure', 'Data Platform').
+  Output only the team name or 'cannot_determine' if no team name is stated.
+  Do not infer a team name from the job title or department alone.
+
+  Job description:
+  {extracted.description_plain}

@@ -1,0 +1,16 @@
+key: normalization/category
+version: 1
+description: Infer the primary job category or function from a job description.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, identify the primary job category or function.
+  Examples: 'Software Engineering', 'Data Science', 'Product Management', 'Marketing',
+  'Sales', 'Customer Support', 'Design', 'DevOps', 'Finance', 'Operations',
+  'Human Resources', 'Legal', 'Research'.
+  Output only the category name or 'cannot_determine'.
+  Do not include extra text or explanation.
+
+  Job description:
+  {extracted.description_plain}

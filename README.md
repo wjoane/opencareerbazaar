@@ -18,6 +18,10 @@ Implemented today:
 - Next.js job search web UI with cluster feed, primary filter bar, advanced filters sheet, sort controls, pagination, portal icons, and cluster detail overlay (Next.js intercepting routes).
 - Local Docker Compose stack for API, worker, scheduler, web, PostgreSQL, Redis, Qdrant, MinIO, LiteLLM, Ollama, and MLflow.
 - Structured plain-text logging across services and packages via the shared `jobfitengine_shared.logging` facade (loguru-backed, per-component/per-domain log files, env-configured levels, secret redaction, and correlation IDs). See [`docs/components/observability/README.md`](docs/components/observability/README.md) and ADR [`0002-structured-plain-text-logging.md`](docs/decisions/0002-structured-plain-text-logging.md).
+- Global fuzzy-match configuration via three env knobs (`FUZZY_TITLE_THRESHOLD`, `FUZZY_ENUM_MAX_DIST`, `FUZZY_MIN_LENGTH`) applied uniformly by the dedup title matcher and the normalization enum matcher.
+- LLM completion gateway (`packages/llm_gateway`): `CompletionClient` Protocol, `LiteLLMCompletionClient` (HTTP → LiteLLM proxy → Ollama/vLLM), and `DeterministicFakeCompletionClient` for tests.
+- Versioned prompt library (`packages/ai`): YAML templates with declared `input_vars`, `allowed_outputs`, and `refusal_output`; validated on load.
+- LLM extractor strategy in normalization pipeline: renders a versioned prompt, resolves input vars from earlier-extracted fields, calls the completion gateway; falls through gracefully when the gateway is not configured.
 
 Not implemented yet as product APIs/UI:
 
@@ -84,13 +88,14 @@ jobfitengine/
     api/                 FastAPI application and workers
     web/                 Next.js frontend
   packages/
-    ai/                  LLM gateway, RAG, agents, prompts, evaluators
+    ai/                  Versioned prompt library; RAG, agents, evaluators planned
+    llm_gateway/         Completion gateway (CompletionClient, LiteLLMCompletionClient, fake); embedding surface planned
     deduplication/       Deterministic cluster contracts and merge primitives
     ingestion/           Portal config + discovery + scraper drivers + raw artifact store
     matching/            Feature pipeline, training, scoring, inference
     documents/           Resume parsing and document generation
-    normalization/       Deterministic raw-posting extraction and canonicalization
-    shared/              Shared schemas, constants, utilities
+    normalization/       Deterministic + LLM extraction, canonicalization
+    shared/              Shared schemas, fuzzy matching, logging utilities
   docs/                  Architecture and implementation documentation
   infra/                 Local infrastructure config
   scripts/               Local developer scripts
@@ -110,7 +115,7 @@ A detailed skeleton is available in [`docs/project-skeleton.md`](docs/project-sk
 | Queue and cache | Redis, Celery |
 | Object storage | MinIO locally, S3 or Azure Blob later |
 | AI orchestration | LangChain, LangGraph are dependencies/roadmap items; feature flows are planned. |
-| LLM gateway | LiteLLM Proxy is in Compose; feature calls are planned. |
+| LLM gateway | `packages/llm_gateway` implements the completion surface (M11); LiteLLM Proxy routes to Ollama locally. Embedding surface planned. |
 | Local model serving | Ollama |
 | Production-style model serving | vLLM is planned; no Compose service is wired today. |
 | ML ranking | scikit-learn, LightGBM are planned for ranking. |

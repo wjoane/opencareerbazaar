@@ -439,15 +439,10 @@ normalization:
         value: <any>                   # `literal`, `heuristic`, `css_selector`
         mapping:                       # inline enum table; canonicalizes this field
           <source string>: <canonical value>
-        # `llm` extras (deferred):
-        # prompt: <prompt id>
-        # timeout_seconds: 10.0
+        prompt_key: <prompt id>          # required by `llm`
+        timeout_seconds: 10.0            # optional `llm` per-call timeout override
       - strategy: <fallback strategy>  # tried only if the previous failed
         ...
-  llm:                                 # optional, reserved for the deferred LLM path
-    prompt_key: <id>
-    timeout_seconds: 10.0
-    max_retries: 2
 ```
 
 Each entry in `fields` is an **ordered fallback list**: the pipeline
@@ -466,13 +461,48 @@ value. A field that fails every strategy ends up in
 | `enum_mapping`     | `path`, `mapping`       | Reads the string at `path`, looks it up in the strategy's inline `mapping:` table. Case-insensitive exact first, then Levenshtein-distance fuzzy (see [`mapping`](#mapping) below). |
 | `literal`          | `value`                 | Returns `value` verbatim. Use for "always full-time" or constant company names.                                                          |
 | `heuristic`        | `path`, `value`         | `value` selects a built-in heuristic: `first_email` or `first_url` (matched against the string at `path`).                              |
-| `llm`              | `prompt`, `path`?, …    | Stub today — always returns `found=false`. Reserved so configs validate ahead of the LLM gateway landing.                                |
+| `llm`              | `prompt_key`            | Renders the versioned prompt `prompt_key` (from `packages/ai`), resolves its `input_vars` from earlier fields, calls the completion gateway, and stores the raw text. Falls through on blank input, gateway error, or blank response. See [`llm` strategy](#llm-strategy). |
 
 Strategy names are validated against the
 `jobfitengine_normalization.enums.ExtractionStrategy` StrEnum at load
 time. Unknown strategies raise `ConfigValidationError`. The
 `jmespath` and `xpath` strategy names are accepted by the schema but no
 extractor implements them today.
+
+### `llm` strategy
+
+Calls the LLM completion gateway with a **versioned prompt** and stores the raw
+text response. Canonicalize it with a downstream `enum_mapping` step.
+
+| Key | Required | Meaning |
+|---|---|---|
+| `prompt_key` | yes | Path of a prompt in `packages/ai/.../prompts/library` (e.g. `normalization/work_from_anywhere`). |
+| `timeout_seconds` | no | Per-call timeout override. |
+
+The prompt declares its `input_vars` (e.g. `extracted.description_plain`); each
+must be produced by an **earlier** field in the config (the pipeline runs fields
+in declaration order). A blank input or any gateway error makes the strategy fall
+through. Inline `prompt:` text is no longer supported — prompts are versioned in
+`packages/ai`.
+
+Example (work-from-anywhere):
+
+```yaml
+description_plain:
+  - strategy: html_to_text
+    path: raw.description_html
+work_from_anywhere_raw:
+  - strategy: llm
+    prompt_key: normalization/work_from_anywhere
+work_from_anywhere:
+  - strategy: enum_mapping
+    path: extracted.work_from_anywhere_raw
+    mapping:
+      "No it does not": none
+      "Yes unrestricted": unlimited
+      "Yes with restrictions": capped
+      # "Cannot tell" intentionally unmapped -> NULL
+```
 
 ### `mapping`
 

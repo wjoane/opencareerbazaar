@@ -22,7 +22,7 @@ def clean_string(value: str | None) -> str | None:
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = collapse_inline_whitespace(text)
     text = collapse_blank_lines(text)
-    result = text.strip()
+    result: str = text.strip()
     if result != value:
         _log.trace("string cleaned", before=value[:120], after=result[:120])
     return result

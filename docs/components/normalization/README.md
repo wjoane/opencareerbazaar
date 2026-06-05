@@ -13,6 +13,13 @@
 >   canonicalization step. Fuzziness is **global** (M10) — the edit budget and
 >   gate come from `FUZZY_ENUM_MAX_DIST` / `FUZZY_MIN_LENGTH` in `.env`; there
 >   are no per-field or per-key `fuzzy:` knobs.
+> - **M11 (LLM extractor + full field wiring):** implemented.
+>   `extractors/llm.py` renders a versioned prompt from `jobfitengine_ai`, resolves its
+>   `input_vars` from earlier-extracted fields, and calls `CompletionClient.complete_text`
+>   via `jobfitengine_llm_gateway`. The gateway is injected as an optional dependency;
+>   when unconfigured the strategy returns `found=False` and the pipeline falls through.
+>   `normalizers/coerce.py` adds a declarative `CANONICAL_FIELD_COERCERS` registry so any
+>   extractor strategy can fill any canonical field.
 >
 > Specs and plans:
 >
@@ -21,6 +28,7 @@
 > | M2 (MVP) | [`2026-05-16-extraction-normalization-mvp-design.md`](../../superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md) | [`2026-05-16-extraction-normalization-mvp.md`](../../superpowers/plans/2026-05-16-extraction-normalization-mvp.md) |
 > | M2.1 (recursive & iterative) | [`2026-05-17-recursive-iterative-extraction-design.md`](../../superpowers/specs/2026-05-17-recursive-iterative-extraction-design.md) | [`2026-05-17-recursive-iterative-extraction.md`](../../superpowers/plans/2026-05-17-recursive-iterative-extraction.md) |
 > | M2.2 (per-rule fuzzy enum matching) | [`2026-05-18-fuzzy-enum-matching-design.md`](../../superpowers/specs/2026-05-18-fuzzy-enum-matching-design.md) | [`2026-05-18-fuzzy-enum-matching.md`](../../superpowers/plans/2026-05-18-fuzzy-enum-matching.md) |
+> | M11 (LLM extractor) | [`2026-06-05-llm-extractor-design.md`](../../superpowers/specs/2026-06-05-llm-extractor-design.md) | [`2026-06-05-llm-extractor.md`](../../superpowers/plans/2026-06-05-llm-extractor.md) |
 
 ## Developer workflow
 
@@ -71,13 +79,12 @@ declares `jobfitengine-ingestion` as a regular dependency.
 
 ## Deferred work
 
-- LLM fallback extractor: `packages/normalization/src/jobfitengine_normalization/extractors/llm.py` is a stub.
 - Taxonomy canonicalization for `category` / `skills` / `team` / `department`: tracked separately.
 - Postgres FTS / `tsvector` for non-RAG keyword search: tracked separately.
 
 ## Role
 
-Consume raw scraped envelopes produced by [ingestion](../ingestion/README.md) and emit canonical, query-ready job records into Postgres. Deterministic-first: JSON path → HTML → regex → enum mapping → heuristic, with LLM enrichment explicitly deferred to a later iteration.
+Consume raw scraped envelopes produced by [ingestion](../ingestion/README.md) and emit canonical, query-ready job records into Postgres. Deterministic-first: JSON path → HTML → regex → enum mapping → heuristic, with optional LLM enrichment via a versioned prompt and the completion gateway.
 
 This component is the downstream consumer of the `normalizer_jobs` outbox written by the ingestion subsystem. It produces the relational records every other downstream component (matching, dedup, RAG indexing, UI search) reads from.
 
@@ -166,7 +173,7 @@ for the full schema.
 | `enum_mapping` | Map portal-specific strings to canonical enums (per-rule fuzzy distance, see [M2.2 spec](../../superpowers/specs/2026-05-18-fuzzy-enum-matching-design.md)) | `employment_type`, `remote_policy`, `contract_term` |
 | `literal` | Always returns the configured value | "this portal is always full-time" |
 | `heuristic` | First email, first external URL, etc. | Last-mile deterministic rules |
-| `llm` | Free-text → structured (deferred) | Stub today; raises clear "not implemented" |
+| `llm` | Free-text → structured via a versioned prompt + completion gateway | When deterministic strategies cannot extract a field; gateway must be configured in `.env` |
 
 LLM extraction stays a stub for MVP — the spec explicitly defers it (§4.6 of the spec).
 
@@ -375,20 +382,23 @@ packages/normalization/
       jsonpath.py
       regex.py
       html_to_markdown.py
+      html_to_text.py
       css_selector.py
       enum_mapping.py
+      enum_fuzzy.py
       literal.py
       heuristic.py
-      llm.py               # stub
+      llm.py               # versioned-prompt + completion-gateway extractor (M11)
     transformers/          # M12
       string_cleanup.py
       url_normalize.py
-    normalizers/           # M13–M15
+    normalizers/           # M13–M15, M11
       date.py
       salary.py
       boolean.py
       location.py
       language.py
+      coerce.py            # CANONICAL_FIELD_COERCERS registry (M11)
     validators/            # M16
       format_check.py
       range_check.py
@@ -453,8 +463,6 @@ Out of scope for MVP; revisit only after the deterministic pipeline stabilizes:
 
 - **Taxonomy canonicalization** for `job_versions.category`, `skills`, `job_team`, `job_department`. Free text / lowercased token arrays until a taxonomy lands. Likely feeds into the deduplication and matching components.
 - **Postgres FTS / `tsvector`** on `job_versions` for non-RAG keyword search. RAG already covers semantic; revisit when an admin console or exact-phrase filter needs Postgres-side matching.
-- **LLM fallback extractor** beyond the stub. Lands once the LLM gateway in `packages/ai/llm_gateway` is implemented.
-
 ## Related
 
 - [Ingestion component](../ingestion/README.md) — produces the `normalizer_jobs` outbox this component drains.

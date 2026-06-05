@@ -277,7 +277,7 @@ class DiscoveryService:
                     if stage.pagination.stop_when_empty and new_count == 0:
                         break
 
-                    response = self._advance_browser_page(
+                    next_response = self._advance_browser_page(
                         browser=browser,
                         stage=stage,
                         browser_cfg=browser_cfg,
@@ -286,8 +286,9 @@ class DiscoveryService:
                         page_index=page_index,
                         fetched_urls=fetched_urls,
                     )
-                    if response is None:
+                    if next_response is None:
                         break
+                    response = next_response
         finally:
             browser.close()
 
@@ -469,6 +470,7 @@ class DiscoveryService:
         pattern = re.compile(cfg.external_id_pattern) if cfg.external_id_pattern else None
 
         for element in soup.select(cfg.selector):
+            raw_href: object
             if cfg.href_source == "text":
                 raw_href = element.get_text(strip=True)
             else:

@@ -50,7 +50,7 @@ def _normalize_string_date(value: str, *, locale_hint: str | None = None) -> dat
         normalized_value = _french_to_english(normalized_value)
 
     try:
-        parsed = _dateutil.parse(normalized_value, fuzzy=True)
+        parsed: datetime = _dateutil.parse(normalized_value, fuzzy=True)
     except (ValueError, OverflowError, TypeError):
         return None
     return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)

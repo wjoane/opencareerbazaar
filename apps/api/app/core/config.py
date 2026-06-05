@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     qdrant_url: str = "http://qdrant:6333"
     litellm_base_url: str = "http://litellm:4000"
+    litellm_master_key: str | None = None
+    default_chat_model: str = "ollama/llama3.1"
+    llm_completion_timeout_seconds: float = 30.0
 
     # Default points at a gitignored file that does NOT exist out of
     # the box: otherwise a worker started without a copied .env would

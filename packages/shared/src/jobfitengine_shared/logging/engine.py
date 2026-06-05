@@ -8,9 +8,12 @@ import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from loguru import logger as _loguru
+
+if TYPE_CHECKING:
+    from loguru import Record
 
 from .file_sink import FileLogSink
 from .formatter import LineFormatter
@@ -55,7 +58,7 @@ def _ensure_levels() -> None:
             _loguru.level(name, no=severity)
 
 
-def _filter(record: dict[str, Any]) -> bool:
+def _filter(record: Record) -> bool:
     component = record["extra"].get("component", "general")
     return record["level"].no >= int(_config.resolve(component))
 

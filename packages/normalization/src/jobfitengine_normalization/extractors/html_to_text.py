@@ -50,7 +50,7 @@ def _to_plain_text(html: str) -> str:
         pruned, tags=_ALLOWED_TAGS, attributes=_ALLOWED_ATTRS, strip=True,
     )
     soup = BeautifulSoup(sanitized, "lxml")
-    text = soup.get_text(separator=" ", strip=True)
+    text: str = soup.get_text(separator=" ", strip=True)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = collapse_inline_whitespace(text)
     text = collapse_blank_lines(text)

@@ -44,7 +44,7 @@ class RetryPolicy:
 
 
 def _backoff_delay(attempt: int, policy: RetryPolicy) -> float:
-    exp = policy.base_delay_seconds * (2 ** (attempt - 1))
+    exp = policy.base_delay_seconds * (2.0 ** (attempt - 1))
     capped = min(exp, policy.max_delay_seconds)
     return capped * (0.5 + random.random() * 0.5)
 

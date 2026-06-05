@@ -12,10 +12,12 @@ Two configurations are supported:
 
 from __future__ import annotations
 
+from typing import cast
 from urllib.parse import urljoin
 
-from jobfitengine_ingestion.config import PortalConfig
+from jobfitengine_ingestion.config import DetailSelect, PortalConfig
 from jobfitengine_ingestion.contracts import RawScrapeResult, ScrapeListingJob
+from jobfitengine_ingestion.http import HttpResponse
 from jobfitengine_ingestion.mapping import apply_field_map, extract
 from jobfitengine_ingestion.scrapers.base import BaseScraperDriver
 
@@ -68,7 +70,7 @@ class JsonApiScraperDriver(BaseScraperDriver):
         return urljoin(portal.base_url + "/", url.lstrip("/"))
 
     @staticmethod
-    def _select_from(payload: object, select, external_id: str) -> object | None:
+    def _select_from(payload: object, select: DetailSelect, external_id: str) -> object | None:
         items = extract(payload, select.items_path)
         if not isinstance(items, list):
             return None
@@ -77,15 +79,15 @@ class JsonApiScraperDriver(BaseScraperDriver):
             if candidate is None:
                 continue
             if str(candidate) == external_id:
-                return item
+                return cast(object, item)
         return None
 
-    def _first_cached_response(self):
+    def _first_cached_response(self) -> HttpResponse | None:
         for response in self.fetch_cache.values():
             return response
         return None
 
-    def _cached_response_for_job(self, job: ScrapeListingJob):
+    def _cached_response_for_job(self, job: ScrapeListingJob) -> HttpResponse | None:
         if job.source_page_url and job.source_page_url in self.fetch_cache:
             return self.fetch_cache[job.source_page_url]
         return self._first_cached_response()

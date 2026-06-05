@@ -32,7 +32,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -44,10 +44,13 @@ from app.services.normalization import NormalizationService, build_raw_artifact_
 from app.workers.celery_app import celery_app
 from app.workers.dedup_tasks import deduplicate_version
 from jobfitengine_ingestion import RawArtifactStore
+from jobfitengine_llm_gateway import LiteLLMCompletionClient
 from jobfitengine_normalization import (
     NormalizationPipeline,
+    NormalizedJobVersion,
     load_normalization_configs,
 )
+from jobfitengine_normalization.config import FieldMappingConfig
 from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
 from jobfitengine_shared.logging import get_logger
 
@@ -56,6 +59,34 @@ NORMALIZER_VERSION = "0.2.0"
 
 class NormalizationConfigError(Exception):
     """Permanent config error — won't fix itself, so don't autoretry."""
+
+
+def _run_normalization_pipeline(
+    *,
+    envelope: dict[str, Any],
+    config: FieldMappingConfig,
+    normalizer_version: str,
+) -> NormalizedJobVersion:
+    """Build the normalization pipeline with an injected completion client and run it.
+
+    The LiteLLM completion client is created per call and closed when the
+    context exits; portals without an ``llm`` strategy never invoke it.
+    """
+    with LiteLLMCompletionClient(
+        base_url=settings.litellm_base_url,
+        api_key=settings.litellm_master_key,
+        timeout_seconds=settings.llm_completion_timeout_seconds,
+    ) as completion_client:
+        pipeline = NormalizationPipeline(
+            normalizer_version=normalizer_version,
+            enum_fuzzy_defaults=EnumFuzzyDefaults(
+                max_l_dist=settings.fuzzy_enum_max_dist,
+                min_length=settings.fuzzy_min_length,
+            ),
+            completion_client=completion_client,
+            completion_model=settings.default_chat_model,
+        )
+        return pipeline.run(envelope=envelope, config=config)
 
 
 def normalize_listing_callable(  # noqa: PLR0913
@@ -107,14 +138,11 @@ def normalize_listing_callable(  # noqa: PLR0913
 
             raw_result = artifact_store.get(snapshot.storage_key)
             envelope = raw_result.model_dump(mode="json")
-            pipeline = NormalizationPipeline(
+            nv = _run_normalization_pipeline(
+                envelope=envelope,
+                config=configs[portal.portal_id],
                 normalizer_version=normalizer_version,
-                enum_fuzzy_defaults=EnumFuzzyDefaults(
-                    max_l_dist=settings.fuzzy_enum_max_dist,
-                    min_length=settings.fuzzy_min_length,
-                ),
             )
-            nv = pipeline.run(envelope=envelope, config=configs[portal.portal_id])
 
             version = NormalizationService(s).persist(
                 nv=nv,

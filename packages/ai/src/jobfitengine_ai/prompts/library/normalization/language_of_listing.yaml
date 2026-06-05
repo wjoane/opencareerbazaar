@@ -1,0 +1,16 @@
+key: normalization/language_of_listing
+version: 1
+description: Detect the primary written language of the job description.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Detect the primary written language of the following job description.
+  Output only the ISO 639-1 two-letter language code in lowercase
+  (e.g. 'en' for English, 'fr' for French, 'de' for German, 'nl' for Dutch,
+  'es' for Spanish, 'sv' for Swedish, 'no' for Norwegian, 'da' for Danish).
+  Output 'cannot_determine' only if the text is too short or garbled to identify.
+  Do not include any other text.
+
+  Job description:
+  {extracted.description_plain}

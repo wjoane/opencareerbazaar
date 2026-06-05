@@ -1,0 +1,22 @@
+key: normalization/employment_type
+version: 1
+description: Classify the employment type from a job description.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "full_time"
+  - "part_time"
+  - "contract"
+  - "internship"
+  - "temporary"
+  - "freelance"
+  - "volunteer"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, classify the employment type.
+  Answer with exactly one of: 'full_time', 'part_time', 'contract', 'internship',
+  'temporary', 'freelance', 'volunteer', 'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}

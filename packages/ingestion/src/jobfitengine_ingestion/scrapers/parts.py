@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Callable
+from typing import Any, Callable
 
 from jobfitengine_ingestion.config import PortalConfig
 from jobfitengine_ingestion.contracts import (
@@ -52,12 +52,15 @@ def map_part(
     if driver == "json_api":
         raw, paths, partial = apply_field_map(json.loads(part_bytes), portal.scraping.fields)
     elif driver == "rss_feed":
-        from bs4 import BeautifulSoup
+        from bs4 import BeautifulSoup, Tag
 
         from jobfitengine_ingestion.scrapers.html import _apply_html_field_map
 
-        item = BeautifulSoup(part_bytes, "lxml-xml").find(portal.scraping.feed.items_selector)
-        if item is None:
+        feed = portal.scraping.feed
+        if feed is None:
+            raise PartSelectionError("rss_feed driver requires a feed config")
+        item = BeautifulSoup(part_bytes, "lxml-xml").find(feed.items_selector)
+        if not isinstance(item, Tag):
             raise PartSelectionError(f"spool part for {job.external_id!r} has no feed item")
         raw, paths, partial = _apply_html_field_map(item, [], portal.scraping.fields)
     else:
@@ -67,6 +70,8 @@ def map_part(
 
 def _select_json(portal: PortalConfig, feed_bytes: bytes, external_id: str) -> bytes:
     select = portal.scraping.detail_select
+    if select is None:
+        raise PartSelectionError("json_api feed_split requires detail_select")
     items = extract(json.loads(feed_bytes), select.items_path)
     if isinstance(items, list):
         for item in items:
@@ -88,7 +93,14 @@ def _select_rss(portal: PortalConfig, feed_bytes: bytes, external_id: str) -> by
     return str(item).encode("utf-8")
 
 
-def _build_result(job, driver, raw, paths, partial, clock) -> RawScrapeResult:
+def _build_result(
+    job: ScrapeListingJob,
+    driver: str,
+    raw: dict[str, Any],
+    paths: dict[str, str],
+    partial: bool,
+    clock: Callable[[], datetime],
+) -> RawScrapeResult:
     return RawScrapeResult(
         portal_id=job.portal_id,
         listing_url=job.listing_url,

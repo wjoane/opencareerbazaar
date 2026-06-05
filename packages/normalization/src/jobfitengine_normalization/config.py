@@ -30,7 +30,7 @@ class FieldStrategy(BaseModel):
     path: str | None = None
     pattern: str | None = None
     value: Any = None
-    prompt: str | None = None
+    prompt_key: str | None = None
     timeout_seconds: float | None = None
 
     @field_validator("strategy")
@@ -42,14 +42,6 @@ class FieldStrategy(BaseModel):
                 f"{sorted(s.value for s in ExtractionStrategy)}"
             )
         return v
-
-
-class LLMNormalizationConfig(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    prompt_key: str
-    timeout_seconds: float = 10.0
-    max_retries: int = 2
 
 
 class EnumKeyRule(BaseModel):
@@ -109,7 +101,6 @@ class FieldMappingConfig(BaseModel):
 
     fields: dict[str, list[FieldStrategy]] = Field(default_factory=dict)
     enum_mappings: dict[str, EnumFieldMapping] = Field(default_factory=dict)
-    llm: LLMNormalizationConfig | None = None
 
     @model_validator(mode="before")
     @classmethod

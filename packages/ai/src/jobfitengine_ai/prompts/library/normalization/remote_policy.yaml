@@ -1,0 +1,20 @@
+key: normalization/remote_policy
+version: 1
+description: Classify the remote work policy from a job description.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "remote"
+  - "hybrid"
+  - "onsite"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, classify the remote work policy.
+  'remote' means the role is fully remote with no office attendance required.
+  'hybrid' means the role requires a mix of remote and in-office work.
+  'onsite' means the role requires full-time presence at a physical location.
+  Answer with exactly one of: 'remote', 'hybrid', 'onsite', 'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}

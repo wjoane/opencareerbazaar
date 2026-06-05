@@ -46,7 +46,7 @@ def _clean(html: str) -> str:
     sanitized = bleach.clean(
         pruned, tags=_ALLOWED_TAGS, attributes=_ALLOWED_ATTRS, strip=True,
     )
-    md = _md(sanitized, heading_style="ATX")
+    md: str = _md(sanitized, heading_style="ATX")
     md = md.replace("\r\n", "\n").replace("\r", "\n")
     md = collapse_inline_whitespace(md)
     md = _WHITESPACE_RE.sub("\n", md)

@@ -1,0 +1,24 @@
+key: normalization/contract_term
+version: 1
+description: Classify the contract term from a job description.
+input_vars:
+  - extracted.description_plain
+allowed_outputs:
+  - "permanent"
+  - "fixed_term"
+  - "temporary"
+  - "seasonal"
+  - "apprenticeship"
+  - "cannot_determine"
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, classify the contract term.
+  'permanent' means an open-ended position with no end date. 'fixed_term' means
+  a contract with a defined end date or project scope. 'temporary' means a short
+  cover assignment. 'seasonal' means recurring work tied to a season.
+  'apprenticeship' means a structured training contract.
+  Answer with exactly one of: 'permanent', 'fixed_term', 'temporary', 'seasonal',
+  'apprenticeship', 'cannot_determine'.
+
+  Job description:
+  {extracted.description_plain}
