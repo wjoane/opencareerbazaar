@@ -113,7 +113,8 @@ def _wire_http() -> FakeHttpClient:
 
 @pytest.fixture(scope="session")
 def database_url() -> str:
-    return os.environ["DATABASE_URL"]
+    from app.core.config import settings
+    return settings.database_url
 
 
 @pytest.fixture(scope="session")

@@ -95,10 +95,10 @@ dev-build: _dev_env
 	$(_dev_cmd) build
 
 dev-up-core: _dev_env
-	$(_dev_cmd) up -d --no-deps postgres minio api web
+	$(_dev_cmd) up -d --no-deps postgres minio api web litellm ollama
 
 dev-build-core: _dev_env
-	$(_dev_cmd) build --no-deps postgres minio api web
+	$(_dev_cmd) build postgres minio api web litellm ollama
 
 dev-down:
 	$(_dev_cmd) down

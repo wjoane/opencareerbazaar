@@ -30,6 +30,7 @@ class PromptTemplate(BaseModel):
     input_vars: tuple[str, ...]
     allowed_outputs: tuple[str, ...] | None = None
     refusal_output: str | None = None
+    model: str | None = None
     template: str
 
     @field_validator("version")

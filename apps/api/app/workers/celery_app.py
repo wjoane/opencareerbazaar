@@ -5,11 +5,8 @@ from app.core.config import settings
 from app.core.logging_setup import setup_logging
 from jobfitengine_shared.logging import clear_correlation_id, set_correlation_id
 
-# ``celery_broker_url`` / ``celery_result_backend`` override ``redis_url``
-# when set, so production can pin a dedicated DB index. Falls back to the
-# bare Redis URL for local dev.
-broker_url = settings.celery_broker_url or settings.redis_url
-result_backend = settings.celery_result_backend or settings.redis_url
+broker_url = settings.celery_broker_url
+result_backend = settings.celery_result_backend
 
 celery_app = Celery(
     "jobfitengine",

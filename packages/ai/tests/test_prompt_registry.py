@@ -9,7 +9,7 @@ def test_loads_work_from_anywhere_prompt():
     assert tmpl.key == "normalization/work_from_anywhere"
     assert tmpl.version >= 1
     assert tmpl.input_vars == ("extracted.description_plain",)
-    assert "Cannot tell" in (tmpl.allowed_outputs or ())
+    assert "cannot_determine" in (tmpl.allowed_outputs or ())
 
 
 def test_render_with_description():

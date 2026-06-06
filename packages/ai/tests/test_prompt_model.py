@@ -49,3 +49,26 @@ def test_render_missing_value_raises_prompt_error():
     tmpl = _valid()
     with pytest.raises(PromptError):
         tmpl.render({})
+
+
+def test_model_defaults_to_none():
+    tmpl = PromptTemplate(
+        key="t/x",
+        version=1,
+        description="d",
+        input_vars=("extracted.description_plain",),
+        template="Answer using {extracted.description_plain}",
+    )
+    assert tmpl.model is None
+
+
+def test_model_field_parses_when_set():
+    tmpl = PromptTemplate(
+        key="t/x",
+        version=1,
+        description="d",
+        input_vars=("extracted.description_plain",),
+        template="Answer using {extracted.description_plain}",
+        model="ollama/qwen3:4b",
+    )
+    assert tmpl.model == "ollama/qwen3:4b"

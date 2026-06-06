@@ -69,7 +69,8 @@ services:
     image: postgres:18-alpine
     env_file: .env
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/18/docker
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     networks:
       - jobfitengine
 
@@ -99,11 +100,14 @@ services:
   litellm:
     image: ghcr.io/berriai/litellm:main-latest
     env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${LLLM_POSTGRES_USER}:${LLLM_POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${LLLM_POSTGRES_DB}
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
       - ./infra/litellm/config.yaml:/app/config.yaml:ro
     depends_on:
       - ollama
+      - postgres
     networks:
       - jobfitengine
 

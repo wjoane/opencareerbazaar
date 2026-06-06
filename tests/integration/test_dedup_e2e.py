@@ -26,11 +26,8 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def session_factory():
-    db_url = os.environ.get(
-        "DATABASE_URL",
-        "postgresql+psycopg://jobfitengine:jobfitengine@localhost:5432/jobfitengine",
-    )
-    eng = create_engine(db_url)
+    from app.core.config import settings
+    eng = create_engine(settings.database_url)
 
     repo_root = Path(__file__).resolve().parent.parent.parent
     subprocess.run(

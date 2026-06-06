@@ -35,16 +35,21 @@ class LLMExtractor:
         self._model = model
 
     def extract(self, spec: FieldStrategy, ctx: ExtractorContext) -> ExtractionResult:
-        if self._client is None or self._model is None:
+        if self._client is None:
             return ExtractionResult(
                 found=False, strategy=self.name, error="llm gateway not configured"
             )
-        client, model = self._client, self._model
+        client = self._client
 
         prepared = self._build_prompt(spec, ctx)
         if isinstance(prepared, ExtractionResult):
             return prepared
-        prompt, version = prepared
+        prompt, version, model_override = prepared
+        model = model_override or self._model
+        if model is None:
+            return ExtractionResult(
+                found=False, strategy=self.name, error="no model configured"
+            )
 
         started = perf_counter()
         try:
@@ -79,11 +84,12 @@ class LLMExtractor:
 
     def _build_prompt(
         self, spec: FieldStrategy, ctx: ExtractorContext
-    ) -> tuple[str, int] | ExtractionResult:
+    ) -> tuple[str, int, str | None] | ExtractionResult:
         """Render the versioned prompt, or return a fall-through result.
 
-        Returns ``(rendered_prompt, prompt_version)`` on success, or an
-        ``ExtractionResult(found=False)`` when the strategy lacks a
+        Returns ``(rendered_prompt, prompt_version, model_override)`` on success,
+        where ``model_override`` is ``None`` when the prompt has no model preference.
+        Returns ``ExtractionResult(found=False)`` when the strategy lacks a
         ``prompt_key``, the prompt is unknown, or a declared input variable
         resolves blank.
         """
@@ -105,4 +111,4 @@ class LLMExtractor:
                     error=f"llm input {var!r} is blank",
                 )
             values[var] = str(resolved)
-        return tmpl.render(values), tmpl.version
+        return tmpl.render(values), tmpl.version, tmpl.model

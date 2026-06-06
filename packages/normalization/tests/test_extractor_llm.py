@@ -1,8 +1,10 @@
 import logging
 
+from jobfitengine_ai.prompts.model import PromptTemplate
 from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
 from jobfitengine_llm_gateway.errors import CompletionError
 
+import jobfitengine_normalization.extractors.llm as _llm_mod
 from jobfitengine_normalization.config import FieldStrategy
 from jobfitengine_normalization.extractors.base import ExtractorContext
 from jobfitengine_normalization.extractors.llm import LLMExtractor
@@ -69,3 +71,36 @@ def test_prompt_text_is_never_logged(caplog):
         LLMExtractor(client, "m").extract(_spec(), _ctx("SENSITIVE DESCRIPTION TEXT"))
     assert "SENSITIVE DESCRIPTION TEXT" not in caplog.text
     assert "Yes unrestricted" not in caplog.text
+
+
+def _fake_tmpl(*, model: str | None = None) -> PromptTemplate:
+    return PromptTemplate(
+        key="normalization/work_from_anywhere",
+        version=2,
+        description="d",
+        input_vars=("extracted.description_plain",),
+        template="classify: {extracted.description_plain}",
+        model=model,
+    )
+
+
+def test_prompt_model_override_takes_precedence(monkeypatch):
+    monkeypatch.setattr(_llm_mod, "get_prompt", lambda _key: _fake_tmpl(model="prompt-model"))
+    client = DeterministicFakeCompletionClient(default_response="unlimited")
+    LLMExtractor(client, "pipeline-model").extract(_spec(), _ctx("some text"))
+    assert client.calls[0][0] == "prompt-model"
+
+
+def test_pipeline_default_used_when_prompt_has_no_model(monkeypatch):
+    monkeypatch.setattr(_llm_mod, "get_prompt", lambda _key: _fake_tmpl(model=None))
+    client = DeterministicFakeCompletionClient(default_response="unlimited")
+    LLMExtractor(client, "pipeline-model").extract(_spec(), _ctx("some text"))
+    assert client.calls[0][0] == "pipeline-model"
+
+
+def test_no_effective_model_falls_through(monkeypatch):
+    monkeypatch.setattr(_llm_mod, "get_prompt", lambda _key: _fake_tmpl(model=None))
+    client = DeterministicFakeCompletionClient(default_response="unlimited")
+    res = LLMExtractor(client, None).extract(_spec(), _ctx("some text"))
+    assert res.found is False
+    assert "model" in (res.error or "").lower()

@@ -1,4 +1,6 @@
-from pydantic import Field, field_validator
+from urllib.parse import quote
+
+from pydantic import Field, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,12 +22,51 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_dir: str = "/var/log/jobfitengine"
 
-    database_url: str = "postgresql+psycopg://jobfitengine:jobfitengine@postgres:5432/jobfitengine"
-    redis_url: str = "redis://redis:6379/0"
-    qdrant_url: str = "http://qdrant:6333"
+    # PostgreSQL
+    postgres_host: str = "postgres"
+    postgres_port: int = 5432
+    postgres_db: str = "jobfitengine"
+    postgres_user: str = "jobfitengine"
+    postgres_password: str = "jobfitengine"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def database_url(self) -> str:
+        user = quote(self.postgres_user, safe="")
+        password = quote(self.postgres_password, safe="")
+        return f"postgresql+psycopg://{user}:{password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+
+    # Redis
+    redis_host: str = "redis"
+    redis_port: int = 6379
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def redis_url(self) -> str:
+        return f"redis://{self.redis_host}:{self.redis_port}/0"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def celery_broker_url(self) -> str:
+        return f"redis://{self.redis_host}:{self.redis_port}/1"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def celery_result_backend(self) -> str:
+        return f"redis://{self.redis_host}:{self.redis_port}/2"
+
+    # Qdrant
+    qdrant_host: str = "qdrant"
+    qdrant_port: int = 6333
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def qdrant_url(self) -> str:
+        return f"http://{self.qdrant_host}:{self.qdrant_port}"
+
     litellm_base_url: str = "http://litellm:4000"
     litellm_master_key: str | None = None
-    default_chat_model: str = "ollama/llama3.1"
+    default_chat_model: str = "ollama/qwen3:4b"
     llm_completion_timeout_seconds: float = 30.0
 
     # Default points at a gitignored file that does NOT exist out of
@@ -66,10 +107,5 @@ class Settings(BaseSettings):
     scrape_lease_seconds: int = 600
     scrape_retry_backoff_base_seconds: int = 60
     scrape_retry_backoff_cap_seconds: int = 3600
-
-    # Celery
-    celery_broker_url: str | None = None
-    celery_result_backend: str | None = None
-
 
 settings = Settings()

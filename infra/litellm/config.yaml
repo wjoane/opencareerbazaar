@@ -1,14 +1,21 @@
 model_list:
+  - model_name: gemini/gemini-3.1-flash-lite
+    litellm_params:
+      model: gemini/gemini-3.1-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+
+  - model_name: ollama/qwen3:4b
+    litellm_params:
+      model: ollama/qwen3:4b
+      api_base: os.environ/OLLAMA_BASE_URL
+
   - model_name: ollama/llama3.1
     litellm_params:
       model: ollama/llama3.1
-      api_base: ${OLLAMA_BASE_URL}
+      api_base: os.environ/OLLAMA_BASE_URL
 
   - model_name: vllm/local
     litellm_params:
-      model: openai/${VLLM_MODEL}
-      api_base: ${VLLM_BASE_URL}
+      model: os.environ/VLLM_LITELLM_MODEL
+      api_base: os.environ/VLLM_BASE_URL
       api_key: dummy
-
-general_settings:
-  master_key: ${LITELLM_MASTER_KEY}

@@ -1,8 +1,9 @@
 """Shared fixtures + path setup for ingestion integration tests.
 
 These tests are designed to run inside the dev compose ``api`` container
-where ``DATABASE_URL`` points at the Postgres service and the S3
-settings point at MinIO. Outside that environment they skip cleanly.
+where Postgres and S3/MinIO services are reachable at the addresses
+configured via ``POSTGRES_*`` and ``S3_*`` environment variables.
+Outside that environment they skip cleanly.
 
 Skip protocol:
 
@@ -14,8 +15,7 @@ Skip protocol:
   assume the services are live.
 
 Make-target reminder: ``make test-integration`` runs ``pytest
-/tests/integration`` inside the API container, which has
-``DATABASE_URL`` and the S3 vars in its environment.
+/tests/integration`` inside the API container.
 """
 
 from __future__ import annotations
@@ -62,12 +62,10 @@ def integration_env_or_skip() -> None:
         pytest.skip("set INGESTION_INTEGRATION_TEST=1 to run integration tests")
 
     # Postgres
-    db_url = os.environ.get("DATABASE_URL")
-    if not db_url:
-        pytest.skip("DATABASE_URL not set")
-    parsed = urlparse(db_url.replace("postgresql+psycopg", "postgresql"))
-    if not _port_open(parsed.hostname or "localhost", parsed.port or 5432):
-        pytest.skip(f"Postgres not reachable at {parsed.hostname}:{parsed.port}")
+    from app.core.config import settings as _settings
+
+    if not _port_open(_settings.postgres_host, _settings.postgres_port):
+        pytest.skip(f"Postgres not reachable at {_settings.postgres_host}:{_settings.postgres_port}")
 
     # S3 / MinIO (skip the reachability check when endpoint_url isn't set —
     # that's a real-AWS configuration which CI/dev compose never uses).

@@ -10,6 +10,6 @@ def test_llm_settings_defaults(monkeypatch):
         monkeypatch.delenv(var, raising=False)
     s = Settings(_env_file=None)
     assert s.litellm_base_url == "http://litellm:4000"
-    assert s.default_chat_model == "ollama/llama3.1"
+    assert s.default_chat_model == "ollama/qwen3:4b"
     assert s.llm_completion_timeout_seconds == 30.0
     assert s.litellm_master_key is None
