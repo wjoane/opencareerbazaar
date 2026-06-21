@@ -16,6 +16,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from jobfitengine_shared.text import is_url_safe_slug
+
 _ENV_PATTERN = re.compile(r"\$\{([A-Z0-9_]+)\}")
 
 # Portal IDs become filesystem path segments in the artifact store and
@@ -53,6 +55,18 @@ class RequestConfig(_Strict):
 class RateLimit(_Strict):
     requests_per_minute: int = 60
     concurrency: int = 1
+
+
+class AtsTemplateConfig(_Strict):
+    """Marks a portal as an ATS template expanded per registered company.
+
+    ``system`` is the ATS system id (e.g. ``ashby``). Template fields
+    (``base_url``, ``start_urls``, ``detail_url_template``, pagination
+    ``url_template``) carry the literal token ``{site}``, substituted per
+    company at discovery time via :func:`materialize_ats_portal`.
+    """
+
+    system: str
 
 
 class PaginationConfig(_Strict):
@@ -345,6 +359,7 @@ class PortalConfig(_Strict):
     default_driver: str
     request: RequestConfig = Field(default_factory=RequestConfig)
     rate_limit: RateLimit = Field(default_factory=RateLimit)
+    ats: AtsTemplateConfig | None = None
     discovery: DiscoveryConfig
     scraping: ScrapingConfig
     normalization: Any = None
@@ -372,6 +387,26 @@ class PortalConfig(_Strict):
         if not value.lower().endswith((".svg", ".png", ".webp")):
             raise ValueError("icon must end with .svg, .png, or .webp")
         return value
+
+    @model_validator(mode="after")
+    def _ats_template_has_site(self) -> "PortalConfig":
+        if self.ats is None:
+            return self
+        candidates: list[str] = [self.base_url]
+        if self.scraping.detail_url_template:
+            candidates.append(self.scraping.detail_url_template)
+        for stage in (self.discovery.full, self.discovery.incremental):
+            if stage is None:
+                continue
+            candidates.extend(stage.start_urls)
+            if stage.pagination and stage.pagination.url_template:
+                candidates.append(stage.pagination.url_template)
+        if not any("{site}" in c for c in candidates):
+            raise ValueError(
+                "ats portal config must contain a '{site}' placeholder in "
+                "base_url, start_urls, detail_url_template, or pagination.url_template"
+            )
+        return self
 
 
 class PortalConfigDocument(_Strict):
@@ -427,3 +462,27 @@ def load_portal_config(
         raise ValueError(f"Portal config at {path} is empty")
     resolved = _resolve_env(data, env if env is not None else dict(os.environ))
     return PortalConfigDocument.model_validate(resolved)
+
+
+def _replace_site(value: Any, slug: str) -> Any:
+    if isinstance(value, str):
+        return value.replace("{site}", slug)
+    if isinstance(value, list):
+        return [_replace_site(v, slug) for v in value]
+    if isinstance(value, dict):
+        return {k: _replace_site(v, slug) for k, v in value.items()}
+    return value
+
+
+def materialize_ats_portal(portal: PortalConfig, slug: str) -> PortalConfig:
+    """Return a concrete (non-template) PortalConfig with ``{site}`` → ``slug``.
+
+    Substitutes the literal substring ``{site}`` only (so ``{external_id}`` /
+    ``{page}`` / ``{cursor}`` survive) and clears ``ats`` so the result is never
+    re-expanded. Raises ``ValueError`` for a slug that is not URL-safe.
+    """
+    if not is_url_safe_slug(slug):
+        raise ValueError(f"unsafe ATS slug: {slug!r}")
+    data = portal.model_dump(mode="python")
+    data["ats"] = None
+    return PortalConfig.model_validate(_replace_site(data, slug))

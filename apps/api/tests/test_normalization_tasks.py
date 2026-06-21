@@ -10,6 +10,8 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
+from _support import configure_sqlite_savepoints
+
 from app.db.base import Base
 from app.models import canonical, ingestion as ing
 from app.workers.normalization_tasks import normalize_listing_callable
@@ -49,7 +51,7 @@ CONFIG_PATH = _config_path()
 
 @pytest.fixture()
 def session(tmp_path):
-    eng = create_engine(f"sqlite:///{tmp_path}/db.sqlite")
+    eng = configure_sqlite_savepoints(create_engine(f"sqlite:///{tmp_path}/db.sqlite"))
     Base.metadata.create_all(eng)
     Local = sessionmaker(eng)
     yield Local
@@ -117,6 +119,35 @@ def _seed(session_factory, *, storage_key: str) -> tuple[uuid.UUID, uuid.UUID]:
         s.add(norm_job)
         s.commit()
         return norm_job.id, snap.id
+
+
+def test_skips_when_ats_detected(session, artifact_store, monkeypatch) -> None:
+    """A listing whose detection result is 'skip' is marked skipped with no version."""
+    from app.services.normalization.ats_detection import AtsDetectionResult
+    import app.workers.normalization_tasks as nt
+
+    monkeypatch.setattr(
+        nt.AtsDetectionService, "detect",
+        lambda self, **kw: AtsDetectionResult(
+            skipped=True, reason="ATS link detected",
+            ats_system="ashby", ats_slug="Deel",
+        ),
+    )
+    storage_key = _put_raw(artifact_store)
+    norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    normalize_listing_callable(
+        normalizer_job_id=str(norm_job_id),
+        session_factory=session,
+        artifact_store=artifact_store,
+        config_path=CONFIG_PATH,
+        normalizer_version="0.1.0",
+    )
+
+    with session() as s:
+        job = s.get(ing.NormalizerJob, norm_job_id)
+        assert job.status == "skipped"
+        assert s.scalars(select(canonical.JobVersion)).all() == []
 
 
 def test_callable_persists_and_marks_job_completed(session, artifact_store) -> None:

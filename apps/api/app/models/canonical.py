@@ -66,6 +66,10 @@ class Company(Base):
         String(512), unique=True, nullable=False, index=True
     )
     display_name: Mapped[str] = mapped_column(String(512), nullable=False)
+    match_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    domain: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    ats_portal: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ats_slug: Mapped[str | None] = mapped_column(String(255), nullable=True)
     website_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     hq_country_iso2: Mapped[str | None] = mapped_column(String(2), nullable=True)
@@ -80,6 +84,19 @@ class Company(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+
+    __table_args__ = (
+        # ``text_pattern_ops`` so the ``match_key LIKE 'token%'`` prefix anchor
+        # in CompanyResolver._by_fuzzy is index-served regardless of the
+        # database collation (a default-collation B-tree cannot serve it). The
+        # opclass index still serves the equality lookup in _by_match_key.
+        Index(
+            "ix_companies_match_key",
+            "match_key",
+            postgresql_ops={"match_key": "text_pattern_ops"},
+        ),
+        Index("ix_companies_ats_portal_slug", "ats_portal", "ats_slug"),
     )
 
 

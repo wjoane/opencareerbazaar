@@ -90,6 +90,58 @@ sibling tables `job_cluster_locations` / `job_cluster_languages` and
 the `skills` column. The merge strategy used is stamped on
 `job_clusters.merge_strategy`; the default is `recency-fill-v1`.
 
+## Company resolution (Phase 1)
+
+Company identity is resolved inline in
+`NormalizationService._upsert_company` via `CompanyResolver`
+(`apps/api/app/services/normalization/company_resolver.py`), upstream of job
+clustering. It walks three tiers, first non-empty wins:
+
+1. **domain exact** — `website_url` host (minus `www.`), excluding the
+   `ATS_DOMAIN_DENYLIST` (greenhouse/lever/ashby/… would otherwise merge
+   unrelated employers on a shared ATS host).
+2. **match_key exact** — `normalize_company_name(name)` (strip → lower → fold
+   accents → drop trailing legal suffixes like `Inc`/`GmbH`/`Ltd`).
+3. **guarded fuzzy** — rapidfuzz similarity ≥ `FUZZY_COMPANY_THRESHOLD`
+   (default 95, env-configurable; stricter than the title tier's
+   `FUZZY_TITLE_THRESHOLD` because a company false-merge mislabels every job
+   under that employer) within a first-token-blocked candidate set; **more than
+   one** distinct match → create-new (never auto-merge). The first token is an
+   exact, index-usable prefix anchor — a typo in the leading token is out of
+   scope by design.
+
+It is **forward-only and non-destructive**: tiers reuse or create a company but
+never merge two existing rows. `name_canonical` stays the unique insert/race
+guard; the new non-unique `match_key` column is the resolution key, so
+already-split duplicates coexist until the Phase 2 review system merges them.
+See `docs/superpowers/specs/2026-06-21-company-dedup-design.md`.
+
+**Known constraints**
+
+- *`match_key` can drift.* A company's `match_key` is computed once and
+  **stored**; rows are only re-keyed when next resolved. A change to
+  `normalize_company_name` (e.g. editing `_LEGAL_SUFFIXES`) therefore re-keys
+  new rows while old rows keep their stale key, silently degrading recall until
+  a re-backfill runs. The output is pinned by `test_normalize_company_name_golden`
+  (`packages/shared/tests/test_text.py`) so such a change is caught in review;
+  if intended, also re-key existing rows. Migration `0007_company_match_keys`
+  carries a frozen snapshot of the same logic and must stay in sync.
+- *Backfill scale.* The one-time backfill in migration `0007` streams rows and
+  updates in batches of 1000, so it stays bounded in memory; on a very large
+  `companies` table it still runs row-by-row in Python and may want an online
+  migration if it grows by orders of magnitude.
+
+### ATS registry + denylist
+
+`jobfitengine_deduplication.ats_registry` is the single source of truth for the
+applicant-tracking systems we can detect and scrape. `match_ats(url)` returns
+`(system_id, slug)` for a posting URL on a registered host (e.g.
+`jobs.ashbyhq.com/Deel/…` → `("ashby", "Deel")`). `company_identity.ATS_DOMAIN_DENYLIST`
+is derived from the registry's hosts (unioned with non-templatable ATS hosts) so
+the domain match-tier never merges unrelated employers on a shared ATS host, and
+the two can never drift. The ATS detection stage (ingestion README) consumes
+`match_ats` to register a company's `ats_portal`/`ats_slug`.
+
 ## Per-member apply links
 
 The UI surfaces "Available on Lever, Remotive, WeWorkRemotely" by

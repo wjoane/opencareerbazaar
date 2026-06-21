@@ -96,7 +96,7 @@
   ],
   "normalization_status": "completed",
   "normalizer_version": "golden",
-  "partial": false,
+  "partial": true,
   "portal_id": "workew",
   "posted_at": "2026-04-26T09:36:05Z",
   "relocation_offered": null,

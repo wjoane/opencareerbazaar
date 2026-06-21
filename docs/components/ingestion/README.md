@@ -121,6 +121,33 @@ linked detail page with `json_api` / `html` / `playwright`. See the
 [reference](../../../config/portals-yml-reference.md#discovery-vs-scraping-drivers) for
 the worked examples.
 
+## ATS portals
+
+An ATS system (Ashby, Lever, Greenhouse) is modeled as **one templated portal**
+carrying an `ats:` block (`ats.system` = a registry id) and a `{site}`
+placeholder in `base_url` / `start_urls` / `detail_url_template` / pagination
+`url_template`. There is one `IngestionPortal` per ATS system; discovery expands
+it across every company registered to that system:
+
+- `_ats_slugs(system)` selects `DISTINCT companies.ats_slug WHERE ats_portal =
+  system`. For each slug, `materialize_ats_portal(portal, slug)` substitutes
+  `{site}` (literal `str.replace`, so `{external_id}`/`{page}` survive) and runs
+  the normal discovery + enqueue path under the one portal id.
+- Rate-limiting is shared per ATS host (one portal), which is the polite default.
+- **external_id namespacing:** Ashby/Lever ids are globally-unique UUIDs; Greenhouse
+  ids are per-board, so for systems in `_NAMESPACED_ATS_SYSTEMS` the stored
+  `source_listing_refs.external_id` and spool key are prefixed with the slug
+  (`acme:100`), while feed-part selection still uses the raw id.
+
+The company list is built dynamically by the **ATS detection** stage (see the
+deduplication README): when a scraped aggregator listing's `apply_url` (or
+discovered URL, or a link in its description) points at an ATS board, the
+employer's `ats_portal`/`ats_slug` are recorded and that listing's
+`normalizer_job` is marked `skipped` — the authoritative posting is ingested
+later when the ATS portal's discovery run reaches that company. Detection is a
+no-op for an ATS portal's own jobs and only fires for systems with an enabled
+templated portal (so a job is never skipped with no board to ingest it).
+
 ## Discovery Modes
 
 Full scan:

@@ -2,7 +2,7 @@
 
 Status: Partially implemented.
 
-The current relational schema is defined by Alembic migrations `0001_ingestion_state`, `0002_canonical_schema`, `0003_dedup_schema`, `0004_add_portal_icon`, `0005_ingestion_decoupling`, and `0006_drop_input_ref_srv_default`. It stores ingestion state, canonical normalized jobs, and deterministic deduplication clusters. Qdrant is available in Compose, but product retrieval collections are planned.
+The current relational schema is defined by Alembic migrations `0001_ingestion_state`, `0002_canonical_schema`, `0003_dedup_schema`, `0004_add_portal_icon`, `0005_ingestion_decoupling`, `0006_drop_input_ref_srv_default`, `0007_company_match_keys`, and `0008_company_ats_fields`. It stores ingestion state, canonical normalized jobs, deterministic deduplication clusters, and company identity/ATS resolution keys. Qdrant is available in Compose, but product retrieval collections are planned.
 
 ## Current entities
 
@@ -55,6 +55,9 @@ erDiagram
 - `job_versions` stores both `fingerprint_hash` and `fingerprint_loose` for deterministic deduplication.
 - `jobs.cluster_id` and `jobs.cluster_match_reason` record dedup cluster membership.
 - `dedup_jobs.job_version_id` is unique so one version has at most one queued dedup job.
+- `companies.name_canonical` is the unique insert/race guard. `companies.match_key` (legal-suffix-aware name key) and `companies.domain` (website host) are non-unique resolution keys added in `0007_company_match_keys`, so forward-only company resolution can reuse a row without merging existing duplicates.
+- `companies.ats_portal` / `companies.ats_slug` (migration `0008_company_ats_fields`, indexed by `(ats_portal, ats_slug)`) record the applicant-tracking system and per-board slug that owns an employer's authoritative postings.
+- `normalizer_jobs.status` adds a `skipped` value (free-text `String(32)`, no migration) for listings whose employer is ingested via an ATS board instead.
 
 ## Planned data areas
 

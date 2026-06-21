@@ -1,9 +1,11 @@
 """Reusable ingestion package: portal config, discovery, scraping, raw artifacts."""
 
 from jobfitengine_ingestion.config import (
+    AtsTemplateConfig,
     PortalConfig,
     PortalConfigDocument,
     load_portal_config,
+    materialize_ats_portal,
 )
 from jobfitengine_ingestion.contracts import (
     DiscoveredListing,
@@ -45,21 +47,21 @@ from jobfitengine_ingestion.storage.spool import (
 )
 
 __all__ = [
+    "AtsTemplateConfig",
     "DiscoveredListing",
     "DiscoveryService",
     "DriverRegistry",
     "FakeHttpClient",
     "FilesystemArtifactStore",
+    "FilesystemSpoolStore",
     "HtmlScraperDriver",
     "HttpClient",
     "HttpResponse",
     "HttpxClient",
     "IngestionPipeline",
     "JsonApiScraperDriver",
-    "PartSelectionError",
     "PageFetcher",
-    "map_part",
-    "select_part",
+    "PartSelectionError",
     "PipelineResult",
     "PipelineUnchanged",
     "PlaywrightPageFetcher",
@@ -80,6 +82,8 @@ __all__ = [
     "SpoolStore",
     "boto3_client_from_env",
     "default_registry",
-    "FilesystemSpoolStore",
     "load_portal_config",
+    "map_part",
+    "materialize_ats_portal",
+    "select_part",
 ]

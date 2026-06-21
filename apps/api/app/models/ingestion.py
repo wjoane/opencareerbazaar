@@ -333,7 +333,9 @@ class NormalizerJob(Base):
     A new row is created the first time a listing is scraped and again
     whenever the content hash changes on rescrape. The normalizer
     consumes these in order and clears its own retry state via
-    ``status`` / ``attempts``.
+    ``status`` / ``attempts``. ``status='skipped'`` means ATS detection
+    determined a templated ATS board owns the listing, so normalization
+    was deliberately not performed (no job version produced).
     """
 
     __tablename__ = "normalizer_jobs"
@@ -360,7 +362,7 @@ class NormalizerJob(Base):
     )
     status: Mapped[str] = mapped_column(
         String(32), nullable=False, default="queued"
-    )  # queued|in_progress|completed|failed
+    )  # queued|in_progress|completed|failed|skipped
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

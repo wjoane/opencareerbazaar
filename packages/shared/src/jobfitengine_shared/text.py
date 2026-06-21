@@ -12,6 +12,11 @@ import re
 import unicodedata
 
 _WS_RE = re.compile(r"\s+")
+# A URL path/identifier slug with no whitespace, path, query, fragment, or
+# template-brace characters. Single source of truth for the ATS company-slug
+# guard shared by the ingestion config materializer and the deduplication
+# ATS registry, so the two can never drift.
+URL_SAFE_SLUG_RE = re.compile(r"^[^\s/?#{}]+$")
 # Horizontal whitespace inside a single line: space, tab, NBSP, ZWSP,
 # line separator, paragraph separator. Matches the class the HTML
 # extractors used; superset of the old string_cleanup class.
@@ -67,3 +72,39 @@ def normalize_for_match(
     if collapse_ws:
         text = collapse_whitespace(text)
     return text
+
+
+_COMPANY_PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
+
+# Trailing legal-form tokens dropped during company-identity matching.
+_LEGAL_SUFFIXES = frozenset({
+    "inc", "incorporated", "llc", "llp", "ltd", "limited", "corp",
+    "corporation", "co", "company", "gmbh", "ag", "sa", "nv", "bv",
+    "oy", "ab", "as", "plc", "pty", "srl", "sarl", "sl", "kg", "ug",
+    "kk", "pte", "spa",
+})
+
+
+def is_url_safe_slug(value: str) -> bool:
+    """True when ``value`` is a non-empty slug free of URL-structural chars."""
+    return bool(URL_SAFE_SLUG_RE.match(value))
+
+
+def normalize_company_name(value: str) -> str:
+    """Canonicalize a company name for identity matching.
+
+    Pipeline: strip -> lower -> fold accents -> remove dots (so dotted
+    abbreviations like ``S.A`` collapse) -> strip remaining punctuation ->
+    drop trailing legal suffixes -> collapse whitespace. Idempotent.
+    Falls back to the pre-suffix form when stripping would empty the
+    result (a company literally named "Limited"). Stdlib-only — never
+    import rapidfuzz here.
+    """
+
+    text = strip_accents(value.strip().lower()).replace(".", "")
+    text = _COMPANY_PUNCT_RE.sub(" ", text)
+    tokens = text.split()
+    stripped = list(tokens)
+    while stripped and stripped[-1] in _LEGAL_SUFFIXES:
+        stripped.pop()
+    return " ".join(stripped or tokens)

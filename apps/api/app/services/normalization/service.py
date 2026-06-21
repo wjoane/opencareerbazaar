@@ -23,9 +23,11 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from jobfitengine_shared.logging import Logger, get_logger
-from jobfitengine_shared.text import normalize_for_match
 
 from app.models import canonical, cluster as cluster_models, ingestion as ing
+from app.services.normalization.company_resolver import CompanyResolver
+from jobfitengine_deduplication.company_identity import company_domain
+from jobfitengine_shared.text import normalize_company_name
 from jobfitengine_deduplication.enums import DedupJobStatus
 from jobfitengine_normalization.contracts import (
     NormalizedJobVersion,
@@ -181,28 +183,31 @@ class NormalizationService:
         return version
 
     def _upsert_company(self, nv: NormalizedJobVersion) -> canonical.Company:
-        name_canonical = normalize_for_match(nv.company.name)
-        existing = self._s.execute(
-            select(canonical.Company).where(canonical.Company.name_canonical == name_canonical)
-        ).scalar_one_or_none()
-        if existing is not None:
-            existing.display_name = nv.company.name
-            if nv.company.logo_url:
-                existing.logo_url = nv.company.logo_url
-            existing.updated_at = _utcnow()
-            return existing
-        row = canonical.Company(
-            name_canonical=name_canonical,
-            display_name=nv.company.name,
+        company = CompanyResolver(self._s).resolve(
+            name=nv.company.name,
             website_url=nv.company.website_url,
-            logo_url=nv.company.logo_url,
-            hq_country_iso2=nv.company.hq_country_iso2,
-            company_size_bucket=nv.company.company_size_bucket,
-            company_type=nv.company.company_type,
+            hq_country=nv.company.hq_country_iso2,
         )
-        self._s.add(row)
+        incoming_key = normalize_company_name(nv.company.name)
+        if normalize_company_name(company.display_name) == incoming_key:
+            company.display_name = nv.company.name  # same identity: keep freshest form
+        if nv.company.logo_url:
+            company.logo_url = nv.company.logo_url
+        if nv.company.website_url and not company.website_url:
+            company.website_url = nv.company.website_url
+        if company.domain is None and company.website_url:
+            company.domain = company_domain(company.website_url)
+        if company.hq_country_iso2 is None and nv.company.hq_country_iso2:
+            company.hq_country_iso2 = nv.company.hq_country_iso2
+        if company.company_size_bucket is None and nv.company.company_size_bucket:
+            company.company_size_bucket = nv.company.company_size_bucket
+        if company.company_type is None and nv.company.company_type:
+            company.company_type = nv.company.company_type
+        # Force a recency touch on every sighting: ``onupdate`` only fires when
+        # some column actually changes, and a repeat listing may change none.
+        company.updated_at = _utcnow()
         self._s.flush()
-        return row
+        return company
 
     def _upsert_job(
         self,

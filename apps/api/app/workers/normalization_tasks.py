@@ -29,6 +29,7 @@ storage-key containment themselves.
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,9 +42,13 @@ from app.core.config import settings
 from app.db.session import get_session_factory
 from app.models import ingestion as ing
 from app.services.normalization import NormalizationService, build_raw_artifact_store
+from app.services.normalization.ats_detection import (
+    AtsDetectionResult,
+    AtsDetectionService,
+)
 from app.workers.celery_app import celery_app
 from app.workers.dedup_tasks import deduplicate_version
-from jobfitengine_ingestion import RawArtifactStore
+from jobfitengine_ingestion import RawArtifactStore, load_portal_config
 from jobfitengine_llm_gateway import LiteLLMCompletionClient
 from jobfitengine_normalization import (
     NormalizationPipeline,
@@ -87,6 +92,57 @@ def _run_normalization_pipeline(
             completion_model=settings.default_chat_model,
         )
         return pipeline.run(envelope=envelope, config=config)
+
+
+_AtsRuntime = tuple[frozenset[str], frozenset[str]]
+_ats_runtime_cache: dict[str, tuple[tuple[float, int], _AtsRuntime]] = {}
+
+
+def _ats_runtime(config_path: str, stamp: tuple[float, int]) -> _AtsRuntime:
+    """``(ats_portal_ids, active_ats_systems)`` for a portals config.
+
+    Parsing + validating the whole portals document on every listing task is
+    wasteful, so the derived ATS facts are cached per process keyed by path and
+    invalidated when the file's ``(mtime, size)`` changes — the size guards
+    against an edit made within one ``mtime`` tick on a coarse-resolution
+    filesystem.
+
+    ``ats_portal_ids`` is drawn from *all* portals (a listing from an ATS-board
+    portal must never self-skip, even if that portal is currently disabled),
+    whereas ``active_ats_systems`` is drawn from *enabled* portals only (an
+    aggregator listing is skipped only for a system we are actively ingesting).
+
+    The module-level cache is unguarded: that is safe under Celery's prefork
+    (process-per-worker) pool, and benign even under a thread pool because the
+    recompute is pure and idempotent — a race just recomputes the same value.
+    """
+    cached = _ats_runtime_cache.get(config_path)
+    if cached is not None and cached[0] == stamp:
+        return cached[1]
+    doc = load_portal_config(config_path)
+    runtime: _AtsRuntime = (
+        frozenset(p.id for p in doc.portals if p.ats is not None),
+        frozenset(p.ats.system for p in doc.enabled_portals() if p.ats is not None),
+    )
+    _ats_runtime_cache[config_path] = (stamp, runtime)
+    return runtime
+
+
+def _ats_detection_for(
+    session: Session, *, portal_id: str, configs: dict[str, FieldMappingConfig],
+    envelope: dict[str, Any], config_path: str | Path,
+) -> AtsDetectionResult:
+    """Compute the pre-normalization ATS skip decision for a scraped listing."""
+    cp = os.fspath(config_path)
+    st = os.stat(cp)
+    ats_portal_ids, active_ats = _ats_runtime(cp, (st.st_mtime, st.st_size))
+    return AtsDetectionService(session).detect(
+        is_ats_portal=portal_id in ats_portal_ids,
+        active_ats_systems=set(active_ats),
+        envelope=envelope,
+        config=configs[portal_id],
+        canonical_url=envelope.get("canonical_url", ""),
+    )
 
 
 def normalize_listing_callable(  # noqa: PLR0913
@@ -138,6 +194,22 @@ def normalize_listing_callable(  # noqa: PLR0913
 
             raw_result = artifact_store.get(snapshot.storage_key)
             envelope = raw_result.model_dump(mode="json")
+
+            detection = _ats_detection_for(
+                s, portal_id=portal.portal_id, configs=configs,
+                envelope=envelope, config_path=config_path,
+            )
+            if detection.skipped:
+                norm_job.status = "skipped"
+                norm_job.completed_at = datetime.now(tz=timezone.utc)
+                s.commit()
+                task_log.info(
+                    "normalization skipped (ATS detected)",
+                    normalizer_job_id=str(job_uid), reason=detection.reason,
+                    ats_system=detection.ats_system, ats_slug=detection.ats_slug,
+                )
+                return
+
             nv = _run_normalization_pipeline(
                 envelope=envelope,
                 config=configs[portal.portal_id],

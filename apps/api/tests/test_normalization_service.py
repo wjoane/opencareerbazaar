@@ -90,6 +90,40 @@ def test_first_persist_creates_company_job_and_version(session) -> None:
     assert versions[0].locations[0].country_iso2 == "US"
 
 
+def test_persist_preserves_display_name_on_domain_match(session) -> None:
+    s, portal, listing, snapshot, norm_job = session
+    s.add(canonical.Company(
+        name_canonical="palantir technologies",
+        display_name="Palantir Technologies",
+        match_key="palantir technologies", domain="palantir.com",
+    ))
+    s.flush()
+    nv = _make_nv().model_copy(update={"company": NormalizedCompany(
+        name="Palantir", website_url="https://www.palantir.com/careers")})
+
+    NormalizationService(s).persist(
+        nv=nv, normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id)
+
+    company = s.scalars(select(canonical.Company)).one()
+    # Domain-tier match with a genuinely different name -> name is NOT overwritten.
+    assert company.display_name == "Palantir Technologies"
+
+
+def test_persist_refreshes_display_name_on_same_identity(session) -> None:
+    s, portal, listing, snapshot, norm_job = session
+    s.add(canonical.Company(
+        name_canonical="palantir", display_name="palantir", match_key="palantir",
+    ))
+    s.flush()
+
+    NormalizationService(s).persist(
+        nv=_make_nv(), normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id)
+
+    company = s.scalars(select(canonical.Company)).one()
+    # Same normalized identity -> keep the freshest display form.
+    assert company.display_name == "Palantir"
+
+
 def test_same_content_hash_is_noop(session) -> None:
     s, portal, listing, snapshot, norm_job = session
     svc = NormalizationService(s)

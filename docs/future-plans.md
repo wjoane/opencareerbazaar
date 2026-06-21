@@ -135,6 +135,12 @@ Qdrant is available in Compose, but these collections are not part of the active
 - Per-listing Celery scrape task for finer retry control.
 - Additional inactive-listing confirmation workflows.
 - Additional portal driver variants motivated by concrete portal needs.
+- ATS portal discovery & detection (Ashby/Lever/Greenhouse templated portals +
+  pre-normalization detection). **Shipped** — see
+  `superpowers/specs/2026-06-21-ats-portal-discovery-design.md`. Follow-ups:
+  migrate the single-company ATS portals (smartrecruiters/teamtailor/personio)
+  to the templated form; mark redirect `source_listing_refs` so the aggregator
+  copy is not even re-fetched; add further ATS systems (Workable, etc.).
 
 ### Normalization
 
@@ -149,13 +155,27 @@ Qdrant is available in Compose, but these collections are not part of the active
 ### Deduplication
 
 - Recluster or repair jobs when matching logic changes.
-- Fuzzy employer matching beyond normalized company names.
+- Company resolution: deterministic + guarded fuzzy (legal-suffix-aware
+  name key, website-domain key with ATS denylist, rapidfuzz ≥95). **Shipped
+  (Phase 1, forward-only)** — see
+  `superpowers/specs/2026-06-21-company-dedup-design.md`.
 - Semantic duplicate candidate search (Qdrant dependency).
 - Optional LLM-assisted decisioning for ambiguous cases.
 - Outbox sweeper for broker-down recovery.
-- Cluster split/merge admin tooling.
 
 > Shipped: `deduplicate_version` Celery task, `dedup_jobs` outbox, tiered matcher (M3).
+
+### Canonical mapping review (human-in-the-loop)
+
+A general review system spanning companies, enum values, and locations:
+
+- Persist each canonical entity with its observed raw variants.
+- Admin panel to visualize alternatives and confirm/split/edit mappings,
+  including merging the company rows Phase 1 leaves split.
+- Persist admin decisions and consult them first in resolution (feedback loop).
+
+Supersedes "fuzzy employer matching beyond normalized company names" and
+"cluster split/merge admin tooling."
 
 ### Model serving and fine-tuning
 

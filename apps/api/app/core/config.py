@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     fuzzy_title_threshold: int = Field(default=90, ge=0, le=100)
     fuzzy_enum_max_dist: int = Field(default=1, ge=0)
     fuzzy_min_length: int = Field(default=5, ge=0)
+    # Stricter than title dedup: a company false-merge mislabels every job
+    # under that employer, so the default cutoff is intentionally higher.
+    fuzzy_company_threshold: int = Field(default=95, ge=0, le=100)
 
     # Scrape spool (ephemeral per-listing input blobs for feed_split portals).
     scrape_spool_bucket: str = "jobfitengine-spool"

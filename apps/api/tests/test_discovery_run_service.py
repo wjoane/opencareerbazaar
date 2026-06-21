@@ -7,11 +7,14 @@ from sqlalchemy.pool import StaticPool
 
 import pytest
 
+from _support import configure_sqlite_savepoints
+
 from jobfitengine_ingestion import FakeHttpClient, FilesystemSpoolStore, load_portal_config
 from jobfitengine_ingestion.contracts import DiscoveredListing
 from jobfitengine_ingestion.http import HttpResponse
 from app.db.base import Base
-from app.models import IngestionRun, ScrapeJob
+from app.models import IngestionRun, ScrapeJob, SourceListingRef
+from app.models import canonical
 from app.services.ingestion.discovery_run import DiscoveryRunService, _safe
 
 _REMOTE_YAML = """
@@ -56,8 +59,10 @@ portals:
 
 
 def _sf():
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True,
-                           connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    engine = configure_sqlite_savepoints(
+        create_engine("sqlite+pysqlite:///:memory:", future=True,
+                      connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    )
     with engine.begin() as c:
         c.exec_driver_sql("PRAGMA foreign_keys = ON")
     Base.metadata.create_all(engine)
@@ -242,6 +247,120 @@ def test_remote_url_absolute_template_returned_as_is(tmp_path: object) -> None:
 # ---------------------------------------------------------------------------
 # Spool commit-failure cleanup: spool parts deleted when outer commit fails
 # ---------------------------------------------------------------------------
+
+_ATS_FEED_YAML = """
+version: 1
+portals:
+  - id: ashby
+    name: Ashby
+    base_url: https://api.ashbyhq.com
+    default_driver: json_api
+    ats:
+      system: ashby
+    discovery:
+      full:
+        start_urls: ["/posting-api/job-board/{site}"]
+        items_path: "jobs"
+        external_id_path: "id"
+        listing_url_path: "url"
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { items_path: "jobs", id_path: "id" }
+      fields: { title: "title" }
+"""
+
+
+def test_ats_discovery_expands_per_registered_company(tmp_path):
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _ATS_FEED_YAML)
+    with sf() as s:
+        s.add_all([
+            canonical.Company(name_canonical="acme", display_name="Acme",
+                              match_key="acme", ats_portal="ashby", ats_slug="acme"),
+            canonical.Company(name_canonical="globex", display_name="Globex",
+                              match_key="globex", ats_portal="ashby", ats_slug="globex"),
+        ])
+        s.commit()
+    http = FakeHttpClient()
+    http.register_json("https://api.ashbyhq.com/posting-api/job-board/acme",
+                       {"jobs": [{"id": "a1", "url": "https://x/a1", "title": "A1"}]})
+    http.register_json("https://api.ashbyhq.com/posting-api/job-board/globex",
+                       {"jobs": [{"id": "g1", "url": "https://x/g1", "title": "G1"}]})
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
+    assert summary.enqueued == 2
+    with sf() as s:
+        jobs = s.scalars(select(ScrapeJob)).all()
+        assert len(jobs) == 2
+        assert len({j.portal_uid for j in jobs}) == 1  # one ashby IngestionPortal
+
+
+def test_ats_discovery_with_no_companies_is_empty_completed_run(tmp_path):
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _ATS_FEED_YAML)
+    http = FakeHttpClient()
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
+    assert summary.discovered == 0 and summary.enqueued == 0
+    with sf() as s:
+        assert s.scalar(select(IngestionRun)).status == "completed"
+
+
+_GH_YAML = """
+version: 1
+portals:
+  - id: greenhouse
+    name: Greenhouse
+    base_url: https://boards-api.greenhouse.io
+    default_driver: json_api
+    ats:
+      system: greenhouse
+    discovery:
+      full:
+        start_urls: ["/v1/boards/{site}/jobs"]
+        items_path: "jobs"
+        external_id_path: "id"
+        listing_url_path: "absolute_url"
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { items_path: "jobs", id_path: "id" }
+      fields: { title: "title" }
+"""
+
+
+def test_greenhouse_namespaces_colliding_external_ids(tmp_path):
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _GH_YAML)
+    with sf() as s:
+        s.add_all([
+            canonical.Company(name_canonical="acme", display_name="Acme",
+                              match_key="acme", ats_portal="greenhouse", ats_slug="acme"),
+            canonical.Company(name_canonical="globex", display_name="Globex",
+                              match_key="globex", ats_portal="greenhouse", ats_slug="globex"),
+        ])
+        s.commit()
+    http = FakeHttpClient()
+    # Same numeric id 100 on both boards — would collide without namespacing.
+    http.register_json("https://boards-api.greenhouse.io/v1/boards/acme/jobs",
+                       {"jobs": [{"id": 100, "absolute_url": "https://x/acme/100", "title": "A"}]})
+    http.register_json("https://boards-api.greenhouse.io/v1/boards/globex/jobs",
+                       {"jobs": [{"id": 100, "absolute_url": "https://x/globex/100", "title": "G"}]})
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
+    assert summary.enqueued == 2  # both kept; ids namespaced by slug
+    with sf() as s:
+        refs = s.scalars(select(SourceListingRef.external_id)).all()
+        assert set(refs) == {"acme:100", "globex:100"}
+        jobs = s.scalars(select(ScrapeJob)).all()
+        # The spool part still contains the RAW id (select_part used raw "100").
+        for j in jobs:
+            assert b'100' in spool.open_part(j.input_ref)
+
 
 def test_spool_parts_cleaned_up_on_outer_commit_failure(tmp_path: object, monkeypatch: object) -> None:
     """When the outer DB commit in _enqueue fails, all written spool parts are deleted."""

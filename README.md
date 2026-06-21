@@ -22,6 +22,9 @@ Implemented today:
 - LLM completion gateway (`packages/llm_gateway`): `CompletionClient` Protocol, `LiteLLMCompletionClient` (HTTP → LiteLLM proxy → Ollama/vLLM), and `DeterministicFakeCompletionClient` for tests.
 - Versioned prompt library (`packages/ai`): YAML templates with declared `input_vars`, `allowed_outputs`, and `refusal_output`; validated on load.
 - LLM extractor strategy in normalization pipeline: renders a versioned prompt, resolves input vars from earlier-extracted fields, calls the completion gateway; falls through gracefully when the gateway is not configured.
+- Per-prompt model selection: each prompt YAML may declare an optional `model`; the LLM extractor resolves prompt override → pipeline default → `DEFAULT_CHAT_MODEL` (default `ollama/qwen3:4b`, with `ollama/llama3.1` also registered in LiteLLM) (M12).
+- Forward-only company resolution: `CompanyResolver` walks domain-exact (minus an ATS denylist) → `match_key`-exact (legal-suffix-aware name key) → guarded fuzzy (rapidfuzz ≥95, ambiguity never auto-merges); runs inline in `NormalizationService._upsert_company` and never merges existing rows (M13). See [`docs/components/deduplication/README.md`](docs/components/deduplication/README.md).
+- ATS portal discovery & detection: an ATS registry (`ashby`/`lever`/`greenhouse`) maps a posting URL to `(system, slug)`; a pre-normalization stage registers an employer's ATS slug and marks the aggregator copy `skipped`, while discovery materializes one templated ATS board per registered company (M13). See [`docs/components/ingestion/README.md`](docs/components/ingestion/README.md).
 
 Not implemented yet as product APIs/UI:
 
@@ -116,7 +119,7 @@ A detailed skeleton is available in [`docs/project-skeleton.md`](docs/project-sk
 | Object storage | MinIO locally, S3 or Azure Blob later |
 | AI orchestration | LangChain, LangGraph are dependencies/roadmap items; feature flows are planned. |
 | LLM gateway | `packages/llm_gateway` implements the completion surface (M11); LiteLLM Proxy routes to Ollama locally. Embedding surface planned. |
-| Local model serving | Ollama |
+| Local model serving | Ollama; default chat model `ollama/qwen3:4b` (`DEFAULT_CHAT_MODEL`), per-prompt overridable. |
 | Production-style model serving | vLLM is planned; no Compose service is wired today. |
 | ML ranking | scikit-learn, LightGBM are planned for ranking. |
 | Experiment tracking | MLflow is in Compose; ranking experiments are planned. |

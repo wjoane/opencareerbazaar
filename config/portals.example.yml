@@ -276,6 +276,215 @@ portals:
             prompt_key: normalization/skills_raw
 
   # -------------------------------------------------------------------------
+  # Ashby — ATS *template*. Expanded per company registered with
+  # ats_portal='ashby'; {site} is replaced with each company's ats_slug at
+  # discovery time. Disabled here — enable it in your portals.yml copy.
+  # -------------------------------------------------------------------------
+  - id: ashby
+    name: Ashby
+    enabled: false
+    ats:
+      system: ashby
+    base_url: https://api.ashbyhq.com
+    default_driver: json_api
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 120
+      concurrency: 1
+    discovery:
+      full:
+        start_urls: ["/posting-api/job-board/{site}?includeCompensation=true"]
+        items_path: "jobs"
+        external_id_path: "id"
+        listing_url_path: "jobUrl"
+        posted_at_path: "publishedAt"
+      incremental:
+        interval_minutes: 720
+        start_urls: ["/posting-api/job-board/{site}?includeCompensation=true"]
+        items_path: "jobs"
+        external_id_path: "id"
+        listing_url_path: "jobUrl"
+        posted_at_path: "publishedAt"
+        stop_when_seen: true
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { by: external_id, items_path: "jobs", id_path: "id" }
+      fields:
+        title: "title"
+        company: { literal: "{site}" }
+        location: "location"
+        department: "department"
+        team: "team"
+        employment_type: "employmentType"
+        description_html: "descriptionHtml"
+        description_plain: "descriptionPlain"
+        apply_url: "applyUrl"
+        hosted_url: "jobUrl"
+        posted_at: "publishedAt"
+        compensation: "compensation"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        description_plain: [{strategy: jsonpath, path: raw.description_plain}]
+        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        salary_ashby:     [{strategy: jsonpath, path: raw.compensation}]
+        job_team:
+          - strategy: jsonpath
+            path: raw.team
+          - strategy: llm
+            prompt_key: normalization/job_team
+        job_department:
+          - strategy: jsonpath
+            path: raw.department
+          - strategy: llm
+            prompt_key: normalization/job_department
+        employment_type:
+          - strategy: enum_mapping
+            path: raw.employment_type
+            mapping: { FullTime: full_time, PartTime: part_time, Contract: contract, Intern: internship, Temporary: temporary }
+          - strategy: llm
+            prompt_key: normalization/employment_type
+        seniority:        [{strategy: llm, prompt_key: normalization/seniority}]
+        remote_policy:    [{strategy: llm, prompt_key: normalization/remote_policy}]
+        skills_raw:       [{strategy: llm, prompt_key: normalization/skills_raw}]
+
+  # -------------------------------------------------------------------------
+  # Lever — ATS *template*. Expanded per company registered with
+  # ats_portal='lever'; {site} -> company ats_slug. Disabled by default.
+  # -------------------------------------------------------------------------
+  - id: lever
+    name: Lever
+    enabled: false
+    ats:
+      system: lever
+    base_url: https://api.lever.co
+    default_driver: json_api
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 120
+      concurrency: 1
+    discovery:
+      full:
+        start_urls: ["/v0/postings/{site}?mode=json"]
+        items_path: "$"
+        external_id_path: "id"
+        listing_url_path: "hostedUrl"
+        posted_at_path: "createdAt"
+      incremental:
+        interval_minutes: 720
+        start_urls: ["/v0/postings/{site}?mode=json"]
+        items_path: "$"
+        external_id_path: "id"
+        listing_url_path: "hostedUrl"
+        posted_at_path: "createdAt"
+        stop_when_seen: true
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { by: external_id, items_path: "$", id_path: "id" }
+      fields:
+        title: "text"
+        company: { literal: "{site}" }
+        location: "categories.location"
+        team: "categories.team"
+        commitment: "categories.commitment"
+        description_html: "description"
+        description_plain: "descriptionPlain"
+        apply_url: "applyUrl"
+        hosted_url: "hostedUrl"
+        posted_at: "createdAt"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        description_plain: [{strategy: jsonpath, path: raw.description_plain}]
+        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        employment_type:
+          - strategy: enum_mapping
+            path: raw.commitment
+            mapping: { Full-time: full_time, Part-time: part_time, Contract: contract, Intern: internship, Internship: internship }
+          - strategy: llm
+            prompt_key: normalization/employment_type
+        job_team:
+          - strategy: jsonpath
+            path: raw.team
+          - strategy: llm
+            prompt_key: normalization/job_team
+        seniority:        [{strategy: llm, prompt_key: normalization/seniority}]
+        remote_policy:    [{strategy: llm, prompt_key: normalization/remote_policy}]
+        skills_raw:       [{strategy: llm, prompt_key: normalization/skills_raw}]
+
+  # -------------------------------------------------------------------------
+  # Greenhouse — ATS *template*. Expanded per company registered with
+  # ats_portal='greenhouse'; {site} -> company ats_slug. Greenhouse ids are
+  # per-board (not globally unique), so discovery namespaces them by slug.
+  # Disabled by default.
+  # -------------------------------------------------------------------------
+  - id: greenhouse
+    name: Greenhouse
+    enabled: false
+    ats:
+      system: greenhouse
+    base_url: https://boards-api.greenhouse.io
+    default_driver: json_api
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 120
+      concurrency: 1
+    discovery:
+      full:
+        start_urls: ["/v1/boards/{site}/jobs?content=true"]
+        items_path: "jobs"
+        external_id_path: "id"
+        listing_url_path: "absolute_url"
+        posted_at_path: "first_published"
+      incremental:
+        interval_minutes: 720
+        start_urls: ["/v1/boards/{site}/jobs?content=true"]
+        items_path: "jobs"
+        external_id_path: "id"
+        listing_url_path: "absolute_url"
+        posted_at_path: "first_published"
+        stop_when_seen: true
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { by: external_id, items_path: "jobs", id_path: "id" }
+      fields:
+        title: "title"
+        company: { literal: "{site}" }
+        location: "location.name"
+        description_html: "content"
+        apply_url: "absolute_url"
+        hosted_url: "absolute_url"
+        posted_at: "first_published"
+        updated_at: "updated_at"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        description_plain: [{strategy: html_to_text, path: raw.description_html}]
+        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        employment_type:  [{strategy: llm, prompt_key: normalization/employment_type}]
+        seniority:        [{strategy: llm, prompt_key: normalization/seniority}]
+        remote_policy:    [{strategy: llm, prompt_key: normalization/remote_policy}]
+        skills_raw:       [{strategy: llm, prompt_key: normalization/skills_raw}]
+
+  # -------------------------------------------------------------------------
   # Real Work From Anywhere — static HTML board, JobPosting JSON-LD on every
   # detail page. The listing index renders ~80 job links per page.
   # -------------------------------------------------------------------------

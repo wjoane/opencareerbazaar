@@ -13,7 +13,7 @@
   "content_hash": "sha256:e7394c8c929ad4615fd15b663ce71e800e6bf10b8ee773046abfa3d36b64a8bd",
   "contract_term": null,
   "description_markdown": "![](https://we-work-remotely.imgix.net/logos/0171/4671/logo.gif?ixlib=rails-4.0.0&w=50&h=50&dpr=2&fit=fill&auto=compress)\n\n**Headquarters:** Cyprus or Remote\n\n**URL:** <https://xm.com>\n\n**Turkish-Speaking** **Video & Motion Graphics Designer**",
-  "description_plain": null,
+  "description_plain": "Headquarters: Cyprus or Remote URL: https://xm.com Turkish-Speaking Video & Motion Graphics Designer",
   "education_min": null,
   "employment_type": "full_time",
   "experience_max_years": null,
@@ -42,6 +42,13 @@
       "raw_value": "<img src=\"https://we-work-remotely.imgix.net/logos/0171/4671/logo.gif?ixlib=rails-4.0.0&w=50&h=50&dpr=2&fit=fill&auto=compress\" />\n\n<p>\n  <strong>Headquarters:</strong> Cyprus or Remote\n    <br /><str\u2026",
       "source_path": "raw.description_html",
       "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_plain": {
+      "normalized_value": "Headquarters: Cyprus or Remote URL: https://xm.com Turkish-Speaking Video & Motion Graphics Designer",
+      "raw_value": "Headquarters: Cyprus or Remote URL: https://xm.com Turkish-Speaking Video & Motion Graphics Designer",
+      "source_path": "html_to_text:raw.description_html",
+      "strategy": "html_to_text",
       "validation_status": "valid"
     },
     "employment_type": {
@@ -103,7 +110,7 @@
   ],
   "normalization_status": "completed",
   "normalizer_version": "golden",
-  "partial": false,
+  "partial": true,
   "portal_id": "weworkremotely",
   "posted_at": "2026-05-14T08:08:08Z",
   "relocation_offered": null,

@@ -89,7 +89,7 @@
   "locations": [],
   "normalization_status": "completed",
   "normalizer_version": "golden",
-  "partial": false,
+  "partial": true,
   "portal_id": "realworkfromanywhere",
   "posted_at": "2026-05-06T00:00:00Z",
   "relocation_offered": null,

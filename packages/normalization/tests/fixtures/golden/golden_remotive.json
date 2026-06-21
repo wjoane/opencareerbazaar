@@ -13,7 +13,7 @@
   "content_hash": "sha256:3fd81585db0c6c4cd2b978ec8b871be5e25b3f015c231074a8ec0f69130d6fe2",
   "contract_term": null,
   "description_markdown": "We are seeking a versatile and highly skilled AI Engineer to join our fast-growing Full-Stack AI Solutions company. This role blends the expertise of building cutting-edge AI/ML models with the practical know-how of automation and agentic system integrations. You will design, develop, deploy, and optimize intelligent solutions that leverage the power of generative AI, aut...",
-  "description_plain": null,
+  "description_plain": "We are seeking a versatile and highly skilled AI Engineer to join our fast-growing Full-Stack AI Solutions company. This role blends the expertise of building cutting-edge AI/ML models with the practical know-how of automation and agentic system integrations. You will design, develop, deploy, and optimize intelligent solutions that leverage the power of generative AI, aut...",
   "education_min": null,
   "employment_type": "full_time",
   "experience_max_years": null,
@@ -49,6 +49,13 @@
       "raw_value": "<div><p class=\"MsoNormal\">We are seeking a versatile and highly skilled AI Engineer to join our fast-growing Full-Stack AI Solutions company. This role blends the expertise of building cutting-edge AI\u2026",
       "source_path": "raw.description_html",
       "strategy": "jsonpath",
+      "validation_status": "valid"
+    },
+    "description_plain": {
+      "normalized_value": "We are seeking a versatile and highly skilled AI Engineer to join our fast-growing Full-Stack AI Solutions company. This role blends the expertise of building cutting-edge AI/ML models with the practical know-how of automation and agentic system integrations. You will design, develop, deploy, and optimize intelligent solutions that leverage the power of generative AI, aut...",
+      "raw_value": "We are seeking a versatile and highly skilled AI Engineer to join our fast-growing Full-Stack AI Solutions company. This role blends the expertise of building cutting-edge AI/ML models with the practi\u2026",
+      "source_path": "html_to_text:raw.description_html",
+      "strategy": "html_to_text",
       "validation_status": "valid"
     },
     "employment_type": {
@@ -110,7 +117,7 @@
   ],
   "normalization_status": "completed",
   "normalizer_version": "golden",
-  "partial": false,
+  "partial": true,
   "portal_id": "remotive",
   "posted_at": "2026-04-21T08:16:20Z",
   "relocation_offered": null,

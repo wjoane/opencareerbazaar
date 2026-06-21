@@ -4,7 +4,7 @@ Status: Partially implemented.
 
 `jobfitengine.com` is organized as a modular monolith with background workers and shared domain packages. This keeps the first implementation approachable while preserving clean service boundaries.
 
-The current runtime implements backend ingestion, normalization, raw artifact storage, canonical job persistence, deterministic deduplication, cluster search and detail APIs, and a functional job search web UI. RAG, LLM labeling, ranking, application assistance, resume/profile flows, and authentication are planned.
+The current runtime implements backend ingestion, normalization (deterministic + optional LLM extraction via the completion gateway), raw artifact storage, canonical job persistence, forward-only company resolution, a pre-normalization ATS detection stage with templated ATS-board discovery, deterministic deduplication, cluster search and detail APIs, and a functional job search web UI. RAG, LLM labeling, ranking, application assistance, resume/profile flows, and authentication are planned.
 
 ## Current runtime
 
@@ -73,7 +73,7 @@ flowchart TD
 | PostgreSQL | Transactional state and versioned domain records. |
 | Qdrant | Available in Compose; semantic retrieval is planned. |
 | MinIO | Raw job artifacts today; uploads, generated documents, and model artifacts are planned. |
-| LiteLLM | Completion calls active via `packages/llm_gateway` (M11); routes to Ollama locally. Embedding and labeling calls planned. |
+| LiteLLM | Completion calls active via `packages/llm_gateway` (M11); routes to Ollama locally. Default model `ollama/qwen3:4b`, per-prompt overridable (M12). Embedding and labeling calls planned. |
 | MLflow | Available in Compose; ranking experiments are planned. |
 
 ## Design choices

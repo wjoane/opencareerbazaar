@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
+from _support import configure_sqlite_savepoints
 
 # Make ``import app.*`` work when pytest is invoked from the repo root.
 # The Docker image installs the package; here we add the apps/api dir to
@@ -23,11 +24,13 @@ if str(_APPS_API) not in sys.path:
 
 @pytest.fixture()
 def db() -> Session:
-    engine = create_engine(
-        "sqlite:///:memory:",
-        echo=False,
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+    engine = configure_sqlite_savepoints(
+        create_engine(
+            "sqlite:///:memory:",
+            echo=False,
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
     )
     Base.metadata.create_all(engine)
     with Session(engine) as session:
