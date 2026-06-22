@@ -35,7 +35,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models._utils import _pg_enum_owned, _pg_enum_ref, _utcnow
 from jobfitengine_deduplication.enums import MatchReason
-from jobfitengine_normalization.enums import (
+from jobfitengine_normalization.enums import NormalizationStatus
+from jobfitengine_shared.enums import (
     CefrLevel,
     CompanySize,
     CompanyType,
@@ -44,7 +45,6 @@ from jobfitengine_normalization.enums import (
     EmploymentType,
     JobStatus,
     LanguageRequirement,
-    NormalizationStatus,
     RemotePolicy,
     SalaryPeriod,
     Seniority,

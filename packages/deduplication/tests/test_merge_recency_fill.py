@@ -15,7 +15,7 @@ from jobfitengine_deduplication.contracts import (
 )
 from jobfitengine_deduplication.enums import MatchReason
 from jobfitengine_deduplication.merge.recency_fill import RecencyFillStrategy
-from jobfitengine_normalization.enums import (
+from jobfitengine_shared.enums import (
     CefrLevel,
     EmploymentType,
     LanguageRequirement,

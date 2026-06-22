@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from jobfitengine_normalization import contracts, enums
+from jobfitengine_shared import enums as shared_enums
 
 
 def test_normalized_job_version_minimal_valid() -> None:
@@ -55,12 +56,12 @@ def test_normalized_location_anywhere_in_world() -> None:
 def test_normalized_language_cefr_breakdown() -> None:
     lang = contracts.NormalizedLanguage(
         language_iso639_1="nl",
-        level=enums.CefrLevel.C1,
-        requirement=enums.LanguageRequirement.PREFERRED,
+        level=shared_enums.CefrLevel.C1,
+        requirement=shared_enums.LanguageRequirement.PREFERRED,
         skills_breakdown={"understand": "c1", "write": "c1", "read": "c1", "speak": "c1"},
         raw_text="Néérlandais (atout) C1",
     )
-    assert lang.level == enums.CefrLevel.C1
+    assert lang.level == shared_enums.CefrLevel.C1
     assert lang.skills_breakdown == {"understand": "c1", "write": "c1", "read": "c1", "speak": "c1"}
 
 

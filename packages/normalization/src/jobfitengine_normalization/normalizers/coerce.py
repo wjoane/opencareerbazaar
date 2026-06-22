@@ -12,7 +12,8 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any, Callable, TypeVar
 
-from ..enums import EducationLevel, Seniority, VisaSponsorship, WfaPolicy
+from jobfitengine_shared.enums import EducationLevel, Seniority, VisaSponsorship, WfaPolicy
+
 from ..transformers.string_cleanup import clean_string
 
 Coercer = Callable[[Any], Any]

@@ -21,10 +21,10 @@ from jobfitengine_ingestion.discovery.listing_browser import ListingPageBrowser
 from jobfitengine_ingestion.discovery.pagination import build_strategy
 from jobfitengine_ingestion.dom_values import read_element_value
 from jobfitengine_ingestion.http import HttpClient, HttpResponse
-from jobfitengine_ingestion.mapping import extract
 from jobfitengine_ingestion.request_headers import build_request_headers
-from jobfitengine_ingestion.urls import canonicalize_url
 from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.mapping import extract
+from jobfitengine_shared.urls import canonicalize_url
 
 
 @dataclass

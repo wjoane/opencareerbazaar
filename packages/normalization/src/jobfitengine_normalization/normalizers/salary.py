@@ -17,10 +17,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from jobfitengine_shared.enums import SalaryPeriod
 from jobfitengine_shared.logging import get_logger
 from jobfitengine_shared.text import normalize_for_match
-
-from ..enums import SalaryPeriod
 
 _log = get_logger("normalization", "general")
 

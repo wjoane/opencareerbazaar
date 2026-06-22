@@ -46,9 +46,7 @@ src/jobfitengine_ingestion/
   __init__.py            # public surface
   config.py              # portals.yml schemas + loader (env-var refs)
   contracts.py           # DiscoveredListing, ScrapeListingJob, RawScrapeResult, RawSnapshot
-  urls.py                # URL resolution and canonicalization
   hashing.py             # canonical-JSON SHA-256 hashing
-  mapping.py             # restricted JSON path + field-map helpers
   http.py                # HttpClient protocol + httpx adapter + FakeHttpClient
   pipeline.py            # IngestionPipeline (discovery -> scrape -> store)
   discovery/
@@ -71,9 +69,7 @@ tests/
   conftest.py
   fixtures/              # recorded Lever- and Ashby-shaped board responses
   test_portal_config.py
-  test_url_canonicalization.py
   test_content_hashing.py
-  test_mapping.py
   test_json_discovery.py
   test_json_scraper.py
   test_html_discovery.py

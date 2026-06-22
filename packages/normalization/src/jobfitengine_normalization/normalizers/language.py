@@ -11,10 +11,10 @@ import re
 
 from bs4 import BeautifulSoup
 
+from jobfitengine_shared.enums import CefrLevel, LanguageRequirement
 from jobfitengine_shared.text import normalize_for_match
 
 from ..contracts import NormalizedLanguage
-from ..enums import CefrLevel, LanguageRequirement
 
 _LANG_MAP = {
     normalize_for_match(k): v

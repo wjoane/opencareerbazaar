@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from jobfitengine_normalization.enums import EducationLevel, Seniority, WfaPolicy
+from jobfitengine_shared.enums import EducationLevel, Seniority, WfaPolicy
 from jobfitengine_normalization.normalizers.coerce import (
     CANONICAL_FIELD_COERCERS,
     make_enum_coercer,

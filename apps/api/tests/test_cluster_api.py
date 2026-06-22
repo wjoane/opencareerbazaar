@@ -21,7 +21,7 @@ from app.schemas.clusters import (
     SortField,
 )
 from app.services.clusters.service import ClusterQueryService
-from jobfitengine_normalization.enums import (
+from jobfitengine_shared.enums import (
     EducationLevel,
     EmploymentType,
     JobStatus,
@@ -574,7 +574,7 @@ def test_get_cluster_detail_scalars(db: Session) -> None:
 
 def test_get_cluster_detail_with_location(db: Session) -> None:
     from app.models.cluster import JobClusterLanguage
-    from jobfitengine_normalization.enums import LanguageRequirement
+    from jobfitengine_shared.enums import LanguageRequirement
 
     cluster = _make_cluster(db, title="BE Job")
     db.add(

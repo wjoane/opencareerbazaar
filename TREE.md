@@ -296,13 +296,11 @@
 │   │   │       ├── hashing.py
 │   │   │       ├── http.py
 │   │   │       ├── __init__.py
-│   │   │       ├── mapping.py
 │   │   │       ├── pipeline.py
 │   │   │       ├── playwright_runtime.py
 │   │   │       ├── request_headers.py
 │   │   │       ├── scrapers
-│   │   │       ├── storage
-│   │   │       └── urls.py
+│   │   │       └── storage
 │   │   └── tests
 │   ├── llm_gateway
 │   │   ├── pyproject.toml

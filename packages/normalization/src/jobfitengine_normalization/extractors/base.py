@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from jobfitengine_ingestion.mapping import extract as _ingestion_extract
+from jobfitengine_shared.mapping import extract as _ingestion_extract
 
 from ..config import FieldStrategy
 

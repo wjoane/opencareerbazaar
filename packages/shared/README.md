@@ -20,6 +20,41 @@ reimplementing string normalization or fuzzy matching.
 
 Importing this module does NOT pull in rapidfuzz.
 
+### `jobfitengine_shared.urls` (stdlib only)
+
+- `canonicalize_url(listing_url, *, source_page_url=None, base_url="")` —
+  stable canonical form of a URL for deduplication (resolve relative, drop
+  fragment, lowercase scheme/host, drop default port, strip tracking params,
+  sort remaining params, trim trailing slash).
+- `resolve_url(listing_url, *, source_page_url, base_url)` — resolve a
+  possibly-relative URL against the page or base URL.
+
+Moved here from `jobfitengine_ingestion` in M14.
+
+### `jobfitengine_shared.mapping` (stdlib only)
+
+- `extract(value, path)` — read a value at a restricted JSON path
+  (`a.b[0].c`); returns `None` for missing paths rather than raising.
+- `apply_field_map(source, field_map)` — apply a `{key: path | {"literal": v}}`
+  map against `source`, returning `(raw, paths, partial)`.
+- `FieldSpec = str | dict[str, Any]`.
+
+Moved here from `jobfitengine_ingestion` in M14.
+
+### `jobfitengine_shared.enums` (stdlib only)
+
+Canonical job-domain `StrEnum` vocabulary — `JobStatus`, `EmploymentType`,
+`ContractTerm`, `Seniority`, `RemotePolicy`, `WfaPolicy`, `VisaSponsorship`,
+`SalaryPeriod`, `EducationLevel`, `CefrLevel`, `LanguageRequirement`,
+`CompanySize`, `CompanyType`. Single source of truth for the values mirrored
+by the Postgres native ENUM types, the normalization/deduplication Pydantic
+contracts, and the SQLAlchemy column definitions. `NULL` is the only
+"unknown / missing" value — no enum carries an `unspecified` sentinel.
+
+Moved here from `jobfitengine_normalization` in M14. (The pipeline-state enums
+`NormalizationStatus`, `ExtractionStrategy`, `ValidationStatus` stay in
+`jobfitengine_normalization.enums`.)
+
 ### `jobfitengine_shared.fuzzy` (rapidfuzz)
 
 - `FuzzyStringMatcher(config)` with:

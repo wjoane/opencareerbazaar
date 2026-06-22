@@ -16,13 +16,7 @@ from .contracts import (
     NormalizedCompany,
     NormalizedJobVersion,
 )
-from .enums import (
-    ContractTerm,
-    EmploymentType,
-    NormalizationStatus,
-    RemotePolicy,
-    ValidationStatus,
-)
+from .enums import NormalizationStatus, ValidationStatus
 from .extractors import ExtractionResult, ExtractorContext, ExtractorStrategy
 from .extractors.css_selector import CssSelectorExtractor
 from .extractors.enum_fuzzy import EnumFuzzyDefaults, EnumFuzzyMatcher
@@ -48,6 +42,7 @@ from .transformers.string_cleanup import clean_string
 from .transformers.url_normalize import normalize_url
 from .validators.format_check import is_iso_currency, is_valid_url
 from jobfitengine_llm_gateway import CompletionClient
+from jobfitengine_shared.enums import ContractTerm, EmploymentType, RemotePolicy
 from jobfitengine_shared.logging import get_logger
 
 log = get_logger("normalization", "general")

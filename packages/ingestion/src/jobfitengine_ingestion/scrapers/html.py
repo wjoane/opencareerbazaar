@@ -14,7 +14,7 @@ a field map over the resulting HTML. Three field-spec forms are supported:
 * ``{"json_ld": {"type": "<schema_type>", "path": "<path>"}}``
     Selects the first ``<script type="application/ld+json">`` whose top
     level ``@type`` equals ``type`` and extracts via the same restricted
-    JSON path machinery as :mod:`jobfitengine_ingestion.mapping`. Use
+    JSON path machinery as :mod:`jobfitengine_shared.mapping`. Use
     ``path: "$"`` to capture the entire object.
 
 Missing required fields are reported via ``source_trace.partial`` rather
@@ -32,8 +32,8 @@ from bs4 import BeautifulSoup, Tag
 
 from jobfitengine_ingestion.config import PortalConfig
 from jobfitengine_ingestion.contracts import RawScrapeResult, ScrapeListingJob
-from jobfitengine_ingestion.mapping import extract
 from jobfitengine_ingestion.scrapers.base import BaseScraperDriver
+from jobfitengine_shared.mapping import extract
 
 logger = get_logger("ingestion", "general")
 

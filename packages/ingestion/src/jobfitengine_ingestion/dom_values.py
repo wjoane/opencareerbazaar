@@ -1,6 +1,6 @@
 """Helpers for reading values from parsed HTML/XML elements.
 
-Mirrors the role of :mod:`jobfitengine_ingestion.mapping` for the
+Mirrors the role of :mod:`jobfitengine_shared.mapping` for the
 DOM/BeautifulSoup side. Shared between RSS discovery (in the
 discovery service) and the RSS scraper driver so both interpret the
 ``value`` mode strings (``text``, ``attr:<name>``) identically.

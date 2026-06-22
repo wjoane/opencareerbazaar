@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from jobfitengine_normalization.enums import CefrLevel, LanguageRequirement
+from jobfitengine_shared.enums import CefrLevel, LanguageRequirement
 from jobfitengine_normalization.normalizers.language import (
     _LANG_MAP,
     _requirement_from_hint,

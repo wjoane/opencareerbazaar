@@ -17,7 +17,7 @@ from jobfitengine_deduplication.contracts import (
     MergedCluster,
 )
 from jobfitengine_deduplication.enums import MatchReason
-from jobfitengine_normalization.enums import (
+from jobfitengine_shared.enums import (
     CefrLevel,
     EmploymentType,
     LanguageRequirement,

@@ -9,7 +9,7 @@ from jobfitengine_normalization import (
     NormalizationPipeline,
 )
 from jobfitengine_normalization.config import FieldStrategy
-from jobfitengine_normalization.enums import EmploymentType
+from jobfitengine_shared.enums import EmploymentType
 from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
 
 

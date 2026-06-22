@@ -1,7 +1,7 @@
 """URL normalization transformer.
 
-Delegates to the ingestion package's canonicalisation so listing URLs we
-store match the ones already in ``source_listing_refs.canonical_url``.
+Delegates to ``jobfitengine_shared.urls`` canonicalisation so listing URLs
+we store match the ones already in ``source_listing_refs.canonical_url``.
 
 Returns ``None`` for malformed input (missing scheme/netloc, or any
 scheme other than http/https). The pipeline's validation pass records
@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from jobfitengine_ingestion.urls import canonicalize_url
 from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.urls import canonicalize_url
 
 _log = get_logger("normalization", "general")
 

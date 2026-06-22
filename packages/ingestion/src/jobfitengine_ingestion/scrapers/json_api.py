@@ -18,8 +18,8 @@ from urllib.parse import urljoin
 from jobfitengine_ingestion.config import DetailSelect, PortalConfig
 from jobfitengine_ingestion.contracts import RawScrapeResult, ScrapeListingJob
 from jobfitengine_ingestion.http import HttpResponse
-from jobfitengine_ingestion.mapping import apply_field_map, extract
 from jobfitengine_ingestion.scrapers.base import BaseScraperDriver
+from jobfitengine_shared.mapping import apply_field_map, extract
 
 
 class JsonApiScraperDriver(BaseScraperDriver):

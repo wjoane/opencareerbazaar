@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from jobfitengine_normalization.enums import (
+from jobfitengine_shared.enums import (
     CefrLevel,
     ContractTerm,
     EducationLevel,

@@ -26,7 +26,7 @@ from app.schemas.clusters import (
     SortDirection,
     SortField,
 )
-from jobfitengine_normalization.enums import EducationLevel
+from jobfitengine_shared.enums import EducationLevel
 
 
 _EDUCATION_ORDER = [

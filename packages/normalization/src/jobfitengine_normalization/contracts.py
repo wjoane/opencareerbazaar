@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .enums import (
+from jobfitengine_shared.enums import (
     CefrLevel,
     CompanySize,
     CompanyType,
@@ -22,13 +22,14 @@ from .enums import (
     EmploymentType,
     JobStatus,
     LanguageRequirement,
-    NormalizationStatus,
     RemotePolicy,
     SalaryPeriod,
     Seniority,
     VisaSponsorship,
     WfaPolicy,
 )
+
+from .enums import NormalizationStatus
 
 
 class NormalizedCompany(BaseModel):

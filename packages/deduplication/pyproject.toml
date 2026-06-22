@@ -6,7 +6,6 @@ requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2.8.0",
   "jobfitengine-shared[fuzzy]",
-  "jobfitengine-normalization",
 ]
 
 [project.optional-dependencies]

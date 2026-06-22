@@ -11,7 +11,7 @@ from app.schemas.clusters import (
     IncludeUnknownField,
 )
 from app.services.clusters.service import ClusterQueryService
-from jobfitengine_normalization.enums import EmploymentType, Seniority
+from jobfitengine_shared.enums import EmploymentType, Seniority
 
 from tests.test_cluster_api import _make_cluster  # reuse helper; db fixture from conftest
 
@@ -157,7 +157,7 @@ def test_value_filter_excludes_unknown_multiple_fields(db: Session) -> None:
 
 
 def test_value_filter_excludes_unknown_education_min(db: Session) -> None:
-    from jobfitengine_normalization.enums import EducationLevel
+    from jobfitengine_shared.enums import EducationLevel
 
     _make_cluster(db, title="Has Edu", education_min=EducationLevel.BACHELOR)
     _make_cluster(db, title="No Edu")
@@ -300,7 +300,7 @@ def test_salary_currency_without_period_applies_no_filter(db: Session) -> None:
     """Salary is filtered only when currency AND period are both set, so a lone
     currency is inert. The frontend strips incomplete salary before it reaches
     the API; this pins the backend contract the frontend relies on."""
-    from jobfitengine_normalization.enums import SalaryPeriod
+    from jobfitengine_shared.enums import SalaryPeriod
 
     _make_cluster(db, title="EUR", salary_currency="EUR", salary_period=SalaryPeriod.YEARLY, salary_min=Decimal("50000"))
     _make_cluster(db, title="USD", salary_currency="USD", salary_period=SalaryPeriod.YEARLY, salary_min=Decimal("60000"))
@@ -315,7 +315,7 @@ def test_salary_currency_without_period_applies_no_filter(db: Session) -> None:
 
 
 def test_salary_period_without_currency_applies_no_filter(db: Session) -> None:
-    from jobfitengine_normalization.enums import SalaryPeriod
+    from jobfitengine_shared.enums import SalaryPeriod
 
     _make_cluster(db, title="EUR", salary_currency="EUR", salary_period=SalaryPeriod.YEARLY)
     _make_cluster(db, title="USD", salary_currency="USD", salary_period=SalaryPeriod.MONTHLY)

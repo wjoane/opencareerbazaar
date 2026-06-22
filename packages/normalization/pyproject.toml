@@ -13,7 +13,6 @@ dependencies = [
   "python-dateutil>=2.9.0",
   "pycountry>=24.6.1",
   "jobfitengine-shared[fuzzy]",
-  "jobfitengine-ingestion",
   "jobfitengine-ai",
   "jobfitengine-llm-gateway",
 ]

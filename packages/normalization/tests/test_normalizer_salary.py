@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from jobfitengine_normalization.enums import SalaryPeriod
+from jobfitengine_shared.enums import SalaryPeriod
 from jobfitengine_normalization.normalizers.salary import (
     NormalizedSalary,
     normalize_salary_from_ashby_compensation,

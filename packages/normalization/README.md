@@ -6,6 +6,8 @@ Deterministic extraction, normalization, and validation of raw scraped job listi
 
 Consumes ``RawScrapeResult`` envelopes from ``jobfitengine-ingestion`` and produces validated ``NormalizedJobVersion`` Pydantic documents.
 
+Canonical job-domain enums (``EmploymentType``, ``Seniority``, ``RemotePolicy``, …) live in ``jobfitengine_shared.enums``. This package's ``enums`` module holds only the pipeline-state enums: ``NormalizationStatus``, ``ExtractionStrategy``, ``ValidationStatus``.
+
 See the design spec at `docs/superpowers/specs/2026-05-16-extraction-normalization-mvp-design.md`.
 
 ## Local quickstart

@@ -19,7 +19,7 @@ from jobfitengine_ingestion.contracts import (
     SourceTrace,
 )
 from jobfitengine_ingestion.hashing import compute_content_hash
-from jobfitengine_ingestion.mapping import apply_field_map, extract
+from jobfitengine_shared.mapping import apply_field_map, extract
 
 
 class PartSelectionError(Exception):
