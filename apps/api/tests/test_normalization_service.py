@@ -144,3 +144,16 @@ def test_new_content_hash_flips_is_current(session) -> None:
     assert len(versions) == 2
     current = [v for v in versions if v.is_current]
     assert len(current) == 1 and current[0].content_hash == "sha256:v2"
+
+
+def test_persist_creates_enhancer_job_not_dedup_job(session) -> None:
+    from app.models import cluster as cluster_models
+
+    s, portal, listing, snapshot, norm_job = session
+    NormalizationService(s).persist(
+        nv=_make_nv(), normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id
+    )
+
+    # Downstream head is now an EnhancerJob; no DedupJob until enhancement runs.
+    assert s.scalars(select(ing.EnhancerJob)).one() is not None
+    assert s.scalars(select(cluster_models.DedupJob)).all() == []

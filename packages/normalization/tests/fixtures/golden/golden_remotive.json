@@ -117,7 +117,7 @@
   ],
   "normalization_status": "completed",
   "normalizer_version": "golden",
-  "partial": true,
+  "partial": false,
   "portal_id": "remotive",
   "posted_at": "2026-04-21T08:16:20Z",
   "relocation_offered": null,

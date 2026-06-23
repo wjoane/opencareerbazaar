@@ -8,13 +8,27 @@ entry. Portals without a ``normalization`` block are silently skipped
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import yaml
+from jobfitengine_ai.prompts import PromptError, get_prompt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from .enums import ExtractionStrategy
+from .normalizers.coerce import ENHANCEMENT_FIELD_COERCERS
+
+_PortalBlock = TypeVar("_PortalBlock", bound=BaseModel)
+
+
+def _has_prompt(key: str) -> bool:
+    """True if a prompt with ``key`` exists in the ai prompt library."""
+    try:
+        get_prompt(key)
+    except PromptError:
+        return False
+    return True
 
 
 class ConfigValidationError(ValueError):
@@ -196,25 +210,108 @@ class FieldMappingConfig(BaseModel):
         return {**data, "fields": new_fields, "enum_mappings": promoted}
 
 
-def load_normalization_configs(path: str | Path) -> dict[str, FieldMappingConfig]:
-    """Return ``{portal_id: FieldMappingConfig}`` for every portal that has one."""
+class EnhancementConfig(BaseModel):
+    """Per-portal config for the single-call LLM enhancement step.
+
+    ``fields`` lists the canonical fields the generic enhancement call may fill.
+    Each must be coercible (a key in ``ENHANCEMENT_FIELD_COERCERS``) and have a
+    ``normalization/<field>`` prompt the composer can draw its instruction from.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    prompt_key: str
+    timeout_seconds: float | None = None
+    fields: list[str]
+
+    @field_validator("prompt_key")
+    @classmethod
+    def _scaffold_prompt_exists(cls, v: str) -> str:
+        if not _has_prompt(v):
+            raise ValueError(
+                f"unknown enhancement scaffold prompt {v!r}; expected a prompt at "
+                f"packages/ai/.../prompts/library/{v}.yaml"
+            )
+        return v
+
+    @field_validator("fields")
+    @classmethod
+    def _fields_known_and_non_empty(cls, v: list[str]) -> list[str]:
+        if not v:
+            raise ValueError("enhancement 'fields' must declare at least one field")
+        unknown = [f for f in v if f not in ENHANCEMENT_FIELD_COERCERS]
+        if unknown:
+            raise ValueError(
+                f"unknown enhancement field(s) {unknown}; allowed: "
+                f"{sorted(ENHANCEMENT_FIELD_COERCERS)}"
+            )
+        without_prompt = [f for f in v if not _has_prompt(f"normalization/{f}")]
+        if without_prompt:
+            raise ValueError(
+                f"enhancement field(s) {without_prompt} have no 'normalization/<field>' "
+                f"prompt for the composer to draw instructions from"
+            )
+        return v
+
+
+def _load_portal_blocks(
+    path: str | Path, key: str, model: type[_PortalBlock]
+) -> dict[str, _PortalBlock]:
+    """Return ``{portal_id: model(...)}`` for every portal carrying a ``key`` block.
+
+    Shared by the normalization and enhancement loaders: read the document, then
+    validate each portal's optional ``key`` sub-block with ``model``. Portals
+    without the block are skipped; a malformed block raises ConfigValidationError.
+    """
 
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or "portals" not in data:
         raise ConfigValidationError(f"{path}: missing 'portals' key")
 
-    out: dict[str, FieldMappingConfig] = {}
+    out: dict[str, _PortalBlock] = {}
     for entry in data["portals"]:
         portal_id = entry.get("id")
         if not portal_id:
             raise ConfigValidationError(f"portal entry missing 'id': {entry!r}")
-        block = entry.get("normalization")
+        block = entry.get(key)
         if block is None:
             continue
         try:
-            out[portal_id] = FieldMappingConfig.model_validate(block)
+            out[portal_id] = model.model_validate(block)
         except ValidationError as exc:
             raise ConfigValidationError(
-                f"invalid normalization block for portal {portal_id!r}: {exc}"
+                f"invalid {key} block for portal {portal_id!r}: {exc}"
             ) from exc
     return out
+
+
+@lru_cache(maxsize=16)
+def _load_portal_blocks_cached(
+    path_str: str, _mtime: float, key: str, model: type[_PortalBlock]
+) -> dict[str, _PortalBlock]:
+    """Cached ``_load_portal_blocks`` keyed by path + mtime.
+
+    Both loaders run on a per-version hot path; caching avoids re-reading and
+    re-validating the whole portals document (including per-prompt existence
+    checks) for every job. The ``_mtime`` key invalidates the entry when the
+    file changes on disk.
+    """
+    return _load_portal_blocks(path_str, key, model)
+
+
+def _load_cached(
+    path: str | Path, key: str, model: type[_PortalBlock]
+) -> dict[str, _PortalBlock]:
+    p = Path(path)
+    mtime = p.stat().st_mtime  # raises FileNotFoundError if missing (a permanent error)
+    return dict(_load_portal_blocks_cached(str(p), mtime, key, model))
+
+
+def load_normalization_configs(path: str | Path) -> dict[str, FieldMappingConfig]:
+    """Return ``{portal_id: FieldMappingConfig}`` for every portal that has one."""
+    return _load_cached(path, "normalization", FieldMappingConfig)
+
+
+def load_enhancement_configs(path: str | Path) -> dict[str, EnhancementConfig]:
+    """Return ``{portal_id: EnhancementConfig}`` for every portal with one."""
+    return _load_cached(path, "enhancement", EnhancementConfig)

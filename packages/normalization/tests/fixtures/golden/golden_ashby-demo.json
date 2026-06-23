@@ -219,7 +219,7 @@
   ],
   "normalization_status": "completed",
   "normalizer_version": "golden",
-  "partial": true,
+  "partial": false,
   "portal_id": "ashby-demo",
   "posted_at": "2025-12-09T23:05:26.540000Z",
   "relocation_offered": null,

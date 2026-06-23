@@ -1,0 +1,21 @@
+key: enhancement/default
+version: 1
+description: Fill missing job fields in one pass; return a single JSON object.
+input_vars:
+  - title
+  - description_plain
+  - field_specs
+template: |
+  You are extracting structured fields from a job posting. Return a SINGLE JSON
+  object and nothing else: no prose, no markdown code fences. For each field
+  listed below, output exactly one of its allowed values. If the posting does
+  not let you determine a field, set that field to null. Never invent values.
+
+  Fields to extract (json_key: instruction):
+  {field_specs}
+
+  Job title:
+  {title}
+
+  Job description:
+  {description_plain}

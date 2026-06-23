@@ -21,6 +21,11 @@ from jobfitengine_ingestion.contracts import (
     RawScrapeResult,
     SourceTrace,
 )
+from jobfitengine_normalization.contracts import (
+    NormalizedCompany,
+    NormalizedJobVersion,
+)
+from jobfitengine_normalization.enums import NormalizationStatus
 
 
 def _config_path() -> Path:
@@ -90,6 +95,26 @@ def _put_raw(store: FilesystemArtifactStore) -> str:
     return store.put(result).storage_key
 
 
+def _make_nv(content_hash: str = "sha256:abc") -> NormalizedJobVersion:
+    """Create a deterministic normalized listing for task-level tests."""
+    return NormalizedJobVersion(
+        portal_id="lever-palantir",
+        external_id="abc",
+        canonical_url="https://jobs.lever.co/palantir/abc",
+        content_hash=content_hash,
+        normalizer_version="0.1.0",
+        normalization_status=NormalizationStatus.COMPLETED,
+        normalized_at=datetime.now(tz=timezone.utc),
+        title="Senior Engineer",
+        description_markdown="hello",
+        source_url="https://jobs.lever.co/palantir/abc",
+        company=NormalizedCompany(name="Palantir"),
+        fingerprint_hash="sha256:fp",
+        fingerprint_loose="sha256:lp",
+        extraction_metadata={"title": {"strategy": "jsonpath"}},
+    )
+
+
 def _seed(session_factory, *, storage_key: str) -> tuple[uuid.UUID, uuid.UUID]:
     with session_factory() as s:
         portal = ing.IngestionPortal(portal_id="lever-palantir", name="Lever Palantir")
@@ -127,8 +152,8 @@ def test_skips_when_ats_detected(session, artifact_store, monkeypatch) -> None:
     import app.workers.normalization_tasks as nt
 
     monkeypatch.setattr(
-        nt.AtsDetectionService, "detect",
-        lambda self, **kw: AtsDetectionResult(
+        nt, "_ats_detection_for",
+        lambda *_, **__: AtsDetectionResult(
             skipped=True, reason="ATS link detected",
             ats_system="ashby", ats_slug="Deel",
         ),
@@ -150,9 +175,15 @@ def test_skips_when_ats_detected(session, artifact_store, monkeypatch) -> None:
         assert s.scalars(select(canonical.JobVersion)).all() == []
 
 
-def test_callable_persists_and_marks_job_completed(session, artifact_store) -> None:
+def test_callable_persists_and_marks_job_completed(
+    session, artifact_store, monkeypatch
+) -> None:
     storage_key = _put_raw(artifact_store)
     norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    import app.workers.normalization_tasks as nt
+
+    monkeypatch.setattr(nt, "_run_normalization_pipeline", lambda **_: _make_nv())
 
     normalize_listing_callable(
         normalizer_job_id=str(norm_job_id),
@@ -160,6 +191,7 @@ def test_callable_persists_and_marks_job_completed(session, artifact_store) -> N
         artifact_store=artifact_store,
         config_path=CONFIG_PATH,
         normalizer_version="0.1.0",
+        enqueue_enhance_task=False,
     )
 
     with session() as s:
@@ -283,7 +315,7 @@ def test_unreadable_config_file_marks_failed_and_reraises(
 
 
 def test_successful_retry_clears_stale_last_error(
-    session, artifact_store
+    session, artifact_store, monkeypatch
 ) -> None:
     """If a previous attempt failed and left ``last_error`` /
     ``completed_at`` set, a successful retry must clear them so the
@@ -302,12 +334,17 @@ def test_successful_retry_clears_stale_last_error(
         job.attempts = 1
         s.commit()
 
+    import app.workers.normalization_tasks as nt
+
+    monkeypatch.setattr(nt, "_run_normalization_pipeline", lambda **_: _make_nv())
+
     normalize_listing_callable(
         normalizer_job_id=str(norm_job_id),
         session_factory=session,
         artifact_store=artifact_store,
         config_path=CONFIG_PATH,
         normalizer_version="0.1.0",
+        enqueue_enhance_task=False,
     )
 
     with session() as s:
@@ -374,3 +411,29 @@ def test_missing_portal_config_marks_failed_without_reraise(
         assert job.status == "failed"
         assert "not-in-config" in (job.last_error or "")
         assert job.attempts == 1
+
+
+def test_normalize_creates_enhancer_job_and_skips_dedup_enqueue(
+    session, artifact_store, monkeypatch
+):
+    storage_key = _put_raw(artifact_store)
+    norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    import app.workers.normalization_tasks as nt
+
+    monkeypatch.setattr(nt, "_run_normalization_pipeline", lambda **_: _make_nv())
+
+    normalize_listing_callable(
+        normalizer_job_id=str(norm_job_id),
+        session_factory=session,
+        artifact_store=artifact_store,
+        config_path=CONFIG_PATH,
+        normalizer_version="0.1.0",
+        enqueue_enhance_task=False,
+    )
+
+    with session() as s:
+        from app.models import cluster as cluster_models
+        # Downstream head is now an EnhancerJob, not a DedupJob.
+        assert s.scalars(select(ing.EnhancerJob)).one() is not None
+        assert s.scalars(select(cluster_models.DedupJob)).all() == []

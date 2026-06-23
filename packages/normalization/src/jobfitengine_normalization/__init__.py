@@ -2,18 +2,29 @@
 
 from __future__ import annotations
 
-from .config import FieldMappingConfig, FieldStrategy, load_normalization_configs
+from .config import (
+    ConfigValidationError,
+    EnhancementConfig,
+    FieldMappingConfig,
+    FieldStrategy,
+    load_enhancement_configs,
+    load_normalization_configs,
+)
 from .contracts import (
     NormalizedCompany,
     NormalizedJobVersion,
     NormalizedLanguage,
     NormalizedLocation,
 )
+from .enhancement.pipeline import EnhancementPipeline, EnhancementResult
 from .pipeline import NormalizationPipeline
 
 __all__ = [
-    "FieldMappingConfig", "FieldStrategy", "load_normalization_configs",
+    "ConfigValidationError",
+    "EnhancementConfig", "FieldMappingConfig", "FieldStrategy",
+    "load_enhancement_configs", "load_normalization_configs",
     "NormalizedCompany", "NormalizedJobVersion",
     "NormalizedLanguage", "NormalizedLocation",
     "NormalizationPipeline",
+    "EnhancementPipeline", "EnhancementResult",
 ]

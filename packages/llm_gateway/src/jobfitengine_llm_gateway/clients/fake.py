@@ -22,6 +22,12 @@ class DeterministicFakeCompletionClient:
         self._responses = dict(responses or {})
         self.calls: list[tuple[str, int]] = []
 
+    def __enter__(self) -> "DeterministicFakeCompletionClient":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
     def complete(self, request: CompletionRequest) -> CompletionResponse:
         text = self.complete_text(model=request.model, prompt=request.prompt)
         return CompletionResponse(model=request.model, text=text, finish_reason="stop")

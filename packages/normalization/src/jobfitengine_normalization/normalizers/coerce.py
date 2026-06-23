@@ -12,7 +12,15 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any, Callable, TypeVar
 
-from jobfitengine_shared.enums import EducationLevel, Seniority, VisaSponsorship, WfaPolicy
+from jobfitengine_shared.enums import (
+    ContractTerm,
+    EducationLevel,
+    EmploymentType,
+    RemotePolicy,
+    Seniority,
+    VisaSponsorship,
+    WfaPolicy,
+)
 
 from ..transformers.string_cleanup import clean_string
 
@@ -102,8 +110,28 @@ CANONICAL_FIELD_COERCERS: dict[str, Coercer] = {
     "skills": to_str_list,
 }
 
+# Superset used only by the post-normalization enhancement pipeline. It adds the
+# fields whose canonical coercion otherwise lives inside NormalizationPipeline.
+# _assemble (employment_type/contract_term/remote_policy enums, the clean_string
+# text fields, and the salary booleans), so the enhancement step can fill any
+# enhanceable column directly. CANONICAL_FIELD_COERCERS and normalization
+# behavior are intentionally left untouched.
+ENHANCEMENT_FIELD_COERCERS: dict[str, Coercer] = {
+    **CANONICAL_FIELD_COERCERS,
+    "employment_type": make_enum_coercer(EmploymentType),
+    "contract_term": make_enum_coercer(ContractTerm),
+    "remote_policy": make_enum_coercer(RemotePolicy),
+    "category": to_clean_str,
+    "job_team": to_clean_str,
+    "job_department": to_clean_str,
+    "skills_raw": to_clean_str,
+    "salary_equity": to_bool,
+    "salary_commission": to_bool,
+}
+
 __all__ = [
     "CANONICAL_FIELD_COERCERS",
+    "ENHANCEMENT_FIELD_COERCERS",
     "Coercer",
     "make_enum_coercer",
     "to_bool",

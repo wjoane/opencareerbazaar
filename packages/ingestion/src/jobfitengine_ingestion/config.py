@@ -363,6 +363,7 @@ class PortalConfig(_Strict):
     discovery: DiscoveryConfig
     scraping: ScrapingConfig
     normalization: Any = None
+    enhancement: Any = None
 
     @field_validator("id")
     @classmethod

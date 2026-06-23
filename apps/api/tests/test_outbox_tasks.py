@@ -1,0 +1,192 @@
+"""drain_stalled_outboxes: redrive stalled normalizer/enhancer/dedup rows."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+
+from _support import configure_sqlite_savepoints
+
+import app.workers.outbox_tasks as ot
+from app.db.base import Base
+from app.models import cluster as cluster_models, ingestion as ing
+from jobfitengine_deduplication.enums import DedupJobStatus
+
+NOW = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+STALE_AFTER = 300.0
+OLD = NOW - timedelta(seconds=600)  # past the staleness cutoff
+RECENT = NOW - timedelta(seconds=10)  # well inside the cutoff
+
+
+@pytest.fixture()
+def session(tmp_path):
+    eng = configure_sqlite_savepoints(create_engine(f"sqlite:///{tmp_path}/db.sqlite"))
+    Base.metadata.create_all(eng)
+    Local = sessionmaker(eng)
+    yield Local
+    eng.dispose()
+
+
+class _Recorder:
+    def __init__(self) -> None:
+        self.ids: list[str] = []
+
+    def delay(self, task_id: str) -> None:
+        self.ids.append(task_id)
+
+
+@pytest.fixture()
+def recorders(monkeypatch):
+    rec = {"normalizer": _Recorder(), "enhancer": _Recorder(), "dedup": _Recorder()}
+    monkeypatch.setattr(ot, "normalize_listing", rec["normalizer"])
+    monkeypatch.setattr(ot, "enhance_version", rec["enhancer"])
+    monkeypatch.setattr(ot, "deduplicate_version", rec["dedup"])
+    return rec
+
+
+def _normalizer(s, *, status="queued", marker=OLD, attempts=0) -> uuid.UUID:
+    row = ing.NormalizerJob(
+        portal_uid=uuid.uuid4(), source_listing_ref_uid=uuid.uuid4(),
+        raw_snapshot_uid=uuid.uuid4(), status=status, attempts=attempts,
+        created_at=marker, started_at=None,
+        completed_at=marker if status in ("completed", "skipped", "failed") else None,
+    )
+    s.add(row)
+    s.flush()
+    return row.id
+
+
+def _enhancer(s, *, status=ing.EnhancerJobStatus.QUEUED, marker=OLD, attempts=0) -> uuid.UUID:
+    version_id = uuid.uuid4()
+    terminal = status in (
+        ing.EnhancerJobStatus.COMPLETED, ing.EnhancerJobStatus.SKIPPED,
+        ing.EnhancerJobStatus.FAILED,
+    )
+    s.add(ing.EnhancerJob(
+        job_version_id=version_id, status=status, attempts=attempts,
+        enqueued_at=marker, started_at=None,
+        completed_at=marker if terminal else None,
+    ))
+    s.flush()
+    return version_id
+
+
+def _dedup(s, *, status=DedupJobStatus.PENDING, marker=OLD, attempts=0) -> uuid.UUID:
+    version_id = uuid.uuid4()
+    s.add(cluster_models.DedupJob(
+        job_version_id=version_id, status=status, attempt_count=attempts,
+        enqueued_at=marker,
+        processed_at=marker if status == DedupJobStatus.DONE else None,
+    ))
+    s.flush()
+    return version_id
+
+
+def _is_now(ts: datetime) -> bool:
+    """SQLite hands datetimes back tz-naive; compare wall-clock instants only."""
+    return ts is not None and ts.replace(tzinfo=None) == NOW.replace(tzinfo=None)
+
+
+def _drain(session_factory, **kw):
+    return ot.drain_stalled_outboxes_callable(
+        session_factory=session_factory, now=NOW, stale_after_seconds=STALE_AFTER,
+        max_attempts=5, batch_size=100, **kw,
+    )
+
+
+def test_redrives_one_stalled_row_per_outbox(session, recorders):
+    with session() as s:
+        norm_id = _normalizer(s)
+        enh_vid = _enhancer(s)
+        ded_vid = _dedup(s)
+        s.commit()
+
+    counts = _drain(session)
+
+    assert counts == {"normalizer_jobs": 1, "enhancer_jobs": 1, "dedup_jobs": 1}
+    assert recorders["normalizer"].ids == [str(norm_id)]
+    assert recorders["enhancer"].ids == [str(enh_vid)]
+    assert recorders["dedup"].ids == [str(ded_vid)]
+
+    with session() as s:
+        norm = s.scalars(select(ing.NormalizerJob)).one()
+        assert norm.status == "in_progress" and _is_now(norm.started_at)
+        enh = s.scalars(select(ing.EnhancerJob)).one()
+        assert enh.status == "in_progress" and _is_now(enh.started_at)
+        ded = s.scalars(select(cluster_models.DedupJob)).one()
+        assert ded.status == DedupJobStatus.IN_PROGRESS and _is_now(ded.enqueued_at)
+
+
+def test_fresh_rows_are_not_redriven(session, recorders):
+    with session() as s:
+        _normalizer(s, marker=RECENT)
+        _enhancer(s, marker=RECENT)
+        _dedup(s, marker=RECENT)
+        s.commit()
+
+    counts = _drain(session)
+
+    assert counts == {"normalizer_jobs": 0, "enhancer_jobs": 0, "dedup_jobs": 0}
+    assert recorders["enhancer"].ids == []
+
+
+def test_terminal_rows_are_not_redriven(session, recorders):
+    with session() as s:
+        _normalizer(s, status="completed")
+        _normalizer(s, status="skipped")
+        _enhancer(s, status=ing.EnhancerJobStatus.COMPLETED)
+        _enhancer(s, status=ing.EnhancerJobStatus.SKIPPED)
+        _dedup(s, status=DedupJobStatus.DONE)
+        s.commit()
+
+    counts = _drain(session)
+
+    assert sum(counts.values()) == 0
+
+
+def test_failed_row_redriven_only_under_attempt_cap(session, recorders):
+    with session() as s:
+        under_cap = _enhancer(s, status=ing.EnhancerJobStatus.FAILED, attempts=4)
+        _enhancer(s, status=ing.EnhancerJobStatus.FAILED, attempts=5)  # at cap
+        s.commit()
+
+    counts = _drain(session)
+
+    assert counts["enhancer_jobs"] == 1
+    assert recorders["enhancer"].ids == [str(under_cap)]
+
+
+def test_enqueue_false_requeues_row_without_dispatching(session, recorders):
+    with session() as s:
+        _enhancer(s)
+        s.commit()
+
+    counts = ot.drain_stalled_outboxes_callable(
+        session_factory=session, now=NOW, enqueue=False,
+        stale_after_seconds=STALE_AFTER, max_attempts=5, batch_size=100,
+    )
+
+    assert counts["enhancer_jobs"] == 1
+    assert recorders["enhancer"].ids == []  # no dispatch
+    with session() as s:
+        enh = s.scalars(select(ing.EnhancerJob)).one()
+        assert enh.status == "in_progress"  # row was still requeued in place
+
+
+def test_batch_size_caps_redrives_per_tick(session, recorders):
+    with session() as s:
+        for _ in range(5):
+            _enhancer(s)
+        s.commit()
+
+    counts = ot.drain_stalled_outboxes_callable(
+        session_factory=session, now=NOW, stale_after_seconds=STALE_AFTER,
+        max_attempts=5, batch_size=2,
+    )
+
+    assert counts["enhancer_jobs"] == 2
+    assert len(recorders["enhancer"].ids) == 2

@@ -41,6 +41,7 @@ from .normalizers.salary import (
 from .transformers.string_cleanup import clean_string
 from .transformers.url_normalize import normalize_url
 from .validators.format_check import is_iso_currency, is_valid_url
+from .valueutils import is_blank as _is_blank, shorten as _shorten
 from jobfitengine_llm_gateway import CompletionClient
 from jobfitengine_shared.enums import ContractTerm, EmploymentType, RemotePolicy
 from jobfitengine_shared.logging import get_logger
@@ -468,29 +469,6 @@ def _maybe_remote_policy(v: str | None) -> RemotePolicy | None:
     if v in {"remote", "hybrid", "onsite"}:
         return RemotePolicy(v)
     return None
-
-
-def _shorten(v: Any, limit: int = 200) -> Any:
-    if isinstance(v, str) and len(v) > limit:
-        return v[:limit] + "…"
-    return v
-
-
-def _is_blank(v: Any) -> bool:
-    """Return True for values that should be treated as a fall-through miss.
-
-    Covers None, whitespace-only strings, and empty collections. Numeric
-    falsy values like 0 and False are intentionally NOT blank: they are
-    legitimate extracted values for fields like salary_min or
-    relocation_offered.
-    """
-    if v is None:
-        return True
-    if isinstance(v, str) and not v.strip():
-        return True
-    if isinstance(v, (list, tuple, dict, set)) and len(v) == 0:
-        return True
-    return False
 
 
 def _classify(res: ExtractionResult) -> str:

@@ -80,73 +80,34 @@ portals:
               Contract:   contract
               Intern:     internship
               Internship: internship
-          - strategy: llm
-            prompt_key: normalization/employment_type
         job_team:
           - strategy: jsonpath
             path: raw.team
-          - strategy: llm
-            prompt_key: normalization/job_team
-        contract_term:
-          - strategy: llm
-            prompt_key: normalization/contract_term
-        seniority:
-          - strategy: llm
-            prompt_key: normalization/seniority
-        remote_policy:
-          - strategy: llm
-            prompt_key: normalization/remote_policy
-        work_from_anywhere:
-          - strategy: llm
-            prompt_key: normalization/work_from_anywhere
-        wfa_days_per_year:
-          - strategy: llm
-            prompt_key: normalization/wfa_days_per_year
-        timezone_overlap_hours:
-          - strategy: llm
-            prompt_key: normalization/timezone_overlap_hours
-        relocation_offered:
-          - strategy: llm
-            prompt_key: normalization/relocation_offered
-        visa_sponsorship:
-          - strategy: llm
-            prompt_key: normalization/visa_sponsorship
-        salary_equity:
-          - strategy: llm
-            prompt_key: normalization/salary_equity
-        salary_commission:
-          - strategy: llm
-            prompt_key: normalization/salary_commission
-        experience_min_years:
-          - strategy: llm
-            prompt_key: normalization/experience_min_years
-        experience_max_years:
-          - strategy: llm
-            prompt_key: normalization/experience_max_years
-        education_min:
-          - strategy: llm
-            prompt_key: normalization/education_min
-        language_of_listing:
-          - strategy: llm
-            prompt_key: normalization/language_of_listing
         category:
+          # Retained per-field `llm` example: a portal may keep a dedicated
+          # per-field model (e.g. a future fine-tuned model). Filled here during
+          # normalization => not a gap => skipped by the generic enhancement call.
           - strategy: llm
             prompt_key: normalization/category
-        job_department:
-          - strategy: llm
-            prompt_key: normalization/job_department
-        skills_raw:
-          - strategy: llm
-            prompt_key: normalization/skills_raw
-
-  # -------------------------------------------------------------------------
-  # Ashby (the ATS vendor's own public board)
-  # API:   https://api.ashbyhq.com/posting-api/job-board/{org}?includeCompensation=true
-  # Note:  the marketing site at https://www.ashbyhq.com/ exposes the listings
-  #        through jobs.ashbyhq.com/{org}, backed by the public posting API.
-  #        The full board JSON already includes per-posting content, so the
-  #        scraper reuses the discovery fetch via `detail_select`.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - contract_term
+        - seniority
+        - remote_policy
+        - work_from_anywhere
+        - wfa_days_per_year
+        - timezone_overlap_hours
+        - relocation_offered
+        - visa_sponsorship
+        - salary_equity
+        - salary_commission
+        - experience_min_years
+        - experience_max_years
+        - education_min
+        - language_of_listing
+        - job_department
+        - skills_raw
   - id: ashby-demo
     name: Ashby (own board)
     enabled: true
@@ -213,73 +174,35 @@ portals:
               Contract:    contract
               Intern:      internship
               Temporary:   temporary
-          - strategy: llm
-            prompt_key: normalization/employment_type
         job_team:
           - strategy: jsonpath
             path: raw.team
-          - strategy: llm
-            prompt_key: normalization/job_team
         job_department:
           - strategy: jsonpath
             path: raw.department
-          - strategy: llm
-            prompt_key: normalization/job_department
         salary_ashby:     [{strategy: jsonpath, path: raw.compensation}]
-        contract_term:
-          - strategy: llm
-            prompt_key: normalization/contract_term
-        seniority:
-          - strategy: llm
-            prompt_key: normalization/seniority
-        remote_policy:
-          - strategy: llm
-            prompt_key: normalization/remote_policy
-        work_from_anywhere:
-          - strategy: llm
-            prompt_key: normalization/work_from_anywhere
-        wfa_days_per_year:
-          - strategy: llm
-            prompt_key: normalization/wfa_days_per_year
-        timezone_overlap_hours:
-          - strategy: llm
-            prompt_key: normalization/timezone_overlap_hours
-        relocation_offered:
-          - strategy: llm
-            prompt_key: normalization/relocation_offered
-        visa_sponsorship:
-          - strategy: llm
-            prompt_key: normalization/visa_sponsorship
-        salary_equity:
-          - strategy: llm
-            prompt_key: normalization/salary_equity
-        salary_commission:
-          - strategy: llm
-            prompt_key: normalization/salary_commission
-        experience_min_years:
-          - strategy: llm
-            prompt_key: normalization/experience_min_years
-        experience_max_years:
-          - strategy: llm
-            prompt_key: normalization/experience_max_years
-        education_min:
-          - strategy: llm
-            prompt_key: normalization/education_min
-        language_of_listing:
-          - strategy: llm
-            prompt_key: normalization/language_of_listing
-        category:
-          - strategy: llm
-            prompt_key: normalization/category
-        skills_raw:
-          - strategy: llm
-            prompt_key: normalization/skills_raw
-
-  # -------------------------------------------------------------------------
-  # Ashby — ATS *template*. Expanded per company registered with
-  # ats_portal='ashby'; {site} is replaced with each company's ats_slug at
-  # discovery time. Disabled here — enable it in your portals.yml copy.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - job_team
+        - job_department
+        - contract_term
+        - seniority
+        - remote_policy
+        - work_from_anywhere
+        - wfa_days_per_year
+        - timezone_overlap_hours
+        - relocation_offered
+        - visa_sponsorship
+        - salary_equity
+        - salary_commission
+        - experience_min_years
+        - experience_max_years
+        - education_min
+        - language_of_listing
+        - category
+        - skills_raw
   - id: ashby
     name: Ashby
     enabled: false
@@ -337,27 +260,22 @@ portals:
         job_team:
           - strategy: jsonpath
             path: raw.team
-          - strategy: llm
-            prompt_key: normalization/job_team
         job_department:
           - strategy: jsonpath
             path: raw.department
-          - strategy: llm
-            prompt_key: normalization/job_department
         employment_type:
           - strategy: enum_mapping
             path: raw.employment_type
             mapping: { FullTime: full_time, PartTime: part_time, Contract: contract, Intern: internship, Temporary: temporary }
-          - strategy: llm
-            prompt_key: normalization/employment_type
-        seniority:        [{strategy: llm, prompt_key: normalization/seniority}]
-        remote_policy:    [{strategy: llm, prompt_key: normalization/remote_policy}]
-        skills_raw:       [{strategy: llm, prompt_key: normalization/skills_raw}]
-
-  # -------------------------------------------------------------------------
-  # Lever — ATS *template*. Expanded per company registered with
-  # ats_portal='lever'; {site} -> company ats_slug. Disabled by default.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - job_team
+        - job_department
+        - employment_type
+        - seniority
+        - remote_policy
+        - skills_raw
   - id: lever
     name: Lever
     enabled: false
@@ -413,23 +331,17 @@ portals:
           - strategy: enum_mapping
             path: raw.commitment
             mapping: { Full-time: full_time, Part-time: part_time, Contract: contract, Intern: internship, Internship: internship }
-          - strategy: llm
-            prompt_key: normalization/employment_type
         job_team:
           - strategy: jsonpath
             path: raw.team
-          - strategy: llm
-            prompt_key: normalization/job_team
-        seniority:        [{strategy: llm, prompt_key: normalization/seniority}]
-        remote_policy:    [{strategy: llm, prompt_key: normalization/remote_policy}]
-        skills_raw:       [{strategy: llm, prompt_key: normalization/skills_raw}]
-
-  # -------------------------------------------------------------------------
-  # Greenhouse — ATS *template*. Expanded per company registered with
-  # ats_portal='greenhouse'; {site} -> company ats_slug. Greenhouse ids are
-  # per-board (not globally unique), so discovery namespaces them by slug.
-  # Disabled by default.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - job_team
+        - seniority
+        - remote_policy
+        - skills_raw
   - id: greenhouse
     name: Greenhouse
     enabled: false
@@ -479,15 +391,13 @@ portals:
         apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
         posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
         primary_location: [{strategy: jsonpath, path: raw.location}]
-        employment_type:  [{strategy: llm, prompt_key: normalization/employment_type}]
-        seniority:        [{strategy: llm, prompt_key: normalization/seniority}]
-        remote_policy:    [{strategy: llm, prompt_key: normalization/remote_policy}]
-        skills_raw:       [{strategy: llm, prompt_key: normalization/skills_raw}]
-
-  # -------------------------------------------------------------------------
-  # Real Work From Anywhere — static HTML board, JobPosting JSON-LD on every
-  # detail page. The listing index renders ~80 job links per page.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - seniority
+        - remote_policy
+        - skills_raw
   - id: realworkfromanywhere
     name: Real Work From Anywhere
     enabled: true
@@ -553,8 +463,6 @@ portals:
               PART_TIME: part_time
               CONTRACTOR: contract
               INTERN: internship
-          - strategy: llm
-            prompt_key: normalization/employment_type
         remote_policy:
           - strategy: enum_mapping
             path: raw.job_location_type
@@ -563,73 +471,30 @@ portals:
               REMOTE: remote
               HYBRID: hybrid
               ONSITE: onsite
-          - strategy: llm
-            prompt_key: normalization/remote_policy
         posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
         valid_through:    [{strategy: jsonpath, path: raw.valid_through}]
-        contract_term:
-          - strategy: llm
-            prompt_key: normalization/contract_term
-        seniority:
-          - strategy: llm
-            prompt_key: normalization/seniority
-        work_from_anywhere:
-          - strategy: llm
-            prompt_key: normalization/work_from_anywhere
-        wfa_days_per_year:
-          - strategy: llm
-            prompt_key: normalization/wfa_days_per_year
-        timezone_overlap_hours:
-          - strategy: llm
-            prompt_key: normalization/timezone_overlap_hours
-        relocation_offered:
-          - strategy: llm
-            prompt_key: normalization/relocation_offered
-        visa_sponsorship:
-          - strategy: llm
-            prompt_key: normalization/visa_sponsorship
-        salary_equity:
-          - strategy: llm
-            prompt_key: normalization/salary_equity
-        salary_commission:
-          - strategy: llm
-            prompt_key: normalization/salary_commission
-        experience_min_years:
-          - strategy: llm
-            prompt_key: normalization/experience_min_years
-        experience_max_years:
-          - strategy: llm
-            prompt_key: normalization/experience_max_years
-        education_min:
-          - strategy: llm
-            prompt_key: normalization/education_min
-        language_of_listing:
-          - strategy: llm
-            prompt_key: normalization/language_of_listing
-        category:
-          - strategy: llm
-            prompt_key: normalization/category
-        job_team:
-          - strategy: llm
-            prompt_key: normalization/job_team
-        job_department:
-          - strategy: llm
-            prompt_key: normalization/job_department
-        skills_raw:
-          - strategy: llm
-            prompt_key: normalization/skills_raw
-
-  # -------------------------------------------------------------------------
-  # Workew — WordPress-based remote job board, JobPosting JSON-LD on every
-  # detail page. The homepage links each job under https://workew.com/job/.
-  #
-  # The board uses a "Load more listings" button (a.load_more_jobs) that
-  # POSTs to /jm-ajax/get_listings/ and appends additional listings to the
-  # bottom of the page without changing the URL. Discovery therefore uses
-  # Playwright (click_button + count-grew wait), but per-listing scraping
-  # continues to use the plain httpx-based html driver since the detail
-  # pages are statically rendered.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - remote_policy
+        - contract_term
+        - seniority
+        - work_from_anywhere
+        - wfa_days_per_year
+        - timezone_overlap_hours
+        - relocation_offered
+        - visa_sponsorship
+        - salary_equity
+        - salary_commission
+        - experience_min_years
+        - experience_max_years
+        - education_min
+        - language_of_listing
+        - category
+        - job_team
+        - job_department
+        - skills_raw
   - id: workew
     name: Workew
     enabled: true
@@ -711,74 +576,28 @@ portals:
               Contract:  contract
               Intern:    internship
               Freelance: freelance
-          - strategy: llm
-            prompt_key: normalization/employment_type
-        contract_term:
-          - strategy: llm
-            prompt_key: normalization/contract_term
-        seniority:
-          - strategy: llm
-            prompt_key: normalization/seniority
-        remote_policy:
-          - strategy: llm
-            prompt_key: normalization/remote_policy
-        work_from_anywhere:
-          - strategy: llm
-            prompt_key: normalization/work_from_anywhere
-        wfa_days_per_year:
-          - strategy: llm
-            prompt_key: normalization/wfa_days_per_year
-        timezone_overlap_hours:
-          - strategy: llm
-            prompt_key: normalization/timezone_overlap_hours
-        relocation_offered:
-          - strategy: llm
-            prompt_key: normalization/relocation_offered
-        visa_sponsorship:
-          - strategy: llm
-            prompt_key: normalization/visa_sponsorship
-        salary_equity:
-          - strategy: llm
-            prompt_key: normalization/salary_equity
-        salary_commission:
-          - strategy: llm
-            prompt_key: normalization/salary_commission
-        experience_min_years:
-          - strategy: llm
-            prompt_key: normalization/experience_min_years
-        experience_max_years:
-          - strategy: llm
-            prompt_key: normalization/experience_max_years
-        education_min:
-          - strategy: llm
-            prompt_key: normalization/education_min
-        language_of_listing:
-          - strategy: llm
-            prompt_key: normalization/language_of_listing
-        category:
-          - strategy: llm
-            prompt_key: normalization/category
-        job_team:
-          - strategy: llm
-            prompt_key: normalization/job_team
-        job_department:
-          - strategy: llm
-            prompt_key: normalization/job_department
-        skills_raw:
-          - strategy: llm
-            prompt_key: normalization/skills_raw
-
-  # -------------------------------------------------------------------------
-  # Actiris Brussels — Brussels region public employment service.
-  # The job-search UI at /citoyens/offres-d-emploi/ is a JS-rendered SPA,
-  # so discovery boots Playwright to navigate and click through results.
-  # The per-offer detail pages, however, are server-rendered (the SPA only
-  # mounts on the listings UI), so scraping uses the plain httpx-based
-  # html driver — fast, no browser cost. The next-page button is
-  # identified by its descendant `icon-angleRight`; the disabled
-  # prev/first buttons share the same `.icon-button` class so the
-  # selector is intentionally specific.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - contract_term
+        - seniority
+        - remote_policy
+        - work_from_anywhere
+        - wfa_days_per_year
+        - timezone_overlap_hours
+        - relocation_offered
+        - visa_sponsorship
+        - salary_equity
+        - salary_commission
+        - experience_min_years
+        - experience_max_years
+        - education_min
+        - language_of_listing
+        - category
+        - job_team
+        - job_department
+        - skills_raw
   - id: actiris-brussels
     name: Actiris Brussels
     enabled: true
@@ -868,8 +687,6 @@ portals:
               Durée déterminée:   fixed_term
               Apprentissage:      apprenticeship
               Saisonnier:         seasonal
-          - strategy: llm
-            prompt_key: normalization/contract_term
         employment_type_raw:
           - strategy: regex
             path: raw.body_text
@@ -880,8 +697,6 @@ portals:
             mapping:
               Temps plein:   full_time
               Temps partiel: part_time
-          - strategy: llm
-            prompt_key: normalization/employment_type
         salary_min_raw:   [{strategy: regex,
                             path: raw.body_text,
                             pattern: "€\\s*([\\d.,]+)\\s*/\\s*u"}]
@@ -889,66 +704,28 @@ portals:
                             path: raw.info_block,
                             pattern: "Créé le (\\d{1,2} \\w+ \\d{4})"}]
         languages_html:   [{strategy: jsonpath, path: raw.body_html}]
-        seniority:
-          - strategy: llm
-            prompt_key: normalization/seniority
-        remote_policy:
-          - strategy: llm
-            prompt_key: normalization/remote_policy
-        work_from_anywhere:
-          - strategy: llm
-            prompt_key: normalization/work_from_anywhere
-        wfa_days_per_year:
-          - strategy: llm
-            prompt_key: normalization/wfa_days_per_year
-        timezone_overlap_hours:
-          - strategy: llm
-            prompt_key: normalization/timezone_overlap_hours
-        relocation_offered:
-          - strategy: llm
-            prompt_key: normalization/relocation_offered
-        visa_sponsorship:
-          - strategy: llm
-            prompt_key: normalization/visa_sponsorship
-        salary_equity:
-          - strategy: llm
-            prompt_key: normalization/salary_equity
-        salary_commission:
-          - strategy: llm
-            prompt_key: normalization/salary_commission
-        experience_min_years:
-          - strategy: llm
-            prompt_key: normalization/experience_min_years
-        experience_max_years:
-          - strategy: llm
-            prompt_key: normalization/experience_max_years
-        education_min:
-          - strategy: llm
-            prompt_key: normalization/education_min
-        language_of_listing:
-          - strategy: llm
-            prompt_key: normalization/language_of_listing
-        category:
-          - strategy: llm
-            prompt_key: normalization/category
-        job_team:
-          - strategy: llm
-            prompt_key: normalization/job_team
-        job_department:
-          - strategy: llm
-            prompt_key: normalization/job_department
-        skills_raw:
-          - strategy: llm
-            prompt_key: normalization/skills_raw
-
-  # -------------------------------------------------------------------------
-  # We Work Remotely — RSS feed of every active posting.
-  # The feed at /remote-jobs.rss already contains the title, description
-  # (HTML inside CDATA), region/country/skills/category, type, and the
-  # link to the full posting. We use the rss_items discovery mode plus
-  # the new rss_feed scraping driver, so one HTTP request is enough to
-  # discover + scrape every listing.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - contract_term
+        - employment_type
+        - seniority
+        - remote_policy
+        - work_from_anywhere
+        - wfa_days_per_year
+        - timezone_overlap_hours
+        - relocation_offered
+        - visa_sponsorship
+        - salary_equity
+        - salary_commission
+        - experience_min_years
+        - experience_max_years
+        - education_min
+        - language_of_listing
+        - category
+        - job_team
+        - job_department
+        - skills_raw
   - id: weworkremotely
     name: We Work Remotely
     enabled: true
@@ -1032,75 +809,34 @@ portals:
               Contract:  contract
               Internship: internship
               Freelance: freelance
-          - strategy: llm
-            prompt_key: normalization/employment_type
         category:
           - strategy: jsonpath
             path: raw.category
-          - strategy: llm
-            prompt_key: normalization/category
         skills_raw:
           - strategy: jsonpath
             path: raw.skills
-          - strategy: llm
-            prompt_key: normalization/skills_raw
-        contract_term:
-          - strategy: llm
-            prompt_key: normalization/contract_term
-        seniority:
-          - strategy: llm
-            prompt_key: normalization/seniority
-        remote_policy:
-          - strategy: llm
-            prompt_key: normalization/remote_policy
-        work_from_anywhere:
-          - strategy: llm
-            prompt_key: normalization/work_from_anywhere
-        wfa_days_per_year:
-          - strategy: llm
-            prompt_key: normalization/wfa_days_per_year
-        timezone_overlap_hours:
-          - strategy: llm
-            prompt_key: normalization/timezone_overlap_hours
-        relocation_offered:
-          - strategy: llm
-            prompt_key: normalization/relocation_offered
-        visa_sponsorship:
-          - strategy: llm
-            prompt_key: normalization/visa_sponsorship
-        salary_equity:
-          - strategy: llm
-            prompt_key: normalization/salary_equity
-        salary_commission:
-          - strategy: llm
-            prompt_key: normalization/salary_commission
-        experience_min_years:
-          - strategy: llm
-            prompt_key: normalization/experience_min_years
-        experience_max_years:
-          - strategy: llm
-            prompt_key: normalization/experience_max_years
-        education_min:
-          - strategy: llm
-            prompt_key: normalization/education_min
-        language_of_listing:
-          - strategy: llm
-            prompt_key: normalization/language_of_listing
-        job_team:
-          - strategy: llm
-            prompt_key: normalization/job_team
-        job_department:
-          - strategy: llm
-            prompt_key: normalization/job_department
-
-  # -------------------------------------------------------------------------
-  # Remotive — RSS feed of curated remote-tech jobs.
-  # Items carry their own <jobId>, <company>, <location>, <type>, and
-  # <category> elements, plus a description in HTML. We deliberately
-  # use the URL-trailing numeric id (matches the discovery regex below)
-  # rather than <jobId>, so the discovery and scraper agree on the same
-  # identifier scheme.
-  # -------------------------------------------------------------------------
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - category
+        - skills_raw
+        - contract_term
+        - seniority
+        - remote_policy
+        - work_from_anywhere
+        - wfa_days_per_year
+        - timezone_overlap_hours
+        - relocation_offered
+        - visa_sponsorship
+        - salary_equity
+        - salary_commission
+        - experience_min_years
+        - experience_max_years
+        - education_min
+        - language_of_listing
+        - job_team
+        - job_department
   - id: remotive
     name: Remotive
     enabled: true
@@ -1181,61 +917,28 @@ portals:
               contract:  contract
               internship: internship
               freelance:  freelance
-          - strategy: llm
-            prompt_key: normalization/employment_type
         category:
           - strategy: jsonpath
             path: raw.category
-          - strategy: llm
-            prompt_key: normalization/category
-        contract_term:
-          - strategy: llm
-            prompt_key: normalization/contract_term
-        seniority:
-          - strategy: llm
-            prompt_key: normalization/seniority
-        remote_policy:
-          - strategy: llm
-            prompt_key: normalization/remote_policy
-        work_from_anywhere:
-          - strategy: llm
-            prompt_key: normalization/work_from_anywhere
-        wfa_days_per_year:
-          - strategy: llm
-            prompt_key: normalization/wfa_days_per_year
-        timezone_overlap_hours:
-          - strategy: llm
-            prompt_key: normalization/timezone_overlap_hours
-        relocation_offered:
-          - strategy: llm
-            prompt_key: normalization/relocation_offered
-        visa_sponsorship:
-          - strategy: llm
-            prompt_key: normalization/visa_sponsorship
-        salary_equity:
-          - strategy: llm
-            prompt_key: normalization/salary_equity
-        salary_commission:
-          - strategy: llm
-            prompt_key: normalization/salary_commission
-        experience_min_years:
-          - strategy: llm
-            prompt_key: normalization/experience_min_years
-        experience_max_years:
-          - strategy: llm
-            prompt_key: normalization/experience_max_years
-        education_min:
-          - strategy: llm
-            prompt_key: normalization/education_min
-        language_of_listing:
-          - strategy: llm
-            prompt_key: normalization/language_of_listing
-        job_team:
-          - strategy: llm
-            prompt_key: normalization/job_team
-        job_department:
-          - strategy: llm
-            prompt_key: normalization/job_department
-        skills_raw:
-          - strategy: llm
-            prompt_key: normalization/skills_raw
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - category
+        - contract_term
+        - seniority
+        - remote_policy
+        - work_from_anywhere
+        - wfa_days_per_year
+        - timezone_overlap_hours
+        - relocation_offered
+        - visa_sponsorship
+        - salary_equity
+        - salary_commission
+        - experience_min_years
+        - experience_max_years
+        - education_min
+        - language_of_listing
+        - job_team
+        - job_department
+        - skills_raw

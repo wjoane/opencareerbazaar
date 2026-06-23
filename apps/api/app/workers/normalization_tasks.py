@@ -47,7 +47,7 @@ from app.services.normalization.ats_detection import (
     AtsDetectionService,
 )
 from app.workers.celery_app import celery_app
-from app.workers.dedup_tasks import deduplicate_version
+from app.workers.enhancement_tasks import enhance_version
 from jobfitengine_ingestion import RawArtifactStore, load_portal_config
 from jobfitengine_llm_gateway import LiteLLMCompletionClient
 from jobfitengine_normalization import (
@@ -152,7 +152,7 @@ def normalize_listing_callable(  # noqa: PLR0913
     artifact_store: RawArtifactStore | None = None,
     config_path: str | Path | None = None,
     normalizer_version: str = NORMALIZER_VERSION,
-    enqueue_dedup_task: bool = True,
+    enqueue_enhance_task: bool = True,
 ) -> None:
     """The actual work - separated for direct invocation in tests."""
 
@@ -184,7 +184,7 @@ def normalize_listing_callable(  # noqa: PLR0913
         s.commit()
 
         task_log = get_logger("normalization", portal.portal_id)
-        dedup_version_id: str | None = None
+        enhance_version_id: str | None = None
         try:
             configs = load_normalization_configs(config_path)
             if portal.portal_id not in configs:
@@ -225,7 +225,7 @@ def normalize_listing_callable(  # noqa: PLR0913
             norm_job.completed_at = datetime.now(tz=timezone.utc)
             s.commit()
             if version is not None:
-                dedup_version_id = str(version.id)
+                enhance_version_id = str(version.id)
         except Exception as exc:  # noqa: BLE001
             task_log.error("normalization failed", normalizer_job_id=str(job_uid), exc=exc)
             s.rollback()
@@ -240,13 +240,14 @@ def normalize_listing_callable(  # noqa: PLR0913
                 # potentially transient (network, DB) so we re-raise.
                 raise
 
-        if dedup_version_id is not None and enqueue_dedup_task:
+        if enhance_version_id is not None and enqueue_enhance_task:
             try:
-                deduplicate_version.delay(dedup_version_id)
+                enhance_version.delay(enhance_version_id)
             except Exception:  # noqa: BLE001
                 task_log.warn(
-                    "dedup enqueue failed; DedupJob outbox will be drained by retry scan",
-                    version_id=dedup_version_id,
+                    "enhance enqueue failed; QUEUED EnhancerJob will be redriven "
+                    "by drain_stalled_outboxes",
+                    version_id=enhance_version_id,
                 )
 
 

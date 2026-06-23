@@ -111,4 +111,16 @@ class Settings(BaseSettings):
     scrape_retry_backoff_base_seconds: int = 60
     scrape_retry_backoff_cap_seconds: int = 3600
 
+    # Outbox drain — periodic safety net that re-enqueues stalled
+    # normalizer_jobs / enhancer_jobs / dedup_jobs (a lost enqueue or a dead
+    # worker leaves a row in a non-terminal state with no in-flight task).
+    outbox_drain_interval_seconds: float = 60.0
+    # A row is "stalled" only after its last state change is older than this, so
+    # the drain never races healthy in-flight work (normal hops finish in seconds).
+    outbox_stale_after_seconds: float = 300.0
+    # FAILED rows are redriven only while under this attempt cap, so a genuine
+    # poison message stops looping instead of being re-enqueued forever.
+    outbox_drain_max_attempts: int = Field(default=5, ge=1)
+    outbox_drain_batch_size: int = Field(default=200, ge=1)
+
 settings = Settings()

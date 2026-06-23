@@ -62,3 +62,32 @@ def test_registry_covers_expected_fields():
     }
     assert CANONICAL_FIELD_COERCERS["education_min"]("bachelor") is EducationLevel.BACHELOR
     assert CANONICAL_FIELD_COERCERS["seniority"]("senior") is Seniority.SENIOR
+
+
+def test_enhancement_field_coercers_superset_of_canonical():
+    from jobfitengine_normalization.normalizers.coerce import (
+        CANONICAL_FIELD_COERCERS,
+        ENHANCEMENT_FIELD_COERCERS,
+    )
+
+    # Superset: every canonical field is present.
+    assert set(CANONICAL_FIELD_COERCERS).issubset(ENHANCEMENT_FIELD_COERCERS)
+    # The _assemble-only fields are added.
+    for f in (
+        "employment_type", "contract_term", "remote_policy",
+        "category", "job_team", "job_department", "skills_raw",
+        "salary_equity", "salary_commission",
+    ):
+        assert f in ENHANCEMENT_FIELD_COERCERS
+
+
+def test_enhancement_coercers_canonicalize_and_reject():
+    from jobfitengine_shared.enums import EmploymentType, RemotePolicy
+    from jobfitengine_normalization.normalizers.coerce import ENHANCEMENT_FIELD_COERCERS
+
+    assert ENHANCEMENT_FIELD_COERCERS["employment_type"]("full_time") is EmploymentType.FULL_TIME
+    assert ENHANCEMENT_FIELD_COERCERS["remote_policy"]("remote") is RemotePolicy.REMOTE
+    # Refusal token / unknown value -> None (NULL over a sentinel).
+    assert ENHANCEMENT_FIELD_COERCERS["remote_policy"]("cannot_determine") is None
+    assert ENHANCEMENT_FIELD_COERCERS["salary_equity"]("yes") is True
+    assert ENHANCEMENT_FIELD_COERCERS["category"]("  Sales  ") == "Sales"

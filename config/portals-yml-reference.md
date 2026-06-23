@@ -474,6 +474,13 @@ extractor implements them today.
 Calls the LLM completion gateway with a **versioned prompt** and stores the raw
 text response. Canonicalize it with a downstream `enum_mapping` step.
 
+This is the **per-field** LLM path: one completion call per field, run *during*
+normalization. It is complementary to the bulk [`enhancement`
+block](#enhancement-block) (one call filling every still-missing field *after*
+normalization) and is best reserved for a field that warrants a dedicated or
+fine-tuned model. A field filled here during normalization is no longer a gap,
+so the generic enhancement call skips it.
+
 | Key | Required | Meaning |
 |---|---|---|
 | `prompt_key` | yes | Path of a prompt in `packages/ai/.../prompts/library` (e.g. `normalization/work_from_anywhere`). |
@@ -729,6 +736,46 @@ fields:
 If `raw.apply_url` is missing/null, the heuristic extractor scans the
 HTML description for the first `https?://…` URL and uses that. Both
 strategies are recorded in `extraction_metadata.apply_url.strategy`.
+
+## `enhancement` block
+
+The optional `enhancement:` block is a **sibling of `normalization:`** (same
+indentation, under the portal entry). It configures the post-normalization
+single-call LLM step: after the deterministic pipeline persists a job version,
+one completion call fills every field the block lists that is *still* NULL.
+
+```yaml
+enhancement:
+  prompt_key: enhancement/default     # scaffold prompt (see below)
+  timeout_seconds: 30.0               # optional per-call timeout override
+  fields:                             # canonical fields the call may fill
+    - seniority
+    - remote_policy
+    - skills_raw
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `prompt_key` | yes | A *scaffold* prompt under `packages/ai/.../prompts/library/enhancement/` (e.g. `enhancement/default`). It supplies the shared job content and the JSON output contract; the per-field instruction lines are drawn automatically from the matching `normalization/<field>` prompts. |
+| `timeout_seconds` | no | Per-call timeout override. |
+| `fields` | yes | A plain list of canonical field names. Each must be a coercible enhancement field (validated against `ENHANCEMENT_FIELD_COERCERS`) and have a `normalization/<field>` prompt. At least one is required. |
+
+The model returns a single JSON object whose key for each field equals the
+field name; each value is read via `jsonpath raw.<field>` and run through the
+same canonical coercer the deterministic pipeline uses. Uncoercible values stay
+NULL (and are recorded as enhancement errors).
+
+**Precedence.** Enhancement only fills fields left NULL after normalization, so
+a field produced by a deterministic strategy — or by the per-field [`llm`
+strategy](#llm-strategy) — during normalization is never overwritten. Listing
+a field in both `normalization.fields` (deterministic) and `enhancement.fields`
+is the intended gap-fill pattern: the deterministic strategy runs first, and the
+enhancement call only fills it when the deterministic step left it NULL.
+
+The block is validated by
+`jobfitengine_normalization.config.EnhancementConfig` (Pydantic v2,
+`extra: forbid`). Portals without an `enhancement:` block run the enhancement
+task as a no-op and hand straight off to deduplication.
 
 ## Ingestion worked examples
 

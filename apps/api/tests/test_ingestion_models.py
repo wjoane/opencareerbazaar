@@ -416,3 +416,50 @@ def test_scrape_job_requires_input_ref(db):
                      driver="json_api", kind="remote"))  # no input_ref
     with pytest.raises(IntegrityError):
         db.commit()
+
+
+def test_enhancer_job_round_trips():
+    import uuid
+    from datetime import datetime, timezone
+
+    from sqlalchemy import create_engine, select
+    from sqlalchemy.orm import sessionmaker
+
+    from app.db.base import Base
+    from app.models import canonical, ingestion as ing
+    from jobfitengine_normalization.enums import NormalizationStatus
+
+    eng = create_engine("sqlite://")
+    Base.metadata.create_all(eng)
+    Local = sessionmaker(eng)
+    with Local() as s:
+        company = canonical.Company(name_canonical="acme", display_name="Acme")
+        s.add(company)
+        s.flush()
+        job = canonical.Job(
+            company_id=company.id, portal_uid=uuid.uuid4(), external_id="x",
+            canonical_url="https://x", source_listing_ref_uid=uuid.uuid4(),
+            first_seen_at=datetime.now(tz=timezone.utc),
+            last_seen_at=datetime.now(tz=timezone.utc),
+        )
+        # NOTE: Job has FK constraints; for a pure model round-trip we only need
+        # a JobVersion id, so insert a minimal version via the model directly.
+        s.add(job)
+        s.flush()
+        version = canonical.JobVersion(
+            job_id=job.id, content_hash="sha256:x", normalizer_version="0.1.0",
+            normalization_status=NormalizationStatus.COMPLETED,
+            normalized_at=datetime.now(tz=timezone.utc), title="T",
+            description_markdown="", source_url="https://x",
+            fingerprint_hash="fp", fingerprint_loose="fpl",
+        )
+        s.add(version)
+        s.flush()
+
+        s.add(ing.EnhancerJob(job_version_id=version.id))
+        s.commit()
+
+        row = s.scalars(select(ing.EnhancerJob)).one()
+        assert row.status == "queued"
+        assert row.attempts == 0
+        assert row.job_version_id == version.id
