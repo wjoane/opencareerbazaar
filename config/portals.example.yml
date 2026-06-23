@@ -398,6 +398,220 @@ portals:
         - seniority
         - remote_policy
         - skills_raw
+
+  # -------------------------------------------------------------------------
+  # SmartRecruiters — ATS *template*. Expanded per company registered with
+  # ats_portal='smartrecruiters'; {site} -> company ats_slug. Posting ids are
+  # globally-unique UUIDs, so discovery does not namespace them. A per-posting
+  # detail endpoint exists, so this uses input=remote (no feed_split).
+  # Disabled by default.
+  # -------------------------------------------------------------------------
+  - id: smartrecruiters
+    name: SmartRecruiters
+    enabled: false
+    ats:
+      system: smartrecruiters
+    base_url: https://api.smartrecruiters.com
+    default_driver: json_api
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 120
+      concurrency: 1
+    discovery:
+      full:
+        start_urls: ["/v1/companies/{site}/postings?limit=100&offset=0"]
+        items_path: "content"
+        external_id_path: "id"
+        listing_url_path: "ref"
+        posted_at_path: "releasedDate"
+        pagination:
+          strategy: page_param
+          url_template: "/v1/companies/{site}/postings?limit=100&offset={page}"
+          start_page: 100
+          step: 100
+          max_pages: 10
+          stop_when_empty: true
+      incremental:
+        interval_minutes: 720
+        start_urls: ["/v1/companies/{site}/postings?limit=100&offset=0"]
+        items_path: "content"
+        external_id_path: "id"
+        listing_url_path: "ref"
+        posted_at_path: "releasedDate"
+        stop_when_seen: true
+    scraping:
+      driver: json_api
+      detail_url_template: "/v1/companies/{site}/postings/{external_id}"
+      fields:
+        title: "name"
+        company: "company.name"
+        location: "location.fullLocation"
+        department: "department.label"
+        employment_type: "typeOfEmployment.label"
+        description_html: "jobAd.sections.jobDescription.text"
+        apply_url: "applyUrl"
+        hosted_url: "postingUrl"
+        posted_at: "releasedDate"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        description_plain: [{strategy: html_to_text, path: raw.description_html}]
+        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        job_department:   [{strategy: jsonpath, path: raw.department}]
+        employment_type:
+          - strategy: enum_mapping
+            path: raw.employment_type
+            mapping: { Full-time: full_time, Part-time: part_time, Contract: contract, Internship: internship, Temporary: temporary }
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - job_department
+        - seniority
+        - remote_policy
+        - skills_raw
+
+  # -------------------------------------------------------------------------
+  # Recruitee — ATS *template*. Expanded per company registered with
+  # ats_portal='recruitee'; {site} -> company ats_slug in the SUBDOMAIN of
+  # base_url. Offer slugs are per-tenant (not globally unique), so discovery
+  # namespaces external ids by slug. Disabled by default.
+  # -------------------------------------------------------------------------
+  - id: recruitee
+    name: Recruitee
+    enabled: false
+    ats:
+      system: recruitee
+    base_url: https://{site}.recruitee.com
+    default_driver: json_api
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 120
+      concurrency: 1
+    discovery:
+      full:
+        start_urls: ["/api/offers/"]
+        items_path: "offers"
+        external_id_path: "slug"
+        listing_url_path: "careers_url"
+        posted_at_path: "created_at"
+      incremental:
+        interval_minutes: 720
+        start_urls: ["/api/offers/"]
+        items_path: "offers"
+        external_id_path: "slug"
+        listing_url_path: "careers_url"
+        posted_at_path: "created_at"
+        stop_when_seen: true
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { by: external_id, items_path: "offers", id_path: "slug" }
+      fields:
+        title: "title"
+        company: { literal: "{site}" }
+        location: "location"
+        description_html: "description"
+        apply_url: "careers_url"
+        department: "department"
+        posted_at: "created_at"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        description_plain: [{strategy: html_to_text, path: raw.description_html}]
+        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.location}]
+        job_department:   [{strategy: jsonpath, path: raw.department}]
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - job_department
+        - seniority
+        - remote_policy
+        - skills_raw
+
+  # -------------------------------------------------------------------------
+  # Workable — ATS *template*. Expanded per company registered with
+  # ats_portal='workable'; {site} -> account ats_slug. The public widget API
+  # returns the account's full job list (details=true adds descriptions).
+  # Shortcodes are per-account (not globally unique), so discovery namespaces
+  # external ids. Disabled by default.
+  # -------------------------------------------------------------------------
+  - id: workable
+    name: Workable
+    enabled: false
+    ats:
+      system: workable
+    base_url: https://apply.workable.com
+    default_driver: json_api
+    request:
+      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    rate_limit:
+      requests_per_minute: 120
+      concurrency: 1
+    discovery:
+      full:
+        start_urls: ["/api/v1/widget/accounts/{site}?details=true"]
+        items_path: "jobs"
+        external_id_path: "shortcode"
+        listing_url_path: "url"
+        posted_at_path: "published_on"
+      incremental:
+        interval_minutes: 720
+        start_urls: ["/api/v1/widget/accounts/{site}?details=true"]
+        items_path: "jobs"
+        external_id_path: "shortcode"
+        listing_url_path: "url"
+        posted_at_path: "published_on"
+        stop_when_seen: true
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { by: external_id, items_path: "jobs", id_path: "shortcode" }
+      fields:
+        title: "title"
+        company: { literal: "{site}" }
+        city: "city"
+        country: "country"
+        department: "department"
+        employment_type: "employment_type"
+        description_html: "description"
+        apply_url: "application_url"
+        hosted_url: "url"
+        posted_at: "published_on"
+    normalization:
+      fields:
+        title:            [{strategy: jsonpath, path: raw.title}]
+        company_name:     [{strategy: jsonpath, path: raw.company}]
+        description_html: [{strategy: jsonpath, path: raw.description_html}]
+        description_plain: [{strategy: html_to_text, path: raw.description_html}]
+        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
+        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
+        primary_location: [{strategy: jsonpath, path: raw.city}]
+        job_department:   [{strategy: jsonpath, path: raw.department}]
+        employment_type:
+          - strategy: enum_mapping
+            path: raw.employment_type
+            mapping: { full: full_time, part_time: part_time, contract: contract, temporary: temporary, internship: internship }
+    enhancement:
+      prompt_key: enhancement/default
+      fields:
+        - employment_type
+        - job_department
+        - seniority
+        - remote_policy
+        - skills_raw
+
   - id: realworkfromanywhere
     name: Real Work From Anywhere
     enabled: true

@@ -362,6 +362,89 @@ def test_greenhouse_namespaces_colliding_external_ids(tmp_path):
             assert b'100' in spool.open_part(j.input_ref)
 
 
+_RECRUITEE_YAML = """
+version: 1
+portals:
+  - id: recruitee
+    name: Recruitee
+    base_url: https://{site}.recruitee.com
+    default_driver: json_api
+    ats:
+      system: recruitee
+    discovery:
+      full:
+        start_urls: ["/api/offers/"]
+        items_path: "offers"
+        external_id_path: "slug"
+        listing_url_path: "careers_url"
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { items_path: "offers", id_path: "slug" }
+      fields: { title: "title" }
+"""
+
+_WORKABLE_YAML = """
+version: 1
+portals:
+  - id: workable
+    name: Workable
+    base_url: https://apply.workable.com
+    default_driver: json_api
+    ats:
+      system: workable
+    discovery:
+      full:
+        start_urls: ["/api/v1/widget/accounts/{site}"]
+        items_path: "jobs"
+        external_id_path: "shortcode"
+        listing_url_path: "url"
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { items_path: "jobs", id_path: "shortcode" }
+      fields: { title: "title" }
+"""
+
+
+@pytest.mark.parametrize("system,yaml_text,url_for,external_id,id_field", [
+    ("recruitee", _RECRUITEE_YAML,
+     lambda slug: f"https://{slug}.recruitee.com/api/offers/", "engineer", "slug"),
+    ("workable", _WORKABLE_YAML,
+     lambda slug: f"https://apply.workable.com/api/v1/widget/accounts/{slug}",
+     "ENG001", "shortcode"),
+])
+def test_per_account_ats_namespaces_colliding_external_ids(
+    tmp_path, system, yaml_text, url_for, external_id, id_field
+):
+    """recruitee slugs / workable shortcodes are per-account, not globally unique,
+    so the same value on two boards must stay distinct under one ATS portal."""
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, yaml_text)
+    with sf() as s:
+        s.add_all([
+            canonical.Company(name_canonical="acme", display_name="Acme",
+                              match_key="acme", ats_portal=system, ats_slug="acme"),
+            canonical.Company(name_canonical="globex", display_name="Globex",
+                              match_key="globex", ats_portal=system, ats_slug="globex"),
+        ])
+        s.commit()
+    http = FakeHttpClient()
+    items_key = "offers" if system == "recruitee" else "jobs"
+    for slug in ("acme", "globex"):
+        http.register_json(url_for(slug), {items_key: [
+            {id_field: external_id, "careers_url": f"https://{slug}/x",
+             "url": f"https://{slug}/x", "title": "T"},
+        ]})
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
+    assert summary.enqueued == 2  # both kept; ids namespaced by slug
+    with sf() as s:
+        refs = s.scalars(select(SourceListingRef.external_id)).all()
+        assert set(refs) == {f"acme:{external_id}", f"globex:{external_id}"}
+
+
 def test_spool_parts_cleaned_up_on_outer_commit_failure(tmp_path: object, monkeypatch: object) -> None:
     """When the outer DB commit in _enqueue fails, all written spool parts are deleted."""
     sf_real = _sf()

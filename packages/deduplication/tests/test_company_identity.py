@@ -40,7 +40,7 @@ def test_denylist_includes_every_registry_host():
 
 
 def test_denylist_keeps_non_templatable_ats_hosts():
-    assert {"workday.com", "icims.com", "smartrecruiters.com"} <= ATS_DOMAIN_DENYLIST
+    assert {"workday.com", "icims.com", "bamboohr.com"} <= ATS_DOMAIN_DENYLIST
 
 
 def test_company_domain_returns_employer_host():

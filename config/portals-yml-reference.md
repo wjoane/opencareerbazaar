@@ -32,9 +32,11 @@ portals:                  # required; at least one portal
     default_driver: <driver name>
     request: { ... }        # optional
     rate_limit: { ... }     # optional
+    ats: { ... }            # optional (ATS template, M13)
     discovery: { ... }      # required (ingestion)
     scraping: { ... }       # required (ingestion)
     normalization: { ... }  # optional (normalization)
+    enhancement: { ... }    # optional (normalization, M15)
 ```
 
 Portal IDs must be unique. Each portal is independent — discovery,
@@ -104,6 +106,57 @@ the registry: `json_api`, `html`, `playwright`.
 |----------------------|------|---------|----------------------------------------------------------|
 | `requests_per_minute`| int  | `60`    | Enforced by `PolicyHttpClient` (see `crawler_policy.py`): a monotonic-clock throttle paces consecutive outbound requests for the portal, including Playwright `page.goto` / `click_next` pre-navigation. Combined with `respect_robots_txt`, this is what makes the crawler portal-citizen-safe. |
 | `concurrency`        | int  | `1`     | Reserved for future per-portal worker fan-out; today the pipeline scrapes serially per portal, so only `1` is meaningful. Set both fields explicitly so config remains forward-compatible. |
+
+### `ats` *(optional)*
+
+Marks the portal as an **ATS template**: instead of crawling one fixed board,
+it is expanded once per company registered with the named applicant-tracking
+system. A template carries the literal token `{site}` in its `base_url`,
+`start_urls`, `detail_url_template`, and/or pagination `url_template`; at
+discovery time the ingestion producer substitutes each registered company's
+slug for `{site}` and runs the resulting concrete portal. Validation rejects an
+`ats` portal that has no `{site}` placeholder in any of those positions.
+
+```yaml
+ats:
+  system: greenhouse     # one of the registry-backed systems (table below)
+```
+
+| Field    | Type   | Notes                                                        |
+|----------|--------|--------------------------------------------------------------|
+| `system` | string | A registry-backed ATS system id (see the supported set below). |
+
+**Supported systems.** The single source of truth is `ATS_REGISTRY` in
+[`packages/deduplication/src/jobfitengine_deduplication/ats_registry.py`](../packages/deduplication/src/jobfitengine_deduplication/ats_registry.py).
+The same registry both *detects* a company's ATS from a posting URL (so the
+company is registered with `ats_portal` + `ats_slug`) and *templates* its
+board, so the two can never drift:
+
+| `system`          | Posting host(s)            | `{site}` is the…        | Example template URL                                     |
+|-------------------|----------------------------|-------------------------|----------------------------------------------------------|
+| `ashby`           | `jobs.ashbyhq.com`         | board path segment      | `/posting-api/job-board/{site}?includeCompensation=true` |
+| `lever`           | `jobs.lever.co`            | board path segment      | `/v0/postings/{site}?mode=json`                          |
+| `greenhouse`      | `boards.greenhouse.io`     | board path segment      | `/v1/boards/{site}/jobs?content=true`                    |
+| `smartrecruiters` | `jobs.smartrecruiters.com` | company identifier path | `/v1/companies/{site}/postings`                          |
+| `recruitee`       | `{slug}.recruitee.com`     | tenant **subdomain**    | base_url `https://{site}.recruitee.com`                  |
+| `workable`        | `apply.workable.com`       | account path segment    | `/api/v1/widget/accounts/{site}?details=true`            |
+
+A company only gets a template run once it is registered with that system,
+which happens automatically when the `AtsDetectionService` matches one of these
+posting hosts on a job scraped from *any* portal. An enabled `ats` template
+with no registered companies is a clean no-op (the run completes having
+discovered zero listings).
+
+**External-id namespacing.** Some systems' per-posting ids are unique only
+within one board/account — Greenhouse numeric ids, Recruitee offer slugs, and
+Workable shortcodes. For those, discovery prefixes the stored `external_id`
+with the company slug (e.g. `acme:123`) so two companies' colliding ids stay
+distinct under the single ATS portal. Ashby/Lever ids and SmartRecruiters
+posting UUIDs are globally unique and are stored unprefixed.
+
+The materialized portal clears `ats` (so it is never re-expanded) and its
+`company` field is conventionally `{ literal: "{site}" }` — the slug becomes
+the raw company name and is canonicalized downstream by the company resolver.
 
 ## `discovery`
 

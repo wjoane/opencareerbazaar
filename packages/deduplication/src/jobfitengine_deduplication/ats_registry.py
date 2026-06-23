@@ -49,10 +49,36 @@ def _greenhouse_slug(url: str) -> str | None:
     return _first_path_segment(url)
 
 
+def _subdomain_label(url: str, suffix: str) -> str | None:
+    """Tenant label immediately left of ``suffix`` (``acme.recruitee.com`` -> ``acme``)."""
+    host = (urlsplit(url).hostname or "").lower()
+    if not host.endswith("." + suffix):
+        return None
+    label = host[: -(len(suffix) + 1)].rsplit(".", 1)[-1]
+    return label or None
+
+
+def _recruitee_slug(url: str) -> str | None:
+    return _subdomain_label(url, "recruitee.com")
+
+
+def _workable_slug(url: str) -> str | None:
+    """Workable exposes both ``apply.workable.com/{slug}`` and ``{slug}.workable.com``."""
+    host = (urlsplit(url).hostname or "").lower()
+    if host in ("apply.workable.com", "www.workable.com", "workable.com"):
+        return _first_path_segment(url)
+    return _subdomain_label(url, "workable.com")
+
+
 ATS_REGISTRY: dict[str, AtsSystem] = {
     "ashby": AtsSystem("ashby", ("ashbyhq.com",), _first_path_segment),
     "lever": AtsSystem("lever", ("lever.co",), _lever_slug),
     "greenhouse": AtsSystem("greenhouse", ("greenhouse.io",), _greenhouse_slug),
+    "smartrecruiters": AtsSystem(
+        "smartrecruiters", ("smartrecruiters.com",), _first_path_segment
+    ),
+    "recruitee": AtsSystem("recruitee", ("recruitee.com",), _recruitee_slug),
+    "workable": AtsSystem("workable", ("workable.com",), _workable_slug),
 }
 
 

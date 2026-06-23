@@ -11,12 +11,11 @@ from urllib.parse import urlparse
 from jobfitengine_deduplication.ats_registry import ATS_REGISTRY
 
 # ATS/aggregator hosts that are NOT templatable boards (no slug extraction /
-# scraper yet) but must still suppress the company domain-match tier.
+# scraper yet) but must still suppress the company domain-match tier. Hosts that
+# became templatable (ashby, lever, greenhouse, smartrecruiters, recruitee,
+# workable) are contributed via the registry below instead of being listed here.
 _EXTRA_DENYLIST_HOSTS: frozenset[str] = frozenset({
-    "workable.com",
-    "recruitee.com",
     "bamboohr.com",
-    "smartrecruiters.com",
     "breezy.hr",
     "workday.com",
     "myworkdayjobs.com",

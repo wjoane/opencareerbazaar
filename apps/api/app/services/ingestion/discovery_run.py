@@ -291,10 +291,11 @@ def _safe(value: str) -> str:
     return "".join(c if c.isalnum() or c in "-_" else "_" for c in value) or "unknown"
 
 
-# ATS systems whose per-board external ids are not globally unique (e.g.
-# Greenhouse numeric ids) and so must be slug-namespaced under one portal.
-# Ashby/Lever ids are globally-unique UUIDs and need no namespacing.
-_NAMESPACED_ATS_SYSTEMS = frozenset({"greenhouse"})
+# ATS systems whose per-board external ids are not globally unique and so must
+# be slug-namespaced under one portal: Greenhouse numeric ids, Recruitee offer
+# slugs, and Workable shortcodes are all per-board/per-account. Ashby/Lever ids
+# and SmartRecruiters posting UUIDs are globally unique and need no namespacing.
+_NAMESPACED_ATS_SYSTEMS = frozenset({"greenhouse", "recruitee", "workable"})
 
 
 def _namespaced(id_namespace: str | None, external_id: str) -> str:
