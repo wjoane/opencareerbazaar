@@ -1,14 +1,21 @@
 """End-to-end integration test for the documented developer demo flow.
 
-Chains the three dev-stack demo scripts in the same order
-``make ingest-demo -> make normalize-demo -> make dedup-demo`` runs them:
+Chains the four dev-stack demo scripts in the same order
+``make ingest-demo -> make normalize-demo -> make enhance-demo ->
+make dedup-demo`` runs them:
 
 1. ``app.scripts.ingest_demo.main`` against a disposable portal config
    and a :class:`FakeHttpClient` so no real portal is hit;
 2. ``app.scripts.normalize_demo.main`` over the queued
-   ``normalizer_jobs`` rows the ingestion pass created;
-3. ``app.scripts.dedup_demo.main`` over the pending ``dedup_jobs`` rows
-   the normalization pass created.
+   ``normalizer_jobs`` rows the ingestion pass created (which persists
+   queued ``enhancer_jobs``, not ``dedup_jobs``);
+3. ``app.scripts.enhance_demo.main`` over the queued ``enhancer_jobs``
+   rows, which hands off to the pending ``dedup_jobs`` outbox. The test
+   portal carries no ``enhancement`` block, so enhancement *skips* the
+   LLM call while still creating the downstream ``dedup_jobs`` — keeping
+   this test free of any model dependency;
+4. ``app.scripts.dedup_demo.main`` over the pending ``dedup_jobs`` rows
+   the enhancement pass created.
 
 The contract verified here is that the *commands* the documentation
 points operators at are wired through to real DB + MinIO/S3 state — not
@@ -26,10 +33,7 @@ import uuid
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, select, text
-from sqlalchemy.engine.url import make_url
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from jobfitengine_ingestion import (
@@ -42,7 +46,7 @@ from jobfitengine_ingestion import (
 from app.core.config import settings
 from app.db import session as db_session
 from app.models import canonical, cluster as cluster_models, ingestion as ing
-from app.scripts import dedup_demo, ingest_demo, normalize_demo
+from app.scripts import dedup_demo, enhance_demo, ingest_demo, normalize_demo
 from app.workers import normalization_tasks
 from jobfitengine_normalization.enums import NormalizationStatus
 
@@ -101,59 +105,16 @@ def _passthrough_policy(_portal, http):
     return http
 
 
-def _admin_exec(admin_url: str, statement: str) -> None:
-    eng = create_engine(admin_url, isolation_level="AUTOCOMMIT")
-    try:
-        with eng.connect() as conn:
-            conn.execute(text(statement))
-    finally:
-        eng.dispose()
-
-
 @pytest.fixture(scope="module")
-def test_engine():
+def test_engine(throwaway_db):
     """Module-scoped throwaway database for the demo chain.
 
-    Refuses to run against the application's configured dev DB. Falls
-    back to the same throwaway-DB pattern as
-    :mod:`tests.integration.test_normalization_e2e` so the canonical
-    rows the demo creates (Company, Job, JobVersion, JobCluster) do not
-    pollute the developer database.
+    Uses the shared throwaway-DB factory so the canonical rows the demo
+    creates (Company, Job, JobVersion, JobCluster) do not pollute the
+    developer database; the factory refuses to run against the
+    application's configured dev DB.
     """
-
-    explicit = os.environ.get("POSTGRES_URL")
-    if explicit and explicit == settings.database_url:
-        pytest.fail(
-            "POSTGRES_URL points at the application's dev database; "
-            "refusing to run because the fixture drops every table on "
-            "teardown."
-        )
-
-    teardown_drop = False
-    admin_url: str | None = None
-    test_db: str | None = None
-    if explicit:
-        url = explicit
-    else:
-        dev_url = make_url(settings.database_url)
-        test_db = f"{dev_url.database}_demo_flow_e2e"
-        admin_url = str(dev_url.set(database="postgres"))
-        url = str(dev_url.set(database=test_db))
-        _admin_exec(admin_url, f'DROP DATABASE IF EXISTS "{test_db}"')
-        _admin_exec(admin_url, f'CREATE DATABASE "{test_db}"')
-        teardown_drop = True
-
-    eng = create_engine(url)
-    cfg = Config()
-    cfg.set_main_option("script_location", "apps/api/alembic")
-    cfg.set_main_option("sqlalchemy.url", url)
-    command.upgrade(cfg, "head")
-    try:
-        yield eng
-    finally:
-        eng.dispose()
-        if teardown_drop and admin_url and test_db:
-            _admin_exec(admin_url, f'DROP DATABASE IF EXISTS "{test_db}"')
+    return throwaway_db("_demo_flow_e2e")
 
 
 @pytest.fixture()
@@ -201,7 +162,7 @@ def _wire_http() -> FakeHttpClient:
     return http
 
 
-def test_demo_flow_chains_ingestion_normalization_dedup(
+def test_demo_flow_chains_ingestion_normalization_enhancement_dedup(
     session_factory, s3_store, portals_yml, tmp_path, monkeypatch
 ) -> None:
     # 1. Reroute every ``get_session_factory()`` caller (scripts, worker
@@ -299,6 +260,75 @@ def test_demo_flow_chains_ingestion_normalization_dedup(
             "normalize_demo did not produce one JobVersion per listing"
         )
 
+        # Post-M15, normalize hands off to enhancement (not dedup): it
+        # persists one queued enhancer_jobs row per completed JobVersion
+        # and leaves the dedup_jobs outbox empty.
+        enhancer_queued = s.execute(
+            select(ing.EnhancerJob)
+            .join(
+                canonical.JobVersion,
+                canonical.JobVersion.id == ing.EnhancerJob.job_version_id,
+            )
+            .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
+            .where(
+                canonical.Job.portal_uid == portal_row.id,
+                ing.EnhancerJob.status == "queued",
+            )
+        ).scalars().all()
+        assert len(enhancer_queued) == len(_BOARD), (
+            "normalize_demo did not produce one queued enhancer_jobs row per "
+            "completed JobVersion"
+        )
+
+        dedup_before_enhance = s.execute(
+            select(cluster_models.DedupJob)
+            .join(
+                canonical.JobVersion,
+                canonical.JobVersion.id == cluster_models.DedupJob.job_version_id,
+            )
+            .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
+            .where(canonical.Job.portal_uid == portal_row.id)
+        ).scalars().all()
+        assert dedup_before_enhance == [], (
+            "normalize_demo must not create dedup_jobs directly; the enhancement "
+            "stage owns that handoff"
+        )
+
+    # ---- Stage 3: enhancement ----------------------------------------------
+    code = enhance_demo.main(
+        [
+            "--portal",
+            _PORTAL_ID,
+            "--out",
+            str(tmp_path / "enhancement"),
+        ]
+    )
+    assert code == 0, "enhance_demo must drain the queued enhancer_jobs"
+
+    with session_factory() as s:
+        portal_row = s.execute(
+            select(ing.IngestionPortal).where(
+                ing.IngestionPortal.portal_id == _PORTAL_ID
+            )
+        ).scalar_one()
+        # The test portal has no enhancement block, so every row is SKIPPED
+        # (no LLM call) but still hands off to dedup.
+        enhancer_leftover = s.execute(
+            select(ing.EnhancerJob)
+            .join(
+                canonical.JobVersion,
+                canonical.JobVersion.id == ing.EnhancerJob.job_version_id,
+            )
+            .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
+            .where(
+                canonical.Job.portal_uid == portal_row.id,
+                ing.EnhancerJob.status.in_(("queued", "in_progress")),
+            )
+        ).scalars().all()
+        assert enhancer_leftover == [], (
+            "enhance_demo left unfinished enhancer_jobs behind"
+        )
+
         dedup_pending = s.execute(
             select(cluster_models.DedupJob)
             .join(
@@ -309,11 +339,11 @@ def test_demo_flow_chains_ingestion_normalization_dedup(
             .where(canonical.Job.portal_uid == portal_row.id)
         ).scalars().all()
         assert len(dedup_pending) == len(_BOARD), (
-            "normalize_demo did not produce one dedup_jobs outbox row per "
-            "completed JobVersion"
+            "enhance_demo did not produce one dedup_jobs outbox row per "
+            "enhanced JobVersion"
         )
 
-    # ---- Stage 3: deduplication --------------------------------------------
+    # ---- Stage 4: deduplication --------------------------------------------
     code = dedup_demo.main(
         [
             "--portal",
@@ -363,6 +393,7 @@ def test_demo_flow_chains_ingestion_normalization_dedup(
     # The script writes its summary artifact under the requested --out.
     assert (tmp_path / "ingestion" / "_summary.json").is_file()
     assert (tmp_path / "normalization" / "_summary.json").is_file()
+    assert (tmp_path / "enhancement" / "_summary.json").is_file()
     assert (tmp_path / "deduplication" / "_summary.json").is_file()
 
     # Sanity: the run_id baked into the ingestion summary parses as a UUID.

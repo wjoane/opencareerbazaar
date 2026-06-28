@@ -149,6 +149,29 @@ def test_robots_disabled_skips_check(tmp_path) -> None:
     assert "https://board.example.com/robots.txt" not in fetched
 
 
+def test_robots_fetch_failure_logs_under_portal_domain(tmp_path, log_records) -> None:
+    """A robots.txt fetch failure must be logged into the portal's folder, not general.
+
+    The portal id is known to ``PolicyHttpClient`` (stored at construction), so
+    the fail-open warning belongs under ``ingestion/<portal_id>`` rather than
+    ``ingestion/general``.
+    """
+
+    class _RobotsBoom:
+        def get(self, url: str, *, headers=None) -> HttpResponse:
+            if url.endswith("/robots.txt"):
+                raise ConnectionError("boom")
+            return HttpResponse(200, url, {}, b"ok")
+
+    portal = _portal(tmp_path)  # id: ratey
+    client = PolicyHttpClient(_RobotsBoom(), portal, respect_robots=True)
+    client.get("https://board.example.com/private")  # triggers robots fetch + warn
+
+    warnings = [r for r in log_records if r.message == "robots.txt fetch failed"]
+    assert warnings, "expected a robots.txt fetch-failure warning"
+    assert all(r.component == "ingestion" and r.domain == "ratey" for r in warnings)
+
+
 def test_robots_unavailable_fails_open(tmp_path) -> None:
     """When robots.txt is missing/5xx the policy must allow fetches.
 

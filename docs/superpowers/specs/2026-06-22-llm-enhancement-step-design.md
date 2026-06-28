@@ -318,13 +318,18 @@ job_versions row (seniority = NULL, remote_policy = NULL, title set, description
 | config-load error (file/portal) | permanent: `EnhancerJob=failed`, no autoretry |
 | transient (DB/network) | re-raise → Celery autoretry |
 
-The enhancement stage **never raises on LLM/parse problems** and **never logs
-prompt or response text**.
+The enhancement stage **never raises on LLM/parse problems**. The full prompt and
+raw response are logged **only at `DEBUG` level** for troubleshooting; at the
+default `INFO` level neither is emitted.
 
 ## Security
 
-- Never log prompt or completion text (job descriptions now; resumes later). Log
-  `prompt_key` / model / per-field outcome / latency / counts only.
+- At `INFO` (the production default) log `prompt_key` / model / per-field outcome
+  / latency / counts only — never prompt or completion text. The full prompt and
+  raw response are emitted only at `DEBUG`, an explicit opt-in for troubleshooting.
+  The enhancement content is the scraped job posting (`title` /
+  `description_plain`), not resumes; revisit this gate before any resume-derived
+  content enters the prompt.
 - `api_key` from `Settings`/env; never logged.
 - The enhance worker calls the internal LiteLLM proxy — an existing Compose
   service, not a new outbound dependency.
@@ -350,7 +355,9 @@ prompt or response text**.
 - **`EnhancementPipeline`** (with `DeterministicFakeCompletionClient`) — gaps
   filled; non-gap (already-set) fields untouched; bad enum value → NULL +
   `ExtractionError`; missing JSON key → field stays NULL; no gaps → no LLM call;
-  `caplog` asserts no prompt/response text.
+  the full prompt and raw response are logged at `DEBUG` while non-`DEBUG` records
+  never carry prompt/response text (the module logger is captured directly, since
+  the loguru-backed facade is invisible to `caplog`).
 - **`enhance_version` task** — happy path updates only NULL columns + writes
   provenance + enqueues dedup; no-config path is a skip that still enqueues dedup;
   gateway failure leaves gaps NULL but still enqueues dedup; config error →

@@ -27,7 +27,7 @@ See [`documentation-structure.md`](documentation-structure.md) for where future 
 | [`service-apis.md`](service-apis.md) | Implemented endpoint list and planned API groups. |
 | [`ui-ux-guidelines.md`](ui-ux-guidelines.md) | Product UX principles and screen guidance. |
 | [`implementation-steps.md`](implementation-steps.md) | Roadmap sequence, not a live status source. |
-| [`demo-flow-remediation.md`](demo-flow-remediation.md) | Implementation notes for the developer demo flow remediation: ingestion, normalization, and dedup now run end to end against the dev stack via `make ingest-demo`, `make normalize-demo`, and `make dedup-demo`. |
+| [`demo-flow-remediation.md`](demo-flow-remediation.md) | Implementation notes for the developer demo flow: ingestion, enhancement, normalization, and dedup run end to end against the dev stack via `make ingest-demo`, `make normalize-demo`, `make enhance-demo`, and `make dedup-demo` (the `enhance-demo` stage was inserted in M15). |
 | [`operations.md`](operations.md) | Deployment, monitoring, backup, and recovery guidance. |
 | [`security-requirements.md`](security-requirements.md) | Security, privacy, and compliance requirements. |
 | [`future-plans.md`](future-plans.md) | Deferred product areas, planned APIs, and planned data areas. |

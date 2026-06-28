@@ -97,6 +97,35 @@ def test_fills_gap_and_enqueues_dedup(session, monkeypatch):
         assert dj.status == DedupJobStatus.PENDING
 
 
+def test_enhancement_applied_logs_under_portal_domain(session, monkeypatch, log_records):
+    """The success log carries a resolved portal id, so it belongs in the portal folder.
+
+    ``normalization_tasks`` already logs per-portal; enhancement must match that
+    and route ``enhancement applied`` to ``normalization/<portal_id>`` rather
+    than ``normalization/general``.
+    """
+    import app.workers.enhancement_tasks as et
+
+    monkeypatch.setattr(
+        et, "_build_completion_client",
+        lambda: DeterministicFakeCompletionClient(
+            default_response=json.dumps({"seniority": "senior"})
+        ),
+    )
+    version_id = _seed_version(session, portal_id="lever-palantir")
+
+    et.enhance_version_callable(
+        job_version_id=str(version_id), session_factory=session,
+        config_path=CONFIG_PATH, enqueue_dedup_task=False,
+    )
+
+    applied = [r for r in log_records if r.message == "enhancement applied"]
+    assert applied, "expected an 'enhancement applied' log line"
+    assert all(
+        r.component == "normalization" and r.domain == "lever-palantir" for r in applied
+    )
+
+
 def test_no_enhancement_config_skips_but_still_creates_dedup(session, monkeypatch):
     import app.workers.enhancement_tasks as et
     # portal not present in the example config -> no enhancement block.

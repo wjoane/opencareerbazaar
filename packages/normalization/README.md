@@ -70,7 +70,8 @@ by `jobfitengine_ai`'s `EnhancementPromptBuilder` from a per-portal scaffold
 plus the per-field `normalization/<field>` prompts; the JSON response is read
 field-by-field with the existing `jsonpath` extractor and coerced via
 `ENHANCEMENT_FIELD_COERCERS` (a superset of `CANONICAL_FIELD_COERCERS`). It
-never raises on an LLM/parse failure and never logs prompt or response text.
+never raises on an LLM/parse failure; the full prompt and raw response are logged
+only at `DEBUG` level for troubleshooting (never at the default `INFO`).
 
 The per-field `llm` strategy above is still fully supported and runs *inside*
 normalization. The two are complementary: enhancement only fills gaps, so a

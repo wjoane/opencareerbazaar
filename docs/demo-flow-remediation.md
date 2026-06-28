@@ -10,6 +10,13 @@
 > `normalize-files-demo` cover the host-Python iteration scripts),
 > updated component docs, and a chained
 > `tests/integration/test_demo_flow_e2e.py` integration test.
+>
+> **Superseded in part (M15+):** the LLM enhancement stage now sits between
+> normalize and dedup, so the canonical chain is
+> `ingest-demo -> normalize-demo -> enhance-demo -> dedup-demo`. `normalize-demo`
+> now leaves queued `enhancer_jobs` (not `dedup_jobs`); `make enhance-demo`
+> drains those and creates the pending `dedup_jobs`. References below to
+> normalize producing `dedup_jobs` directly reflect the pre-M15 design.
 
 ## Goal
 

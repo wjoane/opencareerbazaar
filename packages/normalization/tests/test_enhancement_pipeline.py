@@ -112,6 +112,23 @@ def test_explicit_null_value_leaves_field_null_without_error():
     assert result.errors == []
 
 
+def test_language_name_is_resolved_to_iso_code():
+    # Regression: the model returns the language *name* for the free-text
+    # language_of_listing field. It must be resolved to the ISO 639-1 alpha-2
+    # code so the VARCHAR(2) column is never overflowed (was
+    # StringDataRightTruncation on commit).
+    client = DeterministicFakeCompletionClient(
+        default_response=json.dumps({"language_of_listing": "English"})
+    )
+    result = _pipeline(client).run(
+        version_fields={"language_of_listing": None},
+        content=CONTENT,
+        config=_config(["language_of_listing"]),
+    )
+    assert result.updated == {"language_of_listing": "en"}
+    assert result.errors == []
+
+
 def test_prompt_build_failure_is_swallowed(monkeypatch):
     from jobfitengine_ai.prompts import PromptError
 
@@ -178,9 +195,34 @@ def test_non_json_response_returns_empty_with_error():
     assert result.errors and result.errors[0].field == "_enhancement"
 
 
-def test_does_not_log_prompt_or_response(monkeypatch):
-    # The facade logs through loguru, not stdlib logging, so capture the
-    # module logger directly — caplog would see nothing and pass vacuously.
+def test_logs_prompt_and_response_at_debug_level(monkeypatch):
+    # Debug mode surfaces the full prompt and the raw LLM response for
+    # troubleshooting. The facade logs through loguru, not stdlib logging, so
+    # capture the module logger directly — caplog would see nothing.
+    import jobfitengine_normalization.enhancement.pipeline as pipeline_module
+
+    recorder = _RecordingLogger()
+    monkeypatch.setattr(pipeline_module, "log", recorder)
+
+    response = json.dumps({"seniority": "senior"})
+    client = DeterministicFakeCompletionClient(default_response=response)
+    _pipeline(client).run(
+        version_fields={"seniority": None}, content=CONTENT,
+        config=_config(["seniority"]),
+    )
+
+    debug = [context for level, _m, context in recorder.records if level == "debug"]
+    prompts = [c["prompt"] for c in debug if "prompt" in c]
+    responses = [c["response"] for c in debug if "response" in c]
+    assert prompts, "the full prompt should be logged at debug level"
+    assert "Senior Engineer" in prompts[0]  # job title carried in the prompt
+    assert "Lead the backend team." in prompts[0]  # job description
+    assert responses == [response]  # the raw llm response, verbatim
+
+
+def test_non_debug_logs_never_contain_prompt_or_response(monkeypatch):
+    # Security: only debug carries the prompt/response. Production runs at INFO,
+    # so the prompt content and extracted values must never appear above debug.
     import jobfitengine_normalization.enhancement.pipeline as pipeline_module
 
     recorder = _RecordingLogger()
@@ -194,10 +236,9 @@ def test_does_not_log_prompt_or_response(monkeypatch):
         config=_config(["seniority"]),
     )
 
-    assert recorder.records, "pipeline should have logged at least once"
     blob = " ".join(
         message + " " + " ".join(f"{k}={v}" for k, v in context.items())
-        for _level, message, context in recorder.records
+        for level, message, context in recorder.records if level != "debug"
     )
     assert "Lead the backend team." not in blob  # description text
     assert "Senior Engineer" not in blob  # title text

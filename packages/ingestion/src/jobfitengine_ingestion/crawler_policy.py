@@ -30,8 +30,6 @@ from urllib.parse import urlsplit
 from jobfitengine_ingestion.config import PortalConfig
 from jobfitengine_ingestion.http import HttpClient, HttpResponse
 
-logger = get_logger("ingestion", "general")
-
 
 class RobotsDisallowed(RuntimeError):
     """Raised when robots.txt forbids a URL for the configured User-Agent."""
@@ -68,6 +66,7 @@ class PolicyHttpClient:
     ) -> None:
         self._http = http
         self._portal_id = portal.id
+        self._logger = get_logger("ingestion", portal.id)
         self._user_agent = portal.request.user_agent or "*"
         rpm = max(portal.rate_limit.requests_per_minute, 1)
         self._min_interval = 60.0 / rpm
@@ -158,7 +157,7 @@ class PolicyHttpClient:
             # (robots is a one-off bootstrap fetch, not a portal page).
             response = self._http.get(robots_url)
         except Exception as exc:
-            logger.warn("robots.txt fetch failed", host=host, exc=exc)
+            self._logger.warn("robots.txt fetch failed", host=host, exc=exc)
             return None
         if response.status_code >= 400:
             return None
@@ -166,6 +165,6 @@ class PolicyHttpClient:
         try:
             parser.parse(response.text.splitlines())
         except Exception as exc:  # pragma: no cover - defensive
-            logger.warn("robots.txt parse failed", host=host, exc=exc)
+            self._logger.warn("robots.txt parse failed", host=host, exc=exc)
             return None
         return parser

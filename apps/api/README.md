@@ -49,6 +49,7 @@ End-to-end developer demo (Postgres + MinIO/S3 backed, runs inside the
 ```bash
 make ingest-demo       # python -m app.scripts.ingest_demo
 make normalize-demo    # python -m app.scripts.normalize_demo
+make enhance-demo      # python -m app.scripts.enhance_demo
 make dedup-demo        # python -m app.scripts.dedup_demo
 ```
 

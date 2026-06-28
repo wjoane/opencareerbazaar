@@ -12,6 +12,11 @@ services:
       target: production
     restart: unless-stopped
 
+  scraper-worker:
+    build:
+      target: production
+    restart: unless-stopped
+
   scheduler:
     build:
       target: production
@@ -30,6 +35,7 @@ services:
   redis:
     restart: unless-stopped
 
+  # Inherits the "future" profile from the base file; only started with --profile future.
   qdrant:
     restart: unless-stopped
 
@@ -47,6 +53,7 @@ services:
   ollama:
     restart: unless-stopped
 
+  # Inherits the "future" profile from the base file; only started with --profile future.
   mlflow:
     restart: unless-stopped
     ports:

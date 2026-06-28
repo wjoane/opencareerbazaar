@@ -2,8 +2,12 @@
 
 Task surface:
 
-* :func:`dispatch_due_portal_scans` — scheduler tick: enqueues discovery tasks
-  for portals that are due.
+* :func:`dispatch_due_full_scans` — scheduler tick: enqueues full discovery
+  tasks for portals whose last full run is older than
+  ``DISCOVERY_FULL_INTERVAL_MINUTES``.
+* :func:`dispatch_due_incremental_scans` — scheduler tick: enqueues incremental
+  discovery tasks for portals whose last incremental run is older than
+  ``DISCOVERY_INCREMENTAL_INTERVAL_MINUTES``.
 * :func:`run_portal_full_discovery` / :func:`run_portal_incremental_discovery`
   — discovery producer: paginates one portal, upserts refs, enqueues scrape jobs.
 * :func:`dispatch_due_scrape_jobs` — beat-driven dispatcher: leases eligible
@@ -35,6 +39,21 @@ logger = get_logger("ingestion", "general")
 _missing_portals_paths_warned: set[str] = set()
 
 
+def _load_enabled_portals() -> list[PortalConfig] | None:
+    """Load enabled portals from config; log a deduplicated warning when the file is missing."""
+    config_path = settings.portals_config_path
+    if not os.path.exists(config_path):
+        if config_path not in _missing_portals_paths_warned:
+            logger.warn(
+                "portals config not found, skipping discovery dispatch",
+                portals_config_path=config_path,
+            )
+            _missing_portals_paths_warned.add(config_path)
+        return None
+    _missing_portals_paths_warned.discard(config_path)
+    return load_portal_config(config_path).enabled_portals()
+
+
 def _find_portal(portal_id: str) -> PortalConfig:
     doc = load_portal_config(settings.portals_config_path)
     for portal in doc.portals:
@@ -56,34 +75,39 @@ def _portal_id_for_job(scrape_job_id: str) -> str | None:
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
-    name="app.workers.ingestion_tasks.dispatch_due_portal_scans",
+    name="app.workers.ingestion_tasks.dispatch_due_full_scans",
     bind=False,
 )
-def dispatch_due_portal_scans() -> dict[str, Any]:
-    """Scheduler tick: enqueue discovery tasks for due portals."""
-    config_path = settings.portals_config_path
-    if not os.path.exists(config_path):
-        if config_path not in _missing_portals_paths_warned:
-            logger.warn(
-                "dispatch_due_portal_scans: portals config not found, skipping",
-                portals_config_path=config_path,
-            )
-            _missing_portals_paths_warned.add(config_path)
+def dispatch_due_full_scans() -> dict[str, Any]:
+    """Scheduler tick: enqueue full discovery tasks for portals that are due."""
+    portals = _load_enabled_portals()
+    if portals is None:
         return {"due": 0, "dispatched": [], "reason": "config_missing"}
-    _missing_portals_paths_warned.discard(config_path)
-    doc = load_portal_config(settings.portals_config_path)
-    service = build_scheduler_service()
-    due = service.find_due_portal_ids(doc.enabled_portals())
-    dispatched: list[dict[str, str]] = []
-    for portal_id, mode in due:
-        if mode == "full":
-            task = run_portal_full_discovery
-        else:
-            task = run_portal_incremental_discovery
-        async_result = task.delay(portal_id)
-        dispatched.append({"portal_id": portal_id, "mode": mode, "task_id": async_result.id})
-    logger.info("dispatch_due_portal_scans", due_count=len(due), dispatched=len(dispatched))
-    return {"due": len(due), "dispatched": dispatched}
+    due_ids = build_scheduler_service().find_due_portal_ids(portals, "full")
+    dispatched = [
+        {"portal_id": pid, "task_id": run_portal_full_discovery.delay(pid).id}
+        for pid in due_ids
+    ]
+    logger.info("dispatch_due_full_scans", due=len(due_ids), dispatched=len(dispatched))
+    return {"due": len(due_ids), "dispatched": dispatched}
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.ingestion_tasks.dispatch_due_incremental_scans",
+    bind=False,
+)
+def dispatch_due_incremental_scans() -> dict[str, Any]:
+    """Scheduler tick: enqueue incremental discovery tasks for portals that are due."""
+    portals = _load_enabled_portals()
+    if portals is None:
+        return {"due": 0, "dispatched": [], "reason": "config_missing"}
+    due_ids = build_scheduler_service().find_due_portal_ids(portals, "incremental")
+    dispatched = [
+        {"portal_id": pid, "task_id": run_portal_incremental_discovery.delay(pid).id}
+        for pid in due_ids
+    ]
+    logger.info("dispatch_due_incremental_scans", due=len(due_ids), dispatched=len(dispatched))
+    return {"due": len(due_ids), "dispatched": dispatched}
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -97,8 +121,9 @@ def run_portal_full_discovery(portal_id: str) -> dict[str, Any]:
     """Discovery producer: paginate portal, upsert refs, enqueue scrape jobs (full mode)."""
     portal = _find_portal(portal_id)
     summary = build_discovery_service().run_for_portal(portal, mode="full")
-    logger.info("discovery complete", portal_id=portal_id, run_id=str(summary.run_id),
-                discovered=summary.discovered, enqueued=summary.enqueued)
+    get_logger("ingestion", portal_id).info(
+        "discovery complete", portal_id=portal_id, run_id=str(summary.run_id),
+        discovered=summary.discovered, enqueued=summary.enqueued)
     return {"run_id": str(summary.run_id), "portal_id": portal_id,
             "discovered": summary.discovered, "enqueued": summary.enqueued}
 
@@ -114,8 +139,9 @@ def run_portal_incremental_discovery(portal_id: str) -> dict[str, Any]:
     """Discovery producer: paginate portal, upsert refs, enqueue scrape jobs (incremental)."""
     portal = _find_portal(portal_id)
     summary = build_discovery_service().run_for_portal(portal, mode="incremental")
-    logger.info("discovery complete", portal_id=portal_id, run_id=str(summary.run_id),
-                discovered=summary.discovered, enqueued=summary.enqueued)
+    get_logger("ingestion", portal_id).info(
+        "discovery complete", portal_id=portal_id, run_id=str(summary.run_id),
+        discovered=summary.discovered, enqueued=summary.enqueued)
     return {"run_id": str(summary.run_id), "portal_id": portal_id,
             "discovered": summary.discovered, "enqueued": summary.enqueued}
 

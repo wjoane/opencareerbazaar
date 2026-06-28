@@ -22,7 +22,8 @@ celery_app = Celery(
 )
 
 celery_app.conf.task_routes = {
-    "app.workers.ingestion_tasks.dispatch_due_portal_scans": {"queue": "ingestion"},
+    "app.workers.ingestion_tasks.dispatch_due_full_scans": {"queue": "ingestion"},
+    "app.workers.ingestion_tasks.dispatch_due_incremental_scans": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.run_portal_full_discovery": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.run_portal_incremental_discovery": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.dispatch_due_scrape_jobs": {"queue": "ingestion"},
@@ -36,9 +37,13 @@ celery_app.conf.task_routes = {
 
 # Celery beat schedules.
 celery_app.conf.beat_schedule = {
-    "ingestion-dispatch-due-portal-scans": {
-        "task": "app.workers.ingestion_tasks.dispatch_due_portal_scans",
-        "schedule": 60.0,
+    "ingestion-dispatch-due-full-scans": {
+        "task": "app.workers.ingestion_tasks.dispatch_due_full_scans",
+        "schedule": settings.discovery_full_interval_minutes * 60,
+    },
+    "ingestion-dispatch-due-incremental-scans": {
+        "task": "app.workers.ingestion_tasks.dispatch_due_incremental_scans",
+        "schedule": settings.discovery_incremental_interval_minutes * 60,
     },
     "ingestion-dispatch-due-scrape-jobs": {
         "task": "app.workers.ingestion_tasks.dispatch_due_scrape_jobs",

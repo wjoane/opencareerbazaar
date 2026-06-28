@@ -1,6 +1,12 @@
 from app.core.config import Settings
 
 
+def test_discovery_interval_settings_defaults():
+    s = Settings()
+    assert s.discovery_full_interval_minutes == 1440
+    assert s.discovery_incremental_interval_minutes == 60
+
+
 def test_scrape_settings_defaults():
     s = Settings()
     assert s.scrape_spool_bucket == "jobfitengine-spool"

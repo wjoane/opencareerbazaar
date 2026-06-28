@@ -66,7 +66,7 @@ class Settings(BaseSettings):
 
     litellm_base_url: str = "http://litellm:4000"
     litellm_master_key: str | None = None
-    default_chat_model: str = "ollama/qwen3:4b"
+    default_chat_model: str = "free-llm-pool"
     llm_completion_timeout_seconds: float = 30.0
 
     # Default points at a gitignored file that does NOT exist out of
@@ -122,5 +122,11 @@ class Settings(BaseSettings):
     # poison message stops looping instead of being re-enqueued forever.
     outbox_drain_max_attempts: int = Field(default=5, ge=1)
     outbox_drain_batch_size: int = Field(default=200, ge=1)
+
+    # Discovery scheduling — controls how often beat dispatches full and
+    # incremental discovery across all portals. Intervals are global; per-portal
+    # interval_minutes values in portals.yml are ignored.
+    discovery_full_interval_minutes: int = 1440
+    discovery_incremental_interval_minutes: int = 60
 
 settings = Settings()

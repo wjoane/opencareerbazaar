@@ -8,6 +8,7 @@ from jobfitengine_normalization.normalizers.coerce import (
     to_clean_str,
     to_decimal_in_range,
     to_int_in_range,
+    to_iso639_1,
     to_str_list,
 )
 
@@ -52,6 +53,45 @@ def test_to_str_list():
 def test_to_clean_str():
     assert to_clean_str("  hi  ") == "hi"
     assert to_clean_str(None) is None
+
+
+def test_to_iso639_1_resolves_language_names():
+    # The single-call enhancement model returns the language *name*; it must be
+    # resolved to the ISO 639-1 alpha-2 code the String(2) column stores.
+    assert to_iso639_1("English") == "en"
+    assert to_iso639_1("French") == "fr"
+    assert to_iso639_1("Dutch") == "nl"
+
+
+def test_to_iso639_1_accepts_existing_alpha2_codes():
+    # An exact alpha-2 match must win over pycountry's fuzzy lookup, which would
+    # otherwise resolve 'en' to an unrelated language named "En" with no alpha_2.
+    assert to_iso639_1("en") == "en"
+    assert to_iso639_1("EN") == "en"
+    assert to_iso639_1("fr") == "fr"
+
+
+def test_to_iso639_1_rejects_non_languages_and_blanks():
+    assert to_iso639_1("Canadian Ecosystems") is None
+    assert to_iso639_1("xx") is None
+    assert to_iso639_1("") is None
+    assert to_iso639_1("   ") is None
+    assert to_iso639_1(None) is None
+    assert to_iso639_1(123) is None
+
+
+def test_to_iso639_1_never_exceeds_two_chars():
+    # Regression for StringDataRightTruncation on job_versions.language_of_listing
+    # (VARCHAR(2)): every coerced value fits the column or is NULL.
+    for value in ("English", "en", "Portuguese", "Canadian Ecosystems", "eng"):
+        result = to_iso639_1(value)
+        assert result is None or len(result) == 2
+
+
+def test_language_of_listing_coercer_guards_the_column():
+    coerce = CANONICAL_FIELD_COERCERS["language_of_listing"]
+    assert coerce("English") == "en"
+    assert coerce("Canadian Ecosystems") is None
 
 
 def test_registry_covers_expected_fields():

@@ -7,11 +7,10 @@ services:
       - ./apps/api:/app
       - ./packages:/packages
       - ./data:/data
-      # Mount the host's config/ so editing portals.yml on the host
-      # propagates into the running containers without a rebuild.
       - ./config:/app/config
       - ./config:/config
       - ./scripts:/scripts
+      - ./tests:/tests
       - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
     ports:
       - "8088:8000"
@@ -65,6 +64,7 @@ services:
     ports:
       - "6379:6379"
 
+  # Inherits the "future" profile from the base file; only started with --profile future.
   qdrant:
     ports:
       - "6333:6333"
@@ -83,6 +83,7 @@ services:
     ports:
       - "11434:11434"
 
+  # Inherits the "future" profile from the base file; only started with --profile future.
   mlflow:
     ports:
       - "5000:5000"

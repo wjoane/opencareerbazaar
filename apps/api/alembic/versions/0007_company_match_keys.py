@@ -119,8 +119,9 @@ def _backfill_company_identity(bind: sa.engine.Connection) -> None:
         .where(companies.c.id == sa.bindparam("b_id"))
         .values(match_key=sa.bindparam("b_match_key"), domain=sa.bindparam("b_domain"))
     )
-    result = bind.execution_options(stream_results=True).execute(
+    result = bind.execute(
         sa.select(companies.c.id, companies.c.display_name, companies.c.website_url)
+        .execution_options(stream_results=True)
     )
     batch: list[dict[str, object]] = []
     for row in result:

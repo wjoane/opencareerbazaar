@@ -87,3 +87,22 @@ def test_backfill_populates_match_key_and_domain(db) -> None:
     # Value-only: the backfill inserts and deletes nothing.
     total = db.execute(select(func.count()).select_from(canonical.Company)).scalar_one()
     assert total == 3
+
+
+def test_backfill_does_not_leak_stream_results_onto_connection(db) -> None:
+    """The streamed read must scope ``stream_results`` to its own statement.
+
+    ``Connection.execution_options`` mutates the connection in place, so setting
+    ``stream_results`` there leaks onto every later statement on the same
+    connection — including the ``UPDATE alembic_version`` alembic issues to record
+    the revision. Under psycopg that turns the version bump into a server-side
+    cursor (``DECLARE ... CURSOR FOR UPDATE``), which is invalid SQL and aborts
+    the whole migration. Keep the option on the statement, not the connection.
+    """
+    db.add(canonical.Company(name_canonical="globex", display_name="Globex"))
+    db.flush()
+    connection = db.connection()
+
+    _migration_module()._backfill_company_identity(connection)
+
+    assert connection.get_execution_options().get("stream_results") is not True

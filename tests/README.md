@@ -29,7 +29,7 @@ Run integration tests:
 make test-integration
 ```
 
-Integration tests may use PostgreSQL, Redis, Qdrant, MinIO, and the API container. They should not call real external LLM providers by default.
+Integration tests may use PostgreSQL, Redis, MinIO, and the API container. They should not call real external LLM providers by default.
 
 ## Opting in
 

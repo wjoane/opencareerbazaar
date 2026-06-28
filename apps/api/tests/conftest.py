@@ -38,6 +38,32 @@ def db() -> Session:
     Base.metadata.drop_all(engine)
 
 
+@pytest.fixture()
+def log_records():
+    """Capture emitted ``LogRecord``s via a recording sink.
+
+    Installs a sink that appends every record to a list so tests can assert
+    which ``(component, domain)`` folder a log line is routed to. The global
+    logging state is snapshotted and restored on teardown so the recording
+    sink never leaks into other tests.
+    """
+    import jobfitengine_shared.logging.engine as engine
+    from jobfitengine_shared.logging import LogRecord, LogSink, configure
+
+    records: list[LogRecord] = []
+
+    class _RecordingSink(LogSink):
+        def emit(self, record: LogRecord) -> None:
+            records.append(record)
+
+    saved = (engine._config, engine._sink, engine._configured)
+    configure(level="TRACE", sink=_RecordingSink())
+    try:
+        yield records
+    finally:
+        engine._config, engine._sink, engine._configured = saved
+
+
 @pytest.fixture(autouse=True)
 def _stub_dedup_delay(monkeypatch):
     """Prevent Celery broker connection during unit tests.

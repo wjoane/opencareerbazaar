@@ -23,11 +23,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
-
-from alembic import command
-from alembic.config import Config
 
 from jobfitengine_ingestion import (
     FakeHttpClient,
@@ -54,7 +51,6 @@ from app.services.ingestion.scrape_worker import ScrapeWorkerService
 
 pytestmark = pytest.mark.usefixtures("integration_env_or_skip")
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _PORTAL_ID = "integration-test-lever"
 _PORTAL_YAML = f"""
 version: 1
@@ -112,12 +108,6 @@ def _wire_http() -> FakeHttpClient:
 
 
 @pytest.fixture(scope="session")
-def database_url() -> str:
-    from app.core.config import settings
-    return settings.database_url
-
-
-@pytest.fixture(scope="session")
 def s3_settings() -> dict[str, object]:
     return {
         "endpoint_url": os.environ.get("S3_ENDPOINT_URL"),
@@ -132,19 +122,17 @@ def s3_settings() -> dict[str, object]:
     }
 
 
-@pytest.fixture(scope="session")
-def alembic_migrations_applied(database_url) -> None:
-    cfg = Config(str(_REPO_ROOT / "apps" / "api" / "alembic.ini"))
-    cfg.set_main_option(
-        "script_location", str(_REPO_ROOT / "apps" / "api" / "alembic")
-    )
-    cfg.set_main_option("sqlalchemy.url", database_url)
-    command.upgrade(cfg, "head")
+@pytest.fixture(scope="module")
+def session_factory(throwaway_db):
+    """Sessionmaker bound to an isolated, migrated throwaway database.
 
-
-@pytest.fixture()
-def session_factory(alembic_migrations_applied, database_url):
-    engine = create_engine(database_url, future=True)
+    Mirrors the normalization and demo-flow e2e tests by running against a
+    disposable ``{dev_db}_ingestion_e2e`` database rather than the shared
+    developer DB. Sharing the dev DB previously let an interrupted prior
+    run leave open scrape jobs behind, which made later runs enqueue zero
+    jobs and fail.
+    """
+    engine = throwaway_db("_ingestion_e2e")
     return sessionmaker(bind=engine, future=True, autoflush=False, autocommit=False)
 
 

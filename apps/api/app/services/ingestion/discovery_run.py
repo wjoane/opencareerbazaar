@@ -176,6 +176,8 @@ class DiscoveryRunService:
         log = get_logger("ingestion", portal.id)
         with self._sf() as session:
             open_refs = self._listings_with_open_jobs(session, portal_uid)
+            import sys as _sys
+            print(f"DIAG enqueue: bind={session.get_bind().url!r} open_refs={open_refs} n_listings={len(listings)}", file=_sys.stderr)
             for listing in listings:
                 ref = P.upsert_listing_ref(
                     session, portal_uid=portal_uid,
@@ -202,7 +204,10 @@ class DiscoveryRunService:
                     ))
                     session.flush()
                     sp.commit()
-                except Exception:  # noqa: BLE001 - unique index conflict from concurrent discovery
+                except Exception as _diag_exc:  # noqa: BLE001 - unique index conflict from concurrent discovery
+                    import sys as _sys, traceback as _tb
+                    print(f"DIAG enqueue insert failed for {listing.external_id}: {_diag_exc!r}", file=_sys.stderr)
+                    _tb.print_exc()
                     sp.rollback()
                     if spool_bytes is not None:
                         written_spool_keys.remove(input_ref)
@@ -212,6 +217,8 @@ class DiscoveryRunService:
                     continue
                 open_refs.add(ref.id)
                 enqueued += 1
+                print(f"DIAG enqueued listing {listing.external_id} ref={ref.id} kind={kind}", file=_sys.stderr)
+            print(f"DIAG enqueue total before commit: {enqueued}", file=_sys.stderr)
             try:
                 session.commit()
             except Exception:

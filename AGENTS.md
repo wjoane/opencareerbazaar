@@ -85,7 +85,7 @@ This file defines implementation guidance for AI coding agents working on `jobfi
 ## Logging conventions
 
 - Use the shared facade `from jobfitengine_shared.logging import get_logger`. Never use stdlib `logging.getLogger`, and never call loguru directly, in backend code.
-- Get a logger per unit of work: `log = get_logger(component, domain)`. `component` is the service (`ingestion`, `normalization`, `deduplication`, `api`); `domain` is the portal id for ingestion and `"general"` everywhere else (the default).
+- Get a logger per unit of work: `log = get_logger(component, domain)`. `component` is the service (`ingestion`, `normalization`, `deduplication`, `api`); `domain` is the portal id whenever a single portal is in scope — `ingestion`, `normalization`, and `deduplication` all log per portal — and `"general"` (the default) only when no one portal applies, e.g. cross-portal dispatch/reclaim ticks, the API lifespan, and the outbox drainer.
 - Six levels, lowest to highest severity: `trace`, `debug`, `info`, `warn`, `error`, `fatal` (note: `warn`/`fatal`, not `warning`/`critical`). Each is a method on the logger.
 - Keep the message a short, static string. Put variable data in keyword context, not interpolated strings: `log.info("scan complete", jobs=42)`, not `log.info(f"scan complete: {n} jobs")`.
 - Pass exceptions with `exc=`; never format a traceback into the message: `log.error("scrape failed", exc=err)`. Stack traces are written only when that component's configured level is `TRACE`.

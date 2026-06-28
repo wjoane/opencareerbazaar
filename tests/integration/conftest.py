@@ -23,10 +23,16 @@ from __future__ import annotations
 import os
 import socket
 import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.engine.url import make_url
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _APPS_API = _REPO_ROOT / "apps" / "api"
@@ -74,3 +80,105 @@ def integration_env_or_skip() -> None:
         ep = urlparse(s3_endpoint)
         if not _port_open(ep.hostname or "localhost", ep.port or 9000):
             pytest.skip(f"MinIO not reachable at {ep.hostname}:{ep.port}")
+
+
+def _api_root() -> Path:
+    """Locate the api package root holding the ``app`` package and ``alembic`` tree.
+
+    Resolved from the imported ``app`` package rather than a hard-coded repo path
+    so it is correct both inside the dev ``api`` container (package at ``/app``,
+    migrations at ``/app/alembic``) and when the suite runs from the repository
+    root (``apps/api`` / ``apps/api/alembic``); the two layouts differ.
+    """
+    import app
+
+    return Path(app.__file__).resolve().parent.parent
+
+
+def _alembic_config(database_url: str) -> Config:
+    """Build an Alembic ``Config`` targeting ``database_url`` and the api migrations.
+
+    The ``script_location`` is derived from :func:`_api_root`, so migrations can be
+    driven against a throwaway database regardless of the working directory.
+    """
+    config = Config()
+    config.set_main_option("script_location", str(_api_root() / "alembic"))
+    config.set_main_option("sqlalchemy.url", database_url)
+    return config
+
+
+def _admin_exec(admin_url: str, statement: str) -> None:
+    """Run a single autocommit statement (e.g. CREATE/DROP DATABASE) as admin."""
+    engine = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(statement))
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def run_migrations() -> Callable[[str], None]:
+    """Return a callable that upgrades the database at the given URL to ``head``."""
+
+    def _run(database_url: str) -> None:
+        command.upgrade(_alembic_config(database_url), "head")
+
+    return _run
+
+
+@pytest.fixture(scope="module")
+def throwaway_db(
+    run_migrations: Callable[[str], None],
+) -> Iterator[Callable[[str], Engine]]:
+    """Factory yielding engines bound to freshly migrated throwaway databases.
+
+    Call the returned factory with a name suffix to obtain an :class:`Engine`
+    bound to a ``{dev_db}{suffix}`` database created alongside the configured dev
+    database, migrated to ``head``, and dropped when the requesting module ends.
+
+    An explicit ``POSTGRES_URL`` overrides the derive-and-create behaviour: the
+    engine binds to that URL as-is and no database is created or dropped. The
+    factory refuses to run when ``POSTGRES_URL`` equals the application's
+    configured dev database, which teardown would otherwise drop.
+    """
+    from app.core.config import settings
+
+    explicit = os.environ.get("POSTGRES_URL")
+    if explicit and explicit == settings.database_url:
+        pytest.fail(
+            "POSTGRES_URL points at the application's configured dev database; "
+            "refusing to run because teardown would drop it. Point POSTGRES_URL "
+            "at a throwaway database or unset it to derive one automatically."
+        )
+
+    engines: list[Engine] = []
+    created: list[tuple[str, str]] = []
+
+    def _make(suffix: str) -> Engine:
+        if explicit:
+            engine = create_engine(explicit)
+            run_migrations(explicit)
+            engines.append(engine)
+            return engine
+
+        dev_url = make_url(settings.database_url)
+        test_db = f"{dev_url.database}{suffix}"
+        admin_url = dev_url.set(database="postgres").render_as_string(
+            hide_password=False
+        )
+        url = dev_url.set(database=test_db).render_as_string(hide_password=False)
+        _admin_exec(admin_url, f'DROP DATABASE IF EXISTS "{test_db}"')
+        _admin_exec(admin_url, f'CREATE DATABASE "{test_db}"')
+        engine = create_engine(url)
+        run_migrations(url)
+        engines.append(engine)
+        created.append((admin_url, test_db))
+        return engine
+
+    yield _make
+
+    for engine in engines:
+        engine.dispose()
+    for admin_url, test_db in created:
+        _admin_exec(admin_url, f'DROP DATABASE IF EXISTS "{test_db}"')

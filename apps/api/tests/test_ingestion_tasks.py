@@ -1,71 +1,64 @@
 """Unit tests for Celery-wrapped ingestion tasks.
 
 Focuses on behaviours the task layer adds on top of the M7 services —
-chiefly the safety guards needed for the scheduler tick that runs every
-60 seconds in the dev compose stack.
+chiefly the safety guards needed for the scheduler ticks that run every
+hour (incremental) and day (full) in the dev compose stack.
 """
-
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from app.core.config import settings
 from app.workers import ingestion_tasks
-from app.workers.ingestion_tasks import dispatch_due_portal_scans
+from app.workers.ingestion_tasks import (
+    dispatch_due_full_scans,
+    dispatch_due_incremental_scans,
+)
 
 
-def test_dispatch_no_ops_when_portals_config_missing(
+def test_dispatch_full_no_ops_when_portals_config_missing(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Missing portals config must not crash-loop the scheduler.
-
-    The compose stack starts Celery beat by default; a freshly copied
-    ``.env`` points ``PORTALS_CONFIG_PATH`` at ``config/portals.yml``,
-    which is gitignored and absent until an operator authors it. A
-    raise-on-missing dispatcher would log a traceback every tick AND
-    risk crawling the live portals in ``portals.example.yml`` if a
-    template-by-mistake env file is in play. The guard returns a
-    structured no-op response and a single warning instead.
-    """
-
     missing = tmp_path / "does-not-exist.yml"
     monkeypatch.setattr(settings, "portals_config_path", str(missing))
     monkeypatch.setattr(ingestion_tasks, "_missing_portals_paths_warned", set())
 
-    result = dispatch_due_portal_scans()
+    result = dispatch_due_full_scans()
+    assert result == {"due": 0, "dispatched": [], "reason": "config_missing"}
+
+
+def test_dispatch_incremental_no_ops_when_portals_config_missing(
+    tmp_path: Path, monkeypatch
+) -> None:
+    missing = tmp_path / "does-not-exist.yml"
+    monkeypatch.setattr(settings, "portals_config_path", str(missing))
+    monkeypatch.setattr(ingestion_tasks, "_missing_portals_paths_warned", set())
+
+    result = dispatch_due_incremental_scans()
     assert result == {"due": 0, "dispatched": [], "reason": "config_missing"}
 
 
 def test_dispatch_warns_once_per_missing_path(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Celery beat tick is every 60s — log the missing config ONCE.
-
-    Otherwise the worker would emit ``dispatch_due_portal_scans:
-    portals config not found`` 1440 times a day until an operator
-    authors the file. The set lives at module scope and is keyed by
-    path so a config-path *change* still produces one fresh warning.
-    """
-
+    """Missing config emits one warning per distinct path regardless of how many ticks fire."""
     missing_a = tmp_path / "a.yml"
     missing_b = tmp_path / "b.yml"
     monkeypatch.setattr(ingestion_tasks, "_missing_portals_paths_warned", set())
 
     with patch.object(ingestion_tasks, "logger") as logger_mock:
         monkeypatch.setattr(settings, "portals_config_path", str(missing_a))
-        dispatch_due_portal_scans()
-        dispatch_due_portal_scans()
-        dispatch_due_portal_scans()
+        dispatch_due_full_scans()
+        dispatch_due_full_scans()
+        dispatch_due_incremental_scans()
         assert logger_mock.warn.call_count == 1
 
-        # Switching to a different missing path emits one fresh warning.
         monkeypatch.setattr(settings, "portals_config_path", str(missing_b))
-        dispatch_due_portal_scans()
-        dispatch_due_portal_scans()
+        dispatch_due_full_scans()
+        dispatch_due_incremental_scans()
         assert logger_mock.warn.call_count == 2
 
-        # The two warnings recorded distinct paths.
         warned_paths = {
             call.kwargs.get("portals_config_path")
             for call in logger_mock.warn.call_args_list
@@ -76,62 +69,141 @@ def test_dispatch_warns_once_per_missing_path(
 def test_dispatch_rewarns_when_path_disappears_again(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Same path: missing -> exists -> missing should warn twice.
-
-    Operators routinely fix a missing config by writing the file and
-    expect the warning to clear; if the file is later removed (e.g.
-    an unmounted volume during a deploy) the dispatcher should warn
-    again, not stay silent because the path is still in the
-    already-warned set.
-    """
-
+    """missing → exists → missing should warn twice for the same path."""
     path = tmp_path / "portals.yml"
     monkeypatch.setattr(settings, "portals_config_path", str(path))
     monkeypatch.setattr(ingestion_tasks, "_missing_portals_paths_warned", set())
-
-    def _stub_dependencies() -> None:
-        # When the file exists, the dispatcher proceeds to
-        # ``load_portal_config`` + ``build_scheduler_service``. Replace
-        # both so the test doesn't need a real portals doc / DB.
-        monkeypatch.setattr(
-            ingestion_tasks, "load_portal_config", lambda _p: _StubDoc()
-        )
-        monkeypatch.setattr(
-            ingestion_tasks, "build_scheduler_service", lambda: _StubService()
-        )
 
     class _StubDoc:
         def enabled_portals(self):
             return []
 
     class _StubService:
-        def find_due_portal_ids(self, _portals):
+        def find_due_portal_ids(self, _portals, _mode):
             return []
 
-    _stub_dependencies()
+    monkeypatch.setattr(ingestion_tasks, "load_portal_config", lambda _p: _StubDoc())
+    monkeypatch.setattr(ingestion_tasks, "build_scheduler_service", lambda: _StubService())
 
     with patch.object(ingestion_tasks, "logger") as logger_mock:
-        # 1. Missing -> one warning.
-        dispatch_due_portal_scans()
-        dispatch_due_portal_scans()
+        dispatch_due_full_scans()
+        dispatch_due_full_scans()
         assert logger_mock.warn.call_count == 1
         assert str(path) in ingestion_tasks._missing_portals_paths_warned
 
-        # 2. File now exists -> dispatcher proceeds, set is cleared.
         path.write_text("version: 1\nportals: []\n")
-        result = dispatch_due_portal_scans()
-        assert result["reason"] != "config_missing" if "reason" in result else True
+        result = dispatch_due_full_scans()
+        assert result.get("reason") != "config_missing"
         assert str(path) not in ingestion_tasks._missing_portals_paths_warned
-        assert logger_mock.warn.call_count == 1  # no new warning while present
+        assert logger_mock.warn.call_count == 1
 
-        # 3. File removed again -> fresh warning fires.
         path.unlink()
-        dispatch_due_portal_scans()
-        dispatch_due_portal_scans()
+        dispatch_due_full_scans()
+        dispatch_due_full_scans()
         assert logger_mock.warn.call_count == 2
+
+
+def test_dispatch_full_calls_full_discovery_for_due_portals(
+    tmp_path: Path, monkeypatch
+) -> None:
+    path = tmp_path / "portals.yml"
+    path.write_text("version: 1\nportals: []\n")
+    monkeypatch.setattr(settings, "portals_config_path", str(path))
+    monkeypatch.setattr(ingestion_tasks, "_missing_portals_paths_warned", set())
+
+    class _StubDoc:
+        def enabled_portals(self):
+            return []
+
+    class _StubService:
+        def find_due_portal_ids(self, _portals, _mode):
+            return ["portal-a", "portal-b"]
+
+    mock_delay = MagicMock()
+    mock_delay.return_value.id = "task-1"
+
+    monkeypatch.setattr(ingestion_tasks, "load_portal_config", lambda _p: _StubDoc())
+    monkeypatch.setattr(ingestion_tasks, "build_scheduler_service", lambda: _StubService())
+    monkeypatch.setattr(ingestion_tasks.run_portal_full_discovery, "delay", mock_delay)
+
+    result = dispatch_due_full_scans()
+
+    assert result["due"] == 2
+    assert len(result["dispatched"]) == 2
+    assert mock_delay.call_count == 2
+    mock_delay.assert_any_call("portal-a")
+    mock_delay.assert_any_call("portal-b")
+
+
+def test_dispatch_incremental_calls_incremental_discovery_for_due_portals(
+    tmp_path: Path, monkeypatch
+) -> None:
+    path = tmp_path / "portals.yml"
+    path.write_text("version: 1\nportals: []\n")
+    monkeypatch.setattr(settings, "portals_config_path", str(path))
+    monkeypatch.setattr(ingestion_tasks, "_missing_portals_paths_warned", set())
+
+    class _StubDoc:
+        def enabled_portals(self):
+            return []
+
+    class _StubService:
+        def find_due_portal_ids(self, _portals, _mode):
+            return ["portal-a"]
+
+    mock_delay = MagicMock()
+    mock_delay.return_value.id = "task-1"
+
+    monkeypatch.setattr(ingestion_tasks, "load_portal_config", lambda _p: _StubDoc())
+    monkeypatch.setattr(ingestion_tasks, "build_scheduler_service", lambda: _StubService())
+    monkeypatch.setattr(ingestion_tasks.run_portal_incremental_discovery, "delay", mock_delay)
+
+    result = dispatch_due_incremental_scans()
+
+    assert result["due"] == 1
+    assert len(result["dispatched"]) == 1
+    mock_delay.assert_called_once_with("portal-a")
+
+
+def test_run_full_discovery_logs_under_portal_domain(monkeypatch, log_records) -> None:
+    """The discovery-complete summary carries a portal id and belongs in its folder.
+
+    ``DiscoveryRunService`` already logs completion per-portal; the task-level
+    summary must match and route to ``ingestion/<portal_id>`` rather than
+    ``ingestion/general``.
+    """
+    import uuid as _uuid
+    from types import SimpleNamespace
+
+    import app.workers.ingestion_tasks as t
+
+    fake_portal = SimpleNamespace(id="acme-portal")
+    monkeypatch.setattr(t, "_find_portal", lambda _pid: fake_portal)
+
+    summary = SimpleNamespace(run_id=_uuid.uuid4(), discovered=3, enqueued=2)
+
+    class _StubDisco:
+        def run_for_portal(self, _portal, *, mode):
+            return summary
+
+    monkeypatch.setattr(t, "build_discovery_service", lambda: _StubDisco())
+
+    t.run_portal_full_discovery("acme-portal")
+
+    complete = [r for r in log_records if r.message == "discovery complete"]
+    assert complete, "expected a 'discovery complete' log line"
+    assert all(r.component == "ingestion" and r.domain == "acme-portal" for r in complete)
 
 
 def test_dispatch_due_scrape_jobs_no_ops_when_config_missing(monkeypatch) -> None:
     import app.workers.ingestion_tasks as t
     monkeypatch.setattr(t.settings, "portals_config_path", "/nonexistent.yml")
     assert t.dispatch_due_scrape_jobs()["reason"] == "config_missing"
+
+
+def test_dispatch_due_portal_scans_removed() -> None:
+    """Guard against accidental re-introduction of the removed task."""
+    assert not hasattr(ingestion_tasks, "dispatch_due_portal_scans"), (
+        "dispatch_due_portal_scans was removed in M18 and must not be re-added. "
+        "Use dispatch_due_full_scans or dispatch_due_incremental_scans instead."
+    )

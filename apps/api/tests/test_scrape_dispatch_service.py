@@ -98,6 +98,40 @@ def test_reclaim_expired_lease(tmp_path):
     assert len(dispatched) == 1
 
 
+def test_remote_dispatch_logs_under_portal_domain(log_records):
+    """Per-portal remote dispatch lines belong in the portal folder.
+
+    ``_dispatch_remote`` runs inside a per-portal loop and already tags its
+    lines with ``portal_id=portal.id``; those must route to
+    ``ingestion/<portal_id>`` rather than ``ingestion/general``.
+    """
+    sf = _sf()
+    _seed(sf, 3)
+    svc = ScrapeDispatchService(session_factory=sf, clock=lambda: _NOW, lease_seconds=600,
+                                batch_size=50, send=lambda jid: None)
+    svc.dispatch([_portal_cfg(concurrency=1, rpm=60)])
+
+    remote_logs = [
+        r for r in log_records
+        if r.component == "ingestion" and r.message == "remote batch dispatched"
+    ]
+    assert remote_logs, "expected a remote-batch-dispatched log line"
+    assert all(r.domain == "lever" for r in remote_logs)
+
+
+def test_spool_dispatch_stays_general_domain(log_records):
+    """Spool dispatch is cross-portal (ungated) and must remain in the general folder."""
+    sf = _sf()
+    _seed(sf, 2, kind="spool")
+    svc = ScrapeDispatchService(session_factory=sf, clock=lambda: _NOW, lease_seconds=600,
+                                batch_size=50, send=lambda jid: None)
+    svc.dispatch([_portal_cfg(concurrency=1, rpm=60)])
+
+    spool_logs = [r for r in log_records if r.message == "spool batch dispatched"]
+    assert spool_logs, "expected a spool-batch-dispatched log line"
+    assert all(r.component == "ingestion" and r.domain == "general" for r in spool_logs)
+
+
 def test_spool_jobs_are_ungated(tmp_path):
     sf = _sf()
     now = _NOW

@@ -29,13 +29,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, select, text
-from sqlalchemy.engine.url import make_url
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.core.config import settings
 from app.models import canonical, ingestion as ing
 from app.workers.normalization_tasks import normalize_listing_callable
 from jobfitengine_ingestion import FilesystemArtifactStore
@@ -51,56 +47,10 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _admin_exec(admin_url: str, statement: str) -> None:
-    eng = create_engine(admin_url, isolation_level="AUTOCOMMIT")
-    try:
-        with eng.connect() as conn:
-            conn.execute(text(statement))
-    finally:
-        eng.dispose()
-
-
 @pytest.fixture(scope="module")
-def engine():
-    explicit = os.environ.get("POSTGRES_URL")
-    if explicit and explicit == settings.database_url:
-        pytest.fail(
-            "POSTGRES_URL points at the application's configured dev "
-            "database; refusing to run because the fixture would drop "
-            "every table on teardown. Point POSTGRES_URL at a "
-            "throwaway database or unset it to let the fixture create "
-            "one automatically."
-        )
-
-    teardown_drops_database = False
-    admin_url: str | None = None
-    test_db: str | None = None
-
-    if explicit:
-        url = explicit
-    else:
-        dev_url = make_url(settings.database_url)
-        test_db = f"{dev_url.database}_e2e_test"
-        admin_url = str(dev_url.set(database="postgres"))
-        url = str(dev_url.set(database=test_db))
-        # Recreate is idempotent enough for a test fixture: any prior
-        # run that crashed before teardown leaves the throwaway behind,
-        # and we want a clean slate.
-        _admin_exec(admin_url, f'DROP DATABASE IF EXISTS "{test_db}"')
-        _admin_exec(admin_url, f'CREATE DATABASE "{test_db}"')
-        teardown_drops_database = True
-
-    eng = create_engine(url)
-    cfg = Config()
-    cfg.set_main_option("script_location", "apps/api/alembic")
-    cfg.set_main_option("sqlalchemy.url", url)
-    command.upgrade(cfg, "head")
-    try:
-        yield eng
-    finally:
-        eng.dispose()
-        if teardown_drops_database and admin_url and test_db:
-            _admin_exec(admin_url, f'DROP DATABASE IF EXISTS "{test_db}"')
+def engine(throwaway_db):
+    """Migrated throwaway ``{dev_db}_e2e_test`` database for this module."""
+    return throwaway_db("_e2e_test")
 
 
 def test_normalization_e2e_against_postgres(engine, tmp_path: Path) -> None:

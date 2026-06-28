@@ -190,6 +190,7 @@ def _process(
     task_log = get_logger("normalization", "general")
     try:
         version, portal_id = _resolve_targets(s, version_uid)
+        task_log = get_logger("normalization", portal_id)
         config = load_enhancement_configs(config_path).get(portal_id)
         if config is None:
             enh_job.status = ing.EnhancerJobStatus.SKIPPED

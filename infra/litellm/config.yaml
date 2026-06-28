@@ -1,21 +1,74 @@
 model_list:
-  - model_name: gemini/gemini-3.1-flash-lite
+  - model_name: free-llm-pool
+    litellm_params:
+      model: openrouter/openrouter/free
+      api_key: os.environ/OPENROUTER_API_KEY
+      order: 1
+
+  - model_name: free-llm-pool
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_API_KEY
+      order: 2
+
+  - model_name: free-llm-pool
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_API_KEY
+      order: 3
+
+  - model_name: free-llm-pool
+    litellm_params:
+      model: gemini/gemini-3-flash-preview
+      api_key: os.environ/GEMINI_API_KEY
+      order: 4
+
+  - model_name: free-llm-pool
     litellm_params:
       model: gemini/gemini-3.1-flash-lite
       api_key: os.environ/GEMINI_API_KEY
+      order: 5
 
-  - model_name: ollama/qwen3:4b
+  - model_name: free-llm-pool
     litellm_params:
-      model: ollama/qwen3:4b
-      api_base: os.environ/OLLAMA_BASE_URL
+      model: gemini/gemma-4-31b-it
+      api_key: os.environ/GEMINI_API_KEY
+      supports_system_message: false
+      order: 6
 
-  - model_name: ollama/llama3.1
+  - model_name: free-llm-pool
     litellm_params:
-      model: ollama/llama3.1
-      api_base: os.environ/OLLAMA_BASE_URL
+      model: gemini/gemma-4-26b-a4b-it
+      api_key: os.environ/GEMINI_API_KEY
+      supports_system_message: false
+      order: 7
 
-  - model_name: vllm/local
+  - model_name: free-llm-pool
     litellm_params:
-      model: os.environ/VLLM_LITELLM_MODEL
-      api_base: os.environ/VLLM_BASE_URL
-      api_key: dummy
+      model: gemini/gemma-3-27b-it
+      api_key: os.environ/GEMINI_API_KEY
+      supports_system_message: false
+      order: 8
+
+  - model_name: free-llm-pool
+    litellm_params:
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GEMINI_API_KEY
+      order: 9
+
+  - model_name: free-llm-pool
+    litellm_params:
+      model: gemini/gemini-2.0-flash
+      api_key: os.environ/GEMINI_API_KEY
+      order: 10
+
+  - model_name: free-llm-pool
+    litellm_params:
+      model: gemini/gemini-2.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+      order: 11
+
+router_settings:
+  routing_strategy: simple-shuffle
+  allowed_fails: 1
+  cooldown_time: 3600

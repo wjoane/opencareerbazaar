@@ -1,1158 +1,1398 @@
-# Example portals.yml for the jobfitengine ingestion component.
-#
-# Real deployments mount a sibling file as `portals.yml` (path controlled by
-# the `PORTALS_CONFIG_PATH` setting). This example documents the supported
-# shape and provides a few working portals for the CLI demo:
-#
-#   scripts/run_ingestion_demo.py
-#
-# `${VAR}` placeholders are resolved against the OS environment at load time.
-
 version: 1
 portals:
-  # -------------------------------------------------------------------------
-  # Lever-hosted board
-  # API:   https://api.lever.co/v0/postings/{site}?mode=json
-  # Note:  https://www.lever.co/ itself is a marketing site; listings live on
-  #        per-tenant boards at jobs.lever.co/{site}. This example points at
-  #        an active tenant board served by the same public posting API.
-  # -------------------------------------------------------------------------
-  - id: lever-palantir
-    name: Lever board (Palantir)
-    enabled: true
-    base_url: https://api.lever.co
-    default_driver: json_api
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 30
-      concurrency: 1
-    discovery:
-      full:
-        start_urls:
-          - "/v0/postings/palantir?mode=json"
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "hostedUrl"
-        posted_at_path: "createdAt"
-      incremental:
-        interval_minutes: 60
-        start_urls:
-          - "/v0/postings/palantir?mode=json"
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "hostedUrl"
-        posted_at_path: "createdAt"
-        stop_when_seen: true
-    scraping:
-      driver: json_api
-      input: remote
-      detail_url_template: "/v0/postings/palantir/{external_id}?mode=json"
-      fields:
-        title: "text"
-        company: { literal: "Palantir" }
-        location: "categories.location"
-        team: "categories.team"
-        commitment: "categories.commitment"
-        description_html: "description"
-        description_plain: "descriptionPlain"
-        apply_url: "applyUrl"
-        hosted_url: "hostedUrl"
-        posted_at: "createdAt"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain: [{strategy: jsonpath, path: raw.description_plain}]
-        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-        # Inline enum table: declared on the strategy that consumes it. A flat
-        # source -> canonical set of entries. Fuzziness is global (env vars
-        # FUZZY_ENUM_MAX_DIST / FUZZY_MIN_LENGTH), not configured per field.
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.commitment
-            mapping:
-              Full-time:  full_time
-              Part-time:  part_time
-              Contract:   contract
-              Intern:     internship
-              Internship: internship
-        job_team:
-          - strategy: jsonpath
-            path: raw.team
-        category:
-          # Retained per-field `llm` example: a portal may keep a dedicated
-          # per-field model (e.g. a future fine-tuned model). Filled here during
-          # normalization => not a gap => skipped by the generic enhancement call.
-          - strategy: llm
-            prompt_key: normalization/category
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - contract_term
-        - seniority
-        - remote_policy
-        - work_from_anywhere
-        - wfa_days_per_year
-        - timezone_overlap_hours
-        - relocation_offered
-        - visa_sponsorship
-        - salary_equity
-        - salary_commission
-        - experience_min_years
-        - experience_max_years
-        - education_min
-        - language_of_listing
-        - job_department
-        - skills_raw
-  - id: ashby-demo
-    name: Ashby (own board)
-    enabled: true
-    base_url: https://api.ashbyhq.com
-    default_driver: json_api
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 30
-      concurrency: 1
-    discovery:
-      full:
-        start_urls:
-          - "/posting-api/job-board/ashby?includeCompensation=true"
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "jobUrl"
-        posted_at_path: "publishedAt"
-      incremental:
-        interval_minutes: 60
-        start_urls:
-          - "/posting-api/job-board/ashby?includeCompensation=true"
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "jobUrl"
-        posted_at_path: "publishedAt"
-        stop_when_seen: true
-    scraping:
-      driver: json_api
-      input: feed_split
-      detail_url_template: "/posting-api/job-board/ashby?includeCompensation=true"
-      detail_select:
-        by: external_id
-        items_path: "jobs"
-        id_path: "id"
-      fields:
-        title: "title"
-        company: { literal: "Ashby" }
-        location: "location"
-        department: "department"
-        team: "team"
-        employment_type: "employmentType"
-        description_html: "descriptionHtml"
-        description_plain: "descriptionPlain"
-        apply_url: "applyUrl"
-        hosted_url: "jobUrl"
-        posted_at: "publishedAt"
-        compensation: "compensation"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain: [{strategy: jsonpath, path: raw.description_plain}]
-        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.employment_type
-            mapping:
-              FullTime:    full_time
-              PartTime:    part_time
-              Contract:    contract
-              Intern:      internship
-              Temporary:   temporary
-        job_team:
-          - strategy: jsonpath
-            path: raw.team
-        job_department:
-          - strategy: jsonpath
-            path: raw.department
-        salary_ashby:     [{strategy: jsonpath, path: raw.compensation}]
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - job_team
-        - job_department
-        - contract_term
-        - seniority
-        - remote_policy
-        - work_from_anywhere
-        - wfa_days_per_year
-        - timezone_overlap_hours
-        - relocation_offered
-        - visa_sponsorship
-        - salary_equity
-        - salary_commission
-        - experience_min_years
-        - experience_max_years
-        - education_min
-        - language_of_listing
-        - category
-        - skills_raw
-  - id: ashby
-    name: Ashby
-    enabled: false
-    ats:
-      system: ashby
-    base_url: https://api.ashbyhq.com
-    default_driver: json_api
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 120
-      concurrency: 1
-    discovery:
-      full:
-        start_urls: ["/posting-api/job-board/{site}?includeCompensation=true"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "jobUrl"
-        posted_at_path: "publishedAt"
-      incremental:
-        interval_minutes: 720
-        start_urls: ["/posting-api/job-board/{site}?includeCompensation=true"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "jobUrl"
-        posted_at_path: "publishedAt"
-        stop_when_seen: true
-    scraping:
-      driver: json_api
-      input: feed_split
-      detail_select: { by: external_id, items_path: "jobs", id_path: "id" }
-      fields:
-        title: "title"
-        company: { literal: "{site}" }
-        location: "location"
-        department: "department"
-        team: "team"
-        employment_type: "employmentType"
-        description_html: "descriptionHtml"
-        description_plain: "descriptionPlain"
-        apply_url: "applyUrl"
-        hosted_url: "jobUrl"
-        posted_at: "publishedAt"
-        compensation: "compensation"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain: [{strategy: jsonpath, path: raw.description_plain}]
-        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-        salary_ashby:     [{strategy: jsonpath, path: raw.compensation}]
-        job_team:
-          - strategy: jsonpath
-            path: raw.team
-        job_department:
-          - strategy: jsonpath
-            path: raw.department
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.employment_type
-            mapping: { FullTime: full_time, PartTime: part_time, Contract: contract, Intern: internship, Temporary: temporary }
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - job_team
-        - job_department
-        - employment_type
-        - seniority
-        - remote_policy
-        - skills_raw
-  - id: lever
-    name: Lever
-    enabled: false
-    ats:
-      system: lever
-    base_url: https://api.lever.co
-    default_driver: json_api
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 120
-      concurrency: 1
-    discovery:
-      full:
-        start_urls: ["/v0/postings/{site}?mode=json"]
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "hostedUrl"
-        posted_at_path: "createdAt"
-      incremental:
-        interval_minutes: 720
-        start_urls: ["/v0/postings/{site}?mode=json"]
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "hostedUrl"
-        posted_at_path: "createdAt"
-        stop_when_seen: true
-    scraping:
-      driver: json_api
-      input: feed_split
-      detail_select: { by: external_id, items_path: "$", id_path: "id" }
-      fields:
-        title: "text"
-        company: { literal: "{site}" }
-        location: "categories.location"
-        team: "categories.team"
-        commitment: "categories.commitment"
-        description_html: "description"
-        description_plain: "descriptionPlain"
-        apply_url: "applyUrl"
-        hosted_url: "hostedUrl"
-        posted_at: "createdAt"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain: [{strategy: jsonpath, path: raw.description_plain}]
-        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.commitment
-            mapping: { Full-time: full_time, Part-time: part_time, Contract: contract, Intern: internship, Internship: internship }
-        job_team:
-          - strategy: jsonpath
-            path: raw.team
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - job_team
-        - seniority
-        - remote_policy
-        - skills_raw
-  - id: greenhouse
-    name: Greenhouse
-    enabled: false
-    ats:
-      system: greenhouse
-    base_url: https://boards-api.greenhouse.io
-    default_driver: json_api
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 120
-      concurrency: 1
-    discovery:
-      full:
-        start_urls: ["/v1/boards/{site}/jobs?content=true"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "absolute_url"
-        posted_at_path: "first_published"
-      incremental:
-        interval_minutes: 720
-        start_urls: ["/v1/boards/{site}/jobs?content=true"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "absolute_url"
-        posted_at_path: "first_published"
-        stop_when_seen: true
-    scraping:
-      driver: json_api
-      input: feed_split
-      detail_select: { by: external_id, items_path: "jobs", id_path: "id" }
-      fields:
-        title: "title"
-        company: { literal: "{site}" }
-        location: "location.name"
-        description_html: "content"
-        apply_url: "absolute_url"
-        hosted_url: "absolute_url"
-        posted_at: "first_published"
-        updated_at: "updated_at"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain: [{strategy: html_to_text, path: raw.description_html}]
-        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - seniority
-        - remote_policy
-        - skills_raw
-
-  # -------------------------------------------------------------------------
-  # SmartRecruiters — ATS *template*. Expanded per company registered with
-  # ats_portal='smartrecruiters'; {site} -> company ats_slug. Posting ids are
-  # globally-unique UUIDs, so discovery does not namespace them. A per-posting
-  # detail endpoint exists, so this uses input=remote (no feed_split).
-  # Disabled by default.
-  # -------------------------------------------------------------------------
-  - id: smartrecruiters
-    name: SmartRecruiters
-    enabled: false
-    ats:
-      system: smartrecruiters
-    base_url: https://api.smartrecruiters.com
-    default_driver: json_api
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 120
-      concurrency: 1
-    discovery:
-      full:
-        start_urls: ["/v1/companies/{site}/postings?limit=100&offset=0"]
-        items_path: "content"
-        external_id_path: "id"
-        listing_url_path: "ref"
-        posted_at_path: "releasedDate"
-        pagination:
-          strategy: page_param
-          url_template: "/v1/companies/{site}/postings?limit=100&offset={page}"
-          start_page: 100
-          step: 100
-          max_pages: 10
-          stop_when_empty: true
-      incremental:
-        interval_minutes: 720
-        start_urls: ["/v1/companies/{site}/postings?limit=100&offset=0"]
-        items_path: "content"
-        external_id_path: "id"
-        listing_url_path: "ref"
-        posted_at_path: "releasedDate"
-        stop_when_seen: true
-    scraping:
-      driver: json_api
-      detail_url_template: "/v1/companies/{site}/postings/{external_id}"
-      fields:
-        title: "name"
-        company: "company.name"
-        location: "location.fullLocation"
-        department: "department.label"
-        employment_type: "typeOfEmployment.label"
-        description_html: "jobAd.sections.jobDescription.text"
-        apply_url: "applyUrl"
-        hosted_url: "postingUrl"
-        posted_at: "releasedDate"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain: [{strategy: html_to_text, path: raw.description_html}]
-        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-        job_department:   [{strategy: jsonpath, path: raw.department}]
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.employment_type
-            mapping: { Full-time: full_time, Part-time: part_time, Contract: contract, Internship: internship, Temporary: temporary }
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - job_department
-        - seniority
-        - remote_policy
-        - skills_raw
-
-  # -------------------------------------------------------------------------
-  # Recruitee — ATS *template*. Expanded per company registered with
-  # ats_portal='recruitee'; {site} -> company ats_slug in the SUBDOMAIN of
-  # base_url. Offer slugs are per-tenant (not globally unique), so discovery
-  # namespaces external ids by slug. Disabled by default.
-  # -------------------------------------------------------------------------
-  - id: recruitee
-    name: Recruitee
-    enabled: false
-    ats:
-      system: recruitee
-    base_url: https://{site}.recruitee.com
-    default_driver: json_api
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 120
-      concurrency: 1
-    discovery:
-      full:
-        start_urls: ["/api/offers/"]
-        items_path: "offers"
-        external_id_path: "slug"
-        listing_url_path: "careers_url"
-        posted_at_path: "created_at"
-      incremental:
-        interval_minutes: 720
-        start_urls: ["/api/offers/"]
-        items_path: "offers"
-        external_id_path: "slug"
-        listing_url_path: "careers_url"
-        posted_at_path: "created_at"
-        stop_when_seen: true
-    scraping:
-      driver: json_api
-      input: feed_split
-      detail_select: { by: external_id, items_path: "offers", id_path: "slug" }
-      fields:
-        title: "title"
-        company: { literal: "{site}" }
-        location: "location"
-        description_html: "description"
-        apply_url: "careers_url"
-        department: "department"
-        posted_at: "created_at"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain: [{strategy: html_to_text, path: raw.description_html}]
-        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-        job_department:   [{strategy: jsonpath, path: raw.department}]
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - job_department
-        - seniority
-        - remote_policy
-        - skills_raw
-
-  # -------------------------------------------------------------------------
-  # Workable — ATS *template*. Expanded per company registered with
-  # ats_portal='workable'; {site} -> account ats_slug. The public widget API
-  # returns the account's full job list (details=true adds descriptions).
-  # Shortcodes are per-account (not globally unique), so discovery namespaces
-  # external ids. Disabled by default.
-  # -------------------------------------------------------------------------
-  - id: workable
-    name: Workable
-    enabled: false
-    ats:
-      system: workable
-    base_url: https://apply.workable.com
-    default_driver: json_api
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 120
-      concurrency: 1
-    discovery:
-      full:
-        start_urls: ["/api/v1/widget/accounts/{site}?details=true"]
-        items_path: "jobs"
-        external_id_path: "shortcode"
-        listing_url_path: "url"
-        posted_at_path: "published_on"
-      incremental:
-        interval_minutes: 720
-        start_urls: ["/api/v1/widget/accounts/{site}?details=true"]
-        items_path: "jobs"
-        external_id_path: "shortcode"
-        listing_url_path: "url"
-        posted_at_path: "published_on"
-        stop_when_seen: true
-    scraping:
-      driver: json_api
-      input: feed_split
-      detail_select: { by: external_id, items_path: "jobs", id_path: "shortcode" }
-      fields:
-        title: "title"
-        company: { literal: "{site}" }
-        city: "city"
-        country: "country"
-        department: "department"
-        employment_type: "employment_type"
-        description_html: "description"
-        apply_url: "application_url"
-        hosted_url: "url"
-        posted_at: "published_on"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain: [{strategy: html_to_text, path: raw.description_html}]
-        apply_url:        [{strategy: jsonpath, path: raw.apply_url}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.city}]
-        job_department:   [{strategy: jsonpath, path: raw.department}]
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.employment_type
-            mapping: { full: full_time, part_time: part_time, contract: contract, temporary: temporary, internship: internship }
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - job_department
-        - seniority
-        - remote_policy
-        - skills_raw
-
-  - id: realworkfromanywhere
-    name: Real Work From Anywhere
-    enabled: true
-    base_url: https://www.realworkfromanywhere.com
-    default_driver: html
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 30
-      concurrency: 1
-    discovery:
-      full:
-        start_urls:
-          - "/"
-        listing_links:
-          selector: "a[href^='/jobs/']"
-          href_attribute: "href"
-          external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
-        pagination:
-          strategy: page_param
-          url_template: "/page/{page}"
-          start_page: 2
-          # realworkfromanywhere.com returns 404 around /page/19; cap defensively.
-          max_pages: 20
-          stop_when_empty: true
-    scraping:
-      driver: html
-      input: remote
-      detail_url_template: "/jobs/{external_id}"
-      fields:
-        title:
-          selector: "h1"
-          value: text
-        company:
-          json_ld: { type: JobPosting, path: "hiringOrganization.name" }
-        company_logo:
-          json_ld: { type: JobPosting, path: "hiringOrganization.logo" }
-        description_html:
-          json_ld: { type: JobPosting, path: "description" }
-        employment_type:
-          json_ld: { type: JobPosting, path: "employmentType" }
-        job_location_type:
-          json_ld: { type: JobPosting, path: "jobLocationType" }
-        valid_through:
-          json_ld: { type: JobPosting, path: "validThrough" }
-        posted_at:
-          json_ld: { type: JobPosting, path: "datePosted" }
-        identifier:
-          json_ld: { type: JobPosting, path: "identifier" }
-        source:
-          literal: "realworkfromanywhere.com"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        company_logo:     [{strategy: jsonpath, path: raw.company_logo}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.employment_type
-            mapping:
-              FULL_TIME: full_time
-              PART_TIME: part_time
-              CONTRACTOR: contract
-              INTERN: internship
-        remote_policy:
-          - strategy: enum_mapping
-            path: raw.job_location_type
-            mapping:
-              TELECOMMUTE: remote
-              REMOTE: remote
-              HYBRID: hybrid
-              ONSITE: onsite
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        valid_through:    [{strategy: jsonpath, path: raw.valid_through}]
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - remote_policy
-        - contract_term
-        - seniority
-        - work_from_anywhere
-        - wfa_days_per_year
-        - timezone_overlap_hours
-        - relocation_offered
-        - visa_sponsorship
-        - salary_equity
-        - salary_commission
-        - experience_min_years
-        - experience_max_years
-        - education_min
-        - language_of_listing
-        - category
-        - job_team
-        - job_department
-        - skills_raw
-  - id: workew
-    name: Workew
-    enabled: true
-    base_url: https://workew.com
-    default_driver: html
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 30
-      concurrency: 1
-    discovery:
-      full:
-        start_urls:
-          - "/"
-        listing_links:
-          selector: "a[href*='workew.com/job/']"
-          href_attribute: "href"
-          external_id_pattern: "/job/(?P<id>[^/?#]+)"
-        browser:
-          # The load-more click handler is bound during page hydration, so
-          # we must wait until the network is idle before the first click.
-          wait_for_selector: "a.load_more_jobs"
-          wait_until: networkidle
-          navigation_timeout_ms: 30000
-        pagination:
-          strategy: click_button
-          next_selector: "a.load_more_jobs"
-          # On click, the URL does not change; new listings get appended.
-          # click_next watches this selector's match count grow before
-          # re-extracting, which is the reliable signal that the AJAX
-          # response has applied.
-          wait_for_selector: "a[href*='workew.com/job/']"
-          max_pages: 5
-          stop_when_empty: true
-        # Cap for the demo. Remove for a full crawl.
-        ##max_listings: 60
-    scraping:
-      driver: html
-      input: remote
-      detail_url_template: "/job/{external_id}/"
-      fields:
-        title:
-          selector: "h1.page-title"
-          value: text
-        company:
-          json_ld: { type: JobPosting, path: "hiringOrganization.name" }
-        company_logo:
-          json_ld: { type: JobPosting, path: "hiringOrganization.logo" }
-        location:
-          json_ld: { type: JobPosting, path: "jobLocation.address" }
-        description_html:
-          json_ld: { type: JobPosting, path: "description" }
-        valid_through:
-          json_ld: { type: JobPosting, path: "validThrough" }
-        posted_at:
-          json_ld: { type: JobPosting, path: "datePosted" }
-        identifier:
-          json_ld: { type: JobPosting, path: "identifier" }
-        industry:
-          json_ld: { type: JobPosting, path: "industry" }
-        source:
-          literal: "workew.com"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        company_logo:     [{strategy: jsonpath, path: raw.company_logo}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        valid_through:    [{strategy: jsonpath, path: raw.valid_through}]
-        # workew's "industry" field actually carries the employment_type
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.industry
-            mapping:
-              Full Time: full_time
-              Part Time: part_time
-              Contract:  contract
-              Intern:    internship
-              Freelance: freelance
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - contract_term
-        - seniority
-        - remote_policy
-        - work_from_anywhere
-        - wfa_days_per_year
-        - timezone_overlap_hours
-        - relocation_offered
-        - visa_sponsorship
-        - salary_equity
-        - salary_commission
-        - experience_min_years
-        - experience_max_years
-        - education_min
-        - language_of_listing
-        - category
-        - job_team
-        - job_department
-        - skills_raw
-  - id: actiris-brussels
-    name: Actiris Brussels
-    enabled: true
-    base_url: https://www.actiris.brussels
-    default_driver: html
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 30
-      concurrency: 1
-    discovery:
-      full:
-        start_urls:
-          - "/fr/citoyens/offres-d-emploi/?localisation=Tout&page=1&keywordSearchType=Partout"
-        listing_links:
-          selector: "a[href*='detail-offre-d-emploi']"
-          href_attribute: "href"
-          external_id_pattern: "reference=(?P<id>\\d+)"
-        browser:
-          wait_for_selector: "a[href*='detail-offre-d-emploi']"
-          wait_until: domcontentloaded
-          navigation_timeout_ms: 30000
-        pagination:
-          strategy: click_button
-          # Pagination uses the SPA's "next page" button. The button is
-          # disabled at the last page and click_button halts cleanly.
-          next_selector: "button:has(i.icon-angleRight)"
-          wait_for_selector: "a[href*='detail-offre-d-emploi']"
-          # Demo cap on pages. Remove or raise for a real run; the board
-          # has ~900 pages of 10 listings each.
-          max_pages: 3
-        # Demo cap on total listings. Remove for a real run.
-        ##max_listings: 60
-    scraping:
-      driver: html
-      input: remote
-      detail_url_template: "/fr/citoyens/detail-offre-d-emploi/?reference={external_id}"
-      fields:
-        title:
-          selector: "h1"
-          value: text
-        info_block:
-          selector: ".info-under-title"
-          value: text
-        body_html:
-          # actiris renders the offer body inside a direct .container child
-          # of <main>, separate from the header chrome.
-          selector: "main > .container"
-          value: html
-        body_text:
-          selector: "main > .container"
-          value: text
-        page_title:
-          selector: "title"
-          value: text
-        source:
-          literal: "actiris.brussels"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        description_html: [{strategy: jsonpath, path: raw.body_html}]
-        # Recursive extraction example (M2.1): for portals that only expose
-        # HTML and no plain text, derive description_plain from the just-
-        # extracted description_html via the html_to_text strategy. Actiris
-        # exposes raw.body_text directly so we keep the jsonpath here; the
-        # fallback below shows the recursive form. Strategies are tried in
-        # declaration order and fall through on miss/blank/error.
-        #
-        # description_plain:
-        #   - {strategy: jsonpath, path: raw.body_text}
-        #   - {strategy: html_to_text, path: extracted.description_html}
-        description_plain: [{strategy: jsonpath, path: raw.body_text}]
-        # body_text concatenates all fields with spaces (no newlines). Use a
-        # lazy quantifier with a lookahead that stops at the next known label.
-        primary_location: [{strategy: regex,
-                            path: raw.body_text,
-                            pattern: "Lieu\\s*:\\s*(.+?)(?=\\s+(?:Temps de travail|Type de contrat|Permis de conduire|Famille de|Description de)|$)"}]
-        contract_term_raw:
-          - strategy: regex
-            path: raw.body_text
-            pattern: "Type de contrat\\s*:\\s*(Durée indéterminée|Durée déterminée|Apprentissage|Saisonnier)"
-        contract_term:
-          - strategy: enum_mapping
-            path: extracted.contract_term_raw
-            mapping:
-              Durée indéterminée: permanent
-              Durée déterminée:   fixed_term
-              Apprentissage:      apprenticeship
-              Saisonnier:         seasonal
-        employment_type_raw:
-          - strategy: regex
-            path: raw.body_text
-            pattern: "Temps de travail\\s*:\\s*(Temps plein|Temps partiel)"
-        employment_type:
-          - strategy: enum_mapping
-            path: extracted.employment_type_raw
-            mapping:
-              Temps plein:   full_time
-              Temps partiel: part_time
-        salary_min_raw:   [{strategy: regex,
-                            path: raw.body_text,
-                            pattern: "€\\s*([\\d.,]+)\\s*/\\s*u"}]
-        posted_at:        [{strategy: regex,
-                            path: raw.info_block,
-                            pattern: "Créé le (\\d{1,2} \\w+ \\d{4})"}]
-        languages_html:   [{strategy: jsonpath, path: raw.body_html}]
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - contract_term
-        - employment_type
-        - seniority
-        - remote_policy
-        - work_from_anywhere
-        - wfa_days_per_year
-        - timezone_overlap_hours
-        - relocation_offered
-        - visa_sponsorship
-        - salary_equity
-        - salary_commission
-        - experience_min_years
-        - experience_max_years
-        - education_min
-        - language_of_listing
-        - category
-        - job_team
-        - job_department
-        - skills_raw
-  - id: weworkremotely
-    name: We Work Remotely
-    enabled: true
-    base_url: https://weworkremotely.com
-    default_driver: rss_feed
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 30
-      concurrency: 1
-    discovery:
-      full:
-        start_urls:
-          - "/remote-jobs.rss"
-        rss_items:
-          items_selector: "item"
-          link_selector: "link"
-          link_value: text
-          external_id_selector: "link"
-          external_id_pattern: "/remote-jobs/(?P<id>[^/?#]+)"
-          posted_at_selector: "pubDate"
-    scraping:
-      driver: rss_feed
-      input: feed_split
-      detail_url_template: "/remote-jobs.rss"
-      feed:
-        items_selector: "item"
-        id_selector: "link"
-        id_value: text
-        id_pattern: "/remote-jobs/(?P<id>[^/?#]+)"
-      fields:
-        title:
-          selector: "title"
-          value: text
-        description_html:
-          selector: "description"
-          value: text
-        link:
-          selector: "link"
-          value: text
-        posted_at:
-          selector: "pubDate"
-          value: text
-        expires_at:
-          selector: "expires_at"
-          value: text
-        region:
-          selector: "region"
-          value: text
-        country:
-          selector: "country"
-          value: text
-        skills:
-          selector: "skills"
-          value: text
-        category:
-          selector: "category"
-          value: text
-        employment_type:
-          selector: "type"
-          value: text
-        source:
-          literal: "weworkremotely.com"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain:
-          - strategy: html_to_text
-            path: raw.description_html
-        apply_url:        [{strategy: jsonpath, path: raw.link}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        valid_through:    [{strategy: jsonpath, path: raw.expires_at}]
-        primary_location: [{strategy: jsonpath, path: raw.region}]
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.employment_type
-            mapping:
-              Full-Time: full_time
-              Part-Time: part_time
-              Contract:  contract
-              Internship: internship
-              Freelance: freelance
-        category:
-          - strategy: jsonpath
-            path: raw.category
-        skills_raw:
-          - strategy: jsonpath
-            path: raw.skills
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - category
-        - skills_raw
-        - contract_term
-        - seniority
-        - remote_policy
-        - work_from_anywhere
-        - wfa_days_per_year
-        - timezone_overlap_hours
-        - relocation_offered
-        - visa_sponsorship
-        - salary_equity
-        - salary_commission
-        - experience_min_years
-        - experience_max_years
-        - education_min
-        - language_of_listing
-        - job_team
-        - job_department
-  - id: remotive
-    name: Remotive
-    enabled: true
-    base_url: https://remotive.com
-    default_driver: rss_feed
-    request:
-      user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
-    rate_limit:
-      requests_per_minute: 30
-      concurrency: 1
-    discovery:
-      full:
-        start_urls:
-          - "/remote-jobs/feed"
-        rss_items:
-          items_selector: "item"
-          link_selector: "link"
-          link_value: text
-          external_id_selector: "link"
-          external_id_pattern: "-(?P<id>\\d+)$"
-          posted_at_selector: "pubDate"
-    scraping:
-      driver: rss_feed
-      input: feed_split
-      detail_url_template: "/remote-jobs/feed"
-      feed:
-        items_selector: "item"
-        id_selector: "link"
-        id_value: text
-        id_pattern: "-(?P<id>\\d+)$"
-      fields:
-        title:
-          selector: "title"
-          value: text
-        company:
-          selector: "company"
-          value: text
-        location:
-          selector: "location"
-          value: text
-        employment_type:
-          selector: "type"
-          value: text
-        category:
-          selector: "category"
-          value: text
-        description_html:
-          selector: "description"
-          value: text
-        link:
-          selector: "link"
-          value: text
-        posted_at:
-          selector: "pubDate"
-          value: text
-        creator:
-          selector: "creator"
-          value: text
-        source:
-          literal: "remotive.com"
-    normalization:
-      fields:
-        title:            [{strategy: jsonpath, path: raw.title}]
-        company_name:     [{strategy: jsonpath, path: raw.company}]
-        description_html: [{strategy: jsonpath, path: raw.description_html}]
-        description_plain:
-          - strategy: html_to_text
-            path: raw.description_html
-        apply_url:        [{strategy: jsonpath, path: raw.link}]
-        posted_at:        [{strategy: jsonpath, path: raw.posted_at}]
-        primary_location: [{strategy: jsonpath, path: raw.location}]
-        employment_type:
-          - strategy: enum_mapping
-            path: raw.employment_type
-            mapping:
-              full_time: full_time
-              part_time: part_time
-              contract:  contract
-              internship: internship
-              freelance:  freelance
-        category:
-          - strategy: jsonpath
-            path: raw.category
-    enhancement:
-      prompt_key: enhancement/default
-      fields:
-        - employment_type
-        - category
-        - contract_term
-        - seniority
-        - remote_policy
-        - work_from_anywhere
-        - wfa_days_per_year
-        - timezone_overlap_hours
-        - relocation_offered
-        - visa_sponsorship
-        - salary_equity
-        - salary_commission
-        - experience_min_years
-        - experience_max_years
-        - education_min
-        - language_of_listing
-        - job_team
-        - job_department
-        - skills_raw
+- id: lever-palantir
+  name: Lever board (Palantir)
+  enabled: true
+  base_url: https://api.lever.co
+  default_driver: json_api
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 30
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /v0/postings/palantir?mode=json
+      items_path: $
+      external_id_path: id
+      listing_url_path: hostedUrl
+      posted_at_path: createdAt
+      stop_when_seen: false
+    incremental:
+      start_urls:
+      - /v0/postings/palantir?mode=json
+      items_path: $
+      external_id_path: id
+      listing_url_path: hostedUrl
+      posted_at_path: createdAt
+      stop_when_seen: true
+  scraping:
+    driver: json_api
+    input: remote
+    detail_url_template: /v0/postings/palantir/{external_id}?mode=json
+    fields:
+      title: text
+      company:
+        literal: Palantir
+      location: categories.location
+      team: categories.team
+      commitment: categories.commitment
+      description_html: description
+      description_plain: descriptionPlain
+      apply_url: applyUrl
+      hosted_url: hostedUrl
+      posted_at: createdAt
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: jsonpath
+        path: raw.description_plain
+      apply_url:
+      - strategy: jsonpath
+        path: raw.apply_url
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.commitment
+        mapping:
+          Full-time: full_time
+          Part-time: part_time
+          Contract: contract
+          Intern: internship
+          Internship: internship
+      job_team:
+      - strategy: jsonpath
+        path: raw.team
+      category:
+      - strategy: llm
+        prompt_key: normalization/category
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - contract_term
+    - seniority
+    - remote_policy
+    - work_from_anywhere
+    - wfa_days_per_year
+    - timezone_overlap_hours
+    - relocation_offered
+    - visa_sponsorship
+    - salary_equity
+    - salary_commission
+    - experience_min_years
+    - experience_max_years
+    - education_min
+    - language_of_listing
+    - job_department
+    - skills_raw
+- id: ashby-demo
+  name: Ashby (own board)
+  enabled: true
+  base_url: https://api.ashbyhq.com
+  default_driver: json_api
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 30
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /posting-api/job-board/ashby?includeCompensation=true
+      items_path: jobs
+      external_id_path: id
+      listing_url_path: jobUrl
+      posted_at_path: publishedAt
+      stop_when_seen: false
+    incremental:
+      start_urls:
+      - /posting-api/job-board/ashby?includeCompensation=true
+      items_path: jobs
+      external_id_path: id
+      listing_url_path: jobUrl
+      posted_at_path: publishedAt
+      stop_when_seen: true
+  scraping:
+    driver: json_api
+    input: feed_split
+    detail_url_template: /posting-api/job-board/ashby?includeCompensation=true
+    detail_select:
+      by: external_id
+      items_path: jobs
+      id_path: id
+    fields:
+      title: title
+      company:
+        literal: Ashby
+      location: location
+      department: department
+      team: team
+      employment_type: employmentType
+      description_html: descriptionHtml
+      description_plain: descriptionPlain
+      apply_url: applyUrl
+      hosted_url: jobUrl
+      posted_at: publishedAt
+      compensation: compensation
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: jsonpath
+        path: raw.description_plain
+      apply_url:
+      - strategy: jsonpath
+        path: raw.apply_url
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          FullTime: full_time
+          PartTime: part_time
+          Contract: contract
+          Intern: internship
+          Temporary: temporary
+      job_team:
+      - strategy: jsonpath
+        path: raw.team
+      job_department:
+      - strategy: jsonpath
+        path: raw.department
+      salary_ashby:
+      - strategy: jsonpath
+        path: raw.compensation
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - job_team
+    - job_department
+    - contract_term
+    - seniority
+    - remote_policy
+    - work_from_anywhere
+    - wfa_days_per_year
+    - timezone_overlap_hours
+    - relocation_offered
+    - visa_sponsorship
+    - salary_equity
+    - salary_commission
+    - experience_min_years
+    - experience_max_years
+    - education_min
+    - language_of_listing
+    - category
+    - skills_raw
+- id: ashby
+  name: Ashby
+  enabled: false
+  ats:
+    system: ashby
+  base_url: https://api.ashbyhq.com
+  default_driver: json_api
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 120
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /posting-api/job-board/{site}?includeCompensation=true
+      items_path: jobs
+      external_id_path: id
+      listing_url_path: jobUrl
+      posted_at_path: publishedAt
+    incremental:
+      interval_minutes: 720
+      start_urls:
+      - /posting-api/job-board/{site}?includeCompensation=true
+      items_path: jobs
+      external_id_path: id
+      listing_url_path: jobUrl
+      posted_at_path: publishedAt
+      stop_when_seen: true
+  scraping:
+    driver: json_api
+    input: feed_split
+    detail_select:
+      by: external_id
+      items_path: jobs
+      id_path: id
+    fields:
+      title: title
+      company:
+        literal: '{site}'
+      location: location
+      department: department
+      team: team
+      employment_type: employmentType
+      description_html: descriptionHtml
+      description_plain: descriptionPlain
+      apply_url: applyUrl
+      hosted_url: jobUrl
+      posted_at: publishedAt
+      compensation: compensation
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: jsonpath
+        path: raw.description_plain
+      apply_url:
+      - strategy: jsonpath
+        path: raw.apply_url
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+      salary_ashby:
+      - strategy: jsonpath
+        path: raw.compensation
+      job_team:
+      - strategy: jsonpath
+        path: raw.team
+      job_department:
+      - strategy: jsonpath
+        path: raw.department
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          FullTime: full_time
+          PartTime: part_time
+          Contract: contract
+          Intern: internship
+          Temporary: temporary
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - job_team
+    - job_department
+    - employment_type
+    - seniority
+    - remote_policy
+    - skills_raw
+- id: lever
+  name: Lever
+  enabled: false
+  ats:
+    system: lever
+  base_url: https://api.lever.co
+  default_driver: json_api
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 120
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /v0/postings/{site}?mode=json
+      items_path: $
+      external_id_path: id
+      listing_url_path: hostedUrl
+      posted_at_path: createdAt
+    incremental:
+      interval_minutes: 720
+      start_urls:
+      - /v0/postings/{site}?mode=json
+      items_path: $
+      external_id_path: id
+      listing_url_path: hostedUrl
+      posted_at_path: createdAt
+      stop_when_seen: true
+  scraping:
+    driver: json_api
+    input: feed_split
+    detail_select:
+      by: external_id
+      items_path: $
+      id_path: id
+    fields:
+      title: text
+      company:
+        literal: '{site}'
+      location: categories.location
+      team: categories.team
+      commitment: categories.commitment
+      description_html: description
+      description_plain: descriptionPlain
+      apply_url: applyUrl
+      hosted_url: hostedUrl
+      posted_at: createdAt
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: jsonpath
+        path: raw.description_plain
+      apply_url:
+      - strategy: jsonpath
+        path: raw.apply_url
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.commitment
+        mapping:
+          Full-time: full_time
+          Part-time: part_time
+          Contract: contract
+          Intern: internship
+          Internship: internship
+      job_team:
+      - strategy: jsonpath
+        path: raw.team
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - job_team
+    - seniority
+    - remote_policy
+    - skills_raw
+- id: greenhouse
+  name: Greenhouse
+  enabled: false
+  ats:
+    system: greenhouse
+  base_url: https://boards-api.greenhouse.io
+  default_driver: json_api
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 120
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /v1/boards/{site}/jobs?content=true
+      items_path: jobs
+      external_id_path: id
+      listing_url_path: absolute_url
+      posted_at_path: first_published
+    incremental:
+      interval_minutes: 720
+      start_urls:
+      - /v1/boards/{site}/jobs?content=true
+      items_path: jobs
+      external_id_path: id
+      listing_url_path: absolute_url
+      posted_at_path: first_published
+      stop_when_seen: true
+  scraping:
+    driver: json_api
+    input: feed_split
+    detail_select:
+      by: external_id
+      items_path: jobs
+      id_path: id
+    fields:
+      title: title
+      company:
+        literal: '{site}'
+      location: location.name
+      description_html: content
+      apply_url: absolute_url
+      hosted_url: absolute_url
+      posted_at: first_published
+      updated_at: updated_at
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: html_to_text
+        path: raw.description_html
+      apply_url:
+      - strategy: jsonpath
+        path: raw.apply_url
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - seniority
+    - remote_policy
+    - skills_raw
+- id: smartrecruiters
+  name: SmartRecruiters
+  enabled: false
+  ats:
+    system: smartrecruiters
+  base_url: https://api.smartrecruiters.com
+  default_driver: json_api
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 120
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /v1/companies/{site}/postings?limit=100&offset=0
+      items_path: content
+      external_id_path: id
+      listing_url_path: ref
+      posted_at_path: releasedDate
+      pagination:
+        strategy: page_param
+        url_template: /v1/companies/{site}/postings?limit=100&offset={page}
+        start_page: 100
+        step: 100
+        max_pages: 10
+        stop_when_empty: true
+    incremental:
+      interval_minutes: 720
+      start_urls:
+      - /v1/companies/{site}/postings?limit=100&offset=0
+      items_path: content
+      external_id_path: id
+      listing_url_path: ref
+      posted_at_path: releasedDate
+      stop_when_seen: true
+  scraping:
+    driver: json_api
+    detail_url_template: /v1/companies/{site}/postings/{external_id}
+    fields:
+      title: name
+      company: company.name
+      location: location.fullLocation
+      department: department.label
+      employment_type: typeOfEmployment.label
+      description_html: jobAd.sections.jobDescription.text
+      apply_url: applyUrl
+      hosted_url: postingUrl
+      posted_at: releasedDate
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: html_to_text
+        path: raw.description_html
+      apply_url:
+      - strategy: jsonpath
+        path: raw.apply_url
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+      job_department:
+      - strategy: jsonpath
+        path: raw.department
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          Full-time: full_time
+          Part-time: part_time
+          Contract: contract
+          Internship: internship
+          Temporary: temporary
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - job_department
+    - seniority
+    - remote_policy
+    - skills_raw
+- id: recruitee
+  name: Recruitee
+  enabled: false
+  ats:
+    system: recruitee
+  base_url: https://{site}.recruitee.com
+  default_driver: json_api
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 120
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /api/offers/
+      items_path: offers
+      external_id_path: slug
+      listing_url_path: careers_url
+      posted_at_path: created_at
+    incremental:
+      interval_minutes: 720
+      start_urls:
+      - /api/offers/
+      items_path: offers
+      external_id_path: slug
+      listing_url_path: careers_url
+      posted_at_path: created_at
+      stop_when_seen: true
+  scraping:
+    driver: json_api
+    input: feed_split
+    detail_select:
+      by: external_id
+      items_path: offers
+      id_path: slug
+    fields:
+      title: title
+      company:
+        literal: '{site}'
+      location: location
+      description_html: description
+      apply_url: careers_url
+      department: department
+      posted_at: created_at
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: html_to_text
+        path: raw.description_html
+      apply_url:
+      - strategy: jsonpath
+        path: raw.apply_url
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+      job_department:
+      - strategy: jsonpath
+        path: raw.department
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - job_department
+    - seniority
+    - remote_policy
+    - skills_raw
+- id: workable
+  name: Workable
+  enabled: false
+  ats:
+    system: workable
+  base_url: https://apply.workable.com
+  default_driver: json_api
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 120
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /api/v1/widget/accounts/{site}?details=true
+      items_path: jobs
+      external_id_path: shortcode
+      listing_url_path: url
+      posted_at_path: published_on
+    incremental:
+      interval_minutes: 720
+      start_urls:
+      - /api/v1/widget/accounts/{site}?details=true
+      items_path: jobs
+      external_id_path: shortcode
+      listing_url_path: url
+      posted_at_path: published_on
+      stop_when_seen: true
+  scraping:
+    driver: json_api
+    input: feed_split
+    detail_select:
+      by: external_id
+      items_path: jobs
+      id_path: shortcode
+    fields:
+      title: title
+      company:
+        literal: '{site}'
+      city: city
+      country: country
+      department: department
+      employment_type: employment_type
+      description_html: description
+      apply_url: application_url
+      hosted_url: url
+      posted_at: published_on
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: html_to_text
+        path: raw.description_html
+      apply_url:
+      - strategy: jsonpath
+        path: raw.apply_url
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.city
+      job_department:
+      - strategy: jsonpath
+        path: raw.department
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          full: full_time
+          part_time: part_time
+          contract: contract
+          temporary: temporary
+          internship: internship
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - job_department
+    - seniority
+    - remote_policy
+    - skills_raw
+- id: realworkfromanywhere
+  name: Real Work From Anywhere
+  enabled: true
+  base_url: https://www.realworkfromanywhere.com
+  default_driver: html
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 30
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /
+      listing_links: &id001
+        selector: a[href^='/jobs/']
+        href_attribute: href
+        external_id_pattern: /jobs/(?P<id>[^/?#]+)
+      pagination:
+        strategy: page_param
+        url_template: /page/{page}
+        start_page: 2
+        max_pages: 20
+        stop_when_empty: true
+      stop_when_seen: false
+    incremental:
+      start_urls:
+      - /
+      listing_links: *id001
+      stop_when_seen: true
+      pagination:
+        strategy: page_param
+        url_template: /page/{page}
+        start_page: 2
+        max_pages: 3
+        stop_when_empty: true
+  scraping:
+    driver: html
+    input: remote
+    detail_url_template: /jobs/{external_id}
+    fields:
+      title:
+        selector: h1
+        value: text
+      company:
+        json_ld:
+          type: JobPosting
+          path: hiringOrganization.name
+      company_logo:
+        json_ld:
+          type: JobPosting
+          path: hiringOrganization.logo
+      description_html:
+        json_ld:
+          type: JobPosting
+          path: description
+      employment_type:
+        json_ld:
+          type: JobPosting
+          path: employmentType
+      job_location_type:
+        json_ld:
+          type: JobPosting
+          path: jobLocationType
+      valid_through:
+        json_ld:
+          type: JobPosting
+          path: validThrough
+      posted_at:
+        json_ld:
+          type: JobPosting
+          path: datePosted
+      identifier:
+        json_ld:
+          type: JobPosting
+          path: identifier
+      source:
+        literal: realworkfromanywhere.com
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      company_logo:
+      - strategy: jsonpath
+        path: raw.company_logo
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          FULL_TIME: full_time
+          PART_TIME: part_time
+          CONTRACTOR: contract
+          INTERN: internship
+      remote_policy:
+      - strategy: enum_mapping
+        path: raw.job_location_type
+        mapping:
+          TELECOMMUTE: remote
+          REMOTE: remote
+          HYBRID: hybrid
+          ONSITE: onsite
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      valid_through:
+      - strategy: jsonpath
+        path: raw.valid_through
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - remote_policy
+    - contract_term
+    - seniority
+    - work_from_anywhere
+    - wfa_days_per_year
+    - timezone_overlap_hours
+    - relocation_offered
+    - visa_sponsorship
+    - salary_equity
+    - salary_commission
+    - experience_min_years
+    - experience_max_years
+    - education_min
+    - language_of_listing
+    - category
+    - job_team
+    - job_department
+    - skills_raw
+- id: workew
+  name: Workew
+  enabled: true
+  base_url: https://workew.com
+  default_driver: html
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 30
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /
+      listing_links: &id002
+        selector: a[href*='workew.com/job/']
+        href_attribute: href
+        external_id_pattern: /job/(?P<id>[^/?#]+)
+      browser:
+        wait_for_selector: a.load_more_jobs
+        wait_until: networkidle
+        navigation_timeout_ms: 30000
+      pagination:
+        strategy: click_button
+        next_selector: a.load_more_jobs
+        wait_for_selector: a[href*='workew.com/job/']
+        max_pages: 50
+        stop_when_empty: true
+      stop_when_seen: false
+    incremental:
+      start_urls:
+      - /
+      listing_links: *id002
+      stop_when_seen: true
+      pagination:
+        strategy: click_button
+        next_selector: a.load_more_jobs
+        wait_for_selector: a[href*='workew.com/job/']
+        max_pages: 3
+        stop_when_empty: true
+  scraping:
+    driver: html
+    input: remote
+    detail_url_template: /job/{external_id}/
+    fields:
+      title:
+        selector: h1.page-title
+        value: text
+      company:
+        json_ld:
+          type: JobPosting
+          path: hiringOrganization.name
+      company_logo:
+        json_ld:
+          type: JobPosting
+          path: hiringOrganization.logo
+      location:
+        json_ld:
+          type: JobPosting
+          path: jobLocation.address
+      description_html:
+        json_ld:
+          type: JobPosting
+          path: description
+      valid_through:
+        json_ld:
+          type: JobPosting
+          path: validThrough
+      posted_at:
+        json_ld:
+          type: JobPosting
+          path: datePosted
+      identifier:
+        json_ld:
+          type: JobPosting
+          path: identifier
+      industry:
+        json_ld:
+          type: JobPosting
+          path: industry
+      source:
+        literal: workew.com
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      company_logo:
+      - strategy: jsonpath
+        path: raw.company_logo
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      valid_through:
+      - strategy: jsonpath
+        path: raw.valid_through
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.industry
+        mapping:
+          Full Time: full_time
+          Part Time: part_time
+          Contract: contract
+          Intern: internship
+          Freelance: freelance
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - contract_term
+    - seniority
+    - remote_policy
+    - work_from_anywhere
+    - wfa_days_per_year
+    - timezone_overlap_hours
+    - relocation_offered
+    - visa_sponsorship
+    - salary_equity
+    - salary_commission
+    - experience_min_years
+    - experience_max_years
+    - education_min
+    - language_of_listing
+    - category
+    - job_team
+    - job_department
+    - skills_raw
+- id: actiris-brussels
+  name: Actiris Brussels
+  enabled: true
+  base_url: https://www.actiris.brussels
+  default_driver: html
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 30
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /fr/citoyens/offres-d-emploi/?localisation=Tout&page=1&keywordSearchType=Partout
+      listing_links: &id003
+        selector: a[href*='detail-offre-d-emploi']
+        href_attribute: href
+        external_id_pattern: reference=(?P<id>\d+)
+      browser:
+        wait_for_selector: a[href*='detail-offre-d-emploi']
+        wait_until: domcontentloaded
+        navigation_timeout_ms: 30000
+      pagination:
+        strategy: click_button
+        next_selector: button:has(i.icon-angleRight)
+        wait_for_selector: a[href*='detail-offre-d-emploi']
+        max_pages: 50
+      stop_when_seen: false
+    incremental:
+      start_urls:
+      - /fr/citoyens/offres-d-emploi/?localisation=Tout&page=1&keywordSearchType=Partout
+      listing_links: *id003
+      stop_when_seen: true
+      pagination:
+        strategy: click_button
+        next_selector: button:has(i.icon-angleRight)
+        wait_for_selector: a[href*='detail-offre-d-emploi']
+        max_pages: 3
+  scraping:
+    driver: html
+    input: remote
+    detail_url_template: /fr/citoyens/detail-offre-d-emploi/?reference={external_id}
+    fields:
+      title:
+        selector: h1
+        value: text
+      info_block:
+        selector: .info-under-title
+        value: text
+      body_html:
+        selector: main > .container
+        value: html
+      body_text:
+        selector: main > .container
+        value: text
+      page_title:
+        selector: title
+        value: text
+      source:
+        literal: actiris.brussels
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      description_html:
+      - strategy: jsonpath
+        path: raw.body_html
+      description_plain:
+      - strategy: jsonpath
+        path: raw.body_text
+      primary_location:
+      - strategy: regex
+        path: raw.body_text
+        pattern: Lieu\s*:\s*(.+?)(?=\s+(?:Temps de travail|Type de contrat|Permis
+          de conduire|Famille de|Description de)|$)
+      contract_term_raw:
+      - strategy: regex
+        path: raw.body_text
+        pattern: Type de contrat\s*:\s*(Durée indéterminée|Durée déterminée|Apprentissage|Saisonnier)
+      contract_term:
+      - strategy: enum_mapping
+        path: extracted.contract_term_raw
+        mapping:
+          Durée indéterminée: permanent
+          Durée déterminée: fixed_term
+          Apprentissage: apprenticeship
+          Saisonnier: seasonal
+      employment_type_raw:
+      - strategy: regex
+        path: raw.body_text
+        pattern: Temps de travail\s*:\s*(Temps plein|Temps partiel)
+      employment_type:
+      - strategy: enum_mapping
+        path: extracted.employment_type_raw
+        mapping:
+          Temps plein: full_time
+          Temps partiel: part_time
+      salary_min_raw:
+      - strategy: regex
+        path: raw.body_text
+        pattern: €\s*([\d.,]+)\s*/\s*u
+      posted_at:
+      - strategy: regex
+        path: raw.info_block
+        pattern: Créé le (\d{1,2} \w+ \d{4})
+      languages_html:
+      - strategy: jsonpath
+        path: raw.body_html
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - contract_term
+    - employment_type
+    - seniority
+    - remote_policy
+    - work_from_anywhere
+    - wfa_days_per_year
+    - timezone_overlap_hours
+    - relocation_offered
+    - visa_sponsorship
+    - salary_equity
+    - salary_commission
+    - experience_min_years
+    - experience_max_years
+    - education_min
+    - language_of_listing
+    - category
+    - job_team
+    - job_department
+    - skills_raw
+- id: weworkremotely
+  name: We Work Remotely
+  enabled: true
+  base_url: https://weworkremotely.com
+  default_driver: rss_feed
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 30
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /remote-jobs.rss
+      rss_items: &id004
+        items_selector: item
+        link_selector: link
+        link_value: text
+        external_id_selector: link
+        external_id_pattern: /remote-jobs/(?P<id>[^/?#]+)
+        posted_at_selector: pubDate
+      stop_when_seen: false
+    incremental:
+      start_urls:
+      - /remote-jobs.rss
+      rss_items: *id004
+      stop_when_seen: true
+  scraping:
+    driver: rss_feed
+    input: feed_split
+    detail_url_template: /remote-jobs.rss
+    feed:
+      items_selector: item
+      id_selector: link
+      id_value: text
+      id_pattern: /remote-jobs/(?P<id>[^/?#]+)
+    fields:
+      title:
+        selector: title
+        value: text
+      description_html:
+        selector: description
+        value: text
+      link:
+        selector: link
+        value: text
+      posted_at:
+        selector: pubDate
+        value: text
+      expires_at:
+        selector: expires_at
+        value: text
+      region:
+        selector: region
+        value: text
+      country:
+        selector: country
+        value: text
+      skills:
+        selector: skills
+        value: text
+      category:
+        selector: category
+        value: text
+      employment_type:
+        selector: type
+        value: text
+      source:
+        literal: weworkremotely.com
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: html_to_text
+        path: raw.description_html
+      apply_url:
+      - strategy: jsonpath
+        path: raw.link
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      valid_through:
+      - strategy: jsonpath
+        path: raw.expires_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.region
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          Full-Time: full_time
+          Part-Time: part_time
+          Contract: contract
+          Internship: internship
+          Freelance: freelance
+      category:
+      - strategy: jsonpath
+        path: raw.category
+      skills_raw:
+      - strategy: jsonpath
+        path: raw.skills
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - category
+    - skills_raw
+    - contract_term
+    - seniority
+    - remote_policy
+    - work_from_anywhere
+    - wfa_days_per_year
+    - timezone_overlap_hours
+    - relocation_offered
+    - visa_sponsorship
+    - salary_equity
+    - salary_commission
+    - experience_min_years
+    - experience_max_years
+    - education_min
+    - language_of_listing
+    - job_team
+    - job_department
+- id: remotive
+  name: Remotive
+  enabled: true
+  base_url: https://remotive.com
+  default_driver: rss_feed
+  request:
+    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+  rate_limit:
+    requests_per_minute: 30
+    concurrency: 1
+  discovery:
+    full:
+      start_urls:
+      - /remote-jobs/feed
+      rss_items: &id005
+        items_selector: item
+        link_selector: link
+        link_value: text
+        external_id_selector: link
+        external_id_pattern: -(?P<id>\d+)$
+        posted_at_selector: pubDate
+      stop_when_seen: false
+    incremental:
+      start_urls:
+      - /remote-jobs/feed
+      rss_items: *id005
+      stop_when_seen: true
+  scraping:
+    driver: rss_feed
+    input: feed_split
+    detail_url_template: /remote-jobs/feed
+    feed:
+      items_selector: item
+      id_selector: link
+      id_value: text
+      id_pattern: -(?P<id>\d+)$
+    fields:
+      title:
+        selector: title
+        value: text
+      company:
+        selector: company
+        value: text
+      location:
+        selector: location
+        value: text
+      employment_type:
+        selector: type
+        value: text
+      category:
+        selector: category
+        value: text
+      description_html:
+        selector: description
+        value: text
+      link:
+        selector: link
+        value: text
+      posted_at:
+        selector: pubDate
+        value: text
+      creator:
+        selector: creator
+        value: text
+      source:
+        literal: remotive.com
+  normalization:
+    fields:
+      title:
+      - strategy: jsonpath
+        path: raw.title
+      company_name:
+      - strategy: jsonpath
+        path: raw.company
+      description_html:
+      - strategy: jsonpath
+        path: raw.description_html
+      description_plain:
+      - strategy: html_to_text
+        path: raw.description_html
+      apply_url:
+      - strategy: jsonpath
+        path: raw.link
+      posted_at:
+      - strategy: jsonpath
+        path: raw.posted_at
+      primary_location:
+      - strategy: jsonpath
+        path: raw.location
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          full_time: full_time
+          part_time: part_time
+          contract: contract
+          internship: internship
+          freelance: freelance
+      category:
+      - strategy: jsonpath
+        path: raw.category
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - employment_type
+    - category
+    - contract_term
+    - seniority
+    - remote_policy
+    - work_from_anywhere
+    - wfa_days_per_year
+    - timezone_overlap_hours
+    - relocation_offered
+    - visa_sponsorship
+    - salary_equity
+    - salary_commission
+    - experience_min_years
+    - experience_max_years
+    - education_min
+    - language_of_listing
+    - job_team
+    - job_department
+    - skills_raw

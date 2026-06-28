@@ -5,7 +5,7 @@ DC := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" ||
 COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-integration lint lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication format ingest-demo ingest-demo-portal normalize-demo normalize-demo-portal dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision seed clean prod-up prod-down
+.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-integration lint lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication format ingest-demo ingest-demo-portal normalize-demo normalize-demo-portal enhance-demo enhance-demo-portal dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision seed clean prod-up prod-down
 
 
 help:
@@ -63,8 +63,10 @@ help:
 	@echo "Demos (dev compose stack, Postgres + MinIO/S3 backed):"
 	@echo "  make ingest-demo                           Scrape enabled portals into Postgres + MinIO via the api container"
 	@echo "  make ingest-demo-portal portal=<id>        Same, restricted to one portal"
-	@echo "  make normalize-demo                        Drain queued normalizer_jobs and persist canonical rows + dedup_jobs"
+	@echo "  make normalize-demo                        Drain queued normalizer_jobs and persist canonical rows + enhancer_jobs"
 	@echo "  make normalize-demo-portal portal=<id>     Same, restricted to one portal"
+	@echo "  make enhance-demo                          Drain queued enhancer_jobs (LLM gap-fill) and create dedup_jobs"
+	@echo "  make enhance-demo-portal portal=<id>       Same, restricted to one portal"
 	@echo "  make dedup-demo                            Drain pending dedup_jobs and assign clusters"
 	@echo "  make dedup-demo-portal portal=<id>         Same, restricted to one portal"
 	@echo "  make dedup-demo-reset                      Wipe clusters and re-run dedup from scratch"
@@ -224,6 +226,13 @@ normalize-demo:
 normalize-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make normalize-demo-portal portal=lever-palantir" && exit 1)
 	$(_dev_cmd) exec api python -m app.scripts.normalize_demo --config config/portals.yml --portal $(portal) --retry-failed
+
+enhance-demo:
+	$(_dev_cmd) exec api python -m app.scripts.enhance_demo --config config/portals.yml --retry-failed
+
+enhance-demo-portal:
+	@test -n "$(portal)" || (echo "Usage: make enhance-demo-portal portal=lever-palantir" && exit 1)
+	$(_dev_cmd) exec api python -m app.scripts.enhance_demo --config config/portals.yml --portal $(portal) --retry-failed
 
 dedup-demo:
 	$(_dev_cmd) exec api python -m app.scripts.dedup_demo

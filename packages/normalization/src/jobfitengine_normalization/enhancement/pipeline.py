@@ -2,7 +2,9 @@
 
 Reuses the deterministic machinery: the JSON response is wrapped as an extractor
 envelope, read per field with the existing ``jsonpath`` extractor, then coerced
-via ``ENHANCEMENT_FIELD_COERCERS``. Never logs prompt or response text.
+via ``ENHANCEMENT_FIELD_COERCERS``. The full prompt and raw response are logged
+only at ``DEBUG`` level for troubleshooting; at the default ``INFO`` level neither
+the prompt content nor the response is emitted.
 
 Failure policy:
 
@@ -104,6 +106,9 @@ class EnhancementPipeline:
             return EnhancementResult(errors=[_error("prompt could not be composed")])
         model = composed.model or self._model
 
+        log.debug("enhancement prompt", prompt_key=config.prompt_key, model=model,
+                  prompt=composed.prompt)
+
         started = perf_counter()
         try:
             text = self._client.complete_text(
@@ -118,6 +123,9 @@ class EnhancementPipeline:
                 raise
             return EnhancementResult(errors=[_error(str(err))])
         elapsed_ms = round((perf_counter() - started) * 1000)
+
+        log.debug("enhancement response", prompt_key=config.prompt_key, model=model,
+                  latency_ms=elapsed_ms, response=text)
 
         parsed = parse_json_object(text or "")
         if parsed is None:

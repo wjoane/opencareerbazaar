@@ -12,6 +12,8 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any, Callable, TypeVar
 
+import pycountry
+
 from jobfitengine_shared.enums import (
     ContractTerm,
     EducationLevel,
@@ -35,6 +37,35 @@ def to_clean_str(value: Any) -> str | None:
     if value is None:
         return None
     return clean_string(value if isinstance(value, str) else str(value))
+
+
+def to_iso639_1(value: Any) -> str | None:
+    """Coerce a language name or code to a lowercase ISO 639-1 alpha-2 code.
+
+    The ``language_of_listing`` column is ``VARCHAR(2)``, but the enhancement
+    model often returns the language *name* (``"English"``). This resolves both
+    names and codes to the canonical alpha-2 code (``"en"``), returning ``None``
+    for anything that cannot — so the column is never overflowed (NULL over a
+    too-long or unknown value).
+
+    A two-letter input is matched exactly against the alpha-2 index, because
+    ``pycountry``'s fuzzy ``lookup`` resolves a bare ``"en"`` to an unrelated
+    language *named* "En" that carries no alpha-2 code.
+    """
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip()
+    if not candidate:
+        return None
+    if len(candidate) == 2:
+        code = candidate.lower()
+        return code if pycountry.languages.get(alpha_2=code) is not None else None
+    try:
+        language = pycountry.languages.lookup(candidate)
+    except LookupError:
+        return None
+    code = getattr(language, "alpha_2", None)
+    return code.lower() if code else None
 
 
 def make_enum_coercer(enum_cls: type[_E]) -> Coercer:
@@ -97,7 +128,7 @@ def to_str_list(value: Any) -> list[str] | None:
 
 
 CANONICAL_FIELD_COERCERS: dict[str, Coercer] = {
-    "language_of_listing": to_clean_str,
+    "language_of_listing": to_iso639_1,
     "seniority": make_enum_coercer(Seniority),
     "work_from_anywhere": make_enum_coercer(WfaPolicy),
     "wfa_days_per_year": to_int_in_range(0, 366),
@@ -138,5 +169,6 @@ __all__ = [
     "to_clean_str",
     "to_decimal_in_range",
     "to_int_in_range",
+    "to_iso639_1",
     "to_str_list",
 ]
