@@ -66,19 +66,18 @@ portals:
     base_url: https://spa.example.com
     default_driver: playwright
     discovery:
-      full:
-        start_urls: ["/board?page=1"]
-        listing_links:
-          selector: "a.card"
-          external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
-        browser:
-          wait_for_selector: "a.card"
-          wait_until: domcontentloaded
-        pagination:
-          strategy: click_button
-          next_selector: "button:has(i.icon-angleRight)"
-          wait_for_selector: "a.card"
-          max_pages: 4
+      start_urls: ["/board?page=1"]
+      listing_links:
+        selector: "a.card"
+        external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
+      browser:
+        wait_for_selector: "a.card"
+        wait_until: domcontentloaded
+      pagination:
+        strategy: click_button
+        next_selector: "button:has(i.icon-angleRight)"
+        wait_for_selector: "a.card"
+        max_pages: 4
     scraping:
       driver: playwright
       detail_url_template: "/jobs/{external_id}"
@@ -148,6 +147,22 @@ def test_click_button_stops_when_button_disabled(tmp_path) -> None:
 
 
 def test_click_button_respects_max_pages(tmp_path) -> None:
+    """max_pages only bounds incremental runs — a full run ignores it."""
+    yaml_text = _PORTAL_YAML.replace("max_pages: 4", "max_pages: 2")
+    portal = _portal(tmp_path, yaml_text)
+    browser = FakeListingPageBrowser(
+        pages=[
+            _card_html(["a1"], "https://spa.example.com/board?page=1"),
+            _card_html(["b1"], "https://spa.example.com/board?page=2"),
+            _card_html(["c1"], "https://spa.example.com/board?page=3"),
+        ]
+    )
+    service = _service(browser)
+    result = service.run_incremental(portal)
+    assert [listing.external_id for listing in result.listings] == ["a1", "b1"]
+
+
+def test_full_run_ignores_max_pages(tmp_path) -> None:
     yaml_text = _PORTAL_YAML.replace("max_pages: 4", "max_pages: 2")
     portal = _portal(tmp_path, yaml_text)
     browser = FakeListingPageBrowser(
@@ -159,7 +174,7 @@ def test_click_button_respects_max_pages(tmp_path) -> None:
     )
     service = _service(browser)
     result = service.run_full(portal)
-    assert [listing.external_id for listing in result.listings] == ["a1", "b1"]
+    assert [listing.external_id for listing in result.listings] == ["a1", "b1", "c1"]
 
 
 def test_click_button_stops_when_empty_dedupe(tmp_path) -> None:
@@ -178,9 +193,10 @@ def test_click_button_stops_when_empty_dedupe(tmp_path) -> None:
 
 
 def test_max_listings_caps_browser_run(tmp_path) -> None:
+    """max_listings only bounds incremental runs — a full run ignores it."""
     yaml_text = _PORTAL_YAML.replace(
-        "          max_pages: 4",
-        "          max_pages: 4\n        max_listings: 3",
+        "        max_pages: 4",
+        "        max_pages: 4\n      max_listings: 3",
     )
     portal = _portal(tmp_path, yaml_text)
     browser = FakeListingPageBrowser(
@@ -190,7 +206,7 @@ def test_max_listings_caps_browser_run(tmp_path) -> None:
         ]
     )
     service = _service(browser)
-    result = service.run_full(portal)
+    result = service.run_incremental(portal)
     assert [listing.external_id for listing in result.listings] == ["a1", "a2", "b1"]
     assert browser.closed is True
 
@@ -200,11 +216,11 @@ def test_click_button_implies_browser_block(tmp_path) -> None:
     should still route through browser-driven discovery (defaults injected)."""
 
     yaml_text = _PORTAL_YAML.replace(
-        "        browser:\n          wait_for_selector: \"a.card\"\n          wait_until: domcontentloaded\n",
+        "      browser:\n        wait_for_selector: \"a.card\"\n        wait_until: domcontentloaded\n",
         "",
     )
     portal = _portal(tmp_path, yaml_text)
-    assert portal.discovery.full.requires_browser is True
+    assert portal.discovery.requires_browser is True
     browser = FakeListingPageBrowser(
         pages=[_card_html(["a1"], "https://spa.example.com/board?page=1")]
     )

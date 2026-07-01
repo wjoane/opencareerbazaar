@@ -64,8 +64,8 @@ def to_iso639_1(value: Any) -> str | None:
         language = pycountry.languages.lookup(candidate)
     except LookupError:
         return None
-    code = getattr(language, "alpha_2", None)
-    return code.lower() if code else None
+    alpha2 = getattr(language, "alpha_2", None)
+    return alpha2.lower() if alpha2 else None
 
 
 def make_enum_coercer(enum_cls: type[_E]) -> Coercer:

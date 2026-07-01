@@ -25,11 +25,10 @@ portals:
     base_url: https://api.lever.co
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/v0/postings/lever?mode=json"]
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "hostedUrl"
+      start_urls: ["/v0/postings/lever?mode=json"]
+      items_path: "$"
+      external_id_path: "id"
+      listing_url_path: "hostedUrl"
     scraping:
       driver: json_api
       input: remote
@@ -45,11 +44,10 @@ portals:
     base_url: https://ashby.test
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "url"
+      start_urls: ["/jobs"]
+      items_path: "jobs"
+      external_id_path: "id"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       input: feed_split
@@ -258,11 +256,10 @@ portals:
     ats:
       system: ashby
     discovery:
-      full:
-        start_urls: ["/posting-api/job-board/{site}"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "url"
+      start_urls: ["/posting-api/job-board/{site}"]
+      items_path: "jobs"
+      external_id_path: "id"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       input: feed_split
@@ -319,11 +316,10 @@ portals:
     ats:
       system: greenhouse
     discovery:
-      full:
-        start_urls: ["/v1/boards/{site}/jobs"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "absolute_url"
+      start_urls: ["/v1/boards/{site}/jobs"]
+      items_path: "jobs"
+      external_id_path: "id"
+      listing_url_path: "absolute_url"
     scraping:
       driver: json_api
       input: feed_split
@@ -372,11 +368,10 @@ portals:
     ats:
       system: recruitee
     discovery:
-      full:
-        start_urls: ["/api/offers/"]
-        items_path: "offers"
-        external_id_path: "slug"
-        listing_url_path: "careers_url"
+      start_urls: ["/api/offers/"]
+      items_path: "offers"
+      external_id_path: "slug"
+      listing_url_path: "careers_url"
     scraping:
       driver: json_api
       input: feed_split
@@ -394,11 +389,10 @@ portals:
     ats:
       system: workable
     discovery:
-      full:
-        start_urls: ["/api/v1/widget/accounts/{site}"]
-        items_path: "jobs"
-        external_id_path: "shortcode"
-        listing_url_path: "url"
+      start_urls: ["/api/v1/widget/accounts/{site}"]
+      items_path: "jobs"
+      external_id_path: "shortcode"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       input: feed_split

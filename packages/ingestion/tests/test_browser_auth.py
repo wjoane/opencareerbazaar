@@ -42,13 +42,12 @@ portals:
         type: bearer_env
         token_env: ACME_TOKEN
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        listing_links:
-          selector: "a.card"
-        browser:
-          wait_for_selector: "a.card"
-          wait_until: domcontentloaded
+      start_urls: ["/jobs"]
+      listing_links:
+        selector: "a.card"
+      browser:
+        wait_for_selector: "a.card"
+        wait_until: domcontentloaded
     scraping:
       driver: html
       detail_url_template: "/jobs/{external_id}"

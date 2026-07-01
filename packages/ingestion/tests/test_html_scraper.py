@@ -14,10 +14,9 @@ portals:
     base_url: https://board.example.com
     default_driver: html
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        listing_links:
-          selector: "a.job-card"
+      start_urls: ["/jobs"]
+      listing_links:
+        selector: "a.job-card"
     scraping:
       driver: html
       detail_url_template: "/jobs/{external_id}"

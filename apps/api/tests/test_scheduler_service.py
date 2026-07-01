@@ -34,14 +34,7 @@ def _session_factory(engine) -> sessionmaker[Session]:
     return sessionmaker(engine)
 
 
-def _portal_yaml(portal_id: str, has_incremental: bool = True) -> str:
-    incremental_block = """
-      incremental:
-        start_urls: ["/jobs"]
-        items_path: "results"
-        external_id_path: "id"
-        listing_url_path: "url"
-        stop_when_seen: true""" if has_incremental else ""
+def _portal_yaml(portal_id: str) -> str:
     return f"""
 version: 1
 portals:
@@ -51,12 +44,10 @@ portals:
     base_url: https://test.example.com
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        items_path: "results"
-        external_id_path: "id"
-        listing_url_path: "url"
-        stop_when_seen: false{incremental_block}
+      start_urls: ["/jobs"]
+      items_path: "results"
+      external_id_path: "id"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       detail_url_template: "/jobs/{{external_id}}"
@@ -64,9 +55,9 @@ portals:
 """
 
 
-def _load_portal(portal_id: str, tmp_path, has_incremental: bool = True):
+def _load_portal(portal_id: str, tmp_path):
     f = tmp_path / "portals.yml"
-    f.write_text(_portal_yaml(portal_id, has_incremental))
+    f.write_text(_portal_yaml(portal_id))
     doc = load_portal_config(str(f))
     return doc.portals[0]
 
@@ -188,13 +179,6 @@ def test_full_not_due_when_last_full_run_is_recent(sf, tmp_path):
 
 
 # --- incremental mode ---
-
-def test_incremental_skipped_when_portal_has_no_incremental_stage(sf, tmp_path):
-    portal = _load_portal("p1", tmp_path, has_incremental=False)
-    with _scheduler(sf) as svc:
-        result = svc.find_due_portal_ids([portal], "incremental", now=NOW)
-    assert result == []
-
 
 def test_incremental_skipped_when_no_portal_row_exists(sf, tmp_path):
     portal = _load_portal("p1", tmp_path)

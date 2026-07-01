@@ -1,17 +1,19 @@
 """Persisted ingestion demo for the dev compose stack (M7 decoupled flow).
 
-Runs one synchronous full or incremental ingestion pass per selected
-portal using the producer→drain flow: DiscoveryRunService enqueues
-scrape_jobs, then ScrapeWorkerService processes each job in-process
-(no Celery/Redis required). Raw artifacts are written to the filesystem
-artifact store and ingestion state is persisted to Postgres/SQLite.
+Runs one synchronous incremental ingestion pass per selected portal using
+the producer→drain flow: DiscoveryRunService enqueues scrape_jobs, then
+ScrapeWorkerService processes each job in-process (no Celery/Redis
+required). Raw artifacts are written to the filesystem artifact store and
+ingestion state is persisted to Postgres/SQLite.
+
+Always runs in incremental mode — a full sweep now paginates a portal's
+board unbounded (no restrictions), which is unsuitable for a demo run.
 
 Typical container invocation:
 
     python -m app.scripts.ingest_demo
     python -m app.scripts.ingest_demo --portal lever-palantir
     python -m app.scripts.ingest_demo --config config/portals.example.yml
-    python -m app.scripts.ingest_demo --mode incremental
 
 Exit codes:
 
@@ -48,6 +50,10 @@ from app.services.ingestion.scrape_worker import ScrapeWorkerService
 
 log = get_logger("ingestion", "general")
 
+# Demo runs always use incremental discovery: a full sweep now paginates
+# unbounded, which would make a demo run arbitrarily slow/expensive.
+MODE = "incremental"
+
 
 def _default_output_root() -> Path:
     container_root = Path("/data")
@@ -68,12 +74,6 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="append",
         dest="portals",
         help="Restrict to a specific portal id (may be passed multiple times).",
-    )
-    p.add_argument(
-        "--mode",
-        choices=("full", "incremental"),
-        default="full",
-        help="Discovery mode (default: full).",
     )
     add_common_args(p)
     return p.parse_args(argv)
@@ -168,8 +168,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     runs: list[dict[str, Any]] = []
     for portal in selected:
-        get_logger("ingestion", portal.id).info("running ingestion", mode=args.mode)
-        result = run_demo(portal, mode=args.mode,
+        get_logger("ingestion", portal.id).info("running ingestion", mode=MODE)
+        result = run_demo(portal, mode=MODE,
                           session_factory=session_factory, http=http, store=store, spool=spool)
         runs.append(result)
         if result["status"] == "completed":
@@ -188,7 +188,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     summary_doc = {
         "generated_at": datetime.now(tz=timezone.utc).isoformat(),
         "config_path": str(args.config),
-        "mode": args.mode,
+        "mode": MODE,
         "selected_portals": [p.id for p in selected],
         "total_completed": total_completed,
         "runs": runs,

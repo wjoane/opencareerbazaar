@@ -61,15 +61,14 @@ portals:
     base_url: https://feed.example.com
     default_driver: rss_feed
     discovery:
-      full:
-        start_urls: ["/rss"]
-        rss_items:
-          items_selector: "item"
-          link_selector: "link"
-          link_value: text
-          external_id_selector: "link"
-          external_id_pattern: "-(?P<id>\\\\d+)$"
-          posted_at_selector: "pubDate"
+      start_urls: ["/rss"]
+      rss_items:
+        items_selector: "item"
+        link_selector: "link"
+        link_value: text
+        external_id_selector: "link"
+        external_id_pattern: "-(?P<id>\\\\d+)$"
+        posted_at_selector: "pubDate"
     scraping:
       driver: rss_feed
       detail_url_template: "/rss"
@@ -157,8 +156,8 @@ def test_rss_discovery_link_attribute_mode(tmp_path) -> None:
 </rss>
 """
     yaml_text = _PORTAL_YAML.replace(
-        '          link_value: text\n          external_id_selector: "link"\n          external_id_pattern: "-(?P<id>\\\\d+)$"\n          posted_at_selector: "pubDate"',
-        '          link_value: "attr:href"\n          external_id_selector: "guid"\n          external_id_value: text',
+        '        link_value: text\n        external_id_selector: "link"\n        external_id_pattern: "-(?P<id>\\\\d+)$"\n        posted_at_selector: "pubDate"',
+        '        link_value: "attr:href"\n        external_id_selector: "guid"\n        external_id_value: text',
     )
     portal = _portal(tmp_path, yaml_text)
     http = FakeHttpClient()

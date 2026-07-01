@@ -13,12 +13,11 @@ portals:
     base_url: https://board.example.com
     default_driver: html
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        listing_links:
-          selector: "a.job-card"
-          href_attribute: "href"
-          external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
+      start_urls: ["/jobs"]
+      listing_links:
+        selector: "a.job-card"
+        href_attribute: "href"
+        external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
     scraping:
       driver: html
       detail_url_template: "/jobs/{external_id}"
@@ -86,7 +85,7 @@ def test_html_discovery_deduplicates_by_external_id(tmp_path) -> None:
 
 def test_html_discovery_uses_last_path_segment_when_no_pattern(tmp_path) -> None:
     yaml_text = _PORTAL_YAML.replace(
-        '\n          external_id_pattern: "/jobs/(?P<id>[^/?#]+)"',
+        '\n        external_id_pattern: "/jobs/(?P<id>[^/?#]+)"',
         "",
     )
     path = tmp_path / "p.yml"

@@ -13,11 +13,10 @@ portals:
     ats:
       system: ashby
     discovery:
-      full:
-        start_urls: ["/posting-api/job-board/{site}?includeCompensation=true"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "jobUrl"
+      start_urls: ["/posting-api/job-board/{site}?includeCompensation=true"]
+      items_path: "jobs"
+      external_id_path: "id"
+      listing_url_path: "jobUrl"
     scraping:
       driver: json_api
       input: feed_split
@@ -50,7 +49,7 @@ def test_materialize_substitutes_site_only(tmp_path):
     portal = _load(tmp_path, _ATS_YAML)
     concrete = materialize_ats_portal(portal, "Deel")
     assert concrete.ats is None
-    assert concrete.discovery.full.start_urls == [
+    assert concrete.discovery.start_urls == [
         "/posting-api/job-board/Deel?includeCompensation=true"
     ]
 

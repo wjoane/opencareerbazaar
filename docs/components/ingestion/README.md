@@ -77,24 +77,16 @@ portals:
       requests_per_minute: 30
       concurrency: 1
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        # Pick ONE of these modes:
-        listing_links: { selector: "a.job-card", external_id_pattern: "..." }   # HTML
-        # OR:
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "url"                                                  # JSON
-        pagination: { strategy: page_param, url_template: "/page/{page}", max_pages: 20 }
-        browser: { wait_for_selector: "a.job-card", wait_until: domcontentloaded } # JS-rendered indexes
-        max_listings: 100
-      incremental:
-        interval_minutes: 15
-        start_urls: ["/jobs?sort=created_desc"]
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "url"
-        stop_when_seen: true
+      start_urls: ["/jobs"]
+      # Pick ONE of these modes:
+      listing_links: { selector: "a.job-card", external_id_pattern: "..." }   # HTML
+      # OR:
+      items_path: "$"
+      external_id_path: "id"
+      listing_url_path: "url"                                                  # JSON
+      pagination: { strategy: page_param, url_template: "/page/{page}", max_pages: 20 }
+      browser: { wait_for_selector: "a.job-card", wait_until: domcontentloaded } # JS-rendered indexes
+      max_listings: 100   # incremental runs only — see Discovery Modes below
     scraping:
       driver: html
       detail_url_template: "/jobs/{external_id}"
@@ -150,12 +142,18 @@ templated portal (so a job is never skipped with no board to ingest it).
 
 ## Discovery Modes
 
+A single `discovery:` block drives both scan modes — there's no separate
+`full`/`incremental` config. The two modes differ only in behavior
+hardcoded in `DiscoveryService`, not in per-portal configuration:
+
 Full scan:
 
-- Starts at each configured `discovery.full.start_urls` entry.
+- Starts at each configured `discovery.start_urls` entry.
 - Follows configured pagination (`page_param`, `next_link`, or
-  `click_button`) until `max_pages`, `stop_when_empty`, an HTTP error,
-  or the strategy returns no further pages.
+  `click_button`) with **no restrictions**: `max_pages` and
+  `max_listings` are ignored, so a full run always paginates until a
+  page contributes zero new listings, an HTTP error occurs, or the
+  strategy reports no further pages.
 - Records every discovered listing URL and external ID in the in-memory
   `DiscoveryRun` returned by the service.
 - Deduplicates by `external_id` across all start_urls and pages.
@@ -164,10 +162,14 @@ Full scan:
 
 Incremental scan:
 
-- Same shape as a full scan, but typically points at a sort-by-newest
-  endpoint and stops on the first previously-seen `external_id` when
-  `stop_when_seen` is true.
+- Same `discovery:` config and start_urls as a full scan, but stops as
+  soon as it hits a previously-seen `external_id`, and honors
+  `pagination.max_pages` and `max_listings` as caps.
 - Designed to run much more often than the full scan.
+
+Demo scripts (`ingest_demo.py` and friends) always run in incremental
+mode — a full sweep now paginates a portal's board unbounded, which is
+unsuitable for a demo run.
 
 Both scan modes emit the same `DiscoveredListing` contract:
 
@@ -372,9 +374,9 @@ tasks (execute work):
   run state. Idempotent — running runs are skipped so duplicate ticks are safe.
 - `run_portal_full_discovery(portal_id)`: drives `DiscoveryRunService` for
   a full scan; enqueues one `scrape_jobs` row per discovered listing.
-- `run_portal_incremental_discovery(portal_id)`: same but uses the
-  configured `incremental` stage; stops on first previously-seen
-  `external_id` when `stop_when_seen` is true.
+- `run_portal_incremental_discovery(portal_id)`: same `discovery:` config,
+  but stops on the first previously-seen `external_id` (hardcoded for
+  incremental runs — see [Discovery Modes](#discovery-modes)).
 - `dispatch_due_scrape_jobs`: beat tick (interval controlled by
   `scrape_dispatch_interval_seconds`, default 10s) that drives
   `ScrapeDispatchService`; claims eligible jobs, applies per-portal

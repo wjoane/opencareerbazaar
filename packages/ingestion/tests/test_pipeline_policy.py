@@ -27,11 +27,10 @@ portals:
       requests_per_minute: 600
       concurrency: 1
     discovery:
-      full:
-        start_urls: ["/board"]
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "hostedUrl"
+      start_urls: ["/board"]
+      items_path: "$"
+      external_id_path: "id"
+      listing_url_path: "hostedUrl"
     scraping:
       driver: json_api
       detail_url_template: "/board/{external_id}"

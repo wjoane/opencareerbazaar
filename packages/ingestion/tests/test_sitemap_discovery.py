@@ -12,14 +12,13 @@ portals:
     base_url: https://example.com
     default_driver: html
     discovery:
-      full:
-        start_urls: ["/sitemap.xml"]
-        listing_links:
-          selector: "url > loc"
-          href_source: text
-          parser: xml
-          external_id_pattern: "reference=(?P<id>\\\\d+)"
-        max_listings: 2
+      start_urls: ["/sitemap.xml"]
+      listing_links:
+        selector: "url > loc"
+        href_source: text
+        parser: xml
+        external_id_pattern: "reference=(?P<id>\\\\d+)"
+      max_listings: 2
     scraping:
       driver: html
       detail_url_template: "/job/{external_id}"
@@ -63,18 +62,32 @@ def test_sitemap_xml_discovery_extracts_listings(tmp_path) -> None:
         clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc),
         run_id_factory=lambda: "r",
     )
-    result = service.run_full(portal)
-    # max_listings = 2 caps the run.
+    result = service.run_incremental(portal)
+    # max_listings = 2 caps an incremental run.
     assert [listing.external_id for listing in result.listings] == ["1001", "1002"]
     assert result.listings[0].listing_url == "https://example.com/detail/?reference=1001"
 
 
 def test_max_listings_zero_means_no_cap(tmp_path) -> None:
     # Drop max_listings entirely and confirm we get all three.
-    yaml_text = _PORTAL_YAML.replace("        max_listings: 2\n", "")
+    yaml_text = _PORTAL_YAML.replace("      max_listings: 2\n", "")
     path = tmp_path / "p.yml"
     path.write_text(yaml_text, encoding="utf-8")
     portal = load_portal_config(path, env={}).portals[0]
+    http = FakeHttpClient()
+    http.register("https://example.com/sitemap.xml", _xml_response("https://example.com/sitemap.xml", _SITEMAP_XML))
+    service = DiscoveryService(
+        http,
+        clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc),
+        run_id_factory=lambda: "r",
+    )
+    result = service.run_incremental(portal)
+    assert [listing.external_id for listing in result.listings] == ["1001", "1002", "1003"]
+
+
+def test_full_run_ignores_max_listings(tmp_path) -> None:
+    """A full sweep must discover everything, regardless of max_listings."""
+    portal = _portal(tmp_path)
     http = FakeHttpClient()
     http.register("https://example.com/sitemap.xml", _xml_response("https://example.com/sitemap.xml", _SITEMAP_XML))
     service = DiscoveryService(

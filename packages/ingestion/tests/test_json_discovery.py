@@ -15,19 +15,11 @@ portals:
     base_url: https://api.example.com
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/board"]
-        items_path: "{items_path}"
-        external_id_path: "id"
-        listing_url_path: "url"
-        posted_at_path: "publishedAt"
-      incremental:
-        interval_minutes: 15
-        start_urls: ["/board"]
-        items_path: "{items_path}"
-        external_id_path: "id"
-        listing_url_path: "url"
-        stop_when_seen: true
+      start_urls: ["/board"]
+      items_path: "{items_path}"
+      external_id_path: "id"
+      listing_url_path: "url"
+      posted_at_path: "publishedAt"
     scraping:
       driver: json_api
       detail_url_template: "/board/{{external_id}}"

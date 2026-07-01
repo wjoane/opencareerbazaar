@@ -17,10 +17,9 @@ portals:
     base_url: https://api.example.com
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/board"]
-        external_id_path: "id"
-        listing_url_path: "url"
+      start_urls: ["/board"]
+      external_id_path: "id"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       detail_url_template: "/board/{external_id}"
@@ -43,11 +42,10 @@ portals:
     base_url: https://api.example.com
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/board"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "url"
+      start_urls: ["/board"]
+      items_path: "jobs"
+      external_id_path: "id"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       input: feed_split

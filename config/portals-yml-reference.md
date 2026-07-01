@@ -160,16 +160,25 @@ the raw company name and is canonicalized downstream by the company resolver.
 
 ## `discovery`
 
-```yaml
-discovery:
-  full:        { ... }   # full scan stage (optional but recommended)
-  incremental: { ... }   # incremental scan stage (optional)
-```
+One `discovery:` block drives **both** a full sweep and an incremental
+poll of the same portal — there is no separate `full`/`incremental`
+config anymore. The mode-dependent behavior is hardcoded in
+`DiscoveryService`, not configured per portal:
 
-At least one of `full` or `incremental` must be present. Both share the
-same shape (`DiscoveryStage`) described below.
+| Behavior                          | Full run                          | Incremental run                        |
+|------------------------------------|------------------------------------|------------------------------------------|
+| Stop on a previously-seen `external_id` | never                         | always                                    |
+| `pagination.max_pages`             | ignored — paginates until empty   | enforced as a cap                         |
+| `max_listings`                     | ignored — no cap                  | enforced as a cap                         |
+| Stop when a page yields zero new listings | always (not configurable)  | always (not configurable)                 |
 
-### `discovery.{full,incremental}` — `DiscoveryStage`
+A full run therefore always discovers every listing on the board with
+no restrictions; an incremental run is the one that can be bounded for
+cost/latency via `pagination.max_pages` and `max_listings`. Demo scripts
+(`ingest_demo.py` and friends) always run in incremental mode for this
+reason — a full sweep against a real board has no built-in ceiling.
+
+### `discovery` — `DiscoveryStage`
 
 The stage validates that **exactly one** of three modes is configured:
 
@@ -182,7 +191,7 @@ When `pagination.strategy` is `click_button`, browser-driven discovery
 is implied even if `browser` is omitted (the loader injects defaults).
 
 ```yaml
-full:
+discovery:
   start_urls: [<path>, ...]            # required; resolved against base_url
 
   # --- JSON mode ---
@@ -213,8 +222,7 @@ full:
   pagination: { ... }                    # see below
   browser: { ... }                       # see below — JS-rendered indexes
   interval_minutes: 60                   # advisory; the scheduler will read this later
-  stop_when_seen: true                   # incremental scans halt on a known external_id
-  max_listings: 50                       # cap total emitted listings (any mode)
+  max_listings: 50                       # cap emitted listings — incremental runs only
 ```
 
 #### `listing_links` modes
@@ -247,7 +255,9 @@ via YAML anchors.
 pagination:
   strategy: page_param | next_link | click_button
   max_pages: 5            # cap pages per start_url (inclusive of start_url)
-  stop_when_empty: true   # halt when a page contributes no NEW listings
+                           # — enforced for incremental runs only; a full
+                           # run always ignores this and paginates until
+                           # a page contributes no new listings
 
   # page_param fields
   url_template: "/page/{page}"   # required; {page} (or {cursor}) is substituted
@@ -265,13 +275,14 @@ pagination:
 
 Pagination halts whenever any of these fire:
 
-1. `max_pages` reached for the current `start_url`.
+1. `max_pages` reached for the current `start_url` — **incremental runs
+   only**; a full run ignores this.
 2. The strategy returns `None`.
 3. The next page returns an HTTP 4xx or 5xx.
-4. `stop_when_empty` and the page contributed zero new listings
-   (after canonical-URL + `external_id` dedup).
-5. `stop_when_seen` (incremental only) and a previously-seen
-   `external_id` appears on the page.
+4. The page contributed zero new listings (after canonical-URL +
+   `external_id` dedup) — always enforced, not configurable.
+5. Incremental runs only: a previously-seen `external_id` appears on
+   the page.
 6. (`click_button` only) the target element is missing or `disabled`.
 
 #### `browser`
@@ -292,11 +303,12 @@ the loader injects defaults if it's omitted.
 
 #### `max_listings`
 
-A hard cap on the total listings emitted by the stage, regardless of
-how many pages were walked. Useful for:
+A hard cap on the total listings emitted by an **incremental** run,
+regardless of how many pages were walked. A full run always ignores
+this and discovers everything. Useful for:
 
 - Demos against very large boards.
-- Throttling expensive (Playwright) runs.
+- Throttling expensive (Playwright) incremental polls.
 - Smoke tests in CI.
 
 ## `scraping`
@@ -363,7 +375,7 @@ scraper uses the listing's `source_page_url` first, so page 2 and page 3
 records are selected from their own cached responses instead of from page
 1. If no source-page cache entry is available (for example, a manual
 rescrape), the scraper falls back to the first cached response or refetches
-the first `discovery.full.start_urls` entry.
+the first `discovery.start_urls` entry.
 
 ```yaml
 scraping:
@@ -844,12 +856,11 @@ task as a no-op and hand straight off to deduplication.
     user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
   rate_limit: { requests_per_minute: 30, concurrency: 1 }
   discovery:
-    full:
-      start_urls: ["/v0/postings/palantir?mode=json"]
-      items_path: "$"
-      external_id_path: "id"
-      listing_url_path: "hostedUrl"
-      posted_at_path: "createdAt"
+    start_urls: ["/v0/postings/palantir?mode=json"]
+    items_path: "$"
+    external_id_path: "id"
+    listing_url_path: "hostedUrl"
+    posted_at_path: "createdAt"
   scraping:
     driver: json_api
     detail_url_template: "/v0/postings/palantir/{external_id}?mode=json"
@@ -865,17 +876,15 @@ task as a no-op and hand straight off to deduplication.
 
 ```yaml
 discovery:
-  full:
-    start_urls: ["/"]
-    listing_links:
-      selector: "a[href^='/jobs/']"
-      external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
-    pagination:
-      strategy: page_param
-      url_template: "/page/{page}"
-      start_page: 2
-      max_pages: 20
-      stop_when_empty: true
+  start_urls: ["/"]
+  listing_links:
+    selector: "a[href^='/jobs/']"
+    external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
+  pagination:
+    strategy: page_param
+    url_template: "/page/{page}"
+    start_page: 2
+    max_pages: 20   # incremental cap; a full run ignores this
 scraping:
   driver: html
   detail_url_template: "/jobs/{external_id}"
@@ -889,21 +898,19 @@ scraping:
 
 ```yaml
 discovery:
-  full:
-    start_urls: ["/"]
-    listing_links:
-      selector: "a[href*='workew.com/job/']"
-      external_id_pattern: "/job/(?P<id>[^/?#]+)"
-    browser:
-      wait_for_selector: "a.load_more_jobs"
-      wait_until: networkidle
-    pagination:
-      strategy: click_button
-      next_selector: "a.load_more_jobs"
-      wait_for_selector: "a[href*='workew.com/job/']"   # count-grew signal
-      max_pages: 5
-      stop_when_empty: true
-    max_listings: 60
+  start_urls: ["/"]
+  listing_links:
+    selector: "a[href*='workew.com/job/']"
+    external_id_pattern: "/job/(?P<id>[^/?#]+)"
+  browser:
+    wait_for_selector: "a.load_more_jobs"
+    wait_until: networkidle
+  pagination:
+    strategy: click_button
+    next_selector: "a.load_more_jobs"
+    wait_for_selector: "a[href*='workew.com/job/']"   # count-grew signal
+    max_pages: 5   # incremental cap; a full run ignores this
+  max_listings: 60   # incremental cap; a full run ignores this
 scraping:
   driver: html        # detail pages are static — plain httpx is enough
   detail_url_template: "/job/{external_id}/"
@@ -916,27 +923,25 @@ scraping:
 
 ```yaml
 discovery:
-  full:
-    start_urls: ["/sitemapoffers-fr.xml"]
-    listing_links:
-      selector: "url > loc"
-      href_source: text
-      parser: xml
-      external_id_pattern: "reference=(?P<id>\\d+)"
-    max_listings: 25
+  start_urls: ["/sitemapoffers-fr.xml"]
+  listing_links:
+    selector: "url > loc"
+    href_source: text
+    parser: xml
+    external_id_pattern: "reference=(?P<id>\\d+)"
+  max_listings: 25   # incremental cap; a full run ignores this
 ```
 
 ### RSS feed (single fetch, content lives in the feed)
 
 ```yaml
 discovery:
-  full:
-    start_urls: ["/remote-jobs.rss"]
-    rss_items:
-      items_selector: "item"
-      link_selector: "link"
-      external_id_pattern: "/remote-jobs/(?P<id>[^/?#]+)"
-      posted_at_selector: "pubDate"
+  start_urls: ["/remote-jobs.rss"]
+  rss_items:
+    items_selector: "item"
+    link_selector: "link"
+    external_id_pattern: "/remote-jobs/(?P<id>[^/?#]+)"
+    posted_at_selector: "pubDate"
 scraping:
   driver: rss_feed
   detail_url_template: "/remote-jobs.rss"   # reused via the shared fetch cache
@@ -957,11 +962,10 @@ scraping:
 
 ```yaml
 discovery:
-  full:
-    start_urls: ["/jobs.rss"]
-    rss_items:
-      items_selector: "item"
-      external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
+  start_urls: ["/jobs.rss"]
+  rss_items:
+    items_selector: "item"
+    external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
 scraping:
   # Feed only lists titles + links; the rich job ad is on the linked page.
   driver: html

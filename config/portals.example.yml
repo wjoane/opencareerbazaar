@@ -11,22 +11,12 @@ portals:
     requests_per_minute: 30
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /v0/postings/palantir?mode=json
-      items_path: $
-      external_id_path: id
-      listing_url_path: hostedUrl
-      posted_at_path: createdAt
-      stop_when_seen: false
-    incremental:
-      start_urls:
-      - /v0/postings/palantir?mode=json
-      items_path: $
-      external_id_path: id
-      listing_url_path: hostedUrl
-      posted_at_path: createdAt
-      stop_when_seen: true
+    start_urls:
+    - /v0/postings/palantir?mode=json
+    items_path: $
+    external_id_path: id
+    listing_url_path: hostedUrl
+    posted_at_path: createdAt
   scraping:
     driver: json_api
     input: remote
@@ -111,22 +101,12 @@ portals:
     requests_per_minute: 30
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /posting-api/job-board/ashby?includeCompensation=true
-      items_path: jobs
-      external_id_path: id
-      listing_url_path: jobUrl
-      posted_at_path: publishedAt
-      stop_when_seen: false
-    incremental:
-      start_urls:
-      - /posting-api/job-board/ashby?includeCompensation=true
-      items_path: jobs
-      external_id_path: id
-      listing_url_path: jobUrl
-      posted_at_path: publishedAt
-      stop_when_seen: true
+    start_urls:
+    - /posting-api/job-board/ashby?includeCompensation=true
+    items_path: jobs
+    external_id_path: id
+    listing_url_path: jobUrl
+    posted_at_path: publishedAt
   scraping:
     driver: json_api
     input: feed_split
@@ -225,22 +205,12 @@ portals:
     requests_per_minute: 120
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /posting-api/job-board/{site}?includeCompensation=true
-      items_path: jobs
-      external_id_path: id
-      listing_url_path: jobUrl
-      posted_at_path: publishedAt
-    incremental:
-      interval_minutes: 720
-      start_urls:
-      - /posting-api/job-board/{site}?includeCompensation=true
-      items_path: jobs
-      external_id_path: id
-      listing_url_path: jobUrl
-      posted_at_path: publishedAt
-      stop_when_seen: true
+    start_urls:
+    - /posting-api/job-board/{site}?includeCompensation=true
+    items_path: jobs
+    external_id_path: id
+    listing_url_path: jobUrl
+    posted_at_path: publishedAt
   scraping:
     driver: json_api
     input: feed_split
@@ -325,22 +295,12 @@ portals:
     requests_per_minute: 120
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /v0/postings/{site}?mode=json
-      items_path: $
-      external_id_path: id
-      listing_url_path: hostedUrl
-      posted_at_path: createdAt
-    incremental:
-      interval_minutes: 720
-      start_urls:
-      - /v0/postings/{site}?mode=json
-      items_path: $
-      external_id_path: id
-      listing_url_path: hostedUrl
-      posted_at_path: createdAt
-      stop_when_seen: true
+    start_urls:
+    - /v0/postings/{site}?mode=json
+    items_path: $
+    external_id_path: id
+    listing_url_path: hostedUrl
+    posted_at_path: createdAt
   scraping:
     driver: json_api
     input: feed_split
@@ -416,22 +376,12 @@ portals:
     requests_per_minute: 120
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /v1/boards/{site}/jobs?content=true
-      items_path: jobs
-      external_id_path: id
-      listing_url_path: absolute_url
-      posted_at_path: first_published
-    incremental:
-      interval_minutes: 720
-      start_urls:
-      - /v1/boards/{site}/jobs?content=true
-      items_path: jobs
-      external_id_path: id
-      listing_url_path: absolute_url
-      posted_at_path: first_published
-      stop_when_seen: true
+    start_urls:
+    - /v1/boards/{site}/jobs?content=true
+    items_path: jobs
+    external_id_path: id
+    listing_url_path: absolute_url
+    posted_at_path: first_published
   scraping:
     driver: json_api
     input: feed_split
@@ -492,29 +442,17 @@ portals:
     requests_per_minute: 120
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /v1/companies/{site}/postings?limit=100&offset=0
-      items_path: content
-      external_id_path: id
-      listing_url_path: ref
-      posted_at_path: releasedDate
-      pagination:
-        strategy: page_param
-        url_template: /v1/companies/{site}/postings?limit=100&offset={page}
-        start_page: 100
-        step: 100
-        max_pages: 10
-        stop_when_empty: true
-    incremental:
-      interval_minutes: 720
-      start_urls:
-      - /v1/companies/{site}/postings?limit=100&offset=0
-      items_path: content
-      external_id_path: id
-      listing_url_path: ref
-      posted_at_path: releasedDate
-      stop_when_seen: true
+    start_urls:
+    - /v1/companies/{site}/postings?limit=100&offset=0
+    items_path: content
+    external_id_path: id
+    listing_url_path: ref
+    posted_at_path: releasedDate
+    pagination:
+      strategy: page_param
+      url_template: /v1/companies/{site}/postings?limit=100&offset={page}
+      start_page: 100
+      step: 100
   scraping:
     driver: json_api
     detail_url_template: /v1/companies/{site}/postings/{external_id}
@@ -584,22 +522,12 @@ portals:
     requests_per_minute: 120
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /api/offers/
-      items_path: offers
-      external_id_path: slug
-      listing_url_path: careers_url
-      posted_at_path: created_at
-    incremental:
-      interval_minutes: 720
-      start_urls:
-      - /api/offers/
-      items_path: offers
-      external_id_path: slug
-      listing_url_path: careers_url
-      posted_at_path: created_at
-      stop_when_seen: true
+    start_urls:
+    - /api/offers/
+    items_path: offers
+    external_id_path: slug
+    listing_url_path: careers_url
+    posted_at_path: created_at
   scraping:
     driver: json_api
     input: feed_split
@@ -663,22 +591,12 @@ portals:
     requests_per_minute: 120
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /api/v1/widget/accounts/{site}?details=true
-      items_path: jobs
-      external_id_path: shortcode
-      listing_url_path: url
-      posted_at_path: published_on
-    incremental:
-      interval_minutes: 720
-      start_urls:
-      - /api/v1/widget/accounts/{site}?details=true
-      items_path: jobs
-      external_id_path: shortcode
-      listing_url_path: url
-      posted_at_path: published_on
-      stop_when_seen: true
+    start_urls:
+    - /api/v1/widget/accounts/{site}?details=true
+    items_path: jobs
+    external_id_path: shortcode
+    listing_url_path: url
+    posted_at_path: published_on
   scraping:
     driver: json_api
     input: feed_split
@@ -752,31 +670,17 @@ portals:
     requests_per_minute: 30
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /
-      listing_links: &id001
-        selector: a[href^='/jobs/']
-        href_attribute: href
-        external_id_pattern: /jobs/(?P<id>[^/?#]+)
-      pagination:
-        strategy: page_param
-        url_template: /page/{page}
-        start_page: 2
-        max_pages: 20
-        stop_when_empty: true
-      stop_when_seen: false
-    incremental:
-      start_urls:
-      - /
-      listing_links: *id001
-      stop_when_seen: true
-      pagination:
-        strategy: page_param
-        url_template: /page/{page}
-        start_page: 2
-        max_pages: 3
-        stop_when_empty: true
+    start_urls:
+    - /
+    listing_links:
+      selector: a[href^='/jobs/']
+      href_attribute: href
+      external_id_pattern: /jobs/(?P<id>[^/?#]+)
+    pagination:
+      strategy: page_param
+      url_template: /page/{page}
+      start_page: 2
+      max_pages: 3
   scraping:
     driver: html
     input: remote
@@ -888,35 +792,21 @@ portals:
     requests_per_minute: 30
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /
-      listing_links: &id002
-        selector: a[href*='workew.com/job/']
-        href_attribute: href
-        external_id_pattern: /job/(?P<id>[^/?#]+)
-      browser:
-        wait_for_selector: a.load_more_jobs
-        wait_until: networkidle
-        navigation_timeout_ms: 30000
-      pagination:
-        strategy: click_button
-        next_selector: a.load_more_jobs
-        wait_for_selector: a[href*='workew.com/job/']
-        max_pages: 50
-        stop_when_empty: true
-      stop_when_seen: false
-    incremental:
-      start_urls:
-      - /
-      listing_links: *id002
-      stop_when_seen: true
-      pagination:
-        strategy: click_button
-        next_selector: a.load_more_jobs
-        wait_for_selector: a[href*='workew.com/job/']
-        max_pages: 3
-        stop_when_empty: true
+    start_urls:
+    - /
+    listing_links:
+      selector: a[href*='workew.com/job/']
+      href_attribute: href
+      external_id_pattern: /job/(?P<id>[^/?#]+)
+    browser:
+      wait_for_selector: a.load_more_jobs
+      wait_until: networkidle
+      navigation_timeout_ms: 30000
+    pagination:
+      strategy: click_button
+      next_selector: a.load_more_jobs
+      wait_for_selector: a[href*='workew.com/job/']
+      max_pages: 3
   scraping:
     driver: html
     input: remote
@@ -1024,33 +914,21 @@ portals:
     requests_per_minute: 30
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /fr/citoyens/offres-d-emploi/?localisation=Tout&page=1&keywordSearchType=Partout
-      listing_links: &id003
-        selector: a[href*='detail-offre-d-emploi']
-        href_attribute: href
-        external_id_pattern: reference=(?P<id>\d+)
-      browser:
-        wait_for_selector: a[href*='detail-offre-d-emploi']
-        wait_until: domcontentloaded
-        navigation_timeout_ms: 30000
-      pagination:
-        strategy: click_button
-        next_selector: button:has(i.icon-angleRight)
-        wait_for_selector: a[href*='detail-offre-d-emploi']
-        max_pages: 50
-      stop_when_seen: false
-    incremental:
-      start_urls:
-      - /fr/citoyens/offres-d-emploi/?localisation=Tout&page=1&keywordSearchType=Partout
-      listing_links: *id003
-      stop_when_seen: true
-      pagination:
-        strategy: click_button
-        next_selector: button:has(i.icon-angleRight)
-        wait_for_selector: a[href*='detail-offre-d-emploi']
-        max_pages: 3
+    start_urls:
+    - /fr/citoyens/offres-d-emploi/?localisation=Tout&page=1&keywordSearchType=Partout
+    listing_links:
+      selector: a[href*='detail-offre-d-emploi']
+      href_attribute: href
+      external_id_pattern: reference=(?P<id>\d+)
+    browser:
+      wait_for_selector: a[href*='detail-offre-d-emploi']
+      wait_until: domcontentloaded
+      navigation_timeout_ms: 30000
+    pagination:
+      strategy: click_button
+      next_selector: button:has(i.icon-angleRight)
+      wait_for_selector: a[href*='detail-offre-d-emploi']
+      max_pages: 3
   scraping:
     driver: html
     input: remote
@@ -1155,22 +1033,15 @@ portals:
     requests_per_minute: 30
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /remote-jobs.rss
-      rss_items: &id004
-        items_selector: item
-        link_selector: link
-        link_value: text
-        external_id_selector: link
-        external_id_pattern: /remote-jobs/(?P<id>[^/?#]+)
-        posted_at_selector: pubDate
-      stop_when_seen: false
-    incremental:
-      start_urls:
-      - /remote-jobs.rss
-      rss_items: *id004
-      stop_when_seen: true
+    start_urls:
+    - /remote-jobs.rss
+    rss_items:
+      items_selector: item
+      link_selector: link
+      link_value: text
+      external_id_selector: link
+      external_id_pattern: /remote-jobs/(?P<id>[^/?#]+)
+      posted_at_selector: pubDate
   scraping:
     driver: rss_feed
     input: feed_split
@@ -1284,22 +1155,15 @@ portals:
     requests_per_minute: 30
     concurrency: 1
   discovery:
-    full:
-      start_urls:
-      - /remote-jobs/feed
-      rss_items: &id005
-        items_selector: item
-        link_selector: link
-        link_value: text
-        external_id_selector: link
-        external_id_pattern: -(?P<id>\d+)$
-        posted_at_selector: pubDate
-      stop_when_seen: false
-    incremental:
-      start_urls:
-      - /remote-jobs/feed
-      rss_items: *id005
-      stop_when_seen: true
+    start_urls:
+    - /remote-jobs/feed
+    rss_items:
+      items_selector: item
+      link_selector: link
+      link_value: text
+      external_id_selector: link
+      external_id_pattern: -(?P<id>\d+)$
+      posted_at_selector: pubDate
   scraping:
     driver: rss_feed
     input: feed_split

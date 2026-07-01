@@ -93,17 +93,18 @@ class PaginationConfig(_Strict):
     Common safety controls:
 
     * ``max_pages`` caps the total number of fetched pages per start_url,
-      including the start_url itself.
-    * ``stop_when_empty`` halts pagination when a fetched page contributes
-      zero *new* listings (after canonical-URL + external-id deduplication).
-      That covers both literally empty pages and pages whose links are all
-      duplicates of earlier pages.
+      including the start_url itself. Only enforced for incremental
+      discovery runs — a full run always paginates until a fetched page
+      contributes no new listings, regardless of ``max_pages``.
+    * Pagination always halts when a fetched page contributes zero *new*
+      listings (after canonical-URL + external-id deduplication). That
+      covers both literally empty pages and pages whose links are all
+      duplicates of earlier pages. This is not configurable.
     * Any HTTP 4xx/5xx ends pagination immediately for that start_url.
     """
 
     strategy: Literal["page_param", "next_link", "click_button"]
     max_pages: int = 5
-    stop_when_empty: bool = True
 
     # page_param
     url_template: str | None = None
@@ -133,10 +134,9 @@ class PaginationConfig(_Strict):
 class BrowserConfig(_Strict):
     """Browser settings for JS-rendered discovery pages.
 
-    Set ``discovery.full.browser`` (or ``incremental.browser``) when the
-    listing page needs Playwright to render. Use the pagination strategy
-    ``click_button`` to advance through pages by clicking an element
-    instead of fetching a URL.
+    Set ``discovery.browser`` when the listing page needs Playwright to
+    render. Use the pagination strategy ``click_button`` to advance
+    through pages by clicking an element instead of fetching a URL.
     """
 
     wait_for_selector: str | None = None
@@ -191,7 +191,18 @@ class ListingLinksConfig(_Strict):
 
 
 class DiscoveryStage(_Strict):
-    """Shared fields for full + incremental discovery stages.
+    """A portal's discovery configuration, run in both full and incremental modes.
+
+    The same stage config drives both a full sweep and an incremental
+    poll; only the runtime behavior differs, and that difference is
+    hardcoded in :class:`~jobfitengine_ingestion.discovery.service.DiscoveryService`
+    rather than configured here:
+
+    * Full runs never stop early on a previously-seen external id, ignore
+      ``pagination.max_pages`` and ``max_listings``, and paginate until a
+      page contributes no new listings.
+    * Incremental runs stop as soon as a previously-seen external id is
+      encountered, and honor ``pagination.max_pages`` and ``max_listings``.
 
     A stage runs in exactly one mode:
 
@@ -216,10 +227,10 @@ class DiscoveryStage(_Strict):
     pagination: PaginationConfig | None = None
     browser: BrowserConfig | None = None
     interval_minutes: int | None = None
-    stop_when_seen: bool = True
     max_listings: int | None = None
-    """Cap on total listings emitted by this stage. Useful for demos and
-    for capping expensive (e.g., Playwright) runs. ``None`` = unlimited."""
+    """Cap on total listings emitted by an incremental run. Useful for demos
+    and for capping expensive (e.g., Playwright) runs. Ignored by full runs.
+    ``None`` = unlimited."""
 
     @model_validator(mode="after")
     def _click_button_requires_browser(self) -> "DiscoveryStage":
@@ -269,17 +280,6 @@ class DiscoveryStage(_Strict):
         if self.listing_links is not None:
             return "html"
         return "json"
-
-
-class DiscoveryConfig(_Strict):
-    full: DiscoveryStage | None = None
-    incremental: DiscoveryStage | None = None
-
-    @model_validator(mode="after")
-    def _at_least_one(self) -> "DiscoveryConfig":
-        if self.full is None and self.incremental is None:
-            raise ValueError("discovery must define at least one of 'full' or 'incremental'")
-        return self
 
 
 class DetailSelect(_Strict):
@@ -360,7 +360,7 @@ class PortalConfig(_Strict):
     request: RequestConfig = Field(default_factory=RequestConfig)
     rate_limit: RateLimit = Field(default_factory=RateLimit)
     ats: AtsTemplateConfig | None = None
-    discovery: DiscoveryConfig
+    discovery: DiscoveryStage
     scraping: ScrapingConfig
     normalization: Any = None
     enhancement: Any = None
@@ -396,12 +396,9 @@ class PortalConfig(_Strict):
         candidates: list[str] = [self.base_url]
         if self.scraping.detail_url_template:
             candidates.append(self.scraping.detail_url_template)
-        for stage in (self.discovery.full, self.discovery.incremental):
-            if stage is None:
-                continue
-            candidates.extend(stage.start_urls)
-            if stage.pagination and stage.pagination.url_template:
-                candidates.append(stage.pagination.url_template)
+        candidates.extend(self.discovery.start_urls)
+        if self.discovery.pagination and self.discovery.pagination.url_template:
+            candidates.append(self.discovery.pagination.url_template)
         if not any("{site}" in c for c in candidates):
             raise ValueError(
                 "ats portal config must contain a '{site}' placeholder in "

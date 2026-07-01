@@ -22,16 +22,15 @@ portals:
     base_url: https://board.example.com
     default_driver: html
     discovery:
-      full:
-        start_urls: ["/"]
-        listing_links:
-          selector: "a.job-card"
-          external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
-        pagination:
-          strategy: page_param
-          url_template: "/page/{page}"
-          start_page: 2
-          max_pages: 4
+      start_urls: ["/"]
+      listing_links:
+        selector: "a.job-card"
+        external_id_pattern: "/jobs/(?P<id>[^/?#]+)"
+      pagination:
+        strategy: page_param
+        url_template: "/page/{page}"
+        start_page: 2
+        max_pages: 4
     scraping:
       driver: html
       detail_url_template: "/jobs/{external_id}"
@@ -52,7 +51,8 @@ def _card(slug: str) -> str:
     return f'<a class="job-card" href="/jobs/{slug}">{slug}</a>'
 
 
-def test_page_param_walks_until_max_pages(tmp_path) -> None:
+def test_incremental_walks_until_max_pages(tmp_path) -> None:
+    """max_pages only bounds incremental runs."""
     portal = _portal(tmp_path)
     http = FakeHttpClient()
     http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("a")))
@@ -73,7 +73,7 @@ def test_page_param_walks_until_max_pages(tmp_path) -> None:
         clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc),
         run_id_factory=lambda: "r",
     )
-    result = service.run_full(portal)
+    result = service.run_incremental(portal)
     assert [listing.external_id for listing in result.listings] == ["a", "b", "c", "d"]
     assert result.fetched_urls == [
         "https://board.example.com/",
@@ -81,6 +81,39 @@ def test_page_param_walks_until_max_pages(tmp_path) -> None:
         "https://board.example.com/page/3",
         "https://board.example.com/page/4",
     ]
+
+
+def test_full_run_ignores_max_pages_and_stops_only_when_empty(tmp_path) -> None:
+    """A full sweep paginates past max_pages, stopping only on an empty page."""
+    portal = _portal(tmp_path)
+    http = FakeHttpClient()
+    http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("a")))
+    http.register(
+        "https://board.example.com/page/2",
+        _html_response("https://board.example.com/page/2", _card("b")),
+    )
+    http.register(
+        "https://board.example.com/page/3",
+        _html_response("https://board.example.com/page/3", _card("c")),
+    )
+    http.register(
+        "https://board.example.com/page/4",
+        _html_response("https://board.example.com/page/4", _card("d")),
+    )
+    # max_pages is 4 — a full run must still fetch page 5 and stop there
+    # only because it contributes zero new listings.
+    http.register(
+        "https://board.example.com/page/5",
+        _html_response("https://board.example.com/page/5", "<html><body>nothing</body></html>"),
+    )
+    service = DiscoveryService(
+        http,
+        clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc),
+        run_id_factory=lambda: "r",
+    )
+    result = service.run_full(portal)
+    assert [listing.external_id for listing in result.listings] == ["a", "b", "c", "d"]
+    assert result.fetched_urls[-1] == "https://board.example.com/page/5"
 
 
 def test_page_param_stops_when_empty(tmp_path) -> None:
@@ -125,8 +158,8 @@ def test_page_param_stops_on_4xx(tmp_path) -> None:
 
 def test_next_link_strategy(tmp_path) -> None:
     yaml_text = _HTML_PORTAL_YAML.replace(
-        "        pagination:\n          strategy: page_param\n          url_template: \"/page/{page}\"\n          start_page: 2\n          max_pages: 4",
-        "        pagination:\n          strategy: next_link\n          next_selector: \"a.next\"\n          max_pages: 5",
+        "      pagination:\n        strategy: page_param\n        url_template: \"/page/{page}\"\n        start_page: 2\n        max_pages: 4",
+        "      pagination:\n        strategy: next_link\n        next_selector: \"a.next\"\n        max_pages: 5",
     )
     portal = _portal(tmp_path, yaml_text)
     http = FakeHttpClient()
@@ -182,6 +215,8 @@ def test_pagination_stops_when_page_yields_no_new(tmp_path) -> None:
 
 
 def test_pagination_dedupes_overlapping_pages(tmp_path) -> None:
+    # Capped at max_pages=4 (an incremental run) — dedup logic is
+    # identical for full runs, it just isn't bounded by max_pages there.
     portal = _portal(tmp_path)
     http = FakeHttpClient()
     # Same job appears on / and on /page/2 — should be emitted once.
@@ -203,31 +238,12 @@ def test_pagination_dedupes_overlapping_pages(tmp_path) -> None:
         clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc),
         run_id_factory=lambda: "r",
     )
-    result = service.run_full(portal)
+    result = service.run_incremental(portal)
     assert [listing.external_id for listing in result.listings] == ["a", "b", "c", "d", "e"]
 
 
 def test_incremental_stop_when_seen_halts_pagination(tmp_path) -> None:
-    yaml_text = _HTML_PORTAL_YAML.replace(
-        "    discovery:\n      full:",
-        (
-            "    discovery:\n"
-            "      incremental:\n"
-            "        interval_minutes: 5\n"
-            "        start_urls: [\"/\"]\n"
-            "        listing_links:\n"
-            "          selector: \"a.job-card\"\n"
-            "          external_id_pattern: \"/jobs/(?P<id>[^/?#]+)\"\n"
-            "        pagination:\n"
-            "          strategy: page_param\n"
-            "          url_template: \"/page/{page}\"\n"
-            "          start_page: 2\n"
-            "          max_pages: 4\n"
-            "        stop_when_seen: true\n"
-            "      full:"
-        ),
-    )
-    portal = _portal(tmp_path, yaml_text)
+    portal = _portal(tmp_path)
     http = FakeHttpClient()
     http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("new1") + _card("seen-id")))
     # page 2 should never be fetched because stop_when_seen fires on page 1.

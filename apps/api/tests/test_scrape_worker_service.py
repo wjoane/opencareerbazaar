@@ -23,8 +23,7 @@ portals:
     name: Lever Test
     base_url: https://api.lever.co
     default_driver: json_api
-    discovery:
-      full: { start_urls: ["/board"], items_path: "$", external_id_path: "id", listing_url_path: "hostedUrl" }
+    discovery: { start_urls: ["/board"], items_path: "$", external_id_path: "id", listing_url_path: "hostedUrl" }
     scraping:
       driver: json_api
       input: remote

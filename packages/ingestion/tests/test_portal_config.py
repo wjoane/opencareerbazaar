@@ -22,11 +22,10 @@ portals:
     request:
       user_agent: "${UA}"
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "url"
+      start_urls: ["/jobs"]
+      items_path: "$"
+      external_id_path: "id"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       detail_url_template: "/jobs/{external_id}"
@@ -56,16 +55,16 @@ def test_missing_env_var_raises(tmp_path: Path) -> None:
 def test_duplicate_portal_ids_rejected(tmp_path: Path) -> None:
     yaml_text = _VALID_YAML.replace(
         "portals:",
-        "portals:\n  - id: demo\n    name: Demo dup\n    base_url: https://x\n    default_driver: json_api\n    discovery:\n      full: { start_urls: [\"/x\"], external_id_path: id, listing_url_path: url }\n    scraping:\n      driver: json_api\n      detail_url_template: \"/x/{external_id}\"\n      fields: { title: title }",
+        "portals:\n  - id: demo\n    name: Demo dup\n    base_url: https://x\n    default_driver: json_api\n    discovery: { start_urls: [\"/x\"], external_id_path: id, listing_url_path: url }\n    scraping:\n      driver: json_api\n      detail_url_template: \"/x/{external_id}\"\n      fields: { title: title }",
     )
     path = _write(tmp_path, yaml_text)
     with pytest.raises(Exception):
         load_portal_config(path, env={"UA": "ua"})
 
 
-def test_discovery_requires_full_or_incremental(tmp_path: Path) -> None:
+def test_discovery_requires_start_urls(tmp_path: Path) -> None:
     bad = _VALID_YAML.replace(
-        "discovery:\n      full:\n        start_urls: [\"/jobs\"]\n        items_path: \"$\"\n        external_id_path: \"id\"\n        listing_url_path: \"url\"",
+        "discovery:\n      start_urls: [\"/jobs\"]\n      items_path: \"$\"\n      external_id_path: \"id\"\n      listing_url_path: \"url\"",
         "discovery: {}",
     )
     path = _write(tmp_path, bad)
@@ -104,10 +103,9 @@ def test_enabled_portals_filter(tmp_path: Path) -> None:
     base_url: https://off.example.com
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/x"]
-        external_id_path: "id"
-        listing_url_path: "url"
+      start_urls: ["/x"]
+      external_id_path: "id"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       detail_url_template: "/x/{external_id}"
@@ -129,11 +127,10 @@ portals:
     default_driver: json_api
     icon: {icon_value}
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "url"
+      start_urls: ["/jobs"]
+      items_path: "$"
+      external_id_path: "id"
+      listing_url_path: "url"
     scraping:
       driver: json_api
       detail_url_template: "/jobs/{{external_id}}"

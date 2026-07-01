@@ -24,10 +24,9 @@ portals:
       requests_per_minute: 60
       concurrency: 1
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        listing_links:
-          selector: "a"
+      start_urls: ["/jobs"]
+      listing_links:
+        selector: "a"
     scraping:
       driver: html
       detail_url_template: "/jobs/{external_id}"

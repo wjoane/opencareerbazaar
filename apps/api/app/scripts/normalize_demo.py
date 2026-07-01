@@ -32,7 +32,12 @@ from pathlib import Path
 from typing import Sequence
 
 from sqlalchemy import select
-from app.scripts._demo_utils import add_common_args, configure_logging, scope_label as _scope_label
+from app.scripts._demo_utils import (
+    add_common_args,
+    add_job_processing_args,
+    configure_logging,
+    scope_label as _scope_label,
+)
 
 from app.db import get_session_factory
 from app.models import ingestion as ing
@@ -54,28 +59,10 @@ def _default_output_root() -> Path:
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--config",
-        default=None,
-        help="Path to portals.yml (default: settings.portals_config_path).",
-    )
-    p.add_argument(
-        "--portal",
-        action="append",
-        dest="portals",
-        help="Restrict to NormalizerJobs whose portal slug matches.",
-    )
-    p.add_argument(
-        "--limit",
-        type=int,
-        default=None,
-        help="Process at most N queued jobs.",
-    )
-    p.add_argument(
-        "--retry-failed",
-        action="store_true",
-        default=False,
-        help="Also retry normalizer_jobs that previously failed (e.g. after fixing configs).",
+    add_job_processing_args(
+        p,
+        portal_help="Restrict to NormalizerJobs whose portal slug matches.",
+        retry_help="Also retry normalizer_jobs that previously failed (e.g. after fixing configs).",
     )
     add_common_args(p)
     return p.parse_args(argv)

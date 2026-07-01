@@ -42,11 +42,7 @@ class JsonApiScraperDriver(BaseScraperDriver):
             cached = self._cached_response_for_job(job)
             if cached is None:
                 # Fall back to fetching the first discovery start_url.
-                if portal.discovery.full is None:
-                    raise RuntimeError(
-                        f"portal {portal.id!r} requires a discovery.full start_url to reuse"
-                    )
-                url = self._absolute(portal, portal.discovery.full.start_urls[0])
+                url = self._absolute(portal, portal.discovery.start_urls[0])
                 cached = self._fetch(url, portal)
             payload = self._select_from(cached.json(), scraping.detail_select, job.external_id)
             response = cached

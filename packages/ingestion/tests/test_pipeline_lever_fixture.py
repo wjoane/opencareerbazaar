@@ -24,12 +24,11 @@ portals:
     base_url: https://api.lever.co
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/v0/postings/lever?mode=json"]
-        items_path: "$"
-        external_id_path: "id"
-        listing_url_path: "hostedUrl"
-        posted_at_path: "createdAt"
+      start_urls: ["/v0/postings/lever?mode=json"]
+      items_path: "$"
+      external_id_path: "id"
+      listing_url_path: "hostedUrl"
+      posted_at_path: "createdAt"
     scraping:
       driver: json_api
       detail_url_template: "/v0/postings/lever/{external_id}?mode=json"

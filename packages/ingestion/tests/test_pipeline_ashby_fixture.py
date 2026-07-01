@@ -23,12 +23,11 @@ portals:
     base_url: https://api.ashbyhq.com
     default_driver: json_api
     discovery:
-      full:
-        start_urls: ["/posting-api/job-board/ashby?includeCompensation=true"]
-        items_path: "jobs"
-        external_id_path: "id"
-        listing_url_path: "jobUrl"
-        posted_at_path: "publishedAt"
+      start_urls: ["/posting-api/job-board/ashby?includeCompensation=true"]
+      items_path: "jobs"
+      external_id_path: "id"
+      listing_url_path: "jobUrl"
+      posted_at_path: "publishedAt"
     scraping:
       driver: json_api
       detail_url_template: "/posting-api/job-board/ashby?includeCompensation=true"

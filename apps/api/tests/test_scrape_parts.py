@@ -15,8 +15,8 @@ def _json_portal() -> PortalConfig:
     return PortalConfig.model_validate({
         "id": "ashby", "name": "Ashby", "base_url": "https://ashby.test",
         "default_driver": "json_api",
-        "discovery": {"full": {"start_urls": ["/jobs"], "items_path": "jobs",
-                               "external_id_path": "id", "listing_url_path": "url"}},
+        "discovery": {"start_urls": ["/jobs"], "items_path": "jobs",
+                      "external_id_path": "id", "listing_url_path": "url"},
         "scraping": {"driver": "json_api", "input": "feed_split",
                      "detail_select": {"items_path": "jobs", "id_path": "id"},
                      "fields": {"title": "title", "company": {"literal": "Ashby"}}},

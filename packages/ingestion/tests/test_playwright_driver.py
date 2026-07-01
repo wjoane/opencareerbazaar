@@ -42,10 +42,9 @@ portals:
     request:
       user_agent: "test-ua"
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        listing_links:
-          selector: "a.card"
+      start_urls: ["/jobs"]
+      listing_links:
+        selector: "a.card"
     scraping:
       driver: playwright
       detail_url_template: "/jobs/{external_id}"
@@ -153,10 +152,9 @@ portals:
         type: bearer_env
         token_env: ACME_TOKEN
     discovery:
-      full:
-        start_urls: ["/jobs"]
-        listing_links:
-          selector: "a.card"
+      start_urls: ["/jobs"]
+      listing_links:
+        selector: "a.card"
     scraping:
       driver: playwright
       detail_url_template: "/jobs/{external_id}"

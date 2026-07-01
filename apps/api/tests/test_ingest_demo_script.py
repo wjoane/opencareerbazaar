@@ -86,7 +86,7 @@ def test_happy_path_returns_0_and_writes_summary(monkeypatch, tmp_path):
     summary = json.loads((tmp_path / "_summary.json").read_text())
     assert summary["selected_portals"] == ["portal-a", "portal-b"]
     assert summary["total_completed"] == 8
-    assert summary["mode"] == "full"
+    assert summary["mode"] == "incremental"
     by_portal = {r["portal_id"]: r["completed"] for r in summary["runs"]}
     assert by_portal == {"portal-a": 3, "portal-b": 5}
 
@@ -121,16 +121,15 @@ def test_zero_scrape_across_all_portals_returns_1(monkeypatch, tmp_path):
     assert summary["total_completed"] == 0
 
 
-def test_incremental_mode_passes_mode_to_run_demo(monkeypatch, tmp_path):
+def test_always_runs_incremental_mode(monkeypatch, tmp_path):
+    """Demo runs never use full mode: full sweeps now paginate unbounded."""
     portals = [_StubPortal("a")]
     stub, calls = _make_run_demo_stub({"a": 2})
     _patch_doc(monkeypatch, portals)
     _patch_infra(monkeypatch)
     monkeypatch.setattr(ingest_demo, "run_demo", stub)
 
-    code = ingest_demo.main(
-        ["--config", "x.yml", "--mode", "incremental", "--out", str(tmp_path)]
-    )
+    code = ingest_demo.main(["--config", "x.yml", "--out", str(tmp_path)])
 
     assert code == 0
     assert calls[0]["mode"] == "incremental"

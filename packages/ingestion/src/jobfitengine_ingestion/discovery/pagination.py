@@ -3,8 +3,10 @@
 Each strategy maps a *current page URL* (plus its HTTP response) to the
 URL of the next page (or ``None`` to halt). Strategies are pure
 functions of their config; they do not perform IO. The discovery service
-owns the fetch loop and the safety controls (``max_pages``,
-``stop_when_empty``, HTTP error handling, ``stop_when_seen``).
+owns the fetch loop and the safety controls: ``max_pages`` (incremental
+runs only — full runs are unbounded), always stopping on an empty page,
+HTTP error handling, and stopping on a previously-seen id (incremental
+runs only).
 """
 
 from __future__ import annotations

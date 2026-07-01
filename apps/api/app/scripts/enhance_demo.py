@@ -44,6 +44,7 @@ from app.models import canonical, ingestion as ing
 from app.models.ingestion import EnhancerJobStatus
 from app.scripts._demo_utils import (
     add_common_args,
+    add_job_processing_args,
     configure_logging,
     scope_label as _scope_label,
 )
@@ -62,28 +63,13 @@ def _default_output_root() -> Path:
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--config",
-        default=None,
-        help="Path to portals.yml (default: settings.portals_config_path).",
-    )
-    p.add_argument(
-        "--portal",
-        action="append",
-        dest="portals",
-        help="Restrict to enhancer_jobs whose portal slug matches.",
-    )
-    p.add_argument(
-        "--limit",
-        type=int,
-        default=None,
-        help="Process at most N queued jobs.",
-    )
-    p.add_argument(
-        "--retry-failed",
-        action="store_true",
-        default=False,
-        help="Also retry enhancer_jobs that previously failed (e.g. after a transient gateway error).",
+    add_job_processing_args(
+        p,
+        portal_help="Restrict to enhancer_jobs whose portal slug matches.",
+        retry_help=(
+            "Also retry enhancer_jobs that previously failed "
+            "(e.g. after a transient gateway error)."
+        ),
     )
     add_common_args(p)
     return p.parse_args(argv)

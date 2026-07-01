@@ -28,10 +28,9 @@ class PortalSchedulerService:
     Rules:
     * For ``mode="full"``: due when no completed full run exists, or the last
       completed full run is older than ``settings.discovery_full_interval_minutes``.
-    * For ``mode="incremental"``: due only if the portal has an incremental
-      stage configured, has at least one completed full run, and the last
-      completed incremental run is older than
-      ``settings.discovery_incremental_interval_minutes``.
+    * For ``mode="incremental"``: due only if the portal has at least one
+      completed full run, and the last completed incremental run is older
+      than ``settings.discovery_incremental_interval_minutes``.
     * Portals with any run currently in status ``"running"`` are skipped for
       both modes.
     * Disabled portals are always skipped.
@@ -71,8 +70,6 @@ class PortalSchedulerService:
         with self._sf() as session:
             for portal in portals:
                 if not portal.enabled:
-                    continue
-                if mode == "incremental" and portal.discovery.incremental is None:
                     continue
                 if self._is_due(session, portal, mode, now, interval_minutes):
                     due.append(portal.id)
@@ -147,22 +144,22 @@ class PortalSchedulerService:
         elapsed_seconds = (now - started_at).total_seconds()
         threshold_seconds = interval_minutes * 60
 
-        if elapsed_seconds < threshold_seconds:
+        due_now = elapsed_seconds >= threshold_seconds
+        if due_now:
+            log.info(
+                "portal due",
+                portal_id=portal.id,
+                mode=mode,
+                elapsed_minutes=round(elapsed_seconds / 60, 1),
+            )
+        else:
             log.debug(
                 "portal not yet due",
                 portal_id=portal.id,
                 mode=mode,
                 remaining_minutes=round((threshold_seconds - elapsed_seconds) / 60, 1),
             )
-            return False
-
-        log.info(
-            "portal due",
-            portal_id=portal.id,
-            mode=mode,
-            elapsed_minutes=round(elapsed_seconds / 60, 1),
-        )
-        return True
+        return due_now
 
 
 def build_scheduler_service(session_factory: sessionmaker[Session]) -> PortalSchedulerService:
