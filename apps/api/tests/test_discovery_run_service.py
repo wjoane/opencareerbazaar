@@ -15,6 +15,7 @@ from jobfitengine_ingestion.http import HttpResponse
 from app.db.base import Base
 from app.models import IngestionRun, ScrapeJob, SourceListingRef
 from app.models import canonical
+from app.services.ingestion import persistence as P
 from app.services.ingestion.discovery_run import DiscoveryRunService, _safe
 
 _REMOTE_YAML = """
@@ -29,6 +30,29 @@ portals:
       items_path: "$"
       external_id_path: "id"
       listing_url_path: "hostedUrl"
+    scraping:
+      driver: json_api
+      input: remote
+      detail_url_template: "/v0/postings/lever/{external_id}?mode=json"
+      fields: { title: "text" }
+"""
+
+_PAGED_REMOTE_YAML = """
+version: 1
+portals:
+  - id: lever-paged
+    name: Lever Paged
+    base_url: https://api.lever.co
+    default_driver: json_api
+    discovery:
+      start_urls: ["/v0/postings/lever?mode=json&page=1"]
+      items_path: "$"
+      external_id_path: "id"
+      listing_url_path: "hostedUrl"
+      pagination:
+        strategy: page_param
+        url_template: "/v0/postings/lever?mode=json&page={page}"
+        start_page: 2
     scraping:
       driver: json_api
       input: remote
@@ -155,6 +179,178 @@ def test_rerun_does_not_duplicate_open_jobs(tmp_path):
     assert second.enqueued == 0  # existing open job blocks a duplicate
     with sf() as s:
         assert len(s.scalars(select(ScrapeJob)).all()) == 1
+
+
+def test_paged_full_scan_enqueues_a_job_per_page_as_discovered(tmp_path):
+    """Two pages must each land in the DB — not just a final all-at-once write."""
+    sf = _sf()
+    when = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _PAGED_REMOTE_YAML)
+    http = FakeHttpClient()
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=1",
+        [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}],
+    )
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+        [{"id": "b", "hostedUrl": "https://jobs.lever.co/b"}],
+    )
+    # Full-mode pagination is unbounded and only halts on an empty page
+    # (see DiscoveryService._max_pages / pagination.py) — page 3 must be
+    # registered as empty so the walk terminates after page 2.
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=3", [],
+    )
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
+    assert summary.discovered == 2
+    assert summary.enqueued == 2
+    with sf() as s:
+        jobs = s.scalars(select(ScrapeJob)).all()
+        assert len(jobs) == 2
+        run = s.scalar(select(IngestionRun))
+        assert run.status == "completed"
+
+
+def test_open_jobs_are_queried_once_per_walk_not_once_per_page(tmp_path, monkeypatch):
+    """Regression test: with per-page persistence, re-querying the portal's
+    open-jobs set inside _enqueue would re-scan it on every page (quadratic
+    over a long walk). It must be loaded once per _discover_one call and
+    mutated in place across pages instead."""
+    sf = _sf()
+    when = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _PAGED_REMOTE_YAML)
+    http = FakeHttpClient()
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=1",
+        [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}],
+    )
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+        [{"id": "b", "hostedUrl": "https://jobs.lever.co/b"}],
+    )
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=3", [],
+    )
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    svc = _service(sf, spool, http, when)
+
+    real_query = svc._listings_with_open_jobs
+    call_n = [0]
+
+    def _counted(*args, **kwargs):
+        call_n[0] += 1
+        return real_query(*args, **kwargs)
+
+    monkeypatch.setattr(svc, "_listings_with_open_jobs", _counted)
+
+    summary = svc.run_for_portal(portal, mode="full")
+
+    assert summary.discovered == 2
+    assert call_n[0] == 1
+
+
+def test_completed_run_is_not_resumed(tmp_path):
+    sf = _sf()
+    when = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _REMOTE_YAML)
+    http = FakeHttpClient()
+    http.register_json("https://api.lever.co/v0/postings/lever?mode=json",
+                       [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}])
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    svc = _service(sf, spool, http, when)
+    first = svc.run_for_portal(portal, mode="full")
+    second = svc.run_for_portal(portal, mode="full")
+    assert second.run_id != first.run_id
+
+
+def test_resume_reuses_dangling_running_row_and_skips_processed_pages(tmp_path):
+    sf = _sf()
+    when = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _PAGED_REMOTE_YAML)
+    http = FakeHttpClient()
+    # Page 1 is deliberately NOT registered — a resumed run must never re-fetch it.
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+        [{"id": "b", "hostedUrl": "https://jobs.lever.co/b"}],
+    )
+    # Page 3 is the terminator: without the page_index fix below, the walk
+    # would never even try to fetch it (it stops dead after page 2).
+    http.register_json("https://api.lever.co/v0/postings/lever?mode=json&page=3", [])
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+
+    # Simulate a prior attempt that committed page 1 and was then killed:
+    # an IngestionRun left "running" with a resume cursor pointing at page 2.
+    # page_index=1 is required alongside next_url — it's what lets
+    # PageParamStrategy compute page 3 (not page 2 again) as the next page.
+    with sf() as s:
+        portal_row = P.upsert_portal(s, portal, now=when)
+        dangling = IngestionRun(
+            portal_uid=portal_row.id, mode="full", status="running", started_at=when,
+            listings_discovered=1, listings_enqueued=1,
+            resume_state={"start_url_index": 0, "page_index": 1,
+                          "next_url": "https://api.lever.co/v0/postings/lever?mode=json&page=2"},
+        )
+        s.add(dangling)
+        s.commit()
+        dangling_id = dangling.id
+
+    svc = _service(sf, spool, http, when)
+    summary = svc.run_for_portal(portal, mode="full")
+
+    assert summary.run_id == dangling_id
+    assert summary.discovered == 2  # 1 pre-existing + 1 from the resumed page
+    assert summary.enqueued == 2
+    # Proves the fix: pagination continues past the resumed page to its
+    # terminator, rather than stopping after exactly one page.
+    assert [c[0] for c in http.calls] == [
+        "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+        "https://api.lever.co/v0/postings/lever?mode=json&page=3",
+    ]
+    with sf() as s:
+        run = s.scalar(select(IngestionRun))
+        assert run.status == "completed"
+        assert run.resume_state is None
+
+
+def test_kill_between_pages_leaves_prior_page_committed_and_resumable(tmp_path, monkeypatch):
+    """If _enqueue raises on page 2, page 1's job must already be durably committed."""
+    sf = _sf()
+    when = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _PAGED_REMOTE_YAML)
+    http = FakeHttpClient()
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=1",
+        [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}],
+    )
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+        [{"id": "b", "hostedUrl": "https://jobs.lever.co/b"}],
+    )
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    svc = _service(sf, spool, http, when)
+
+    real_enqueue = svc._enqueue
+    call_n = [0]
+
+    def _boom(*args, **kwargs):
+        call_n[0] += 1
+        if call_n[0] == 2:
+            raise RuntimeError("killed mid-run")
+        return real_enqueue(*args, **kwargs)
+
+    monkeypatch.setattr(svc, "_enqueue", _boom)
+
+    with pytest.raises(RuntimeError, match="killed mid-run"):
+        svc.run_for_portal(portal, mode="full")
+
+    with sf() as s:
+        run = s.scalar(select(IngestionRun))
+        assert run.status == "failed"
+        assert run.listings_enqueued == 1  # page 1 committed before the failure
+        jobs = s.scalars(select(ScrapeJob)).all()
+        assert len(jobs) == 1
+        assert jobs[0].input_ref.endswith("/a?mode=json")
 
 
 # ---------------------------------------------------------------------------
@@ -304,6 +500,191 @@ def test_ats_discovery_with_no_companies_is_empty_completed_run(tmp_path):
     assert summary.discovered == 0 and summary.enqueued == 0
     with sf() as s:
         assert s.scalar(select(IngestionRun)).status == "completed"
+
+
+def test_ats_resume_skips_already_completed_company_slugs(tmp_path):
+    sf = _sf()
+    when = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _ATS_FEED_YAML)
+    with sf() as s:
+        s.add_all([
+            canonical.Company(name_canonical="acme", display_name="Acme",
+                              match_key="acme", ats_portal="ashby", ats_slug="acme"),
+            canonical.Company(name_canonical="globex", display_name="Globex",
+                              match_key="globex", ats_portal="ashby", ats_slug="globex"),
+        ])
+        s.commit()
+    http = FakeHttpClient()
+    # acme's board is deliberately NOT registered — a resumed run must
+    # never re-fetch a company slug that already completed.
+    http.register_json("https://api.ashbyhq.com/posting-api/job-board/globex",
+                       {"jobs": [{"id": "g1", "url": "https://x/g1", "title": "G1"}]})
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+
+    with sf() as s:
+        portal_row = P.upsert_portal(s, portal, now=when)
+        dangling = IngestionRun(
+            portal_uid=portal_row.id, mode="full", status="running", started_at=when,
+            listings_discovered=1, listings_enqueued=1,
+            resume_state={"ats_slug_index": 1},
+        )
+        s.add(dangling)
+        s.commit()
+        dangling_id = dangling.id
+
+    svc = _service(sf, spool, http, when)
+    summary = svc.run_for_portal(portal, mode="full")
+
+    assert summary.run_id == dangling_id
+    assert summary.enqueued == 2  # 1 pre-existing (acme) + 1 new (globex)
+    assert [c[0] for c in http.calls] == [
+        "https://api.ashbyhq.com/posting-api/job-board/globex"
+    ]
+    with sf() as s:
+        run = s.scalar(select(IngestionRun))
+        assert run.status == "completed"
+        assert run.resume_state is None
+
+
+_PAGED_ATS_YAML = """
+version: 1
+portals:
+  - id: ashby-paged
+    name: Ashby Paged
+    base_url: https://api.ashbyhq.com
+    default_driver: json_api
+    ats:
+      system: ashby
+    discovery:
+      start_urls: ["/posting-api/job-board/{site}?page=1"]
+      items_path: "$"
+      external_id_path: "id"
+      listing_url_path: "url"
+      pagination:
+        strategy: page_param
+        url_template: "/posting-api/job-board/{site}?page={page}"
+        start_page: 2
+    scraping:
+      driver: json_api
+      input: remote
+      detail_url_template: "/posting-api/job-board/{site}/{external_id}"
+      fields: { title: "text" }
+"""
+
+
+def test_ats_slug_index_survives_mid_company_page_commits(tmp_path, monkeypatch):
+    """Regression for the bug found in Task 5 self-review: `_enqueue`'s full
+    resume_state replacement must not drop `ats_slug_index` when a company
+    being discovered commits its *own* second (or later) page.
+
+    ``acme`` (slug index 0) finishes in a single page. ``globex`` (slug
+    index 1) spans two pages; `_enqueue` is made to raise right after
+    globex's *second* page would commit — a kill strictly inside one
+    company's own pagination walk, not at a company boundary (that boundary
+    case is already covered by `test_ats_resume_skips_already_completed_company_slugs`).
+
+    Without the fix, globex's second-page resume payload carries only
+    `start_url_index`/`next_url` and the prior `{"ats_slug_index": 1}`
+    written between companies would already have been overwritten by
+    globex's own first-page commit — so this assertion on `ats_slug_index`
+    is the one that catches the regression; it passes even pre-fix if only
+    checked after the *first* page of a company, which is why the kill must
+    land on the *second* page.
+    """
+    sf = _sf()
+    when = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _PAGED_ATS_YAML)
+    with sf() as s:
+        s.add_all([
+            canonical.Company(name_canonical="acme", display_name="Acme",
+                              match_key="acme", ats_portal="ashby", ats_slug="acme"),
+            canonical.Company(name_canonical="globex", display_name="Globex",
+                              match_key="globex", ats_portal="ashby", ats_slug="globex"),
+        ])
+        s.commit()
+    http = FakeHttpClient()
+    http.register_json(
+        "https://api.ashbyhq.com/posting-api/job-board/acme?page=1",
+        [{"id": "a1", "url": "https://x/a1"}],
+    )
+    http.register_json(
+        "https://api.ashbyhq.com/posting-api/job-board/acme?page=2", [],
+    )
+    http.register_json(
+        "https://api.ashbyhq.com/posting-api/job-board/globex?page=1",
+        [{"id": "g1", "url": "https://x/g1"}],
+    )
+    http.register_json(
+        "https://api.ashbyhq.com/posting-api/job-board/globex?page=2",
+        [{"id": "g2", "url": "https://x/g2"}],
+    )
+    # Terminator for globex: with the page_index fix, resuming mid-company
+    # continues past page 2 to page 3 instead of halting after exactly one
+    # recovered page.
+    http.register_json(
+        "https://api.ashbyhq.com/posting-api/job-board/globex?page=3", [],
+    )
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    svc = _service(sf, spool, http, when)
+
+    real_enqueue = svc._enqueue
+    call_n = [0]
+
+    def _boom(*args, **kwargs):
+        call_n[0] += 1
+        # Call #1 = acme page 1. Call #2 = globex page 1. Call #3 = globex
+        # page 2 — the in-progress company's *own second* page, not a
+        # company boundary.
+        if call_n[0] == 3:
+            raise RuntimeError("killed mid-company, mid-page")
+        return real_enqueue(*args, **kwargs)
+
+    monkeypatch.setattr(svc, "_enqueue", _boom)
+
+    with pytest.raises(RuntimeError, match="killed mid-company, mid-page"):
+        svc.run_for_portal(portal, mode="full")
+
+    with sf() as s:
+        run = s.scalar(select(IngestionRun))
+        assert run.status == "failed"
+        assert run.listings_enqueued == 2  # acme's 1 + globex page 1's 1
+        assert run.resume_state == {
+            "start_url_index": 0,
+            "next_url": "https://api.ashbyhq.com/posting-api/job-board/globex?page=2",
+            "page_index": 1,
+            "ats_slug_index": 1,
+        }
+        run_id = run.id
+        # A real hard kill never reaches `_fail_run` — the row is left
+        # dangling with status="running" and this same resume_state. Restore
+        # that to exercise the actual resume path, the same way
+        # `test_ats_resume_skips_already_completed_company_slugs` seeds a
+        # dangling row directly rather than driving it through a failure.
+        run.status = "running"
+        s.commit()
+
+    # Stronger proof: resuming must continue globex's own pagination from
+    # page 2 through to its terminator (page 3) — never re-fetching acme or
+    # globex's already-committed page 1, and never stopping dead after just
+    # one recovered page — landing on the correct final totals with no
+    # double-counting. This is the ATS-path counterpart of the page_index
+    # fix proven by `test_resume_reuses_dangling_running_row_...` for the
+    # non-ATS case.
+    calls_before_resume = len(http.calls)
+    summary = svc.run_for_portal(portal, mode="full")
+    resumed_calls = [c[0] for c in http.calls[calls_before_resume:]]
+    assert resumed_calls == [
+        "https://api.ashbyhq.com/posting-api/job-board/globex?page=2",
+        "https://api.ashbyhq.com/posting-api/job-board/globex?page=3",
+    ]
+    assert summary.run_id == run_id
+    assert summary.discovered == 3  # acme's 1 + globex's 2 (page 3 is empty)
+    assert summary.enqueued == 3
+    with sf() as s:
+        run = s.scalar(select(IngestionRun))
+        assert run.status == "completed"
+        jobs = s.scalars(select(ScrapeJob)).all()
+        assert len(jobs) == 3
 
 
 _GH_YAML = """
@@ -460,15 +841,16 @@ def test_spool_parts_cleaned_up_on_outer_commit_failure(tmp_path: object, monkey
 
     # Session-factory call ordering inside run_for_portal:
     #   #1 — preamble: upsert portal + create IngestionRun
-    #   #2 — _enqueue: write spool parts + job rows + outer commit  ← intercept here
-    #   #3 — _fail_run: mark run failed (only reached when #2 raises)
+    #   #2 — _discover_one: load the open-jobs set once, before the walk starts
+    #   #3 — _enqueue: write spool parts + job rows + outer commit  ← intercept here
+    #   #4 — _fail_run: mark run failed (only reached when #3 raises)
     call_n = [0]
     real_sf_call = sf_real.__call__
 
     def _wrapped_sf():
         call_n[0] += 1
         session = real_sf_call()
-        if call_n[0] == 2:
+        if call_n[0] == 3:
             def _boom():
                 raise RuntimeError("db commit failed")
             session.commit = _boom

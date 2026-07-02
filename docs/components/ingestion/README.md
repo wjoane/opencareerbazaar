@@ -191,6 +191,24 @@ query parameters. The configured `external_id` (regex named-group on
 the canonical URL, or a JSON path on the source) is the deduplication
 key.
 
+## Per-Page Discovery Persistence and Resumability
+
+Discovery now persists each page's listings immediately: as it paginates through a portal, the service
+upserts `source_listing_refs` rows and enqueues `scrape_jobs` per discovered listing as it goes, rather than
+buffering the entire run in memory. This durability enables resumability.
+
+When a discovery run is killed or crashes mid-scan, its `IngestionRun` row remains `status="running"` and
+stores a `resume_state` cursor (the last completed page index and associated metadata). On the next scheduled
+invocation for the same portal and mode (full or incremental), the service detects the dangling run, loads its
+resume state, and continues from the last committed page instead of restarting from page 1.
+
+For ATS template portals, resumability additionally tracks the last completed company slug
+(`resume_state.ats_slug_index`), so a resumed run picks up from the exact slug where the previous attempt stopped.
+
+**Known limitation:** there is no distributed lock against two processes resuming the same dangling row concurrently.
+See the design spec's [Section 4](../../superpowers/specs/2026-07-01-resumable-discovery-persistence-design.md)
+for discussion of this trade-off and future mitigation strategies.
+
 ## Scraping
 
 Scraping is decoupled from discovery (M7). `DiscoveryRunService` enqueues one `scrape_jobs` row per discovered listing into Postgres. `ScrapeDispatchService` claims batches under a per-portal concurrency gate and RPM cap, then dispatches individual `scrape_listing` Celery tasks. `ScrapeWorkerService` processes one job per task: load → map → snapshot → finalize.

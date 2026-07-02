@@ -336,6 +336,39 @@ def test_ingestion_portal_icon_filename_nullable(engine: Engine) -> None:
         assert portal.icon_filename is None
 
 
+def test_ingestion_run_has_resume_state(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+    with Session(engine, future=True) as session:
+        portal = IngestionPortal(
+            portal_id="resume-demo", name="Resume Demo", enabled=True,
+            created_at=_utc(), updated_at=_utc(),
+        )
+        session.add(portal)
+        session.flush()
+        run = IngestionRun(
+            portal_uid=portal.id, mode="full", started_at=_utc(),
+            resume_state={"start_url_index": 0, "next_url": "https://example.com/page/2"},
+        )
+        session.add(run)
+        session.flush()
+        assert run.resume_state == {"start_url_index": 0, "next_url": "https://example.com/page/2"}
+
+
+def test_ingestion_run_resume_state_nullable(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+    with Session(engine, future=True) as session:
+        portal = IngestionPortal(
+            portal_id="resume-demo-2", name="Resume Demo 2", enabled=True,
+            created_at=_utc(), updated_at=_utc(),
+        )
+        session.add(portal)
+        session.flush()
+        run = IngestionRun(portal_uid=portal.id, mode="full", started_at=_utc())
+        session.add(run)
+        session.flush()
+        assert run.resume_state is None
+
+
 def test_scrape_job_new_columns_default(db):
     portal = IngestionPortal(portal_id="p1", name="P1")
     db.add(portal)

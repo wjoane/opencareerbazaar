@@ -129,6 +129,7 @@ class IngestionRun(Base):
     listings_partial: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     listings_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     listings_enqueued: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    resume_state: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
     portal: Mapped[IngestionPortal] = relationship(back_populates="runs")
 
