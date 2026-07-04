@@ -8,6 +8,12 @@ from jobfitengine_shared.logging import clear_correlation_id, set_correlation_id
 broker_url = settings.celery_broker_url
 result_backend = settings.celery_result_backend
 
+# Configure logging immediately at module import time to ensure it's set up
+# before any task imports or signal handlers fire. This prevents ensure_configured()
+# from being called with the default INFO level if any code logs before the
+# worker_process_init signal fires.
+setup_logging()
+
 celery_app = Celery(
     "jobfitengine",
     broker=broker_url,
