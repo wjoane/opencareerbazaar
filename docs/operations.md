@@ -52,10 +52,10 @@ its `--queues` flag, so every routed queue must have a consumer:
 | `ingestion` | `worker` | portal-scan dispatch, discovery, scrape dispatch, outbox drain |
 | `scraping` | `scraper-worker` | `scrape_listing` |
 | `normalization` | `worker` | `normalize_listing` |
-| `enhancement` | `worker` | `enhance_version` (LLM gap-fill via LiteLLM) |
+| `enhancement` | `worker` | `enhance_cluster` (post-dedup LLM gap-fill via LiteLLM, M21) |
 | `deduplication` | `worker` | `deduplicate_version` |
 
-The handoff between stages uses the `normalizer_jobs → enhancer_jobs → dedup_jobs`
+The handoff between stages uses the `normalizer_jobs → dedup_jobs → enhancer_jobs`
 outbox tables; the beat-scheduled `drain_stalled_outboxes` re-enqueues any row whose
 publish failed, so a transient broker or downstream outage self-heals on the next tick.
 `apps/api/tests/test_celery_queue_topology.py` guards that every routed queue has a

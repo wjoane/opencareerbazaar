@@ -69,11 +69,11 @@ flowchart TD
 |---|---|
 | Web app | Next.js job search UI with cluster feed, primary and advanced filters, sort, pagination, and cluster detail overlay. |
 | API | FastAPI application with `GET /health`, `POST /api/v1/clusters/search`, and `GET /api/v1/clusters/{cluster_id}`. Resume, profile, matching, and application routes are planned. |
-| Worker | Celery beat/workers for ingestion (M7 decoupled): `dispatch_due_portal_scans`, `run_portal_full_discovery`, `run_portal_incremental_discovery`, `dispatch_due_scrape_jobs`, `scrape_listing`; normalization: `normalize_listing`; deduplication: `deduplicate_version`. |
+| Worker | Celery beat/workers for ingestion (M7 decoupled): `dispatch_due_full_scans`, `dispatch_due_incremental_scans`, `run_portal_full_discovery`, `run_portal_incremental_discovery`, `dispatch_due_scrape_jobs`, `scrape_listing`; normalization: `normalize_listing`; deduplication: `deduplicate_version`; enhancement: `enhance_cluster` (post-dedup, M21); safety net: `drain_stalled_outboxes`. |
 | PostgreSQL | Transactional state and versioned domain records. |
 | Qdrant | Available in Compose; semantic retrieval is planned. |
 | MinIO | Raw job artifacts today; uploads, generated documents, and model artifacts are planned. |
-| LiteLLM | Completion calls active via `packages/llm_gateway` (M11); routes to Ollama locally. Default model `ollama/qwen3:4b`, per-prompt overridable (M12). Embedding and labeling calls planned. |
+| LiteLLM | Completion calls active via `packages/llm_gateway` (M11). Default model `free-llm-pool`, which routes to **external providers** (OpenRouter/Gemini via `infra/litellm/config.yaml`, keys: `OPENROUTER_API_KEY`/`GEMINI_API_KEY`); `ollama/qwen3:4b` and `ollama/llama3.1` are registered for local serving and selectable per prompt (M12). Embedding and labeling calls planned. |
 | MLflow | Available in Compose; ranking experiments are planned. |
 
 ## Design choices

@@ -40,3 +40,14 @@ is decided by the LiteLLM proxy routing in `infra/litellm/config.yaml`.
 
 The embedding surface (M4) is planned to share this package and the
 `LLMGatewayError` base.
+
+## Current callers
+
+- `packages/normalization` — the per-field `llm` extractor strategy renders a
+  versioned prompt from `packages/ai` and calls `CompletionClient.complete_text`.
+  The gateway is injected as an optional dependency; when unconfigured the
+  strategy returns `found=False` and the pipeline falls through.
+- `packages/enhancement` — the post-dedup cluster gap-fill makes one
+  completion call per merged cluster (M21).
+- `apps/api` workers construct the `LiteLLMCompletionClient` from settings
+  (`normalization_tasks`, `enhancement_tasks`).

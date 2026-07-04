@@ -1,6 +1,6 @@
 # jobfitengine-deduplication
 
-Status: Partially implemented.
+Status: Implemented (M3, extended M13/M21).
 
 Pure deduplication primitives: Pydantic contracts, enums, the
 swappable `MergeStrategy` protocol with the default
@@ -12,9 +12,11 @@ canonical job-domain enums come from `jobfitengine_shared.enums`, while this
 package's own `enums` module holds the dedup-specific `MatchReason` and
 `DedupJobStatus`.
 
-The package is implemented and tested. Runtime wiring is partial: SQLAlchemy
-models, matcher tiers, and `DeduplicationService` live in `apps/api`, but
-the Celery task and automatic outbox creation are not wired yet.
+The package is implemented and tested, and fully wired at runtime: the
+`deduplicate_version` Celery task and automatic `dedup_jobs` outbox creation
+shipped with the M3 MVP. Since M21 the service also queues the cluster-keyed
+`enhancer_jobs` outbox after every snapshot (re)merge, handing off to the
+terminal enhancement stage (`packages/enhancement`).
 
 ## Local quickstart
 

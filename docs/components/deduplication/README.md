@@ -203,8 +203,10 @@ manual intervention.
 - Re-cluster on member update (membership is frozen at first dedup today).
 - Semantic similarity tier (Phase 3 / RAG dependency).
 - LLM tiebreaker for fuzzy near-misses (depends on llm-gateway).
-- Outbox sweeper for broker-down recovery.
 - Cluster split/merge admin tooling.
+
+> The outbox sweeper shipped in M15 as `drain_stalled_outboxes`; see the
+> normalization deep-dive's "Outbox drain safety net" section.
 
 ## Related
 
@@ -214,5 +216,6 @@ manual intervention.
   normalization; defines the outbox→worker pattern this component reuses.
 - [`docs/database-schema.md`](../../database-schema.md) — top-level
   relational schema.
-- [`docs/components/matching/README.md`](../matching/README.md) — future
-  downstream consumer; will key match scoring off `cluster_id`.
+- [`docs/future-plans.md`](../../future-plans.md) — the planned matching
+  component is the future downstream consumer; it will key match scoring
+  off `cluster_id`.

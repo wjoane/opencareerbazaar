@@ -33,14 +33,14 @@ Integration tests may use PostgreSQL, Redis, MinIO, and the API container. They 
 
 ## Opting in
 
-Integration tests skip unless `INGESTION_INTEGRATION_TEST=1` is set
+Integration tests skip unless `INGESTION_INTEGRATION_TEST=1` / `NORMALIZATION_INTEGRATION_TEST=1` are set (`make test-integration` sets both)
 *and* the required services are reachable. `make test-integration`
 already sets that flag inside the API container, so the standard
 workflow is:
 
 ```bash
 make dev-up
-make db-migrate     # applies the ingestion-state migration
+make db-migrate     # applies all Alembic migrations (0001-0011)
 make test-integration
 ```
 

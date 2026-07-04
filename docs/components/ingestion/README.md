@@ -387,9 +387,10 @@ tasks (execute work):
 
 **Discovery (ingestion queue):**
 
-- `dispatch_due_portal_scans`: beat tick (every 60s) that schedules due
-  full or incremental discovery runs based on `portals.yml` and persisted
-  run state. Idempotent — running runs are skipped so duplicate ticks are safe.
+- `dispatch_due_full_scans` / `dispatch_due_incremental_scans`: beat ticks
+  that schedule due full or incremental discovery runs based on `portals.yml`,
+  the `DISCOVERY_*` env knobs, and persisted run state (M18). Idempotent —
+  running runs are skipped so duplicate ticks are safe.
 - `run_portal_full_discovery(portal_id)`: drives `DiscoveryRunService` for
   a full scan; enqueues one `scrape_jobs` row per discovered listing.
 - `run_portal_incremental_discovery(portal_id)`: same `discovery:` config,
@@ -540,9 +541,9 @@ the portal, upserts listing refs, enqueues `scrape_jobs`),
 `scrape_listing`), and `ScrapeWorkerService` (consumer — fetches,
 maps, deduplicates by content hash, writes `raw_listing_snapshots`,
 and enqueues `normalizer_jobs` on change). Celery beat exposes
-`dispatch_due_portal_scans`, `run_portal_full_discovery`,
-`run_portal_incremental_discovery`, `dispatch_due_scrape_jobs`, and
-`scrape_listing`. Tasks reload `portals.yml` on every invocation so
+`dispatch_due_full_scans`, `dispatch_due_incremental_scans`,
+`run_portal_full_discovery`, `run_portal_incremental_discovery`,
+`dispatch_due_scrape_jobs`, and `scrape_listing`. Tasks reload `portals.yml` on every invocation so
 config changes propagate without worker restarts.
 
 Iteration 11 (2026-05-15) added the end-to-end integration test

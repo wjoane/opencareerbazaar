@@ -12,6 +12,10 @@ This folder contains local infrastructure configuration for the development and 
 - Ollama for local model serving.
 - MLflow for experiment tracking.
 
+> Qdrant and MLflow are gated behind the Compose `future` profile: they do
+> **not** start with `make dev-up`. Enable them with
+> `docker-compose --profile future ... up` once a consumer ships.
+
 ## Adding a service
 
 When adding infrastructure, update:

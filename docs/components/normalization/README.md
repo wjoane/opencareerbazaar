@@ -97,8 +97,8 @@ raw_listing_snapshots (ingestion)
   -> NormalizedJobVersion (Pydantic)
   -> NormalizationService            (apps/api/app/services/normalization, SQLAlchemy)
   -> companies / jobs / job_versions / job_locations / job_languages
-  -> enhancer_jobs (outbox)          (M15 LLM gap-fill, then hands off to dedup)
-  -> dedup_jobs (outbox)
+  -> dedup_jobs (outbox)             (dedup then queues the cluster-keyed
+                                      enhancer_jobs for the M21 LLM gap-fill)
 ```
 
 The package-level orchestrator (`NormalizationPipeline`) is SQLAlchemy-free. Persistence is the API layer's responsibility, mirroring the iteration-10 split established by ingestion.
@@ -109,7 +109,7 @@ Each hop is enqueued onto Celery by the previous stage (`.delay`). A lost enqueu
 (broker hiccup) or a dead worker can strand a row in a non-terminal state with no
 in-flight task. The beat-scheduled `app.workers.outbox_tasks.drain_stalled_outboxes`
 task is the recovery path: every `OUTBOX_DRAIN_INTERVAL_SECONDS` it re-enqueues
-`normalizer_jobs` / `enhancer_jobs` / `dedup_jobs` rows whose last state change is
+`normalizer_jobs` / `dedup_jobs` / `enhancer_jobs` rows whose last state change is
 older than `OUTBOX_STALE_AFTER_SECONDS`. FAILED rows are redriven only while under
 `OUTBOX_DRAIN_MAX_ATTEMPTS` so a poison message stops looping. The staleness window
 keeps it from racing healthy in-flight work, and the downstream tasks are

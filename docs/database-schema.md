@@ -2,7 +2,7 @@
 
 Status: Partially implemented.
 
-The current relational schema is defined by Alembic migrations `0001_ingestion_state`, `0002_canonical_schema`, `0003_dedup_schema`, `0004_add_portal_icon`, `0005_ingestion_decoupling`, `0006_drop_input_ref_srv_default`, `0007_company_match_keys`, and `0008_company_ats_fields`. It stores ingestion state, canonical normalized jobs, deterministic deduplication clusters, and company identity/ATS resolution keys. Qdrant is available in Compose, but product retrieval collections are planned.
+The current relational schema is defined by Alembic migrations `0001_ingestion_state` through `0011_cluster_enhancer_jobs` (`0009_enhancer_jobs` introduced the enhancement outbox, `0010_ingestion_run_resume_state` the resumable-discovery cursor, and `0011` rekeyed `enhancer_jobs` onto `job_clusters` for the M21 pipeline reorder). It stores ingestion state, canonical normalized jobs, deterministic deduplication clusters, company identity/ATS resolution keys, and cluster enhancement bookkeeping. Qdrant is available in Compose, but product retrieval collections are planned.
 
 ## Current entities
 
@@ -23,6 +23,7 @@ The current relational schema is defined by Alembic migrations `0001_ingestion_s
 | `job_cluster_locations` | Merged location rows for a cluster. |
 | `job_cluster_languages` | Merged language rows for a cluster. |
 | `dedup_jobs` | Outbox rows for deduplicating a normalized job version. |
+| `enhancer_jobs` | Cluster-keyed outbox rows for the terminal LLM enhancement stage (M21). |
 
 ## Current ER diagram
 
@@ -44,6 +45,7 @@ erDiagram
     job_clusters ||--o{ job_cluster_locations : has
     job_clusters ||--o{ job_cluster_languages : requires
     job_versions ||--o| dedup_jobs : queues
+    job_clusters ||--o| enhancer_jobs : queues
 ```
 
 ## Important constraints
@@ -55,6 +57,9 @@ erDiagram
 - `job_versions` stores both `fingerprint_hash` and `fingerprint_loose` for deterministic deduplication.
 - `jobs.cluster_id` and `jobs.cluster_match_reason` record dedup cluster membership.
 - `dedup_jobs.job_version_id` is unique so one version has at most one queued dedup job.
+- `enhancer_jobs.cluster_id` is unique (FK to `job_clusters`, CASCADE) so one cluster has at most one enhancement outbox row; deduplication re-queues it in place on every snapshot re-merge.
+- `job_clusters.enhanced_at` / `enhancer_version` / `enhancement_metadata` (JSONB) record when, by which enhancer, and with what per-field provenance the cluster was last gap-filled (migration `0011`).
+- `ingestion_runs.resume_state` (JSONB, migration `0010`) persists the per-page discovery cursor so a killed run resumes instead of restarting.
 - `companies.name_canonical` is the unique insert/race guard. `companies.match_key` (legal-suffix-aware name key) and `companies.domain` (website host) are non-unique resolution keys added in `0007_company_match_keys`, so forward-only company resolution can reuse a row without merging existing duplicates.
 - `companies.ats_portal` / `companies.ats_slug` (migration `0008_company_ats_fields`, indexed by `(ats_portal, ats_slug)`) record the applicant-tracking system and per-board slug that owns an employer's authoritative postings.
 - `normalizer_jobs.status` adds a `skipped` value (free-text `String(32)`, no migration) for listings whose employer is ingested via an ATS board instead.
