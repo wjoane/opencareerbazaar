@@ -8,6 +8,7 @@ dependencies = [
   "jobfitengine-ingestion",
   "jobfitengine-normalization",
   "jobfitengine-deduplication",
+  "jobfitengine-enhancement",
   "jobfitengine-llm-gateway",
   "fastapi>=0.115.0",
   "uvicorn[standard]>=0.30.0",

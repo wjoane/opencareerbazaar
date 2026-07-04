@@ -1,9 +1,12 @@
 """Architectural guards for package boundaries.
 
 `ingestion`, `normalization`, and `deduplication` may share code only through
-`shared` (normalization additionally through `ai` / `llm_gateway`). Because all
-packages are co-installed in one environment, a stray sibling import would still
-run — these AST scans are what actually enforce the M14 decoupling.
+`shared` (normalization additionally through `ai` / `llm_gateway`). Since M21,
+`enhancement` sits strictly downstream: it may import `normalization` (plus
+`ai` / `llm_gateway` / `shared`) but nothing may import it, and it must not
+touch `ingestion` or `deduplication`. Because all packages are co-installed
+in one environment, a stray sibling import would still run — these AST scans
+are what actually enforce the decoupling.
 
 The app-layer guard additionally keeps `apps/api` on package public APIs:
 symbols must be imported from the package top level, not from internal
@@ -25,9 +28,15 @@ PIPELINE_PACKAGES = {
     "jobfitengine_deduplication",
 }
 
+ENHANCEMENT_PACKAGE = "jobfitengine_enhancement"
+
 LLM_PACKAGES = {"jobfitengine_ai", "jobfitengine_llm_gateway"}
 
-PUBLIC_API_ONLY_PACKAGES = PIPELINE_PACKAGES | {"jobfitengine_llm_gateway"}
+LLM_CONSUMER_PACKAGES = {"jobfitengine_normalization", ENHANCEMENT_PACKAGE}
+
+PUBLIC_API_ONLY_PACKAGES = (
+    PIPELINE_PACKAGES | {"jobfitengine_llm_gateway", ENHANCEMENT_PACKAGE}
+)
 
 PUBLIC_SUBMODULE_PREFIXES = ("jobfitengine_shared.", "jobfitengine_ai.prompts")
 
@@ -67,24 +76,38 @@ def _imported_modules(py_file: pathlib.Path) -> set[str]:
 @pytest.mark.parametrize("package", sorted(PIPELINE_PACKAGES))
 def test_no_sibling_pipeline_imports(package: str) -> None:
     root = _package_root(package)
-    siblings = PIPELINE_PACKAGES - {package}
+    forbidden = (PIPELINE_PACKAGES - {package}) | {ENHANCEMENT_PACKAGE}
     offenders: list[str] = []
     for py_file in sorted(root.rglob("*.py")):
-        bad = _imported_top_levels(py_file) & siblings
+        bad = _imported_top_levels(py_file) & forbidden
         if bad:
             offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
     assert not offenders, f"{package} imports sibling pipeline packages:\n" + "\n".join(offenders)
 
 
-@pytest.mark.parametrize("package", sorted(PIPELINE_PACKAGES - {"jobfitengine_normalization"}))
-def test_only_normalization_uses_llm_packages(package: str) -> None:
+def test_enhancement_imports_only_normalization_of_the_pipeline() -> None:
+    root = _package_root(ENHANCEMENT_PACKAGE)
+    forbidden = PIPELINE_PACKAGES - {"jobfitengine_normalization"}
+    offenders: list[str] = []
+    for py_file in sorted(root.rglob("*.py")):
+        bad = _imported_top_levels(py_file) & forbidden
+        if bad:
+            offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
+    assert not offenders, "enhancement may only depend on normalization:\n" + "\n".join(offenders)
+
+
+@pytest.mark.parametrize("package", sorted(PIPELINE_PACKAGES - LLM_CONSUMER_PACKAGES))
+def test_only_llm_consumers_use_llm_packages(package: str) -> None:
     root = _package_root(package)
     offenders: list[str] = []
     for py_file in sorted(root.rglob("*.py")):
         bad = _imported_top_levels(py_file) & LLM_PACKAGES
         if bad:
             offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
-    assert not offenders, f"{package} imports LLM packages reserved to normalization:\n" + "\n".join(offenders)
+    assert not offenders, (
+        f"{package} imports LLM packages reserved to normalization/enhancement:\n"
+        + "\n".join(offenders)
+    )
 
 
 def test_shared_remains_a_leaf_package() -> None:

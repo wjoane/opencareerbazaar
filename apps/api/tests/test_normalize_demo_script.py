@@ -103,7 +103,7 @@ def test_happy_path_marks_completed_and_returns_0(
     seen_enqueue_flags: list[bool | None] = []
 
     def _fake_normalize(*, normalizer_job_id, **_kwargs):
-        seen_enqueue_flags.append(_kwargs.get("enqueue_enhance_task"))
+        seen_enqueue_flags.append(_kwargs.get("enqueue_dedup_task"))
         with session_factory() as s:
             row = s.scalars(
                 select(ing.NormalizerJob).where(

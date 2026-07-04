@@ -1,7 +1,7 @@
 """Periodic safety net that redrives stalled outbox rows.
 
 The pipeline hands work between stages through three outbox tables, each with a
-status state machine: ``normalizer_jobs -> enhancer_jobs -> dedup_jobs``. A row
+status state machine: ``normalizer_jobs -> dedup_jobs -> enhancer_jobs``. A row
 is normally enqueued onto Celery by the previous stage (``.delay``). Two failure
 modes leave a row in a non-terminal state with **no in-flight task**:
 
@@ -33,10 +33,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_session_factory
-from app.models import cluster as cluster_models, ingestion as ing
+from app.models import cluster as cluster_models, enhancement as enh_models, ingestion as ing
 from app.workers.celery_app import celery_app
 from app.workers.dedup_tasks import deduplicate_version
-from app.workers.enhancement_tasks import enhance_version
+from app.workers.enhancement_tasks import enhance_cluster
 from app.workers.normalization_tasks import normalize_listing
 from jobfitengine_deduplication import DedupJobStatus
 from jobfitengine_shared.logging import get_logger
@@ -76,8 +76,8 @@ def _requeue_normalizer(row: ing.NormalizerJob, now: datetime) -> None:
     row.completed_at = None
 
 
-def _requeue_enhancer(row: ing.EnhancerJob, now: datetime) -> None:
-    row.status = ing.EnhancerJobStatus.IN_PROGRESS
+def _requeue_enhancer(row: enh_models.EnhancerJob, now: datetime) -> None:
+    row.status = enh_models.EnhancerJobStatus.IN_PROGRESS
     row.started_at = now
     row.completed_at = None
 
@@ -106,25 +106,6 @@ _OUTBOX_SPECS: tuple[_OutboxSpec, ...] = (
         requeue=_requeue_normalizer,
     ),
     _OutboxSpec(
-        label="enhancer_jobs",
-        model=ing.EnhancerJob,
-        status_col=ing.EnhancerJob.status,
-        last_change=(
-            ing.EnhancerJob.completed_at,
-            ing.EnhancerJob.started_at,
-            ing.EnhancerJob.enqueued_at,
-        ),
-        attempts_col=ing.EnhancerJob.attempts,
-        redrivable_states=(
-            ing.EnhancerJobStatus.QUEUED,
-            ing.EnhancerJobStatus.IN_PROGRESS,
-        ),
-        failed_state=ing.EnhancerJobStatus.FAILED,
-        id_for_task=lambda row: str(row.job_version_id),
-        enqueue=lambda task_id: enhance_version.delay(task_id),
-        requeue=_requeue_enhancer,
-    ),
-    _OutboxSpec(
         label="dedup_jobs",
         model=cluster_models.DedupJob,
         status_col=cluster_models.DedupJob.status,
@@ -138,6 +119,25 @@ _OUTBOX_SPECS: tuple[_OutboxSpec, ...] = (
         id_for_task=lambda row: str(row.job_version_id),
         enqueue=lambda task_id: deduplicate_version.delay(task_id),
         requeue=_requeue_dedup,
+    ),
+    _OutboxSpec(
+        label="enhancer_jobs",
+        model=enh_models.EnhancerJob,
+        status_col=enh_models.EnhancerJob.status,
+        last_change=(
+            enh_models.EnhancerJob.completed_at,
+            enh_models.EnhancerJob.started_at,
+            enh_models.EnhancerJob.enqueued_at,
+        ),
+        attempts_col=enh_models.EnhancerJob.attempts,
+        redrivable_states=(
+            enh_models.EnhancerJobStatus.QUEUED,
+            enh_models.EnhancerJobStatus.IN_PROGRESS,
+        ),
+        failed_state=enh_models.EnhancerJobStatus.FAILED,
+        id_for_task=lambda row: str(row.cluster_id),
+        enqueue=lambda task_id: enhance_cluster.delay(task_id),
+        requeue=_requeue_enhancer,
     ),
 )
 
@@ -225,8 +225,8 @@ def drain_stalled_outboxes_callable(
         log.info(
             "outbox drain redriven", total=total,
             normalizer_jobs=counts["normalizer_jobs"],
-            enhancer_jobs=counts["enhancer_jobs"],
             dedup_jobs=counts["dedup_jobs"],
+            enhancer_jobs=counts["enhancer_jobs"],
         )
     return counts
 
@@ -236,5 +236,5 @@ def drain_stalled_outboxes_callable(
     bind=False,
 )
 def drain_stalled_outboxes() -> dict[str, int]:
-    """Beat-driven safety net: re-enqueue stalled normalizer/enhancer/dedup rows."""
+    """Beat-driven safety net: re-enqueue stalled normalizer/dedup/enhancer rows."""
     return drain_stalled_outboxes_callable()

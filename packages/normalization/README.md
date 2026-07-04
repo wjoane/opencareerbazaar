@@ -24,7 +24,6 @@ The package `__init__` exports the primary entry points:
 ```python
 from jobfitengine_normalization import (
     NormalizationPipeline, load_normalization_configs, NormalizedJobVersion,
-    EnhancementPipeline, EnhancementConfig, load_enhancement_configs,
 )
 ```
 
@@ -60,24 +59,15 @@ Any extractor (`jsonpath`, `regex`, `llm`, …) can therefore fill any canonical
 field; a value that cannot be coerced becomes `None` and is flagged `INVALID` in
 `extraction_metadata`.
 
-## Enhancement stage
+## Enhancement stage (moved in M21)
 
-`EnhancementPipeline` (`enhancement/pipeline.py`) is a *post-normalization*
-gap-fill: once a job version is persisted, it fills every field a portal's
-`enhancement:` config lists that is still NULL, using a **single** completion
-call per posting rather than one call per field. The shared prompt is composed
-by `jobfitengine_ai`'s `EnhancementPromptBuilder` from a per-portal scaffold
-plus the per-field `normalization/<field>` prompts; the JSON response is read
-field-by-field with the existing `jsonpath` extractor and coerced via
-`ENHANCEMENT_FIELD_COERCERS` (a superset of `CANONICAL_FIELD_COERCERS`). It
-never raises on an LLM/parse failure; the full prompt and raw response are logged
-only at `DEBUG` level for troubleshooting (never at the default `INFO`).
-
-The per-field `llm` strategy above is still fully supported and runs *inside*
-normalization. The two are complementary: enhancement only fills gaps, so a
-field already produced by a per-field `llm` strategy is skipped. Per-portal
-config is loaded with `load_enhancement_configs`; see
-`config/portals-yml-reference.md` for the `enhancement:` block surface.
+The single-call LLM gap-fill lives in `packages/enhancement`
+(`jobfitengine_enhancement`) since M21 and runs *after deduplication* on
+merged job clusters. This package still owns the deterministic machinery it
+reuses — the `jsonpath` extractor, `ENHANCEMENT_FIELD_COERCERS`, and the
+`ExtractionError` contract are exported for it. The per-field `llm` strategy
+above is unaffected: it runs *inside* normalization. See
+`packages/enhancement/README.md`.
 
 ## Boundary
 

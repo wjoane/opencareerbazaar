@@ -24,9 +24,9 @@ from sqlalchemy.orm import Session
 
 from jobfitengine_shared.logging import Logger, get_logger
 
-from app.models import canonical, ingestion as ing
+from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.normalization.company_resolver import CompanyResolver
-from jobfitengine_deduplication import company_domain
+from jobfitengine_deduplication import DedupJobStatus, company_domain
 from jobfitengine_shared.text import normalize_company_name
 from jobfitengine_normalization import (
     NormalizedJobVersion,
@@ -89,17 +89,17 @@ class NormalizationService:
             )
         ).scalar_one_or_none()
         if existing is not None:
-            enh_job = self._s.execute(
-                select(ing.EnhancerJob).where(
-                    ing.EnhancerJob.job_version_id == existing.id
+            dedup_job = self._s.execute(
+                select(cluster_models.DedupJob).where(
+                    cluster_models.DedupJob.job_version_id == existing.id
                 )
             ).scalar_one_or_none()
-            if enh_job is not None and enh_job.status == ing.EnhancerJobStatus.FAILED:
-                enh_job.status = ing.EnhancerJobStatus.QUEUED
-                enh_job.last_error = None
-                enh_job.completed_at = None
+            if dedup_job is not None and dedup_job.status == DedupJobStatus.FAILED:
+                dedup_job.status = DedupJobStatus.PENDING
+                dedup_job.last_error = None
+                dedup_job.processed_at = None
                 self._s.flush()
-                self._logger_for(nv.portal_id).info("failed enhancer job reset to queued", portal_id=nv.portal_id,
+                self._logger_for(nv.portal_id).info("failed dedup job reset to pending", portal_id=nv.portal_id,
                          external_id=nv.external_id, version_id=str(existing.id))
                 return existing
             self._logger_for(nv.portal_id).debug("normalization skipped (duplicate)", portal_id=nv.portal_id,
@@ -163,9 +163,9 @@ class NormalizationService:
         self._s.flush()
 
         self._s.add(
-            ing.EnhancerJob(
+            cluster_models.DedupJob(
                 job_version_id=version.id,
-                status=ing.EnhancerJobStatus.QUEUED,
+                status=DedupJobStatus.PENDING,
                 enqueued_at=_utcnow(),
             )
         )

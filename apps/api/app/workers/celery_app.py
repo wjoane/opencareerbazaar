@@ -29,7 +29,7 @@ celery_app.conf.task_routes = {
     "app.workers.ingestion_tasks.dispatch_due_scrape_jobs": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.scrape_listing": {"queue": "scraping"},
     "app.workers.normalization_tasks.normalize_listing": {"queue": "normalization"},
-    "app.workers.enhancement_tasks.enhance_version": {"queue": "enhancement"},
+    "app.workers.enhancement_tasks.enhance_cluster": {"queue": "enhancement"},
     "app.workers.dedup_tasks.deduplicate_version": {"queue": "deduplication"},
     # Cross-cutting maintenance dispatcher; rides the beat-driven ingestion queue.
     "app.workers.outbox_tasks.drain_stalled_outboxes": {"queue": "ingestion"},

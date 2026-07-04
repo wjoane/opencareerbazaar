@@ -3,7 +3,7 @@
 Drains every queued ``normalizer_jobs`` row (optionally filtered by
 portal slug or capped via ``--limit``) and runs
 :func:`normalize_listing_callable` for each. Canonical job rows plus
-the ``enhancer_jobs`` outbox are persisted through the exact code path
+the ``dedup_jobs`` outbox are persisted through the exact code path
 the Celery task exercises, so this demo never re-implements
 normalization persistence.
 
@@ -113,7 +113,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             normalize_listing_callable(
                 normalizer_job_id=str(job_id),
                 config_path=args.config,
-                enqueue_enhance_task=False,
+                enqueue_dedup_task=False,
             )
         except Exception as exc:
             # The callable already marked the row failed inside its own

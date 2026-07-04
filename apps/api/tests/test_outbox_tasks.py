@@ -1,4 +1,4 @@
-"""drain_stalled_outboxes: redrive stalled normalizer/enhancer/dedup rows."""
+"""drain_stalled_outboxes: redrive stalled normalizer/dedup/enhancer rows."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from _support import configure_sqlite_savepoints
 
 import app.workers.outbox_tasks as ot
 from app.db.base import Base
-from app.models import cluster as cluster_models, ingestion as ing
+from app.models import cluster as cluster_models, enhancement as enh_models, ingestion as ing
 from jobfitengine_deduplication import DedupJobStatus
 
 NOW = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
@@ -43,7 +43,7 @@ class _Recorder:
 def recorders(monkeypatch):
     rec = {"normalizer": _Recorder(), "enhancer": _Recorder(), "dedup": _Recorder()}
     monkeypatch.setattr(ot, "normalize_listing", rec["normalizer"])
-    monkeypatch.setattr(ot, "enhance_version", rec["enhancer"])
+    monkeypatch.setattr(ot, "enhance_cluster", rec["enhancer"])
     monkeypatch.setattr(ot, "deduplicate_version", rec["dedup"])
     return rec
 
@@ -60,19 +60,19 @@ def _normalizer(s, *, status="queued", marker=OLD, attempts=0) -> uuid.UUID:
     return row.id
 
 
-def _enhancer(s, *, status=ing.EnhancerJobStatus.QUEUED, marker=OLD, attempts=0) -> uuid.UUID:
-    version_id = uuid.uuid4()
+def _enhancer(s, *, status=enh_models.EnhancerJobStatus.QUEUED, marker=OLD, attempts=0) -> uuid.UUID:
+    cluster_id = uuid.uuid4()
     terminal = status in (
-        ing.EnhancerJobStatus.COMPLETED, ing.EnhancerJobStatus.SKIPPED,
-        ing.EnhancerJobStatus.FAILED,
+        enh_models.EnhancerJobStatus.COMPLETED, enh_models.EnhancerJobStatus.SKIPPED,
+        enh_models.EnhancerJobStatus.FAILED,
     )
-    s.add(ing.EnhancerJob(
-        job_version_id=version_id, status=status, attempts=attempts,
+    s.add(enh_models.EnhancerJob(
+        cluster_id=cluster_id, status=status, attempts=attempts,
         enqueued_at=marker, started_at=None,
         completed_at=marker if terminal else None,
     ))
     s.flush()
-    return version_id
+    return cluster_id
 
 
 def _dedup(s, *, status=DedupJobStatus.PENDING, marker=OLD, attempts=0) -> uuid.UUID:
@@ -101,7 +101,7 @@ def _drain(session_factory, **kw):
 def test_redrives_one_stalled_row_per_outbox(session, recorders):
     with session() as s:
         norm_id = _normalizer(s)
-        enh_vid = _enhancer(s)
+        enh_cid = _enhancer(s)
         ded_vid = _dedup(s)
         s.commit()
 
@@ -109,13 +109,13 @@ def test_redrives_one_stalled_row_per_outbox(session, recorders):
 
     assert counts == {"normalizer_jobs": 1, "enhancer_jobs": 1, "dedup_jobs": 1}
     assert recorders["normalizer"].ids == [str(norm_id)]
-    assert recorders["enhancer"].ids == [str(enh_vid)]
+    assert recorders["enhancer"].ids == [str(enh_cid)]
     assert recorders["dedup"].ids == [str(ded_vid)]
 
     with session() as s:
         norm = s.scalars(select(ing.NormalizerJob)).one()
         assert norm.status == "in_progress" and _is_now(norm.started_at)
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "in_progress" and _is_now(enh.started_at)
         ded = s.scalars(select(cluster_models.DedupJob)).one()
         assert ded.status == DedupJobStatus.IN_PROGRESS and _is_now(ded.enqueued_at)
@@ -138,8 +138,8 @@ def test_terminal_rows_are_not_redriven(session, recorders):
     with session() as s:
         _normalizer(s, status="completed")
         _normalizer(s, status="skipped")
-        _enhancer(s, status=ing.EnhancerJobStatus.COMPLETED)
-        _enhancer(s, status=ing.EnhancerJobStatus.SKIPPED)
+        _enhancer(s, status=enh_models.EnhancerJobStatus.COMPLETED)
+        _enhancer(s, status=enh_models.EnhancerJobStatus.SKIPPED)
         _dedup(s, status=DedupJobStatus.DONE)
         s.commit()
 
@@ -150,8 +150,8 @@ def test_terminal_rows_are_not_redriven(session, recorders):
 
 def test_failed_row_redriven_only_under_attempt_cap(session, recorders):
     with session() as s:
-        under_cap = _enhancer(s, status=ing.EnhancerJobStatus.FAILED, attempts=4)
-        _enhancer(s, status=ing.EnhancerJobStatus.FAILED, attempts=5)  # at cap
+        under_cap = _enhancer(s, status=enh_models.EnhancerJobStatus.FAILED, attempts=4)
+        _enhancer(s, status=enh_models.EnhancerJobStatus.FAILED, attempts=5)  # at cap
         s.commit()
 
     counts = _drain(session)
@@ -173,7 +173,7 @@ def test_enqueue_false_requeues_row_without_dispatching(session, recorders):
     assert counts["enhancer_jobs"] == 1
     assert recorders["enhancer"].ids == []  # no dispatch
     with session() as s:
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "in_progress"  # row was still requeued in place
 
 

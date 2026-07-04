@@ -18,6 +18,10 @@ from app.models.cluster import (
     JobClusterLanguage,
     JobClusterLocation,
 )
+from app.models.enhancement import (
+    EnhancerJob,
+    EnhancerJobStatus,
+)
 from app.models.ingestion import (
     IngestionPortal,
     IngestionRun,
@@ -30,6 +34,8 @@ from app.models.ingestion import (
 __all__ = [
     "Company",
     "DedupJob",
+    "EnhancerJob",
+    "EnhancerJobStatus",
     "IngestionPortal",
     "IngestionRun",
     "Job",

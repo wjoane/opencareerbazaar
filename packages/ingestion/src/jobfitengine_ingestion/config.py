@@ -363,6 +363,8 @@ class PortalConfig(_Strict):
     discovery: DiscoveryStage
     scraping: ScrapingConfig
     normalization: Any = None
+    # Deprecated since M21: enhancement is configured document-level and runs
+    # post-dedup on clusters. The per-portal block is tolerated but ignored.
     enhancement: Any = None
 
     @field_validator("id")
@@ -410,6 +412,9 @@ class PortalConfig(_Strict):
 class PortalConfigDocument(_Strict):
     version: Literal[1]
     portals: list[PortalConfig]
+    # Owned and parsed by jobfitengine_enhancement.load_enhancement_config;
+    # carried here only so the strict document model tolerates the key.
+    enhancement: Any = None
 
     @field_validator("portals")
     @classmethod

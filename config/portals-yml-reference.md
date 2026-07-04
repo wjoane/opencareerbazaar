@@ -36,7 +36,7 @@ portals:                  # required; at least one portal
     discovery: { ... }      # required (ingestion)
     scraping: { ... }       # required (ingestion)
     normalization: { ... }  # optional (normalization)
-    enhancement: { ... }    # optional (normalization, M15)
+    enhancement: { ... }    # deprecated per portal since M21; see document-level block
 ```
 
 Portal IDs must be unique. Each portal is independent — discovery,
@@ -804,43 +804,46 @@ strategies are recorded in `extraction_metadata.apply_url.strategy`.
 
 ## `enhancement` block
 
-The optional `enhancement:` block is a **sibling of `normalization:`** (same
-indentation, under the portal entry). It configures the post-normalization
-single-call LLM step: after the deterministic pipeline persists a job version,
-one completion call fills every field the block lists that is *still* NULL.
+Since M21 the `enhancement:` block is **document-level** (a sibling of
+`portals:`, not of `normalization:`). It configures the terminal LLM step of
+the pipeline: after deduplication (re)merges a cluster snapshot, one
+completion call fills every field the block lists that the merge left NULL.
+Clusters span portals, so there is exactly one block per document; per-portal
+`enhancement:` blocks are deprecated — they still parse but are ignored.
 
 ```yaml
+version: 1
 enhancement:
   prompt_key: enhancement/default     # scaffold prompt (see below)
   timeout_seconds: 30.0               # optional per-call timeout override
-  fields:                             # canonical fields the call may fill
+  fields:                             # canonical cluster fields the call may fill
     - seniority
     - remote_policy
-    - skills_raw
+portals:
+  - id: ...
 ```
 
 | Key | Required | Meaning |
 |---|---|---|
 | `prompt_key` | yes | A *scaffold* prompt under `packages/ai/.../prompts/library/enhancement/` (e.g. `enhancement/default`). It supplies the shared job content and the JSON output contract; the per-field instruction lines are drawn automatically from the matching `normalization/<field>` prompts. |
 | `timeout_seconds` | no | Per-call timeout override. |
-| `fields` | yes | A plain list of canonical field names. Each must be a coercible enhancement field (validated against `ENHANCEMENT_FIELD_COERCERS`) and have a `normalization/<field>` prompt. At least one is required. |
+| `fields` | yes | A plain list of canonical cluster field names. Each must be a coercible enhancement field (validated against `ENHANCEMENT_FIELD_COERCERS`, excluding `job_versions`-only intermediates such as `skills_raw`) and have a `normalization/<field>` prompt. At least one is required. |
 
 The model returns a single JSON object whose key for each field equals the
 field name; each value is read via `jsonpath raw.<field>` and run through the
 same canonical coercer the deterministic pipeline uses. Uncoercible values stay
-NULL (and are recorded as enhancement errors).
+NULL (and are recorded in the cluster's `enhancement_metadata`).
 
-**Precedence.** Enhancement only fills fields left NULL after normalization, so
-a field produced by a deterministic strategy — or by the per-field [`llm`
-strategy](#llm-strategy) — during normalization is never overwritten. Listing
-a field in both `normalization.fields` (deterministic) and `enhancement.fields`
-is the intended gap-fill pattern: the deterministic strategy runs first, and the
-enhancement call only fills it when the deterministic step left it NULL.
+**Precedence.** Enhancement only fills fields left NULL after the merge, so a
+value produced by normalization or by the recency-fill merge is never
+overwritten. Whenever deduplication re-merges a cluster (a new member arrived),
+enhancement is re-queued; the call is skipped entirely when no listed field is
+empty, so re-runs are cheap.
 
 The block is validated by
-`jobfitengine_normalization.config.EnhancementConfig` (Pydantic v2,
-`extra: forbid`). Portals without an `enhancement:` block run the enhancement
-task as a no-op and hand straight off to deduplication.
+`jobfitengine_enhancement.EnhancementConfig` (Pydantic v2, `extra: forbid`)
+and loaded via `jobfitengine_enhancement.load_enhancement_config`. A document
+without the block disables enhancement (cluster jobs are marked `skipped`).
 
 ## Ingestion worked examples
 

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from jobfitengine_normalization import (
+from jobfitengine_enhancement import (
     EnhancementConfig,
     EnhancementPipeline,
     EnhancementResult,
@@ -46,7 +46,7 @@ def test_fills_only_missing_fields():
         default_response=json.dumps({"seniority": "senior", "remote_policy": "remote"})
     )
     result = _pipeline(client).run(
-        version_fields={"seniority": None, "remote_policy": None},
+        cluster_fields={"seniority": None, "remote_policy": None},
         content=CONTENT,
         config=_config(["seniority", "remote_policy"]),
     )
@@ -63,7 +63,7 @@ def test_fills_only_missing_fields():
 def test_already_set_field_is_not_a_gap_and_no_call_made():
     client = DeterministicFakeCompletionClient(default_response="{}")
     result = _pipeline(client).run(
-        version_fields={"seniority": Seniority.MID},  # already filled
+        cluster_fields={"seniority": Seniority.MID},  # already filled
         content=CONTENT,
         config=_config(["seniority"]),
     )
@@ -76,7 +76,7 @@ def test_uncoercible_value_records_error_and_stays_null():
         default_response=json.dumps({"seniority": "wizard"})  # not a Seniority
     )
     result = _pipeline(client).run(
-        version_fields={"seniority": None},
+        cluster_fields={"seniority": None},
         content=CONTENT,
         config=_config(["seniority"]),
     )
@@ -91,7 +91,7 @@ def test_refusal_token_is_clean_null_without_error():
         default_response=json.dumps({"seniority": "cannot_determine"})
     )
     result = _pipeline(client).run(
-        version_fields={"seniority": None},
+        cluster_fields={"seniority": None},
         content=CONTENT,
         config=_config(["seniority"]),
     )
@@ -104,7 +104,7 @@ def test_explicit_null_value_leaves_field_null_without_error():
         default_response=json.dumps({"seniority": None})
     )
     result = _pipeline(client).run(
-        version_fields={"seniority": None},
+        cluster_fields={"seniority": None},
         content=CONTENT,
         config=_config(["seniority"]),
     )
@@ -121,7 +121,7 @@ def test_language_name_is_resolved_to_iso_code():
         default_response=json.dumps({"language_of_listing": "English"})
     )
     result = _pipeline(client).run(
-        version_fields={"language_of_listing": None},
+        cluster_fields={"language_of_listing": None},
         content=CONTENT,
         config=_config(["language_of_listing"]),
     )
@@ -139,7 +139,7 @@ def test_prompt_build_failure_is_swallowed(monkeypatch):
         lambda *a, **k: (_ for _ in ()).throw(PromptError("bad scaffold")),
     )
     result = pipe.run(
-        version_fields={"seniority": None}, content=CONTENT,
+        cluster_fields={"seniority": None}, content=CONTENT,
         config=_config(["seniority"]),
     )
     assert result.updated == {}
@@ -154,7 +154,7 @@ def test_transient_gateway_error_propagates_for_retry():
 
     with pytest.raises(CompletionError):
         _pipeline(_Boom()).run(
-            version_fields={"seniority": None}, content=CONTENT,
+            cluster_fields={"seniority": None}, content=CONTENT,
             config=_config(["seniority"]),
         )
 
@@ -165,7 +165,7 @@ def test_permanent_gateway_error_is_swallowed():
             raise CompletionError("bad request", provider_status=400)
 
     result = _pipeline(_Boom()).run(
-        version_fields={"seniority": None}, content=CONTENT,
+        cluster_fields={"seniority": None}, content=CONTENT,
         config=_config(["seniority"]),
     )
     assert result.updated == {}
@@ -175,7 +175,7 @@ def test_permanent_gateway_error_is_swallowed():
 def test_missing_json_key_leaves_field_null_without_error():
     client = DeterministicFakeCompletionClient(default_response=json.dumps({"seniority": "senior"}))
     result = _pipeline(client).run(
-        version_fields={"seniority": None, "remote_policy": None},
+        cluster_fields={"seniority": None, "remote_policy": None},
         content=CONTENT,
         config=_config(["seniority", "remote_policy"]),
     )
@@ -187,7 +187,7 @@ def test_missing_json_key_leaves_field_null_without_error():
 def test_non_json_response_returns_empty_with_error():
     client = DeterministicFakeCompletionClient(default_response="sorry, I cannot help")
     result = _pipeline(client).run(
-        version_fields={"seniority": None},
+        cluster_fields={"seniority": None},
         content=CONTENT,
         config=_config(["seniority"]),
     )
@@ -199,7 +199,7 @@ def test_logs_prompt_and_response_at_debug_level(monkeypatch):
     # Debug mode surfaces the full prompt and the raw LLM response for
     # troubleshooting. The facade logs through loguru, not stdlib logging, so
     # capture the module logger directly — caplog would see nothing.
-    import jobfitengine_normalization.enhancement.pipeline as pipeline_module
+    import jobfitengine_enhancement.pipeline as pipeline_module
 
     recorder = _RecordingLogger()
     monkeypatch.setattr(pipeline_module, "log", recorder)
@@ -207,7 +207,7 @@ def test_logs_prompt_and_response_at_debug_level(monkeypatch):
     response = json.dumps({"seniority": "senior"})
     client = DeterministicFakeCompletionClient(default_response=response)
     _pipeline(client).run(
-        version_fields={"seniority": None}, content=CONTENT,
+        cluster_fields={"seniority": None}, content=CONTENT,
         config=_config(["seniority"]),
     )
 
@@ -223,7 +223,7 @@ def test_logs_prompt_and_response_at_debug_level(monkeypatch):
 def test_non_debug_logs_never_contain_prompt_or_response(monkeypatch):
     # Security: only debug carries the prompt/response. Production runs at INFO,
     # so the prompt content and extracted values must never appear above debug.
-    import jobfitengine_normalization.enhancement.pipeline as pipeline_module
+    import jobfitengine_enhancement.pipeline as pipeline_module
 
     recorder = _RecordingLogger()
     monkeypatch.setattr(pipeline_module, "log", recorder)
@@ -232,7 +232,7 @@ def test_non_debug_logs_never_contain_prompt_or_response(monkeypatch):
         default_response=json.dumps({"seniority": "senior"})
     )
     _pipeline(client).run(
-        version_fields={"seniority": None}, content=CONTENT,
+        cluster_fields={"seniority": None}, content=CONTENT,
         config=_config(["seniority"]),
     )
 

@@ -1,4 +1,29 @@
 version: 1
+
+# Global LLM enhancement step: runs after deduplication on merged job
+# clusters (cross-portal), so it is configured once per document, not per
+# portal. Fields are only filled when the merged cluster left them NULL.
+enhancement:
+  prompt_key: enhancement/default
+  fields:
+  - contract_term
+  - seniority
+  - remote_policy
+  - work_from_anywhere
+  - wfa_days_per_year
+  - timezone_overlap_hours
+  - relocation_offered
+  - visa_sponsorship
+  - salary_equity
+  - salary_commission
+  - experience_min_years
+  - experience_max_years
+  - education_min
+  - language_of_listing
+  - job_department
+  - employment_type
+  - job_team
+  - category
 portals:
 - id: lever-palantir
   name: Lever board (Palantir)
@@ -71,25 +96,6 @@ portals:
       category:
       - strategy: llm
         prompt_key: normalization/category
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - contract_term
-    - seniority
-    - remote_policy
-    - work_from_anywhere
-    - wfa_days_per_year
-    - timezone_overlap_hours
-    - relocation_offered
-    - visa_sponsorship
-    - salary_equity
-    - salary_commission
-    - experience_min_years
-    - experience_max_years
-    - education_min
-    - language_of_listing
-    - job_department
-    - skills_raw
 - id: ashby-demo
   name: Ashby (own board)
   enabled: true
@@ -170,28 +176,6 @@ portals:
       salary_ashby:
       - strategy: jsonpath
         path: raw.compensation
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - job_team
-    - job_department
-    - contract_term
-    - seniority
-    - remote_policy
-    - work_from_anywhere
-    - wfa_days_per_year
-    - timezone_overlap_hours
-    - relocation_offered
-    - visa_sponsorship
-    - salary_equity
-    - salary_commission
-    - experience_min_years
-    - experience_max_years
-    - education_min
-    - language_of_listing
-    - category
-    - skills_raw
 - id: ashby
   name: Ashby
   enabled: false
@@ -273,15 +257,6 @@ portals:
           Contract: contract
           Intern: internship
           Temporary: temporary
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - job_team
-    - job_department
-    - employment_type
-    - seniority
-    - remote_policy
-    - skills_raw
 - id: lever
   name: Lever
   enabled: false
@@ -355,14 +330,6 @@ portals:
       job_team:
       - strategy: jsonpath
         path: raw.team
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - job_team
-    - seniority
-    - remote_policy
-    - skills_raw
 - id: greenhouse
   name: Greenhouse
   enabled: false
@@ -422,13 +389,6 @@ portals:
       primary_location:
       - strategy: jsonpath
         path: raw.location
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - seniority
-    - remote_policy
-    - skills_raw
 - id: smartrecruiters
   name: SmartRecruiters
   enabled: false
@@ -501,14 +461,6 @@ portals:
           Contract: contract
           Internship: internship
           Temporary: temporary
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - job_department
-    - seniority
-    - remote_policy
-    - skills_raw
 - id: recruitee
   name: Recruitee
   enabled: false
@@ -570,14 +522,6 @@ portals:
       job_department:
       - strategy: jsonpath
         path: raw.department
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - job_department
-    - seniority
-    - remote_policy
-    - skills_raw
 - id: workable
   name: Workable
   enabled: false
@@ -651,14 +595,6 @@ portals:
           contract: contract
           temporary: temporary
           internship: internship
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - job_department
-    - seniority
-    - remote_policy
-    - skills_raw
 - id: realworkfromanywhere
   name: Real Work From Anywhere
   enabled: true
@@ -759,28 +695,6 @@ portals:
       valid_through:
       - strategy: jsonpath
         path: raw.valid_through
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - remote_policy
-    - contract_term
-    - seniority
-    - work_from_anywhere
-    - wfa_days_per_year
-    - timezone_overlap_hours
-    - relocation_offered
-    - visa_sponsorship
-    - salary_equity
-    - salary_commission
-    - experience_min_years
-    - experience_max_years
-    - education_min
-    - language_of_listing
-    - category
-    - job_team
-    - job_department
-    - skills_raw
 - id: workew
   name: Workew
   enabled: true
@@ -881,28 +795,6 @@ portals:
           Contract: contract
           Intern: internship
           Freelance: freelance
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - contract_term
-    - seniority
-    - remote_policy
-    - work_from_anywhere
-    - wfa_days_per_year
-    - timezone_overlap_hours
-    - relocation_offered
-    - visa_sponsorship
-    - salary_equity
-    - salary_commission
-    - experience_min_years
-    - experience_max_years
-    - education_min
-    - language_of_listing
-    - category
-    - job_team
-    - job_department
-    - skills_raw
 - id: actiris-brussels
   name: Actiris Brussels
   enabled: true
@@ -1000,28 +892,6 @@ portals:
       languages_html:
       - strategy: jsonpath
         path: raw.body_html
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - contract_term
-    - employment_type
-    - seniority
-    - remote_policy
-    - work_from_anywhere
-    - wfa_days_per_year
-    - timezone_overlap_hours
-    - relocation_offered
-    - visa_sponsorship
-    - salary_equity
-    - salary_commission
-    - experience_min_years
-    - experience_max_years
-    - education_min
-    - language_of_listing
-    - category
-    - job_team
-    - job_department
-    - skills_raw
 - id: weworkremotely
   name: We Work Remotely
   enabled: true
@@ -1122,28 +992,6 @@ portals:
       skills_raw:
       - strategy: jsonpath
         path: raw.skills
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - category
-    - skills_raw
-    - contract_term
-    - seniority
-    - remote_policy
-    - work_from_anywhere
-    - wfa_days_per_year
-    - timezone_overlap_hours
-    - relocation_offered
-    - visa_sponsorship
-    - salary_equity
-    - salary_commission
-    - experience_min_years
-    - experience_max_years
-    - education_min
-    - language_of_listing
-    - job_team
-    - job_department
 - id: remotive
   name: Remotive
   enabled: true
@@ -1238,25 +1086,3 @@ portals:
       category:
       - strategy: jsonpath
         path: raw.category
-  enhancement:
-    prompt_key: enhancement/default
-    fields:
-    - employment_type
-    - category
-    - contract_term
-    - seniority
-    - remote_policy
-    - work_from_anywhere
-    - wfa_days_per_year
-    - timezone_overlap_hours
-    - relocation_offered
-    - visa_sponsorship
-    - salary_equity
-    - salary_commission
-    - experience_min_years
-    - experience_max_years
-    - education_min
-    - language_of_listing
-    - job_team
-    - job_department
-    - skills_raw

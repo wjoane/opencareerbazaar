@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
@@ -379,59 +378,4 @@ class NormalizerJob(Base):
 
     __table_args__ = (
         Index("ix_normalizer_jobs_status", "status"),
-    )
-
-
-class EnhancerJobStatus(StrEnum):
-    """Lifecycle states for an :class:`EnhancerJob` outbox row.
-
-    Stored as plain text (the column is ``String(32)``) so it stays consistent
-    with the sibling ``normalizer_jobs`` outbox; the enum exists to keep the
-    values typo-proof at the call sites that read/write them.
-    """
-
-    QUEUED = "queued"
-    IN_PROGRESS = "in_progress"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    SKIPPED = "skipped"
-
-
-class EnhancerJob(Base):
-    """Outbox row queued for the post-normalization LLM enhancement stage.
-
-    Created when a new job version is persisted; consumed by the
-    ``enhance_version`` task, which gap-fills missing canonical fields with a
-    single LLM call and then creates the downstream ``DedupJob``. This makes the
-    outbox chain ``normalizer_jobs -> enhancer_jobs -> dedup_jobs``.
-    """
-
-    __tablename__ = "enhancer_jobs"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    job_version_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True),
-        ForeignKey("job_versions.id", ondelete="CASCADE"),
-        nullable=False,
-        unique=True,
-    )
-    status: Mapped[str] = mapped_column(
-        String(32), nullable=False, default=EnhancerJobStatus.QUEUED
-    )
-    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    enqueued_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow
-    )
-    started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-
-    __table_args__ = (
-        Index("ix_enhancer_jobs_status", "status"),
     )

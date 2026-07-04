@@ -25,6 +25,7 @@ from app.models import canonical as can, cluster as cluster_models, ingestion as
 from app.services.deduplication.matchers import TieredMatcher
 from app.services.deduplication.service import DeduplicationService
 from app.workers.celery_app import celery_app
+from app.workers.enhancement_tasks import enhance_cluster
 from jobfitengine_deduplication import DedupJobStatus
 from jobfitengine_shared.logging import get_logger
 
@@ -58,6 +59,7 @@ def deduplicate_version_callable(
     *,
     job_version_id: str,
     session_factory: Callable[[], Session] | None = None,
+    enqueue_enhance_task: bool = True,
 ) -> None:
     factory = session_factory or get_session_factory()
     version_uid = uuid.UUID(job_version_id)
@@ -74,13 +76,23 @@ def deduplicate_version_callable(
                 title_threshold=settings.fuzzy_title_threshold,
                 min_length=settings.fuzzy_min_length,
             )
-            DeduplicationService(s, matcher=matcher).deduplicate_version(version_uid)
+            cluster_id = DeduplicationService(s, matcher=matcher).deduplicate_version(version_uid)
             s.commit()
         except Exception as exc:
             task_log.error("deduplication failed", job_version_id=job_version_id, exc=exc)
             s.rollback()
             _mark_outbox_failed(factory, version_uid, str(exc)[:1000], portal_id=portal_id)
             raise
+
+    if cluster_id is not None and enqueue_enhance_task:
+        try:
+            enhance_cluster.delay(str(cluster_id))
+        except Exception:  # noqa: BLE001
+            task_log.warn(
+                "enhance enqueue failed; QUEUED EnhancerJob will be redriven "
+                "by drain_stalled_outboxes",
+                cluster_id=str(cluster_id),
+            )
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]

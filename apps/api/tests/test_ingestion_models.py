@@ -452,47 +452,42 @@ def test_scrape_job_requires_input_ref(db):
 
 
 def test_enhancer_job_round_trips():
-    import uuid
     from datetime import datetime, timezone
 
     from sqlalchemy import create_engine, select
     from sqlalchemy.orm import sessionmaker
 
     from app.db.base import Base
-    from app.models import canonical, ingestion as ing
-    from jobfitengine_normalization import NormalizationStatus
+    from app.models import cluster as cluster_models, enhancement as enh_models
+    from jobfitengine_deduplication import MatchReason
 
     eng = create_engine("sqlite://")
     Base.metadata.create_all(eng)
     Local = sessionmaker(eng)
     with Local() as s:
-        company = canonical.Company(name_canonical="acme", display_name="Acme")
-        s.add(company)
-        s.flush()
-        job = canonical.Job(
-            company_id=company.id, portal_uid=uuid.uuid4(), external_id="x",
-            canonical_url="https://x", source_listing_ref_uid=uuid.uuid4(),
-            first_seen_at=datetime.now(tz=timezone.utc),
-            last_seen_at=datetime.now(tz=timezone.utc),
+        cluster = cluster_models.JobCluster(
+            match_reason=MatchReason.SINGLETON,
+            merge_strategy="recency-fill-v1",
+            fingerprint_loose="sha256:abc",
+            member_count=1,
+            merged_at=datetime.now(tz=timezone.utc),
+            title="T",
+            description_markdown="",
         )
-        # NOTE: Job has FK constraints; for a pure model round-trip we only need
-        # a JobVersion id, so insert a minimal version via the model directly.
-        s.add(job)
-        s.flush()
-        version = canonical.JobVersion(
-            job_id=job.id, content_hash="sha256:x", normalizer_version="0.1.0",
-            normalization_status=NormalizationStatus.COMPLETED,
-            normalized_at=datetime.now(tz=timezone.utc), title="T",
-            description_markdown="", source_url="https://x",
-            fingerprint_hash="fp", fingerprint_loose="fpl",
-        )
-        s.add(version)
+        s.add(cluster)
         s.flush()
 
-        s.add(ing.EnhancerJob(job_version_id=version.id))
+        s.add(enh_models.EnhancerJob(cluster_id=cluster.id))
         s.commit()
 
-        row = s.scalars(select(ing.EnhancerJob)).one()
+        row = s.scalars(select(enh_models.EnhancerJob)).one()
         assert row.status == "queued"
         assert row.attempts == 0
-        assert row.job_version_id == version.id
+        assert row.cluster_id == cluster.id
+
+        # cluster_id is UNIQUE: a second outbox row for the same cluster fails
+        s.add(enh_models.EnhancerJob(cluster_id=cluster.id))
+        import pytest
+        from sqlalchemy.exc import IntegrityError
+        with pytest.raises(IntegrityError):
+            s.commit()

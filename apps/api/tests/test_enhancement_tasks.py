@@ -1,4 +1,4 @@
-"""enhance_version: single-call gap-fill, then hand off to dedup."""
+"""enhance_cluster: terminal single-call gap-fill on merged clusters (M21)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,9 @@ from sqlalchemy.orm import sessionmaker
 from _support import configure_sqlite_savepoints
 
 from app.db.base import Base
-from app.models import canonical, cluster as cluster_models, ingestion as ing
-from jobfitengine_deduplication import DedupJobStatus
+from app.models import cluster as cluster_models, enhancement as enh_models
+from jobfitengine_deduplication import MatchReason
 from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
-from jobfitengine_normalization import NormalizationStatus
 
 
 def _config_path() -> Path:
@@ -41,38 +40,29 @@ def session(tmp_path):
     eng.dispose()
 
 
-def _seed_version(session_factory, *, portal_id: str, seniority=None) -> uuid.UUID:
+def _seed_cluster(session_factory, *, seniority=None, with_outbox: bool = True) -> uuid.UUID:
     with session_factory() as s:
-        company = canonical.Company(name_canonical="acme", display_name="Acme")
-        s.add(company)
-        s.flush()
-        portal = ing.IngestionPortal(portal_id=portal_id, name=portal_id)
-        s.add(portal)
-        s.flush()
-        job = canonical.Job(
-            company_id=company.id, portal_uid=portal.id, external_id="x",
-            canonical_url="https://x", source_listing_ref_uid=uuid.uuid4(),
-            first_seen_at=datetime.now(tz=timezone.utc),
-            last_seen_at=datetime.now(tz=timezone.utc),
+        cluster = cluster_models.JobCluster(
+            match_reason=MatchReason.SINGLETON,
+            merge_strategy="recency-fill-v1",
+            fingerprint_strict=None,
+            fingerprint_loose="sha256:abc",
+            member_count=1,
+            merged_at=datetime.now(tz=timezone.utc),
+            title="Senior Engineer",
+            description_markdown="md",
+            description_plain="Lead the backend team.",
+            seniority=seniority,
         )
-        s.add(job)
+        s.add(cluster)
         s.flush()
-        version = canonical.JobVersion(
-            job_id=job.id, content_hash="sha256:x", normalizer_version="0.1.0",
-            normalization_status=NormalizationStatus.COMPLETED,
-            normalized_at=datetime.now(tz=timezone.utc),
-            title="Senior Engineer", description_markdown="md",
-            description_plain="Lead the backend team.", source_url="https://x",
-            seniority=seniority, fingerprint_hash="fp", fingerprint_loose="fpl",
-        )
-        s.add(version)
-        s.flush()
-        s.add(ing.EnhancerJob(job_version_id=version.id))
+        if with_outbox:
+            s.add(enh_models.EnhancerJob(cluster_id=cluster.id))
         s.commit()
-        return version.id
+        return cluster.id
 
 
-def test_fills_gap_and_enqueues_dedup(session, monkeypatch):
+def test_fills_gap_and_completes(session, monkeypatch):
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
@@ -81,68 +71,59 @@ def test_fills_gap_and_enqueues_dedup(session, monkeypatch):
             default_response=json.dumps({"seniority": "senior"})
         ),
     )
-    version_id = _seed_version(session, portal_id="lever-palantir")
+    cluster_id = _seed_cluster(session)
 
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path=CONFIG_PATH, enqueue_dedup_task=False,
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
     )
 
     with session() as s:
-        v = s.get(canonical.JobVersion, version_id)
-        assert v.seniority is not None and v.seniority.value == "senior"
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        c = s.get(cluster_models.JobCluster, cluster_id)
+        assert c.seniority is not None and c.seniority.value == "senior"
+        assert c.enhanced_at is not None
+        assert c.enhancer_version == et.ENHANCER_VERSION
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "completed"
-        dj = s.scalars(select(cluster_models.DedupJob)).one()
-        assert dj.status == DedupJobStatus.PENDING
 
 
-def test_enhancement_applied_logs_under_portal_domain(session, monkeypatch, log_records):
-    """The success log carries a resolved portal id, so it belongs in the portal folder.
-
-    ``normalization_tasks`` already logs per-portal; enhancement must match that
-    and route ``enhancement applied`` to ``normalization/<portal_id>`` rather
-    than ``normalization/general``.
-    """
+def test_prefilled_field_is_not_overwritten(session, monkeypatch):
     import app.workers.enhancement_tasks as et
+    from jobfitengine_shared.enums import Seniority
 
     monkeypatch.setattr(
         et, "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(
-            default_response=json.dumps({"seniority": "senior"})
+            default_response=json.dumps({"seniority": "junior"})
         ),
     )
-    version_id = _seed_version(session, portal_id="lever-palantir")
+    cluster_id = _seed_cluster(session, seniority=Seniority.SENIOR)
 
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path=CONFIG_PATH, enqueue_dedup_task=False,
-    )
-
-    applied = [r for r in log_records if r.message == "enhancement applied"]
-    assert applied, "expected an 'enhancement applied' log line"
-    assert all(
-        r.component == "normalization" and r.domain == "lever-palantir" for r in applied
-    )
-
-
-def test_no_enhancement_config_skips_but_still_creates_dedup(session, monkeypatch):
-    import app.workers.enhancement_tasks as et
-    # portal not present in the example config -> no enhancement block.
-    version_id = _seed_version(session, portal_id="portal-without-config")
-
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path=CONFIG_PATH, enqueue_dedup_task=False,
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
     )
 
     with session() as s:
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        c = s.get(cluster_models.JobCluster, cluster_id)
+        assert c.seniority == Seniority.SENIOR  # merge output wins over the LLM
+
+
+def test_no_enhancement_config_skips(session, monkeypatch, tmp_path):
+    import app.workers.enhancement_tasks as et
+
+    cluster_id = _seed_cluster(session)
+    cfg = tmp_path / "portals.yml"
+    cfg.write_text("portals: []", encoding="utf-8")  # no document-level block
+
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=cfg,
+    )
+
+    with session() as s:
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "skipped"
-        assert s.scalars(select(cluster_models.DedupJob)).one() is not None
 
 
-def test_permanent_llm_failure_leaves_gap_null_but_still_dedups(session, monkeypatch):
+def test_permanent_llm_failure_leaves_gap_null_but_completes(session, monkeypatch):
     import app.workers.enhancement_tasks as et
     from jobfitengine_llm_gateway import CompletionError
 
@@ -151,73 +132,63 @@ def test_permanent_llm_failure_leaves_gap_null_but_still_dedups(session, monkeyp
             raise CompletionError("bad request", provider_status=400)
 
     monkeypatch.setattr(et, "_build_completion_client", lambda: _Boom())
-    version_id = _seed_version(session, portal_id="lever-palantir")
+    cluster_id = _seed_cluster(session)
 
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path=CONFIG_PATH, enqueue_dedup_task=False,
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
     )
 
     with session() as s:
-        v = s.get(canonical.JobVersion, version_id)
-        assert v.seniority is None  # gap not filled
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        c = s.get(cluster_models.JobCluster, cluster_id)
+        assert c.seniority is None  # gap not filled
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "completed"  # permanent LLM failure is non-fatal
-        assert s.scalars(select(cluster_models.DedupJob)).one() is not None
 
 
-def test_coercion_error_records_error_without_marking_partial(session, monkeypatch):
+def test_coercion_error_recorded_in_enhancement_metadata(session, monkeypatch):
     import app.workers.enhancement_tasks as et
 
-    # The model returns an uncoercible enum value: it must be recorded in
-    # extraction_errors but must NOT relabel an otherwise-complete version as
-    # partial (``partial`` is a normalization-completeness signal).
     monkeypatch.setattr(
         et, "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(
             default_response=json.dumps({"seniority": "wizard"})
         ),
     )
-    version_id = _seed_version(session, portal_id="lever-palantir")
+    cluster_id = _seed_cluster(session)
 
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path=CONFIG_PATH, enqueue_dedup_task=False,
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
     )
 
     with session() as s:
-        v = s.get(canonical.JobVersion, version_id)
-        assert v.seniority is None  # uncoercible value stays NULL
-        assert v.partial is False  # enhancement error must not mark partial
-        errors = v.extraction_errors or []
+        c = s.get(cluster_models.JobCluster, cluster_id)
+        assert c.seniority is None  # uncoercible value stays NULL
+        errors = (c.enhancement_metadata or {}).get("_errors", [])
         assert any(e.get("field") == "seniority" for e in errors)
 
 
-def test_missing_target_marks_failed_no_retry_no_dedup(session, monkeypatch):
+def test_missing_cluster_marks_failed_no_retry(session, monkeypatch):
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
         et, "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(default_response="{}"),
     )
-    # An EnhancerJob whose JobVersion (and job/portal) never existed: a permanent
-    # condition. The callable returns normally (no Celery autoretry), marks the
-    # row failed, and does NOT hand off to dedup.
-    version_id = uuid.uuid4()
+    # An EnhancerJob whose cluster never existed: a permanent condition. The
+    # callable returns normally (no Celery autoretry) and marks the row failed.
+    cluster_id = uuid.uuid4()
     with session() as s:
-        s.add(ing.EnhancerJob(job_version_id=version_id))
+        s.add(enh_models.EnhancerJob(cluster_id=cluster_id))
         s.commit()
 
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path=CONFIG_PATH, enqueue_dedup_task=False,
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
     )
 
     with session() as s:
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "failed"
         assert enh.last_error
-        assert s.scalars(select(cluster_models.DedupJob)).all() == []
 
 
 def test_transient_llm_failure_marks_failed_and_reraises(session, monkeypatch):
@@ -229,83 +200,76 @@ def test_transient_llm_failure_marks_failed_and_reraises(session, monkeypatch):
             raise CompletionError("upstream down", provider_status=503)
 
     monkeypatch.setattr(et, "_build_completion_client", lambda: _Boom())
-    version_id = _seed_version(session, portal_id="lever-palantir")
+    cluster_id = _seed_cluster(session)
 
-    # A transient gateway failure must propagate so Celery autoretries; the row
-    # is marked failed and dedup is NOT triggered.
+    # A transient gateway failure must propagate so Celery autoretries.
     with pytest.raises(CompletionError):
-        et.enhance_version_callable(
-            job_version_id=str(version_id), session_factory=session,
-            config_path=CONFIG_PATH, enqueue_dedup_task=False,
+        et.enhance_cluster_callable(
+            cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
         )
 
     with session() as s:
-        v = s.get(canonical.JobVersion, version_id)
-        assert v.seniority is None
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        c = s.get(cluster_models.JobCluster, cluster_id)
+        assert c.seniority is None
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "failed"
-        assert s.scalars(select(cluster_models.DedupJob)).all() == []
 
 
-def test_malformed_config_block_marks_failed_no_retry_no_dedup(session, monkeypatch, tmp_path):
+def test_malformed_config_block_marks_failed_no_retry(session, monkeypatch, tmp_path):
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
         et, "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(default_response="{}"),
     )
-    version_id = _seed_version(session, portal_id="lever-palantir")
+    cluster_id = _seed_cluster(session)
 
-    # A malformed enhancement block (unknown field) is a permanent config error:
-    # the callable returns normally (no Celery autoretry), marks the row failed,
-    # and does NOT hand off to dedup.
+    # A malformed document-level enhancement block (unknown field) is a
+    # permanent config error: no Celery autoretry, row marked failed.
     bad_cfg = tmp_path / "portals.yml"
     bad_cfg.write_text(
-        "portals:\n"
-        "  - id: lever-palantir\n"
-        "    enhancement:\n"
-        "      prompt_key: enhancement/default\n"
-        "      fields: [not_a_real_field]\n",
+        "enhancement:\n"
+        "  prompt_key: enhancement/default\n"
+        "  fields: [not_a_real_field]\n"
+        "portals: []\n",
         encoding="utf-8",
     )
 
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path=bad_cfg, enqueue_dedup_task=False,
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=bad_cfg,
     )
 
     with session() as s:
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "failed"
         assert enh.last_error
-        assert s.scalars(select(cluster_models.DedupJob)).all() == []
 
 
-def test_missing_config_file_marks_failed_no_retry_no_dedup(session, monkeypatch):
+def test_missing_config_file_marks_failed_no_retry(session, monkeypatch):
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
         et, "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(default_response="{}"),
     )
-    version_id = _seed_version(session, portal_id="lever-palantir")
+    cluster_id = _seed_cluster(session)
 
     # A missing portals config FILE is permanent: the callable returns normally
-    # (no exception -> Celery does not autoretry), marks the row failed, and does
-    # NOT hand off to dedup.
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path="/nonexistent/portals.yml", enqueue_dedup_task=False,
+    # (no exception -> Celery does not autoretry) and marks the row failed.
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session,
+        config_path="/nonexistent/portals.yml",
     )
 
     with session() as s:
-        enh = s.scalars(select(ing.EnhancerJob)).one()
+        enh = s.scalars(select(enh_models.EnhancerJob)).one()
         assert enh.status == "failed"
         assert enh.last_error
-        assert s.scalars(select(cluster_models.DedupJob)).all() == []
 
 
-def test_handoff_resets_existing_failed_dedup_job(session, monkeypatch):
+def test_enhancement_logs_under_enhancement_component(session, monkeypatch, log_records):
+    """Enhancement is its own pipeline stage since M21 and logs under the
+    'enhancement' component; clusters span portals, so the domain is general."""
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
@@ -314,27 +278,12 @@ def test_handoff_resets_existing_failed_dedup_job(session, monkeypatch):
             default_response=json.dumps({"seniority": "senior"})
         ),
     )
-    version_id = _seed_version(session, portal_id="lever-palantir")
-    with session() as s:
-        s.add(
-            cluster_models.DedupJob(
-                job_version_id=version_id,
-                status=DedupJobStatus.FAILED,
-                last_error="boom",
-                enqueued_at=datetime.now(tz=timezone.utc),
-                processed_at=datetime.now(tz=timezone.utc),
-            )
-        )
-        s.commit()
+    cluster_id = _seed_cluster(session)
 
-    et.enhance_version_callable(
-        job_version_id=str(version_id), session_factory=session,
-        config_path=CONFIG_PATH, enqueue_dedup_task=False,
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
     )
 
-    with session() as s:
-        # Reset in place — still exactly one row, back to PENDING, error cleared.
-        dj = s.scalars(select(cluster_models.DedupJob)).one()
-        assert dj.status == DedupJobStatus.PENDING
-        assert dj.last_error is None
-        assert dj.processed_at is None
+    applied = [r for r in log_records if r.message == "enhancement applied"]
+    assert applied, "expected an 'enhancement applied' log line"
+    assert all(r.component == "enhancement" and r.domain == "general" for r in applied)

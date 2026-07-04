@@ -268,9 +268,9 @@ docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --n
 
 make db-migrate
 make ingest-demo       # scrape enabled portals into Postgres + MinIO
-make normalize-demo    # drain queued normalizer_jobs into canonical rows + enhancer_jobs
-make enhance-demo      # drain queued enhancer_jobs (LLM gap-fill) into dedup_jobs
-make dedup-demo        # drain pending dedup_jobs and assign clusters
+make normalize-demo    # drain queued normalizer_jobs into canonical rows + dedup_jobs
+make dedup-demo        # drain pending dedup_jobs, assign clusters, queue enhancer_jobs
+make enhance-demo      # drain queued cluster enhancer_jobs (LLM gap-fill, terminal)
 ```
 
 Per-stage summaries land under `data/processed/<stage>/_summary.json`
@@ -287,9 +287,9 @@ development stack, including `worker`, `scheduler`, `redis`, `qdrant`, and
 Redis/Celery are only needed for background async processing. Each
 synchronous demo passes the "skip Celery enqueue" flag and hands off to the
 next stage through the persisted outbox chain
-(`normalizer_jobs -> enhancer_jobs -> dedup_jobs`): `normalize-demo` leaves
-queued `enhancer_jobs`, `enhance-demo` drains those and leaves pending
-`dedup_jobs`, and `dedup-demo` drains those from Postgres directly.
+(`normalizer_jobs -> dedup_jobs -> enhancer_jobs`): `normalize-demo` leaves
+pending `dedup_jobs`, `dedup-demo` drains those and leaves queued
+cluster-keyed `enhancer_jobs`, and `enhance-demo` drains those directly.
 
 For iterating on a portal config or scraper driver without Docker, the
 host-Python filesystem demos remain available as

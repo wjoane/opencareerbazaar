@@ -290,3 +290,49 @@ def test_three_members_all_join_same_cluster(session) -> None:
     for v in (v1, v2, v3):
         assert session.get(canonical.Job, v.job_id).cluster_id == cid
     assert session.get(cluster_models.JobCluster, cid).member_count == 3
+
+
+def test_merge_creates_and_resets_cluster_enhancer_outbox(session) -> None:
+    """M21: every snapshot (re)merge queues the cluster for enhancement."""
+    from app.models import enhancement as enh_models
+
+    version = _seed_complete_version(
+        session,
+        portal_slug="lever",
+        external_id="x",
+        canonical_url="https://x/x",
+        title="Engineer",
+        company="Acme",
+    )
+
+    cluster_id = DeduplicationService(session).deduplicate_version(version.id)
+    session.flush()
+
+    assert cluster_id is not None
+    outbox = session.execute(
+        select(enh_models.EnhancerJob).where(
+            enh_models.EnhancerJob.cluster_id == cluster_id
+        )
+    ).scalar_one()
+    assert outbox.status == enh_models.EnhancerJobStatus.QUEUED
+
+    # A later re-merge resets a terminal outbox row in place.
+    outbox.status = enh_models.EnhancerJobStatus.COMPLETED
+    outbox.last_error = "stale"
+    session.flush()
+    second = _seed_complete_version(
+        session,
+        portal_slug="ashby",
+        external_id="y",
+        canonical_url="https://y/y",
+        title="Engineer",
+        company="Acme",
+    )
+    DeduplicationService(session).deduplicate_version(second.id)
+    session.flush()
+
+    rows = session.execute(select(enh_models.EnhancerJob)).scalars().all()
+    queued = [r for r in rows if r.cluster_id == cluster_id]
+    assert len(queued) == 1
+    assert queued[0].status == enh_models.EnhancerJobStatus.QUEUED
+    assert queued[0].last_error is None

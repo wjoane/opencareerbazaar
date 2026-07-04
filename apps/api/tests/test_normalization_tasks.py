@@ -187,7 +187,7 @@ def test_callable_persists_and_marks_job_completed(
         artifact_store=artifact_store,
         config_path=CONFIG_PATH,
         normalizer_version="0.1.0",
-        enqueue_enhance_task=False,
+        enqueue_dedup_task=False,
     )
 
     with session() as s:
@@ -340,7 +340,7 @@ def test_successful_retry_clears_stale_last_error(
         artifact_store=artifact_store,
         config_path=CONFIG_PATH,
         normalizer_version="0.1.0",
-        enqueue_enhance_task=False,
+        enqueue_dedup_task=False,
     )
 
     with session() as s:
@@ -409,7 +409,7 @@ def test_missing_portal_config_marks_failed_without_reraise(
         assert job.attempts == 1
 
 
-def test_normalize_creates_enhancer_job_and_skips_dedup_enqueue(
+def test_normalize_creates_dedup_job_and_skips_enqueue(
     session, artifact_store, monkeypatch
 ):
     storage_key = _put_raw(artifact_store)
@@ -425,11 +425,11 @@ def test_normalize_creates_enhancer_job_and_skips_dedup_enqueue(
         artifact_store=artifact_store,
         config_path=CONFIG_PATH,
         normalizer_version="0.1.0",
-        enqueue_enhance_task=False,
+        enqueue_dedup_task=False,
     )
 
     with session() as s:
-        from app.models import cluster as cluster_models
-        # Downstream head is now an EnhancerJob, not a DedupJob.
-        assert s.scalars(select(ing.EnhancerJob)).one() is not None
-        assert s.scalars(select(cluster_models.DedupJob)).all() == []
+        from app.models import cluster as cluster_models, enhancement as enh_models
+        # M21: normalization hands off straight to dedup.
+        assert s.scalars(select(cluster_models.DedupJob)).one() is not None
+        assert s.scalars(select(enh_models.EnhancerJob)).all() == []

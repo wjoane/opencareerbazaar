@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import canonical, cluster as cluster_models, ingestion as ing
+from app.models import canonical, cluster as cluster_models, enhancement as enhancement_models, ingestion as ing
 from app.services.deduplication.matchers import TieredMatcher
 from jobfitengine_deduplication import (
     ClusterCanonicalView,
@@ -61,11 +61,17 @@ class DeduplicationService:
             self._loggers[portal_id] = get_logger("deduplication", portal_id)
         return self._loggers[portal_id]
 
-    def deduplicate_version(self, version_id: uuid.UUID) -> None:
+    def deduplicate_version(self, version_id: uuid.UUID) -> uuid.UUID | None:
+        """Assign the version to a cluster and refresh the merged snapshot.
+
+        Returns the cluster id when a snapshot was (re)merged — the caller
+        should enqueue the downstream ``enhance_cluster`` task — or None on
+        the skip paths.
+        """
         outbox = self._lock_outbox(version_id)
         if outbox.status == DedupJobStatus.DONE:
             self._logger_for("general").debug("dedup skipped (already done)", version_id=str(version_id))
-            return
+            return None
 
         outbox.status = DedupJobStatus.IN_PROGRESS
         outbox.attempt_count += 1
@@ -89,7 +95,7 @@ class DeduplicationService:
                     version.normalization_status,
                 ))
             self._finish_outbox(outbox)
-            return
+            return None
 
         if job.cluster_id is None:
             cluster_obj, reason = self._matcher.find_or_create(
@@ -115,6 +121,34 @@ class DeduplicationService:
 
         self._refresh_snapshot(cluster_obj, portal_id)
         self._finish_outbox(outbox)
+        self._handoff_to_enhancement(cluster_obj.id)
+        return cluster_obj.id
+
+    def _handoff_to_enhancement(self, cluster_id: uuid.UUID) -> None:
+        """Create or reset the EnhancerJob(QUEUED) outbox for this cluster.
+
+        Every snapshot (re)merge re-queues enhancement: the pipeline skips
+        the LLM call when no whitelisted field is empty, so re-runs after a
+        new member arrives are cheap.
+        """
+        outbox = self._s.execute(
+            select(enhancement_models.EnhancerJob).where(
+                enhancement_models.EnhancerJob.cluster_id == cluster_id
+            )
+        ).scalar_one_or_none()
+        if outbox is None:
+            self._s.add(
+                enhancement_models.EnhancerJob(
+                    cluster_id=cluster_id,
+                    status=enhancement_models.EnhancerJobStatus.QUEUED,
+                    enqueued_at=_utcnow(),
+                )
+            )
+        else:
+            outbox.status = enhancement_models.EnhancerJobStatus.QUEUED
+            outbox.last_error = None
+            outbox.completed_at = None
+        self._s.flush()
 
     def _lock_outbox(self, version_id: uuid.UUID) -> cluster_models.DedupJob:
         row = self._s.execute(

@@ -10,7 +10,7 @@ Failure policy:
 
 * a *permanent* LLM problem (4xx gateway error, blank/non-JSON response,
   uncomposable prompt) is swallowed — an :class:`EnhancementResult` with errors
-  is returned so the version still proceeds to dedup with gaps left NULL;
+  is returned and the cluster keeps its gaps NULL;
 * a *transient* gateway failure (timeout / 5xx / 429) is re-raised so the caller
   (Celery task) can autoretry instead of permanently losing the enhancement.
 
@@ -31,17 +31,21 @@ from typing import Any
 
 from jobfitengine_ai.prompts import ComposedPrompt, EnhancementPromptBuilder, PromptError
 from jobfitengine_llm_gateway import CompletionClient, LLMGatewayError
+from jobfitengine_normalization import (
+    ENHANCEMENT_FIELD_COERCERS,
+    ExtractionError,
+    ExtractorContext,
+    FieldStrategy,
+    JsonPathExtractor,
+    is_blank,
+    shorten,
+)
 from jobfitengine_shared.logging import get_logger
 
-from ..config import EnhancementConfig, FieldStrategy
-from ..contracts import ExtractionError
-from ..extractors.base import ExtractorContext
-from ..extractors.jsonpath import JsonPathExtractor
-from ..normalizers.coerce import ENHANCEMENT_FIELD_COERCERS
-from ..valueutils import is_blank, shorten
+from .config import EnhancementConfig
 from .json_parse import parse_json_object
 
-log = get_logger("normalization", "general")
+log = get_logger("enhancement", "general")
 
 _ENHANCEMENT_STRATEGY = "llm_enhancement"
 
@@ -63,7 +67,7 @@ def _is_transient(err: LLMGatewayError) -> bool:
     """A gateway failure worth a retry: transport/timeout (no status) or 5xx/429/408.
 
     Permanent client errors (most 4xx) are not retryable; the caller swallows
-    them so the version still proceeds to dedup with the gap left NULL.
+    them so the cluster keeps the gap NULL instead of burning retries.
     """
     status = err.provider_status
     if status is None:
@@ -88,11 +92,11 @@ class EnhancementPipeline:
     def run(
         self,
         *,
-        version_fields: Mapping[str, Any],
+        cluster_fields: Mapping[str, Any],
         content: Mapping[str, str],
         config: EnhancementConfig,
     ) -> EnhancementResult:
-        gaps = [f for f in config.fields if is_blank(version_fields.get(f))]
+        gaps = [f for f in config.fields if is_blank(cluster_fields.get(f))]
         if not gaps:
             return EnhancementResult()
         if self._client is None or self._model is None:
