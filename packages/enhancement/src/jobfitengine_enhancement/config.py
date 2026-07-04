@@ -1,9 +1,9 @@
-"""Global enhancement config loader.
+"""Per-portal enhancement config loader.
 
-Enhancement runs on merged job clusters, which span portals, so its config
-is a single document-level ``enhancement:`` block in ``portals.yml`` — not
-a per-portal block. A document without the block disables enhancement
-(clusters are marked SKIPPED).
+Enhancement runs on merged job clusters. Each portal can define its own
+``enhancement:`` block to control which fields are enhanced. A portal
+without an enhancement block disables enhancement for its jobs
+(enhancer jobs are marked SKIPPED).
 """
 
 from __future__ import annotations
@@ -80,32 +80,47 @@ class EnhancementConfig(BaseModel):
         return v
 
 
-def _load_document_block(path: str) -> EnhancementConfig | None:
+def _load_portal_block(path: str, portal_id: str) -> EnhancementConfig | None:
+    """Load enhancement config for a specific portal from portals.yml."""
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ConfigValidationError(f"{path}: not a mapping document")
-    block = data.get("enhancement")
-    if block is None:
-        return None
-    try:
-        return EnhancementConfig.model_validate(block)
-    except ValidationError as exc:
-        raise ConfigValidationError(f"invalid document-level enhancement block: {exc}") from exc
+
+    portals = data.get("portals", [])
+    if not isinstance(portals, list):
+        raise ConfigValidationError(f"{path}: 'portals' must be a list")
+
+    for portal in portals:
+        if not isinstance(portal, dict):
+            continue
+        if portal.get("id") == portal_id:
+            block = portal.get("enhancement")
+            if block is None:
+                return None
+            try:
+                return EnhancementConfig.model_validate(block)
+            except ValidationError as exc:
+                raise ConfigValidationError(
+                    f"invalid enhancement block for portal {portal_id}: {exc}"
+                ) from exc
+
+    # Portal not found in config
+    return None
 
 
-@lru_cache(maxsize=16)
-def _load_cached(path_str: str, _mtime: float) -> EnhancementConfig | None:
-    """Cached loader keyed by path + mtime.
+@lru_cache(maxsize=128)
+def _load_cached(path_str: str, portal_id: str, _mtime: float) -> EnhancementConfig | None:
+    """Cached loader keyed by path + portal_id + mtime.
 
     The loader runs on a per-cluster hot path; caching avoids re-reading and
     re-validating the document (including prompt existence checks) for every
     job. The ``_mtime`` key invalidates the entry when the file changes.
     """
-    return _load_document_block(path_str)
+    return _load_portal_block(path_str, portal_id)
 
 
-def load_enhancement_config(path: str | Path) -> EnhancementConfig | None:
-    """Return the document-level enhancement config, or None when absent."""
+def load_enhancement_config(path: str | Path, portal_id: str) -> EnhancementConfig | None:
+    """Return the portal-specific enhancement config, or None when absent."""
     p = Path(path)
     mtime = p.stat().st_mtime  # raises FileNotFoundError if missing (a permanent error)
-    return _load_cached(str(p), mtime)
+    return _load_cached(str(p), portal_id, mtime)

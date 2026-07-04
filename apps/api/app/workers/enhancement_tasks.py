@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import get_session_factory
 from app.models import cluster as cluster_models, enhancement as enh_models
+from app.models.canonical import Job
 from app.workers.celery_app import celery_app
 from jobfitengine_enhancement import (
     EnhancementConfig,
@@ -89,6 +90,21 @@ def _resolve_cluster(s: Session, cluster_uid: uuid.UUID) -> cluster_models.JobCl
     if cluster is None:
         raise _TargetMissing(f"job cluster {cluster_uid} not found for enhancer job")
     return cluster
+
+
+def _get_cluster_portal_id(s: Session, cluster_uid: uuid.UUID) -> str:
+    """Get the portal ID for a cluster by querying its member jobs."""
+    job = s.scalars(
+        select(Job)
+        .where(Job.cluster_id == cluster_uid)
+        .limit(1)
+    ).first()
+    if job is None:
+        raise _TargetMissing(f"no member jobs found for cluster {cluster_uid}")
+
+    # Get the portal's string ID from the ingestion portal record
+    portal = job.portal
+    return portal.portal_id
 
 
 def _run_enhancement(
@@ -145,16 +161,19 @@ def _process(
     enhancer_version: str,
 ) -> None:
     """Run enhancement (or skip) on the cluster and finalize the outbox row."""
+    plog = log
     try:
         cluster = _resolve_cluster(s, cluster_uid)
-        config = load_enhancement_config(config_path)
+        portal_id = _get_cluster_portal_id(s, cluster_uid)
+        plog = get_logger("enhancement", portal_id)
+        config = load_enhancement_config(config_path, portal_id)
         if config is None:
             enh_job.status = enh_models.EnhancerJobStatus.SKIPPED
         else:
             result = _run_enhancement(cluster=cluster, config=config)
             _apply_result(cluster, result, enhancer_version)
             enh_job.status = enh_models.EnhancerJobStatus.COMPLETED
-            log.info(
+            plog.info(
                 "enhancement applied",
                 cluster_id=str(cluster_uid),
                 filled=len(result.updated), errors=len(result.errors),
@@ -165,7 +184,7 @@ def _process(
         s.rollback()
         _mark_failed(enh_job, exc)
         s.commit()
-        log.error(
+        plog.error(
             "enhancement permanently failed (no retry)",
             cluster_id=str(cluster_uid),
             error_type=type(exc).__name__, exc=exc,
@@ -174,7 +193,7 @@ def _process(
         s.rollback()
         _mark_failed(enh_job, exc)
         s.commit()
-        log.error("enhancement failed", cluster_id=str(cluster_uid), exc=exc)
+        plog.error("enhancement failed", cluster_id=str(cluster_uid), exc=exc)
         raise
 
 

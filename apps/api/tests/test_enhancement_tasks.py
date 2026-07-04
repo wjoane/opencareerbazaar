@@ -15,6 +15,8 @@ from _support import configure_sqlite_savepoints
 
 from app.db.base import Base
 from app.models import cluster as cluster_models, enhancement as enh_models
+from app.models.canonical import Job, Company
+from app.models.ingestion import IngestionPortal, SourceListingRef
 from jobfitengine_deduplication import MatchReason
 from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
 
@@ -40,8 +42,38 @@ def session(tmp_path):
     eng.dispose()
 
 
-def _seed_cluster(session_factory, *, seniority=None, with_outbox: bool = True) -> uuid.UUID:
+def _seed_cluster(session_factory, *, seniority=None, with_outbox: bool = True, portal_id: str = "test-portal") -> uuid.UUID:
     with session_factory() as s:
+        # Create portal
+        portal = IngestionPortal(
+            portal_id=portal_id,
+            name=portal_id.title(),
+            enabled=True,
+        )
+        s.add(portal)
+        s.flush()
+
+        # Create company
+        company = Company(
+            id=uuid.uuid4(),
+            name_canonical="test-company",
+            display_name="Test Company",
+        )
+        s.add(company)
+        s.flush()
+
+        # Create source listing ref
+        src_ref = SourceListingRef(
+            id=uuid.uuid4(),
+            portal_uid=portal.id,
+            external_id="test-id",
+            canonical_url="https://example.com/job/1",
+            listing_url="https://example.com/job/1",
+        )
+        s.add(src_ref)
+        s.flush()
+
+        # Create cluster
         cluster = cluster_models.JobCluster(
             match_reason=MatchReason.SINGLETON,
             merge_strategy="recency-fill-v1",
@@ -56,6 +88,18 @@ def _seed_cluster(session_factory, *, seniority=None, with_outbox: bool = True) 
         )
         s.add(cluster)
         s.flush()
+
+        # Create job and associate with cluster
+        job = Job(
+            company_id=company.id,
+            portal_uid=portal.id,
+            external_id="test-id",
+            canonical_url="https://example.com/job/1",
+            source_listing_ref_uid=src_ref.id,
+            cluster_id=cluster.id,
+        )
+        s.add(job)
+
         if with_outbox:
             s.add(enh_models.EnhancerJob(cluster_id=cluster.id))
         s.commit()
@@ -71,7 +115,7 @@ def test_fills_gap_and_completes(session, monkeypatch):
             default_response=json.dumps({"seniority": "senior"})
         ),
     )
-    cluster_id = _seed_cluster(session)
+    cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
         cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
@@ -96,7 +140,7 @@ def test_prefilled_field_is_not_overwritten(session, monkeypatch):
             default_response=json.dumps({"seniority": "junior"})
         ),
     )
-    cluster_id = _seed_cluster(session, seniority=Seniority.SENIOR)
+    cluster_id = _seed_cluster(session, seniority=Seniority.SENIOR, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
         cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
@@ -112,7 +156,13 @@ def test_no_enhancement_config_skips(session, monkeypatch, tmp_path):
 
     cluster_id = _seed_cluster(session)
     cfg = tmp_path / "portals.yml"
-    cfg.write_text("portals: []", encoding="utf-8")  # no document-level block
+    # Portal exists but has no enhancement block
+    cfg.write_text(
+        "portals:\n"
+        "  - id: test-portal\n"
+        "    name: Test Portal\n",
+        encoding="utf-8",
+    )
 
     et.enhance_cluster_callable(
         cluster_id=str(cluster_id), session_factory=session, config_path=cfg,
@@ -132,7 +182,7 @@ def test_permanent_llm_failure_leaves_gap_null_but_completes(session, monkeypatc
             raise CompletionError("bad request", provider_status=400)
 
     monkeypatch.setattr(et, "_build_completion_client", lambda: _Boom())
-    cluster_id = _seed_cluster(session)
+    cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
         cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
@@ -154,7 +204,7 @@ def test_coercion_error_recorded_in_enhancement_metadata(session, monkeypatch):
             default_response=json.dumps({"seniority": "wizard"})
         ),
     )
-    cluster_id = _seed_cluster(session)
+    cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
         cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
@@ -200,7 +250,7 @@ def test_transient_llm_failure_marks_failed_and_reraises(session, monkeypatch):
             raise CompletionError("upstream down", provider_status=503)
 
     monkeypatch.setattr(et, "_build_completion_client", lambda: _Boom())
-    cluster_id = _seed_cluster(session)
+    cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     # A transient gateway failure must propagate so Celery autoretries.
     with pytest.raises(CompletionError):
@@ -224,14 +274,15 @@ def test_malformed_config_block_marks_failed_no_retry(session, monkeypatch, tmp_
     )
     cluster_id = _seed_cluster(session)
 
-    # A malformed document-level enhancement block (unknown field) is a
+    # A malformed portal-level enhancement block (unknown field) is a
     # permanent config error: no Celery autoretry, row marked failed.
     bad_cfg = tmp_path / "portals.yml"
     bad_cfg.write_text(
-        "enhancement:\n"
-        "  prompt_key: enhancement/default\n"
-        "  fields: [not_a_real_field]\n"
-        "portals: []\n",
+        "portals:\n"
+        "  - id: test-portal\n"
+        "    enhancement:\n"
+        "      prompt_key: enhancement/default\n"
+        "      fields: [not_a_real_field]\n",
         encoding="utf-8",
     )
 
@@ -252,7 +303,7 @@ def test_missing_config_file_marks_failed_no_retry(session, monkeypatch):
         et, "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(default_response="{}"),
     )
-    cluster_id = _seed_cluster(session)
+    cluster_id = _seed_cluster(session, portal_id="test-portal")
 
     # A missing portals config FILE is permanent: the callable returns normally
     # (no exception -> Celery does not autoretry) and marks the row failed.
@@ -278,7 +329,7 @@ def test_enhancement_logs_under_enhancement_component(session, monkeypatch, log_
             default_response=json.dumps({"seniority": "senior"})
         ),
     )
-    cluster_id = _seed_cluster(session)
+    cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
         cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,

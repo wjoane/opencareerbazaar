@@ -149,6 +149,9 @@ class Job(Base):
     versions: Mapped[list["JobVersion"]] = relationship(
         back_populates="job", cascade="all, delete-orphan",
     )
+    portal: Mapped["IngestionPortal"] = relationship(
+        foreign_keys=[portal_uid], viewonly=True,
+    )
 
     __table_args__ = (
         UniqueConstraint("portal_uid", "external_id", name="uq_jobs_portal_external"),

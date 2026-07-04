@@ -23,7 +23,7 @@ services:
       dockerfile: apps/api/Dockerfile
     image: jobfitengine-backend:latest
     env_file: .env
-    command: celery -A app.workers.celery_app worker --queues ingestion,normalization,enhancement,deduplication --loglevel=INFO
+    command: celery -A app.workers.celery_app worker --queues ingestion,normalization,enhancement,deduplication
     depends_on:
       - api
       - redis
@@ -37,7 +37,7 @@ services:
       dockerfile: apps/api/Dockerfile
     image: jobfitengine-backend:latest
     env_file: .env
-    command: celery -A app.workers.celery_app worker --queues scraping --concurrency 4 --loglevel INFO
+    command: celery -A app.workers.celery_app worker --queues scraping --concurrency 4
     depends_on:
       - postgres
       - redis
@@ -51,7 +51,7 @@ services:
       dockerfile: apps/api/Dockerfile
     image: jobfitengine-backend:latest
     env_file: .env
-    command: celery -A app.workers.celery_app beat --loglevel=INFO
+    command: celery -A app.workers.celery_app beat
     depends_on:
       - redis
       - postgres
@@ -107,7 +107,7 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${LLLM_POSTGRES_USER}:${LLLM_POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${LLLM_POSTGRES_DB}
-      LITELLM_LOG_LEVEL: DEBUG
+      LITELLM_LOG_LEVEL: TRACE
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
       - ./infra/litellm/config.yaml:/app/config.yaml:ro

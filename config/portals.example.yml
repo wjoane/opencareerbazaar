@@ -1,29 +1,4 @@
 version: 1
-
-# Global LLM enhancement step: runs after deduplication on merged job
-# clusters (cross-portal), so it is configured once per document, not per
-# portal. Fields are only filled when the merged cluster left them NULL.
-enhancement:
-  prompt_key: enhancement/default
-  fields:
-  - contract_term
-  - seniority
-  - remote_policy
-  - work_from_anywhere
-  - wfa_days_per_year
-  - timezone_overlap_hours
-  - relocation_offered
-  - visa_sponsorship
-  - salary_equity
-  - salary_commission
-  - experience_min_years
-  - experience_max_years
-  - education_min
-  - language_of_listing
-  - job_department
-  - employment_type
-  - job_team
-  - category
 portals:
 - id: lever-palantir
   name: Lever board (Palantir)
@@ -96,6 +71,27 @@ portals:
       category:
       - strategy: llm
         prompt_key: normalization/category
+  enhancement:
+    prompt_key: enhancement/default
+    fields:
+    - contract_term
+    - seniority
+    - remote_policy
+    - work_from_anywhere
+    - wfa_days_per_year
+    - timezone_overlap_hours
+    - relocation_offered
+    - visa_sponsorship
+    - salary_equity
+    - salary_commission
+    - experience_min_years
+    - experience_max_years
+    - education_min
+    - language_of_listing
+    - job_department
+    - employment_type
+    - job_team
+    - category
 - id: ashby-demo
   name: Ashby (own board)
   enabled: true
