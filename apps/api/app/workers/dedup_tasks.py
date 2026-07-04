@@ -25,7 +25,7 @@ from app.models import canonical as can, cluster as cluster_models, ingestion as
 from app.services.deduplication.matchers import TieredMatcher
 from app.services.deduplication.service import DeduplicationService
 from app.workers.celery_app import celery_app
-from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_deduplication import DedupJobStatus
 from jobfitengine_shared.logging import get_logger
 
 def _mark_outbox_failed(

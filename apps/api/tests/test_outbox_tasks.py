@@ -14,7 +14,7 @@ from _support import configure_sqlite_savepoints
 import app.workers.outbox_tasks as ot
 from app.db.base import Base
 from app.models import cluster as cluster_models, ingestion as ing
-from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_deduplication import DedupJobStatus
 
 NOW = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
 STALE_AFTER = 300.0

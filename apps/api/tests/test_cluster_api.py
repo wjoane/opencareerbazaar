@@ -44,7 +44,7 @@ def _utcnow() -> datetime:
 
 
 def _make_cluster(session: Session, **kwargs: object) -> JobCluster:
-    from jobfitengine_deduplication.enums import MatchReason
+    from jobfitengine_deduplication import MatchReason
     defaults: dict[str, object] = dict(
         match_reason=MatchReason.SINGLETON,
         merge_strategy="recency_fill",

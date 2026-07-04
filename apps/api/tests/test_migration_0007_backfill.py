@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import canonical
-from jobfitengine_deduplication.company_identity import company_domain
+from jobfitengine_deduplication import company_domain
 from jobfitengine_shared.text import normalize_company_name
 
 _MIGRATION_PATH = (

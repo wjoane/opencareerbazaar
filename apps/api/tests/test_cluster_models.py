@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db.base import Base
 from app.models import canonical, cluster, ingestion as ing
-from jobfitengine_deduplication.enums import DedupJobStatus, MatchReason
+from jobfitengine_deduplication import DedupJobStatus, MatchReason
 
 
 @pytest.fixture()

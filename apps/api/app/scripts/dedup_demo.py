@@ -38,7 +38,7 @@ from app.db import get_session_factory
 from app.scripts._demo_utils import add_common_args, configure_logging, scope_label as _scope_label
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.service import DeduplicationService
-from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_deduplication import DedupJobStatus
 from jobfitengine_shared.logging import get_logger
 
 log = get_logger("deduplication", "general")

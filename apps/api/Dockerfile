@@ -24,10 +24,11 @@ COPY packages /packages
 COPY config/portals.example.yml /app/config/portals.example.yml
 COPY tests /tests
 
-# Install the API project AND the in-repo packages. Order matters: the
-# dependency chain is shared -> ingestion -> normalization -> deduplication,
-# so install shared first so pip never tries to fetch a non-existent
-# published version from PyPI.
+# Install the in-repo packages, then the API project. Order matters: the
+# API depends on shared, llm_gateway, ingestion, normalization, and
+# deduplication, so every package must already be installed when
+# ``pip install -e .[dev]`` resolves them — otherwise pip tries to fetch
+# non-existent published versions from PyPI.
 # The ``[s3,playwright]`` extras on ingestion pull in boto3 (for the S3
 # artifact store) and the Playwright Python package (required by
 # browser-driven discovery and the playwright scraper).
@@ -39,10 +40,10 @@ RUN pip install --upgrade pip \
     && pip install -e /packages/shared \
     && pip install -e /packages/llm_gateway \
     && pip install -e /packages/ai \
-    && pip install -e .[dev] \
     && pip install -e /packages/ingestion[s3,playwright] \
     && pip install -e /packages/normalization \
     && pip install -e /packages/deduplication \
+    && pip install -e .[dev] \
     && playwright install --with-deps chromium
 
 FROM base AS development

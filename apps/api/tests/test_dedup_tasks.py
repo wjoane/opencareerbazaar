@@ -12,8 +12,8 @@ from sqlalchemy.orm import sessionmaker
 from app.db.base import Base
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.workers.dedup_tasks import deduplicate_version_callable
-from jobfitengine_deduplication.enums import DedupJobStatus
-from jobfitengine_normalization.enums import NormalizationStatus
+from jobfitengine_deduplication import DedupJobStatus
+from jobfitengine_normalization import NormalizationStatus
 
 
 @pytest.fixture()

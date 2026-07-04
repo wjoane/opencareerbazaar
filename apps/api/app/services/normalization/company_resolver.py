@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import canonical
-from jobfitengine_deduplication.company_identity import company_domain
+from jobfitengine_deduplication import company_domain
 from jobfitengine_shared.fuzzy import DEFAULT_MIN_LENGTH, similarity_score
 from jobfitengine_shared.text import normalize_company_name, normalize_for_match
 

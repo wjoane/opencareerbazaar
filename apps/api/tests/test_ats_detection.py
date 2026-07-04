@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import canonical
 from app.services.normalization.ats_detection import AtsDetectionService
-from jobfitengine_normalization.config import FieldMappingConfig, FieldStrategy
+from jobfitengine_normalization import FieldMappingConfig, FieldStrategy
 
 _ACTIVE = {"ashby"}
 
@@ -189,7 +189,7 @@ def _example_config_path():
 
 def test_example_ats_portals_are_known_registry_systems():
     """Every templated ATS portal in the tracked example maps to a registry system."""
-    from jobfitengine_deduplication.ats_registry import ATS_REGISTRY
+    from jobfitengine_deduplication import ATS_REGISTRY
     from jobfitengine_ingestion import load_portal_config
 
     doc = load_portal_config(_example_config_path())

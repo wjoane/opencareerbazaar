@@ -1,6 +1,6 @@
 import pytest
 
-from jobfitengine_ingestion.storage.spool import (
+from jobfitengine_ingestion import (
     FilesystemSpoolStore,
     S3SpoolStore,
     SpoolPartNotFound,

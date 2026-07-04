@@ -26,9 +26,9 @@ from jobfitengine_shared.logging import Logger, get_logger
 
 from app.models import canonical, ingestion as ing
 from app.services.normalization.company_resolver import CompanyResolver
-from jobfitengine_deduplication.company_identity import company_domain
+from jobfitengine_deduplication import company_domain
 from jobfitengine_shared.text import normalize_company_name
-from jobfitengine_normalization.contracts import (
+from jobfitengine_normalization import (
     NormalizedJobVersion,
     NormalizedLanguage,
     NormalizedLocation,

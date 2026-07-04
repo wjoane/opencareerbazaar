@@ -21,8 +21,7 @@ import os
 import uuid
 from typing import Any
 
-from jobfitengine_ingestion import load_portal_config
-from jobfitengine_ingestion.config import PortalConfig
+from jobfitengine_ingestion import load_portal_config, PortalConfig
 from jobfitengine_shared.logging import get_logger
 
 from app.core.config import settings

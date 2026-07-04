@@ -5,7 +5,7 @@ DC := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" ||
 COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-integration lint lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo enhance-demo-portal dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision seed clean prod-up prod-down
+.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-integration lint lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo enhance-demo-portal dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision clean prod-up prod-down
 
 
 help:
@@ -31,7 +31,6 @@ help:
 	@echo "Database:"
 	@echo "  make db-migrate           Run Alembic migrations"
 	@echo "  make db-revision msg=...  Create Alembic revision"
-	@echo "  make seed                 Seed local development data"
 	@echo ""
 	@echo "Cleanup:"
 	@echo "  make clean                Remove containers, volumes, and local cache"
@@ -122,9 +121,6 @@ db-migrate:
 db-revision:
 	@test -n "$(msg)" || (echo "Usage: make db-revision msg='describe change'" && exit 1)
 	$(_dev_cmd) exec api alembic revision --autogenerate -m "$(msg)"
-
-seed:
-	$(_dev_cmd) exec api python -m app.scripts.seed
 
 clean:
 	$(_dev_cmd) down -v --remove-orphans

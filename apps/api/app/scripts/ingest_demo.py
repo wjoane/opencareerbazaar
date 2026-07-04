@@ -35,15 +35,24 @@ from typing import Any, Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from jobfitengine_ingestion import HttpClient, RawArtifactStore, SpoolStore, load_portal_config
-from jobfitengine_ingestion.config import PortalConfig
-from jobfitengine_ingestion.http import HttpxClient
+from jobfitengine_ingestion import (
+    HttpClient,
+    HttpxClient,
+    load_portal_config,
+    PortalConfig,
+    RawArtifactStore,
+    SpoolStore,
+)
 from jobfitengine_shared.logging import get_logger
 
-from app.core.config import settings
 from app.db import get_session_factory
 from app.models import ScrapeJob
-from app.scripts._demo_utils import add_common_args, configure_logging
+from app.scripts._demo_utils import (
+    add_common_args,
+    add_portal_filter_args,
+    configure_logging,
+    select_enabled_portals,
+)
 from app.services.ingestion.discovery_run import DiscoveryRunService
 from app.services.ingestion.factories import build_raw_artifact_store, build_spool_store
 from app.services.ingestion.scrape_worker import ScrapeWorkerService
@@ -64,17 +73,7 @@ def _default_output_root() -> Path:
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--config",
-        default=settings.portals_config_path,
-        help="Path to portals.yml (default: settings.portals_config_path).",
-    )
-    p.add_argument(
-        "--portal",
-        action="append",
-        dest="portals",
-        help="Restrict to a specific portal id (may be passed multiple times).",
-    )
+    add_portal_filter_args(p)
     add_common_args(p)
     return p.parse_args(argv)
 
@@ -145,20 +144,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_logging(args)
 
     doc = load_portal_config(args.config)
-    selected = doc.enabled_portals()
-    if args.portals:
-        wanted = set(args.portals)
-        unknown = wanted - {p.id for p in doc.portals}
-        if unknown:
-            log.error("unknown portal ids", ids=", ".join(sorted(unknown)))
-            return 2
-        selected = [p for p in selected if p.id in wanted]
-
-    if not selected:
-        log.error(
-            "no portals selected; check --portal and the 'enabled: true' flags",
-            config=str(args.config),
-        )
+    selected = select_enabled_portals(doc, args, log)
+    if selected is None:
         return 2
 
     session_factory = get_session_factory()

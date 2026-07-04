@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import canonical
 from app.services.normalization.service import NormalizationService
-from jobfitengine_normalization.contracts import NormalizedCompany
+from jobfitengine_normalization import NormalizedCompany
 from jobfitengine_shared.text import normalize_for_match
 
 

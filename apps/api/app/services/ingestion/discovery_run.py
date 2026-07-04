@@ -14,19 +14,20 @@ from typing import Any, Callable
 from urllib.parse import urljoin
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from jobfitengine_ingestion import (
     DiscoveredListing,
+    DiscoveryService,
     HttpClient,
+    HttpResponse,
+    PolicyHttpClient,
     PortalConfig,
     SpoolStore,
     materialize_ats_portal,
+    select_part,
 )
-from jobfitengine_ingestion.http import HttpResponse
-from jobfitengine_ingestion.crawler_policy import PolicyHttpClient
-from jobfitengine_ingestion.discovery.service import DiscoveryService
-from jobfitengine_ingestion.scrapers.parts import select_part
 
 from jobfitengine_shared.logging import get_logger
 
@@ -228,7 +229,7 @@ class DiscoveryRunService:
                 .order_by(Company.ats_slug)
             ))
 
-    def _enqueue(  # pylint: disable=too-many-locals
+    def _enqueue(  # pylint: disable=too-many-locals,too-many-arguments
         self, portal: PortalConfig, portal_uid: uuid.UUID, run_id: uuid.UUID,
         listings: list[DiscoveredListing], feed_cache: dict[str, HttpResponse],
         id_namespace: str | None = None, *, resume_state: dict[str, Any] | None = None,
@@ -282,13 +283,16 @@ class DiscoveryRunService:
                     ))
                     session.flush()
                     sp.commit()
-                except Exception:  # noqa: BLE001 - unique index conflict from concurrent discovery
+                except Exception as err:  # noqa: BLE001
                     sp.rollback()
                     if spool_bytes is not None:
                         written_spool_keys.remove(input_ref)
                         with contextlib.suppress(Exception):
                             self._spool.delete_part(input_ref)
-                    log.debug("job skipped (concurrent enqueue)", external_id=listing.external_id)
+                    if isinstance(err, IntegrityError):
+                        log.debug("job skipped (concurrent enqueue)", external_id=listing.external_id)
+                    else:
+                        log.warn("job enqueue failed", external_id=listing.external_id, exc=err)
                     continue
                 open_refs.add(ref.id)
                 enqueued += 1

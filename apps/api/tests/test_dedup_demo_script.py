@@ -20,8 +20,8 @@ from sqlalchemy.orm import sessionmaker
 from app.db.base import Base
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.scripts import dedup_demo
-from jobfitengine_deduplication.enums import DedupJobStatus, MatchReason
-from jobfitengine_normalization.enums import NormalizationStatus
+from jobfitengine_deduplication import DedupJobStatus, MatchReason
+from jobfitengine_normalization import NormalizationStatus
 
 
 @pytest.fixture()

@@ -51,12 +51,12 @@ from app.workers.enhancement_tasks import enhance_version
 from jobfitengine_ingestion import RawArtifactStore, load_portal_config
 from jobfitengine_llm_gateway import LiteLLMCompletionClient
 from jobfitengine_normalization import (
+    EnumFuzzyDefaults,
+    FieldMappingConfig,
+    load_normalization_configs,
     NormalizationPipeline,
     NormalizedJobVersion,
-    load_normalization_configs,
 )
-from jobfitengine_normalization.config import FieldMappingConfig
-from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
 from jobfitengine_shared.logging import get_logger
 
 NORMALIZER_VERSION = "0.2.0"

@@ -6,7 +6,10 @@ import argparse
 import os
 from typing import Sequence
 
-from jobfitengine_shared.logging import configure
+from jobfitengine_ingestion import PortalConfig, PortalConfigDocument
+from jobfitengine_shared.logging import Logger, configure
+
+from app.core.config import settings
 
 
 def scope_label(portals: Sequence[str] | None) -> str:
@@ -41,6 +44,42 @@ def add_job_processing_args(
     parser.add_argument("--portal", action="append", dest="portals", help=portal_help)
     parser.add_argument("--limit", type=int, default=None, help="Process at most N queued jobs.")
     parser.add_argument("--retry-failed", action="store_true", default=False, help=retry_help)
+
+
+def add_portal_filter_args(parser: argparse.ArgumentParser) -> None:
+    """Add --config/--portal, shared by scripts that walk portals.yml portals."""
+    parser.add_argument(
+        "--config",
+        default=settings.portals_config_path,
+        help="Path to portals.yml (default: settings.portals_config_path).",
+    )
+    parser.add_argument(
+        "--portal",
+        action="append",
+        dest="portals",
+        help="Restrict to a specific portal id (may be passed multiple times).",
+    )
+
+
+def select_enabled_portals(
+    doc: PortalConfigDocument, args: argparse.Namespace, log: Logger
+) -> list[PortalConfig] | None:
+    """Return the enabled portals honoring --portal, or None after logging why."""
+    selected = doc.enabled_portals()
+    if args.portals:
+        wanted = set(args.portals)
+        unknown = wanted - {p.id for p in doc.portals}
+        if unknown:
+            log.error("unknown portal ids", ids=", ".join(sorted(unknown)))
+            return None
+        selected = [p for p in selected if p.id in wanted]
+    if not selected:
+        log.error(
+            "no portals selected; check --portal and the 'enabled: true' flags",
+            config=str(args.config),
+        )
+        return None
+    return selected
 
 
 def configure_logging(args: argparse.Namespace) -> None:

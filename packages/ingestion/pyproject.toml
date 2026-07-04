@@ -54,6 +54,7 @@ min-public-methods = 1
 
 [tool.pylint.similarities]
 min-similarity-lines = 8
+ignore-paths = ["tests/"]
 
 [tool.pylint."messages control"]
 disable = ["all"]

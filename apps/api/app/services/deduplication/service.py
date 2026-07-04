@@ -16,19 +16,18 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.matchers import TieredMatcher
-from jobfitengine_deduplication.contracts import (
+from jobfitengine_deduplication import (
     ClusterCanonicalView,
     ClusterLanguageRow,
     ClusterLocationRow,
     ClusterMember,
-)
-from jobfitengine_deduplication.enums import DedupJobStatus, MatchReason
-from jobfitengine_shared.logging import Logger, get_logger
-from jobfitengine_deduplication.merge import (
+    DedupJobStatus,
+    MatchReason,
     MergeStrategy,
     RecencyFillStrategy,
 )
-from jobfitengine_normalization.enums import NormalizationStatus
+from jobfitengine_shared.logging import Logger, get_logger
+from jobfitengine_normalization import NormalizationStatus
 
 
 def _utcnow() -> datetime:
@@ -73,52 +72,49 @@ class DeduplicationService:
         outbox.last_error = None
         self._s.flush()
 
-        try:
-            version = self._s.get(canonical.JobVersion, version_id)
-            assert version is not None, f"missing JobVersion {version_id}"
+        version = self._s.get(canonical.JobVersion, version_id)
+        assert version is not None, f"missing JobVersion {version_id}"
 
-            job = self._s.get(canonical.Job, version.job_id)
-            assert job is not None
-            portal = self._s.get(ing.IngestionPortal, job.portal_uid)
-            portal_id = portal.portal_id if portal is not None else "general"
+        job = self._s.get(canonical.Job, version.job_id)
+        assert job is not None
+        portal = self._s.get(ing.IngestionPortal, job.portal_uid)
+        portal_id = portal.portal_id if portal is not None else "general"
 
-            if version.normalization_status != NormalizationStatus.COMPLETED:
-                self._logger_for(portal_id).debug(
-                    "dedup skipped (normalization not completed)",
-                    version_id=str(version_id),
-                    normalization_status=getattr(
-                        version.normalization_status, "value",
-                        version.normalization_status,
-                    ))
-                self._finish_outbox(outbox)
-                return
-
-            if job.cluster_id is None:
-                cluster_obj, reason = self._matcher.find_or_create(
-                    version=version,
-                    session=self._s,
-                    portal_id=portal_id,
-                )
-                job.cluster_id = cluster_obj.id
-                job.cluster_match_reason = reason
-                self._s.flush()
-                if reason == MatchReason.SINGLETON:
-                    self._logger_for(portal_id).info(
-                        "new cluster created", version_id=str(version_id),
-                        cluster_id=str(cluster_obj.id), reason=reason.value)
-                else:
-                    self._logger_for(portal_id).info(
-                        "job assigned to existing cluster", version_id=str(version_id),
-                        cluster_id=str(cluster_obj.id), reason=reason.value)
-            else:
-                fetched = self._s.get(cluster_models.JobCluster, job.cluster_id)
-                assert fetched is not None
-                cluster_obj = fetched
-
-            self._refresh_snapshot(cluster_obj, portal_id)
+        if version.normalization_status != NormalizationStatus.COMPLETED:
+            self._logger_for(portal_id).debug(
+                "dedup skipped (normalization not completed)",
+                version_id=str(version_id),
+                normalization_status=getattr(
+                    version.normalization_status, "value",
+                    version.normalization_status,
+                ))
             self._finish_outbox(outbox)
-        except Exception:
-            raise
+            return
+
+        if job.cluster_id is None:
+            cluster_obj, reason = self._matcher.find_or_create(
+                version=version,
+                session=self._s,
+                portal_id=portal_id,
+            )
+            job.cluster_id = cluster_obj.id
+            job.cluster_match_reason = reason
+            self._s.flush()
+            if reason == MatchReason.SINGLETON:
+                self._logger_for(portal_id).info(
+                    "new cluster created", version_id=str(version_id),
+                    cluster_id=str(cluster_obj.id), reason=reason.value)
+            else:
+                self._logger_for(portal_id).info(
+                    "job assigned to existing cluster", version_id=str(version_id),
+                    cluster_id=str(cluster_obj.id), reason=reason.value)
+        else:
+            fetched = self._s.get(cluster_models.JobCluster, job.cluster_id)
+            assert fetched is not None
+            cluster_obj = fetched
+
+        self._refresh_snapshot(cluster_obj, portal_id)
+        self._finish_outbox(outbox)
 
     def _lock_outbox(self, version_id: uuid.UUID) -> cluster_models.DedupJob:
         row = self._s.execute(

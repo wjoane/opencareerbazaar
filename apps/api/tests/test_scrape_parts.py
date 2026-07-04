@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from jobfitengine_ingestion.config import PortalConfig
-from jobfitengine_ingestion.contracts import ScrapeListingJob
-from jobfitengine_ingestion.scrapers.parts import (
-    PartSelectionError,
+from jobfitengine_ingestion import (
     map_part,
+    PartSelectionError,
+    PortalConfig,
+    ScrapeListingJob,
     select_part,
 )
 

@@ -27,9 +27,6 @@ class DriverRegistry:
             raise KeyError(f"No scraper driver registered for {name!r}")
         return self._drivers[name]
 
-    def names(self) -> list[str]:
-        return sorted(self._drivers)
-
 
 def default_registry() -> DriverRegistry:
     registry = DriverRegistry()

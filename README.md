@@ -251,7 +251,6 @@ make dev-down          # Stop development stack
 make dev-logs          # Tail logs
 make db-migrate        # Run Alembic migrations
 make db-revision msg="add jobs"  # Create migration
-make seed              # Seed local data
 make test              # Run backend and frontend tests
 make lint              # Run backend and frontend linting
 make format            # Format code

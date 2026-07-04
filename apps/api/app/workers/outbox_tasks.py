@@ -38,7 +38,7 @@ from app.workers.celery_app import celery_app
 from app.workers.dedup_tasks import deduplicate_version
 from app.workers.enhancement_tasks import enhance_version
 from app.workers.normalization_tasks import normalize_listing
-from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_deduplication import DedupJobStatus
 from jobfitengine_shared.logging import get_logger
 
 log = get_logger("api", "general")

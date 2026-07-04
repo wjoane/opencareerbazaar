@@ -7,9 +7,12 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from jobfitengine_ingestion import (
-    FakeHttpClient, FilesystemArtifactStore, FilesystemSpoolStore, load_portal_config,
+    FakeHttpClient,
+    FilesystemArtifactStore,
+    FilesystemSpoolStore,
+    HttpResponse,
+    load_portal_config,
 )
-from jobfitengine_ingestion.http import HttpResponse
 from app.db.base import Base
 from app.models import (
     IngestionPortal, NormalizerJob, RawListingSnapshot, ScrapeJob, SourceListingRef,

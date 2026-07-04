@@ -11,7 +11,7 @@ from typing import Callable, Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from jobfitengine_ingestion.config import PortalConfig
+from jobfitengine_ingestion import PortalConfig
 from jobfitengine_shared.logging import Logger, get_logger
 
 from app.core.config import settings

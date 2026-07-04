@@ -460,7 +460,7 @@ def test_enhancer_job_round_trips():
 
     from app.db.base import Base
     from app.models import canonical, ingestion as ing
-    from jobfitengine_normalization.enums import NormalizationStatus
+    from jobfitengine_normalization import NormalizationStatus
 
     eng = create_engine("sqlite://")
     Base.metadata.create_all(eng)

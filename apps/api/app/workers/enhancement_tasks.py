@@ -36,7 +36,7 @@ from app.db.session import get_session_factory
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.workers.celery_app import celery_app
 from app.workers.dedup_tasks import deduplicate_version
-from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_deduplication import DedupJobStatus
 from jobfitengine_llm_gateway import LiteLLMCompletionClient
 from jobfitengine_normalization import (
     ConfigValidationError,

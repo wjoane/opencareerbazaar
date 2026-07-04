@@ -20,15 +20,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import canonical, cluster as cluster_models
-from jobfitengine_deduplication.enums import MatchReason
-from jobfitengine_deduplication.fuzzy_title import normalize_title
+from jobfitengine_deduplication import MatchReason, normalize_title
 from jobfitengine_shared.fuzzy import (
     DEFAULT_MIN_LENGTH,
     DEFAULT_SIMILARITY_THRESHOLD,
     similarity_score,
 )
 from jobfitengine_shared.logging import Logger, get_logger
-from jobfitengine_normalization.enums import NormalizationStatus
+from jobfitengine_normalization import NormalizationStatus
 
 
 class MatcherTier(Protocol):

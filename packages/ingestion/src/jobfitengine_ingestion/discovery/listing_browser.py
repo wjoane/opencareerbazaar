@@ -19,6 +19,7 @@ from jobfitengine_ingestion.playwright_runtime import (
     install_auth_scope_route,
     launch_context,
 )
+from jobfitengine_shared.logging import get_logger
 
 
 class ListingPageBrowser(Protocol):
@@ -82,6 +83,7 @@ class PlaywrightListingPageBrowser(PlaywrightClientBase):
         auth_origin: str | None = None,
         enforce_url: Callable[[str], None] | None = None,
         is_allowed: Callable[[str], bool] | None = None,
+        portal_id: str | None = None,
     ) -> None:
         super().__init__(
             user_agent=user_agent,
@@ -93,6 +95,7 @@ class PlaywrightListingPageBrowser(PlaywrightClientBase):
             is_allowed=is_allowed,
         )
         self._page: Any = None
+        self._log = get_logger("ingestion", portal_id or "general")
 
     def _ensure_page(self) -> None:
         if self._page is not None:
@@ -176,12 +179,16 @@ class PlaywrightListingPageBrowser(PlaywrightClientBase):
             self._enforce_url(self._page.url)
         button = self._page.query_selector(selector)
         if button is None or button.is_disabled():
+            self._log.debug(
+                "next button missing or disabled; pagination exhausted",
+                selector=selector, url=self._page.url,
+            )
             return False
 
         try:
             button.scroll_into_view_if_needed(timeout=2_000)
-        except Exception:
-            pass
+        except Exception as err:  # noqa: BLE001
+            self._log.debug("scroll into view failed; clicking anyway", exc=err)
 
         previous_url = self._page.url
         pre_count: int | None = None
@@ -197,8 +204,9 @@ class PlaywrightListingPageBrowser(PlaywrightClientBase):
                 timeout=2_000,
             )
             url_changed = True
-        except Exception:
+        except Exception:  # noqa: BLE001 - expected for AJAX-append pagination
             url_changed = False
+            self._log.trace("url unchanged after click; assuming ajax pagination", url=previous_url)
 
         if url_changed:
             if wait_for_selector:
@@ -213,13 +221,18 @@ class PlaywrightListingPageBrowser(PlaywrightClientBase):
                     timeout=timeout_ms,
                 )
                 return True
-            except Exception:
+            except Exception as err:  # noqa: BLE001
+                self._log.debug(
+                    "no new listings after click; treating pagination as exhausted",
+                    selector=wait_for_selector, listing_count=pre_count,
+                    url=self._page.url, exc=err,
+                )
                 return False
 
         try:
             self._page.wait_for_load_state("networkidle", timeout=5_000)
-        except Exception:
-            pass
+        except Exception as err:  # noqa: BLE001
+            self._log.debug("networkidle wait timed out after click", exc=err)
         return True
 
     def close(self) -> None:

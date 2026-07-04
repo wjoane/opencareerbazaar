@@ -19,6 +19,7 @@ import socket
 import uuid
 from typing import Callable
 
+from botocore.exceptions import ClientError
 from jobfitengine_ingestion import (
     FilesystemSpoolStore,
     HttpxClient,
@@ -26,6 +27,7 @@ from jobfitengine_ingestion import (
     S3SpoolStore,
     boto3_client_from_env,
 )
+from jobfitengine_shared.logging import get_logger
 
 from app.core.config import settings
 from app.db import get_session_factory
@@ -34,26 +36,37 @@ from app.services.ingestion.dispatch import ScrapeDispatchService
 from app.services.ingestion.scheduler import PortalSchedulerService
 from app.services.ingestion.scrape_worker import ScrapeWorkerService
 
+log = get_logger("ingestion", "general")
+
+_BUCKET_EXISTS_CODES = {"BucketAlreadyOwnedByYou", "BucketAlreadyExists"}
+
 
 def _ensure_bucket(s3_client: object, bucket: str) -> None:
     """Create *bucket* if it does not already exist.
 
     MinIO raises ``BucketAlreadyOwnedByYou`` on a repeat create; AWS S3 is
     idempotent for the owner in us-east-1 and raises the same error elsewhere.
-    A broad catch mirrors the integration-test fixture and keeps this
-    infrastructure-neutral.
+    Startup never fails on S3 errors, but anything other than "already
+    exists" is logged so a misconfigured endpoint or bad credentials surface
+    here instead of as an opaque missing-bucket error mid-scrape.
     """
     try:
         s3_client.create_bucket(Bucket=bucket)  # type: ignore[attr-defined]
-    except Exception:  # noqa: BLE001
-        pass
+    except ClientError as err:
+        code = err.response.get("Error", {}).get("Code", "")
+        if code not in _BUCKET_EXISTS_CODES:
+            log.warn("bucket create failed", bucket=bucket, error_code=code, exc=err)
+    except Exception as err:  # noqa: BLE001
+        log.warn("bucket create failed", bucket=bucket, exc=err)
 
 
 def _install_lifecycle_rule(s3_client: object, bucket: str, prefix: str, ttl_seconds: int) -> None:
     """Install an S3/MinIO lifecycle expiration rule on *prefix* as a TTL backstop.
 
-    Silently swallows errors so a missing permission or older MinIO version never
-    prevents the worker from starting. The TTL is rounded up to whole days.
+    Failures never prevent the worker from starting (a missing permission or
+    older MinIO version is tolerable) but are logged, because a silently
+    absent TTL rule means the spool grows unbounded. The TTL is rounded up
+    to whole days.
     """
     days = max(1, (ttl_seconds + 86_399) // 86_400)
     try:
@@ -68,8 +81,8 @@ def _install_lifecycle_rule(s3_client: object, bucket: str, prefix: str, ttl_sec
                 }],
             },
         )
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as err:  # noqa: BLE001
+        log.warn("spool lifecycle rule install failed", bucket=bucket, prefix=prefix, exc=err)
 
 
 def build_spool_store() -> S3SpoolStore | FilesystemSpoolStore:

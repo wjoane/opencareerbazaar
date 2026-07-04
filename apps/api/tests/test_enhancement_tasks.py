@@ -15,9 +15,9 @@ from _support import configure_sqlite_savepoints
 
 from app.db.base import Base
 from app.models import canonical, cluster as cluster_models, ingestion as ing
-from jobfitengine_deduplication.enums import DedupJobStatus
+from jobfitengine_deduplication import DedupJobStatus
 from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
-from jobfitengine_normalization.enums import NormalizationStatus
+from jobfitengine_normalization import NormalizationStatus
 
 
 def _config_path() -> Path:

@@ -15,17 +15,13 @@ from _support import configure_sqlite_savepoints
 from app.db.base import Base
 from app.models import canonical, ingestion as ing
 from app.workers.normalization_tasks import normalize_listing_callable
-from jobfitengine_ingestion import FilesystemArtifactStore
-from jobfitengine_ingestion.contracts import (
+from jobfitengine_ingestion import (
+    FilesystemArtifactStore,
     HttpEnvelope,
     RawScrapeResult,
     SourceTrace,
 )
-from jobfitengine_normalization.contracts import (
-    NormalizedCompany,
-    NormalizedJobVersion,
-)
-from jobfitengine_normalization.enums import NormalizationStatus
+from jobfitengine_normalization import NormalizationStatus, NormalizedCompany, NormalizedJobVersion
 
 
 def _config_path() -> Path:

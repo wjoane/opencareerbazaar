@@ -16,11 +16,11 @@ from sqlalchemy.orm import Session
 
 from app.models import canonical
 from app.services.normalization.company_resolver import CompanyResolver
-from jobfitengine_deduplication.ats_registry import AtsHit, match_ats
-from jobfitengine_normalization.config import FieldMappingConfig
-from jobfitengine_normalization.detection_fields import (
+from jobfitengine_deduplication import AtsHit, match_ats
+from jobfitengine_normalization import (
     DetectionFields,
     extract_detection_fields,
+    FieldMappingConfig,
 )
 from jobfitengine_shared.text import normalize_company_name
 

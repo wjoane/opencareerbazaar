@@ -9,9 +9,11 @@ from jobfitengine_ingestion.config import (
 )
 from jobfitengine_ingestion.contracts import (
     DiscoveredListing,
+    HttpEnvelope,
     RawScrapeResult,
     RawSnapshot,
     ScrapeListingJob,
+    SourceTrace,
 )
 from jobfitengine_ingestion.crawler_policy import PolicyHttpClient, RobotsDisallowed
 from jobfitengine_ingestion.discovery.service import DiscoveryService
@@ -49,6 +51,7 @@ from jobfitengine_ingestion.storage.spool import (
 __all__ = [
     "AtsTemplateConfig",
     "DiscoveredListing",
+    "HttpEnvelope",
     "DiscoveryService",
     "DriverRegistry",
     "FakeHttpClient",
@@ -77,6 +80,7 @@ __all__ = [
     "S3ArtifactStore",
     "S3Client",
     "S3SpoolStore",
+    "SourceTrace",
     "ScrapeListingJob",
     "SpoolPartNotFound",
     "SpoolStore",

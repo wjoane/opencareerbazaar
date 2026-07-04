@@ -21,7 +21,7 @@ from app.db.base import Base
 from app.models import canonical, ingestion as ing
 from app.models.ingestion import EnhancerJobStatus
 from app.scripts import enhance_demo
-from jobfitengine_normalization.enums import NormalizationStatus
+from jobfitengine_normalization import NormalizationStatus
 
 
 @pytest.fixture()

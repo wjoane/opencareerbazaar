@@ -9,9 +9,13 @@ import pytest
 
 from _support import configure_sqlite_savepoints
 
-from jobfitengine_ingestion import FakeHttpClient, FilesystemSpoolStore, load_portal_config
-from jobfitengine_ingestion.contracts import DiscoveredListing
-from jobfitengine_ingestion.http import HttpResponse
+from jobfitengine_ingestion import (
+    DiscoveredListing,
+    FakeHttpClient,
+    FilesystemSpoolStore,
+    HttpResponse,
+    load_portal_config,
+)
 from app.db.base import Base
 from app.models import IngestionRun, ScrapeJob, SourceListingRef
 from app.models import canonical

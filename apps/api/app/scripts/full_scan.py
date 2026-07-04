@@ -29,8 +29,7 @@ from typing import Sequence
 from jobfitengine_ingestion import load_portal_config
 from jobfitengine_shared.logging import get_logger
 
-from app.core.config import settings
-from app.scripts._demo_utils import configure_logging
+from app.scripts._demo_utils import add_portal_filter_args, configure_logging, select_enabled_portals
 from app.workers.ingestion_tasks import run_portal_full_discovery
 
 log = get_logger("ingestion", "general")
@@ -38,17 +37,7 @@ log = get_logger("ingestion", "general")
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--config",
-        default=settings.portals_config_path,
-        help="Path to portals.yml (default: settings.portals_config_path).",
-    )
-    p.add_argument(
-        "--portal",
-        action="append",
-        dest="portals",
-        help="Restrict to a specific portal id (may be passed multiple times).",
-    )
+    add_portal_filter_args(p)
     p.add_argument("--log-level", default=os.environ.get("LOG_LEVEL", "INFO"))
     return p.parse_args(argv)
 
@@ -58,20 +47,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_logging(args)
 
     doc = load_portal_config(args.config)
-    selected = doc.enabled_portals()
-    if args.portals:
-        wanted = set(args.portals)
-        unknown = wanted - {p.id for p in doc.portals}
-        if unknown:
-            log.error("unknown portal ids", ids=", ".join(sorted(unknown)))
-            return 2
-        selected = [p for p in selected if p.id in wanted]
-
-    if not selected:
-        log.error(
-            "no portals selected; check --portal and the 'enabled: true' flags",
-            config=str(args.config),
-        )
+    selected = select_enabled_portals(doc, args, log)
+    if selected is None:
         return 2
 
     failed = 0

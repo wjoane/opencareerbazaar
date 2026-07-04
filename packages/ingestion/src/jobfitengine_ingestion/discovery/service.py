@@ -72,6 +72,22 @@ class _RunState:
     emitted_external_ids: set[str] = field(default_factory=set)
 
 
+@dataclass(frozen=True, slots=True)
+class _StartUrlWalk:
+    """Everything one start_url pagination walk needs, shared by the HTTP
+    and browser paginators: which page sequence to walk (portal + stage +
+    start_url), where it sits in the run (index, page cap), and where
+    results land (state, on_page)."""
+
+    portal: PortalConfig
+    stage: DiscoveryStage
+    start_url: str
+    start_url_index: int
+    max_pages: int | None
+    state: _RunState
+    on_page: OnPageCallback | None
+
+
 def _now_utc() -> datetime:
     return datetime.now(tz=timezone.utc)
 
@@ -166,9 +182,12 @@ class DiscoveryService:
             next_url_for_this = resume_next_url if index == resume_start_index else None
             page_index_for_this = resume_page_index if index == resume_start_index else 0
             if self._walk_start_url(
-                portal, stage, start_url, strategy, max_pages, state, log,
-                start_url_index=index, resume_next_url=next_url_for_this,
-                resume_page_index=page_index_for_this, on_page=on_page,
+                _StartUrlWalk(
+                    portal=portal, stage=stage, start_url=start_url, start_url_index=index,
+                    max_pages=max_pages, state=state, on_page=on_page,
+                ),
+                strategy=strategy, log=log,
+                resume_next_url=next_url_for_this, resume_page_index=page_index_for_this,
             ):
                 break
 
@@ -180,14 +199,13 @@ class DiscoveryService:
         )
 
     def _walk_start_url(
-        self, portal: PortalConfig, stage: DiscoveryStage, start_url: str,
-        strategy: Any | None, max_pages: int | None, state: _RunState, log: Any,
-        *, start_url_index: int, resume_next_url: str | None, resume_page_index: int,
-        on_page: OnPageCallback | None,
+        self, walk: _StartUrlWalk, *, strategy: Any | None, log: Any,
+        resume_next_url: str | None, resume_page_index: int,
     ) -> bool:
         """Paginate one ``start_url``. Returns ``True`` if the run should stop entirely."""
 
-        absolute_start = urljoin(portal.base_url + "/", start_url.lstrip("/"))
+        portal, stage, state = walk.portal, walk.stage, walk.state
+        absolute_start = urljoin(portal.base_url + "/", walk.start_url.lstrip("/"))
         current_url = resume_next_url or absolute_start
         # page_index is only meaningful paired with resume_next_url — if
         # there's no next_url to resume to, this start_url begins fresh at
@@ -195,7 +213,7 @@ class DiscoveryService:
         page_index = resume_page_index if resume_next_url else 0
 
         while True:
-            if max_pages is not None and page_index >= max_pages:
+            if walk.max_pages is not None and page_index >= walk.max_pages:
                 return False
             state.fetched_urls.append(current_url)
             if current_url in self.fetch_cache:
@@ -232,10 +250,10 @@ class DiscoveryService:
                 if next_url == current_url:
                     next_url = None
 
-            if on_page is not None and new_count:
+            if walk.on_page is not None and new_count:
                 new_listings = state.listings[-new_count:]
-                on_page(new_listings, {
-                    "start_url_index": start_url_index,
+                walk.on_page(new_listings, {
+                    "start_url_index": walk.start_url_index,
                     "next_url": next_url,
                     "page_index": page_index + 1,
                 })
@@ -292,9 +310,13 @@ class DiscoveryService:
                 if index < resume_start_index:
                     continue
                 fast_forward = resume_page_index if index == resume_start_index else 0
+                walk = _StartUrlWalk(
+                    portal=portal, stage=stage, start_url=start_url, start_url_index=index,
+                    max_pages=max_pages, state=state, on_page=on_page,
+                )
                 if self._walk_start_url_browser(
-                    portal, stage, start_url, browser, browser_cfg, max_pages, state,
-                    start_url_index=index, fast_forward_pages=fast_forward, on_page=on_page,
+                    walk, browser=browser, browser_cfg=browser_cfg,
+                    fast_forward_pages=fast_forward,
                 ):
                     break
         finally:
@@ -312,14 +334,13 @@ class DiscoveryService:
         )
 
     def _walk_start_url_browser(
-        self, portal: PortalConfig, stage: DiscoveryStage, start_url: str,
-        browser: ListingPageBrowser, browser_cfg: BrowserConfig, max_pages: int | None,
-        state: _RunState, *, start_url_index: int, fast_forward_pages: int,
-        on_page: OnPageCallback | None,
+        self, walk: _StartUrlWalk, *, browser: ListingPageBrowser,
+        browser_cfg: BrowserConfig, fast_forward_pages: int,
     ) -> bool:
         """Paginate one ``start_url`` via the browser. Returns ``True`` if the run should stop entirely."""
 
-        absolute_start = urljoin(portal.base_url + "/", start_url.lstrip("/"))
+        portal, stage, state = walk.portal, walk.stage, walk.state
+        absolute_start = urljoin(portal.base_url + "/", walk.start_url.lstrip("/"))
         state.fetched_urls.append(absolute_start)
         response = browser.navigate(
             absolute_start,
@@ -351,7 +372,7 @@ class DiscoveryService:
             page_index += 1
 
         while True:
-            if max_pages is not None and page_index >= max_pages:
+            if walk.max_pages is not None and page_index >= walk.max_pages:
                 return False
             if response.status_code >= 400:
                 return False
@@ -365,9 +386,9 @@ class DiscoveryService:
                 mode=state.mode,
                 seen=state.seen_external_ids,
             )
-            if on_page is not None and new_count:
+            if walk.on_page is not None and new_count:
                 new_listings = state.listings[-new_count:]
-                on_page(new_listings, {"start_url_index": start_url_index, "page_index": page_index + 1})
+                walk.on_page(new_listings, {"start_url_index": walk.start_url_index, "page_index": page_index + 1})
             if stop:
                 return True
             if stage.pagination is None or new_count == 0:
@@ -485,6 +506,7 @@ class DiscoveryService:
         )
 
         return PlaywrightListingPageBrowser(
+            portal_id=portal.id,
             user_agent=portal.request.user_agent,
             extra_headers=self._request_headers(portal),
             navigation_timeout_ms=(

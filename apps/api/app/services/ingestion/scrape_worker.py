@@ -18,12 +18,19 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
 from jobfitengine_ingestion import (
-    DriverRegistry, HttpClient, PortalConfig, RawArtifactStore, RawScrapeResult,
-    ScrapeListingJob, SpoolStore, default_registry,
+    default_registry,
+    DriverRegistry,
+    HttpClient,
+    map_part,
+    PartSelectionError,
+    PolicyHttpClient,
+    PortalConfig,
+    RawArtifactStore,
+    RawScrapeResult,
+    ScrapeListingJob,
+    SpoolPartNotFound,
+    SpoolStore,
 )
-from jobfitengine_ingestion.crawler_policy import PolicyHttpClient
-from jobfitengine_ingestion.scrapers.parts import PartSelectionError, map_part
-from jobfitengine_ingestion.storage.spool import SpoolPartNotFound
 
 from jobfitengine_shared.logging import Logger, get_logger
 
