@@ -5,7 +5,7 @@ DC := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" ||
 COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-integration lint lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision clean prod-up prod-down
+.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-integration lint lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision clean prod-up prod-down
 
 
 help:
@@ -46,6 +46,7 @@ help:
 	@echo "  make test-ingestion       Run ingestion package tests"
 	@echo "  make test-normalization   Run normalization package tests"
 	@echo "  make test-enhancement     Run enhancement package tests"
+	@echo "  make test-documents       Run documents package tests"
 	@echo "  make test-deduplication   Run deduplication package tests"
 	@echo "  make test-integration     Run integration tests"
 	@echo ""
@@ -58,6 +59,7 @@ help:
 	@echo "  make lint-ingestion       Run ingestion package linters"
 	@echo "  make lint-normalization   Run normalization package linters"
 	@echo "  make lint-enhancement     Run enhancement package linters"
+	@echo "  make lint-documents       Run documents package linters"
 	@echo "  make lint-deduplication   Run deduplication package linters"
 	@echo "  make format               Format code"
 	@echo ""
@@ -135,7 +137,7 @@ test-api:
 test-web:
 	$(_dev_cmd) exec web npm test
 
-test-packages: test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement
+test-packages: test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents
 
 test-shared:
 	$(_dev_cmd) exec -w /packages/shared api python -m pytest
@@ -155,6 +157,9 @@ test-normalization:
 test-enhancement:
 	$(_dev_cmd) exec -w /packages/enhancement api python -m pytest
 
+test-documents:
+	$(_dev_cmd) exec -w /packages/documents api python -m pytest
+
 test-deduplication:
 	$(_dev_cmd) exec -w /packages/deduplication api python -m pytest
 
@@ -162,41 +167,42 @@ test-integration:
 	$(_dev_cmd) exec \
 		-e INGESTION_INTEGRATION_TEST=1 \
 		-e NORMALIZATION_INTEGRATION_TEST=1 \
+		-e DOCUMENTS_INTEGRATION_TEST=1 \
 		api pytest /tests/integration
 
 lint: lint-packages
 	$(_dev_cmd) exec api ruff check .
 	$(_dev_cmd) exec api mypy app
 	$(_dev_cmd) exec api pylint app tests
-	$(_dev_cmd) exec api python -m vulture /app/app --min-confidence 80
+	$(_dev_cmd) exec api python -m vulture /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 	$(_dev_cmd) exec web npm run lint
 	$(_dev_cmd) exec web npm run knip
 
-lint-packages: lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement
+lint-packages: lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents
 
 lint-shared:
 	$(_dev_cmd) exec -w /packages/shared api ruff check .
 	$(_dev_cmd) exec -w /packages/shared api mypy src
 	$(_dev_cmd) exec -w /packages/shared api python -m pylint src/jobfitengine_shared tests
-	$(_dev_cmd) exec api python -m vulture /packages/shared/src /packages/ingestion/src /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/jobfitengine_ingestion/storage/s3.py"
+	$(_dev_cmd) exec api python -m vulture /packages/shared/src /packages/ingestion/src /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/jobfitengine_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
 
 lint-llm-gateway:
 	$(_dev_cmd) exec -w /packages/llm_gateway api ruff check .
 	$(_dev_cmd) exec -w /packages/llm_gateway api mypy src
 	$(_dev_cmd) exec -w /packages/llm_gateway api python -m pylint src/jobfitengine_llm_gateway tests
-	$(_dev_cmd) exec api python -m vulture /packages/llm_gateway/src /packages/normalization/src /app/app --min-confidence 80
+	$(_dev_cmd) exec api python -m vulture /packages/llm_gateway/src /packages/normalization/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-ai:
 	$(_dev_cmd) exec -w /packages/ai api ruff check .
 	$(_dev_cmd) exec -w /packages/ai api mypy src
 	$(_dev_cmd) exec -w /packages/ai api python -m pylint src/jobfitengine_ai tests
-	$(_dev_cmd) exec api python -m vulture /packages/ai/src /packages/normalization/src /app/app --min-confidence 80
+	$(_dev_cmd) exec api python -m vulture /packages/ai/src /packages/normalization/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-ingestion:
 	$(_dev_cmd) exec -w /packages/ingestion api ruff check .
 	$(_dev_cmd) exec -w /packages/ingestion api mypy src
 	$(_dev_cmd) exec -w /packages/ingestion api python -m pylint src/jobfitengine_ingestion tests
-	$(_dev_cmd) exec api python -m vulture /packages/ingestion/src /packages/normalization/src /app/app --min-confidence 80 --exclude /packages/ingestion/src/jobfitengine_ingestion/storage/s3.py
+	$(_dev_cmd) exec api python -m vulture /packages/ingestion/src /packages/normalization/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/jobfitengine_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
 
 lint-normalization:
 	$(_dev_cmd) exec -w /packages/normalization api ruff check .
@@ -207,13 +213,18 @@ lint-enhancement:
 	$(_dev_cmd) exec -w /packages/enhancement api ruff check .
 	$(_dev_cmd) exec -w /packages/enhancement api mypy src
 	$(_dev_cmd) exec -w /packages/enhancement api python -m pylint src/jobfitengine_enhancement tests
-	$(_dev_cmd) exec api python -m vulture /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80
+	$(_dev_cmd) exec api python -m vulture /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
+
+lint-documents:
+	$(_dev_cmd) exec -w /packages/documents api ruff check .
+	$(_dev_cmd) exec -w /packages/documents api mypy src
+	$(_dev_cmd) exec -w /packages/documents api python -m pylint src/jobfitengine_documents tests
 
 lint-deduplication:
 	$(_dev_cmd) exec -w /packages/deduplication api ruff check .
 	$(_dev_cmd) exec -w /packages/deduplication api mypy src
 	$(_dev_cmd) exec -w /packages/deduplication api python -m pylint src/jobfitengine_deduplication tests
-	$(_dev_cmd) exec api python -m vulture /packages/deduplication/src /app/app --min-confidence 80
+	$(_dev_cmd) exec api python -m vulture /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 format:
 	$(_dev_cmd) exec api ruff format .

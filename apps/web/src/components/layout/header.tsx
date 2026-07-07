@@ -5,6 +5,7 @@ import { Container } from "./container";
 import { Menu } from "lucide-react";
 
 const NAV = [
+  { href: "/profile", label: "Profile" },
   { href: "/about", label: "About" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/faq", label: "FAQ" },

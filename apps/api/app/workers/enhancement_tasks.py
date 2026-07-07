@@ -160,12 +160,17 @@ def _process(
     config_path: Path,
     enhancer_version: str,
 ) -> None:
-    """Run enhancement (or skip) on the cluster and finalize the outbox row."""
-    plog = log
+    """Run enhancement (or skip) on the cluster and finalize the outbox row.
+
+    Logs always stay under the ``enhancement`` / ``general`` component-domain
+    pair: a cluster can merge listings from several portals, so no single
+    portal is "in scope" for it the way one is for ingestion, normalization,
+    or deduplication. ``portal_id`` is looked up only to select the
+    portal-specific enhancement config block, not to scope the logger.
+    """
     try:
         cluster = _resolve_cluster(s, cluster_uid)
         portal_id = _get_cluster_portal_id(s, cluster_uid)
-        plog = get_logger("enhancement", portal_id)
         config = load_enhancement_config(config_path, portal_id)
         if config is None:
             enh_job.status = enh_models.EnhancerJobStatus.SKIPPED
@@ -173,9 +178,9 @@ def _process(
             result = _run_enhancement(cluster=cluster, config=config)
             _apply_result(cluster, result, enhancer_version)
             enh_job.status = enh_models.EnhancerJobStatus.COMPLETED
-            plog.info(
+            log.info(
                 "enhancement applied",
-                cluster_id=str(cluster_uid),
+                cluster_id=str(cluster_uid), portal_id=portal_id,
                 filled=len(result.updated), errors=len(result.errors),
             )
         enh_job.completed_at = _utcnow()
@@ -184,7 +189,7 @@ def _process(
         s.rollback()
         _mark_failed(enh_job, exc)
         s.commit()
-        plog.error(
+        log.error(
             "enhancement permanently failed (no retry)",
             cluster_id=str(cluster_uid),
             error_type=type(exc).__name__, exc=exc,
@@ -193,7 +198,7 @@ def _process(
         s.rollback()
         _mark_failed(enh_job, exc)
         s.commit()
-        plog.error("enhancement failed", cluster_id=str(cluster_uid), exc=exc)
+        log.error("enhancement failed", cluster_id=str(cluster_uid), exc=exc)
         raise
 
 

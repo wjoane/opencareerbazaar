@@ -23,7 +23,7 @@ services:
       dockerfile: apps/api/Dockerfile
     image: jobfitengine-backend:latest
     env_file: .env
-    command: celery -A app.workers.celery_app worker --queues ingestion,normalization,enhancement,deduplication
+    command: celery -A app.workers.celery_app worker --queues ingestion,normalization,enhancement,deduplication,documents
     depends_on:
       - api
       - redis

@@ -88,6 +88,11 @@ class Settings(BaseSettings):
     # The worker stack reads raw envelopes through the configured artifact store.
     raw_artifact_root: str = "data/raw/ingestion"
 
+    # Resume upload (documents feature). Originals live in a private bucket;
+    # only parsed text is stored in Postgres.
+    s3_bucket_documents: str = "jobfitengine-documents"
+    resume_max_size_mb: int = Field(default=10, ge=1)
+
     # Fuzzy matching — global; applies to enum normalization and title dedup.
     fuzzy_title_threshold: int = Field(default=90, ge=0, le=100)
     fuzzy_enum_max_dist: int = Field(default=1, ge=0)

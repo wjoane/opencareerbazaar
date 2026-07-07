@@ -54,6 +54,7 @@ its `--queues` flag, so every routed queue must have a consumer:
 | `normalization` | `worker` | `normalize_listing` |
 | `enhancement` | `worker` | `enhance_cluster` (post-dedup LLM gap-fill via LiteLLM, M21) |
 | `deduplication` | `worker` | `deduplicate_version` |
+| `documents` | `worker` | `extract_profile` (resume → structured profile via LiteLLM, M23; independent of the job pipeline) |
 
 The handoff between stages uses the `normalizer_jobs → dedup_jobs → enhancer_jobs`
 outbox tables; the beat-scheduled `drain_stalled_outboxes` re-enqueues any row whose

@@ -30,7 +30,7 @@ from time import perf_counter
 from typing import Any
 
 from jobfitengine_ai.prompts import ComposedPrompt, EnhancementPromptBuilder, PromptError
-from jobfitengine_llm_gateway import CompletionClient, LLMGatewayError
+from jobfitengine_llm_gateway import CompletionClient, LLMGatewayError, is_transient
 from jobfitengine_normalization import (
     ENHANCEMENT_FIELD_COERCERS,
     ExtractionError,
@@ -40,10 +40,10 @@ from jobfitengine_normalization import (
     is_blank,
     shorten,
 )
+from jobfitengine_shared.json_parse import parse_json_object
 from jobfitengine_shared.logging import get_logger
 
 from .config import EnhancementConfig
-from .json_parse import parse_json_object
 
 log = get_logger("enhancement", "general")
 
@@ -61,18 +61,6 @@ def _error(reason: str, field: str = "_enhancement") -> ExtractionError:
     return ExtractionError(
         field=field, reason=reason, strategies_attempted=[_ENHANCEMENT_STRATEGY]
     )
-
-
-def _is_transient(err: LLMGatewayError) -> bool:
-    """A gateway failure worth a retry: transport/timeout (no status) or 5xx/429/408.
-
-    Permanent client errors (most 4xx) are not retryable; the caller swallows
-    them so the cluster keeps the gap NULL instead of burning retries.
-    """
-    status = err.provider_status
-    if status is None:
-        return True
-    return status in (408, 429) or status >= 500
 
 
 class EnhancementPipeline:
@@ -122,8 +110,8 @@ class EnhancementPipeline:
         except LLMGatewayError as err:
             log.warn("enhancement llm failed", prompt_key=config.prompt_key,
                      model=model, error_type=type(err).__name__,
-                     transient=_is_transient(err))
-            if _is_transient(err):
+                     transient=is_transient(err))
+            if is_transient(err):
                 raise
             return EnhancementResult(errors=[_error(str(err))])
         elapsed_ms = round((perf_counter() - started) * 1000)

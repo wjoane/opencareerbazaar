@@ -7,6 +7,8 @@ from app.core.correlation_middleware import CorrelationIdMiddleware
 from app.core.logging_setup import setup_logging
 from app.routers.clusters import router as clusters_router
 from app.routers.health import router as health_router
+from app.routers.profiles import router as profiles_router
+from app.routers.resumes import router as resumes_router
 from jobfitengine_shared.logging import get_logger
 
 _log = get_logger("api", "general")
@@ -30,6 +32,8 @@ app.add_middleware(CorrelationIdMiddleware)
 
 app.include_router(health_router, prefix="/health", tags=["health"])
 app.include_router(clusters_router, prefix="/api/v1/clusters", tags=["clusters"])
+app.include_router(resumes_router, prefix="/api/v1/resumes", tags=["resumes"])
+app.include_router(profiles_router, prefix="/api/v1/profiles", tags=["profiles"])
 
 
 @app.exception_handler(Exception)

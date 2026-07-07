@@ -22,4 +22,16 @@ class CompletionError(LLMGatewayError):
     """Raised when a completion call fails to produce usable text."""
 
 
-__all__ = ["CompletionError", "LLMGatewayError"]
+def is_transient(err: LLMGatewayError) -> bool:
+    """A gateway failure worth a retry: transport/timeout (no status) or 5xx/429/408.
+
+    Permanent client errors (most 4xx) are not retryable; callers swallow
+    them instead of burning retries.
+    """
+    status = err.provider_status
+    if status is None:
+        return True
+    return status in (408, 429) or status >= 500
+
+
+__all__ = ["CompletionError", "LLMGatewayError", "is_transient"]

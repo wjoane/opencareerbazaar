@@ -1,6 +1,6 @@
 # Web application
 
-Status: MVP shipped (M6).
+Status: MVP shipped (M6); profile page added (M23).
 
 ## What's built
 
@@ -8,6 +8,11 @@ Status: MVP shipped (M6).
 - Advanced filters sheet: a complete filter surface — repeats the four primary filters and adds contract term, country, visa, salary, education, and skills (must-have / must-not-have), each with an exclude-unknown checkbox. Right-side sheet on desktop, bottom sheet on mobile. Buffered edits are validated (salary min ≤ max, no skill in both lists) and Apply is blocked with inline errors until valid; only Apply writes to the URL.
 - Cluster detail: full job description, sources list with portal icons, compensation, location, requirements, skills, languages. Apply links are restricted to `http(s)`; a 404 shows a not-found state while transient/network errors show a retry.
 - Intercepted modal route: clicking a row opens a fullscreen overlay; opening in a new tab renders the standalone page
+- `/profile` page (`src/app/profile/`, `src/features/profile/`): upload a
+  PDF/DOCX resume, poll while the backend extracts a structured profile
+  (`extracting` status auto-refetches every 2s), review/edit the extracted
+  data, save manual edits, and retry extraction after a failure. Talks to
+  `POST /api/v1/resumes` and the `/api/v1/profiles` routes.
 - Stub pages: About, How it works, FAQ, Contact, Privacy, Terms, Cookies, For employers, Sign in / Sign up / Reset password (auth deferred)
 
 ## Stack
@@ -29,6 +34,7 @@ src/
   app/                    # Next.js App Router pages + parallel routes
     @modal/               # Parallel route slot — cluster detail overlay
     jobs/[id]/            # Standalone cluster detail page
+    profile/              # Resume upload + profile review/edit page (M23)
     about/ faq/ ...       # Stub content pages
     page.tsx              # Home page (RSC with prefetch)
     layout.tsx            # Root layout — Providers + modal slot
@@ -38,6 +44,12 @@ src/
     ui/                   # shadcn-generated primitives
     stub-content.tsx      # Shared stub page shell
     theme-provider.tsx
+  features/profile/
+    api.ts                # Typed API client (upload/list/get/patch/extract)
+    components/
+      upload-card.tsx     # File picker + upload trigger
+      status-banner.tsx   # Extraction status (empty/extracting/failed/ready)
+      profile-editor.tsx  # Editable form for the extracted ProfileData
   features/jobs/
     api.ts                # Typed API client + all response types
     filter-schema.ts      # URL ↔ FilterState codec, toApiRequest, validateFilters
@@ -92,5 +104,5 @@ npm run build      # Production build
 ## Testing
 
 ```bash
-npm test           # 43 unit tests (filter schema, validateFilters, portal icon, cluster row, pagination bar, portal link, url allowlist, cluster detail error states, advanced filters sheet)
+npm test           # 63 unit tests (filter schema, validateFilters, portal icon, cluster row, pagination bar, portal link, url allowlist, cluster detail error states, advanced filters sheet, profile api client)
 ```

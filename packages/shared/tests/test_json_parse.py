@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from jobfitengine_enhancement.json_parse import parse_json_object
+from jobfitengine_shared.json_parse import parse_json_object
 
 
 def test_bare_object():

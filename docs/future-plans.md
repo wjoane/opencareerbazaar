@@ -26,12 +26,12 @@ exist only where noted. (Per-component "Planned" stubs under
 
 | Component | Code home (planned) | Section |
 |---|---|---|
-| Resume & profile | `packages/documents` (resume_parser) | Resume and profile |
+| Resume & profile | `packages/documents` (shipped, M23) | Resume and profile |
 | RAG / semantic indexing | — (Qdrant in Compose, `future` profile) | AI, RAG, and labeling |
 | LLM labeling | — | AI, RAG, and labeling |
 | Matching | `packages/matching` (empty skeleton) | Matching and model training |
 | Model training / fine-tuning | `models/` (empty) | Model serving and fine-tuning |
-| Application assistant & documents | `packages/documents` (empty skeleton) | Application assistant and documents |
+| Application assistant & documents | `packages/documents` (resume/profile shipped M23; drafting/audits planned) | Application assistant and documents |
 | Auth | — (Keycloak vars in `.env-example`, unwired) | Operations and security |
 | Observability (metrics/traces) | — (OTEL/Prometheus/Grafana vars, unwired) | Operations and security |
 
@@ -48,11 +48,12 @@ exist only where noted. (Per-component "Planned" stubs under
 
 ### Resume and profile
 
-- Add resume upload.
-- Parse PDF and DOCX files.
-- Extract profile data with structured output.
-- Add profile review and edit workflows.
 - Index resume/profile chunks for retrieval.
+
+> Shipped: resume upload (PDF/DOCX, `packages/documents`); layout-blind
+> PDF/DOCX parsing; structured profile extraction via one LLM completion
+> call (`ProfileExtractionPipeline`); review/edit UI at `/profile` (M23,
+> migration `0012`).
 
 ### AI, RAG, and labeling
 
@@ -106,18 +107,17 @@ exist only where noted. (Per-component "Planned" stubs under
 
 ## Planned API groups
 
-Cluster endpoints are shipped (see the root `README.md`). These endpoint
-groups are not implemented yet:
+Cluster endpoints are shipped (see the root `README.md`). Resume and
+profile endpoints are also shipped: `POST /api/v1/resumes`,
+`GET /api/v1/resumes/{resume_id}`, `GET/PATCH /api/v1/profiles/{profile_id}`,
+and `POST /api/v1/profiles/{profile_id}/extract` (the planned
+`POST /api/v1/profiles/extract` shipped as this per-profile re-extract
+route instead — see the root `README.md`). These endpoint groups are not
+implemented yet:
 
 ```http
 POST /api/v1/jobs/import-url
 POST /api/v1/jobs/sources/{source_id}/refresh
-
-POST /api/v1/resumes
-GET /api/v1/resumes/{resume_id}
-POST /api/v1/profiles/extract
-GET /api/v1/profiles/{profile_id}
-PATCH /api/v1/profiles/{profile_id}
 
 POST /api/v1/matching/label-sample
 POST /api/v1/matching/train
@@ -138,9 +138,6 @@ POST /api/v1/feedback
 
 Tables and collections still to design or implement:
 
-- users and auth records
-- resumes
-- user profiles
 - job chunks
 - profile chunks
 - application chunks
@@ -268,6 +265,7 @@ Phase 3 (semantic indexing) or Phase 4 (resume and profile).
 - [x] Single-call LLM enhancement step gap-filling canonical fields (M15, migration `0009`); env-driven discovery scheduling via `dispatch_due_full_scans`/`dispatch_due_incremental_scans` (M17–M18); resumable per-page discovery persistence (M19, migration `0010`).
 - [x] Module-boundary hardening: real package public APIs, declared first-party dependencies, silent-failure logging in ingestion infrastructure (M20).
 - [x] Enhancement extracted to `packages/enhancement` and moved after deduplication: cluster-keyed `enhancer_jobs`, global document-level config, terminal `enhance_cluster` task (M21, migration `0011`). Pipeline: ingest → normalize → dedup → enhance.
+- [x] Resume upload and profile extraction: `packages/documents` (layout-blind PDF/DOCX parsing, `ProfileExtractionPipeline`), `users`/`resumes`/`user_profiles`/`profile_versions`/`profile_sources` tables with a seeded default local user (auth not wired yet), `extract_profile` Celery task on a dedicated `documents` queue, `/api/v1/resumes` + `/api/v1/profiles` routes, and the `/profile` review/edit web page (M23, migration `0012`).
 
 ### Phase 1: Foundation ✓
 
@@ -291,7 +289,8 @@ Phase 3 (semantic indexing) or Phase 4 (resume and profile).
 
 ### Phase 4: Resume and profile
 
-- [ ] Resume upload; PDF/DOCX parsing; structured profile extraction; profile review/edit UI; resume chunk indexing.
+- [x] Resume upload; PDF/DOCX parsing; structured profile extraction; profile review/edit UI (`packages/documents`, migration `0012`, M23).
+- [ ] Resume chunk indexing.
 
 ### Phase 5: LLM labeling
 

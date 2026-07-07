@@ -2,7 +2,7 @@
 
 `jobfitengine.com` is an AI-native job intelligence and application assistant. It aggregates job ads, deduplicates and versions them, matches roles against a user profile, and helps generate ATS-friendly application material.
 
-This repository is in active build-out. The implemented core is the job pipeline — **ingest → normalize → deduplicate → enhance** — plus a cluster search API and a job-search web UI. Product features such as resume upload, profile extraction, RAG, LLM labeling, ranking, application assistance, authentication, and observability dashboards are planned and tracked in [`docs/future-plans.md`](docs/future-plans.md).
+This repository is in active build-out. The implemented core is the job pipeline — **ingest → normalize → deduplicate → enhance** — plus a cluster search API, a job-search web UI, and resume upload with LLM-based profile extraction. Product features such as RAG, LLM labeling, ranking, application assistance, authentication, and observability dashboards are planned and tracked in [`docs/future-plans.md`](docs/future-plans.md).
 
 ## System overview
 
@@ -24,7 +24,12 @@ flowchart TD
     WEB[Next.js Job Search UI] --> API[FastAPI Backend]
     API --> PG
 
-    R[Resume Upload - planned] -.-> VDB[(Qdrant - planned retrieval)]
+    R[Resume Upload / MinIO] --> DOC[Profile Extraction]
+    DOC --> PG
+    DOC --> LLM
+    WEB --> R
+
+    PG -. planned .-> VDB[(Qdrant - planned retrieval)]
     PG -. planned .-> LF[LLM Labeling] -.-> MT[Model Training] -.-> BS[Batch Scoring] -.-> PG
 ```
 
@@ -37,8 +42,10 @@ call per cluster.
 
 > **Data egress note:** the default chat model `free-llm-pool` routes through
 > LiteLLM to **external providers** (OpenRouter/Gemini —
-> `OPENROUTER_API_KEY`/`GEMINI_API_KEY`). Set
-> `DEFAULT_CHAT_MODEL=ollama/qwen3:4b` for fully local serving.
+> `OPENROUTER_API_KEY`/`GEMINI_API_KEY`). This applies to cluster
+> enhancement **and** profile extraction — uploaded resume text is sent to
+> whichever model is configured. Set `DEFAULT_CHAT_MODEL=ollama/qwen3:4b`
+> for fully local serving.
 
 Deep-dives: [`docs/system-architecture.md`](docs/system-architecture.md),
 [`docs/database-schema.md`](docs/database-schema.md), and the three pipeline
@@ -60,7 +67,8 @@ jobfitengine/
     enhancement/         Post-dedup LLM gap-fill of merged clusters (M21)
     llm_gateway/         Completion client behind the LiteLLM proxy; embeddings planned
     ai/                  Versioned YAML prompt library (public surface: jobfitengine_ai.prompts)
-    matching/, documents/  Empty skeletons (planned; see docs/future-plans.md)
+    documents/           Resume parsing + structured profile extraction (M23)
+    matching/            Empty skeleton (planned; see docs/future-plans.md)
   config/                portals.yml (gitignored) + portals.example.yml + reference doc
   docs/                  Architecture docs, component deep-dives, ADRs, roadmap
   infra/                 LiteLLM config and infra notes
@@ -79,8 +87,8 @@ public APIs only.
 | `apps/api` | Backend engineer |
 | `apps/web` | Frontend engineer |
 | `packages/ai`, `packages/llm_gateway` | AI engineer |
-| `packages/ingestion` / `normalization` / `deduplication` / `enhancement` | Data/backend engineer |
-| `packages/matching`, `packages/documents` | ML / AI-product engineer (planned) |
+| `packages/ingestion` / `normalization` / `deduplication` / `enhancement` / `documents` | Data/backend engineer |
+| `packages/matching` | ML / AI-product engineer (planned) |
 | `infra` | Platform engineer |
 | `docs` | Shared ownership |
 
@@ -89,7 +97,7 @@ public APIs only.
 ```bash
 cp .env-example .env   # then set OPENROUTER_API_KEY/GEMINI_API_KEY or a local model
 make dev-up            # build + start the development stack
-make db-migrate        # apply Alembic migrations (0001-0011)
+make db-migrate        # apply Alembic migrations (0001-0012)
 make test              # backend + frontend + package tests, all in Docker
 ```
 
@@ -135,10 +143,20 @@ For iterating on a portal config or scraper driver without Docker:
   (`ClusterSearchRequest` → `ClusterSearchResponse`).
 - `GET /api/v1/clusters/{cluster_id}` — full cluster record with all member
   job links (`ClusterDetailResponse`).
+- `POST /api/v1/resumes` — upload a PDF/DOCX resume (multipart, optional
+  `profile_id` to attach to an existing profile); parses text synchronously
+  and enqueues `extract_profile`. `GET /api/v1/resumes/{resume_id}`,
+  `DELETE /api/v1/resumes/{resume_id}` (soft delete).
+- `GET /api/v1/profiles` / `GET /api/v1/profiles/{profile_id}` — list/fetch
+  a profile with its latest `profile_versions` data.
+- `PATCH /api/v1/profiles/{profile_id}` — save a manual edit as a new
+  `profile_versions` row (`source=manual_edit`).
+- `POST /api/v1/profiles/{profile_id}/extract` — re-run extraction against
+  the profile's most recently parsed resume (202, async).
 
 API principles: `/api/v1` prefix, typed request/response schemas, UUID ids.
-Planned endpoint groups (resumes, profiles, matching, applications,
-feedback) are listed in [`docs/future-plans.md`](docs/future-plans.md).
+Planned endpoint groups (matching, applications, feedback) are listed in
+[`docs/future-plans.md`](docs/future-plans.md).
 
 ### Celery tasks (internal, not public APIs)
 
@@ -149,6 +167,9 @@ feedback) are listed in [`docs/future-plans.md`](docs/future-plans.md).
 - Pipeline: `run_portal_full_discovery` / `run_portal_incremental_discovery`
   → `scrape_listing` → `normalize_listing` → `deduplicate_version` →
   `enhance_cluster`.
+- Documents (independent of the job pipeline, `documents` queue):
+  `extract_profile` — turns a parsed resume into a `ProfileData` version via
+  one LLM completion call; autoretries on transient gateway failures.
 
 Queue topology and consumers are documented in
 [`docs/operations.md`](docs/operations.md) and guarded by
@@ -169,9 +190,10 @@ the contract (`packages/<name>/README.md`). Prompts live in
   (`PORTALS_CONFIG_PATH`, robots toggle — user agent and rate limits are
   per-portal in `portals.yml`); fuzzy matching (`FUZZY_*`); logging
   (`LOG_LEVEL`, `LOG_<COMPONENT>_LEVEL` for
-  `ingestion|normalization|deduplication|enhancement|api`, `LOG_DIR`);
-  scrape spool/dispatch (`SCRAPE_*`); outbox drain (`OUTBOX_*`); discovery
-  scheduling (`DISCOVERY_*`).
+  `ingestion|normalization|deduplication|enhancement|documents|api`,
+  `LOG_DIR`); scrape spool/dispatch (`SCRAPE_*`); outbox drain
+  (`OUTBOX_*`); discovery scheduling (`DISCOVERY_*`); resume upload
+  (`S3_BUCKET_DOCUMENTS`, `RESUME_MAX_SIZE_MB`).
 - Portal content config: `config/portals.yml` — per-portal discovery,
   scraping, and normalization blocks plus one document-level `enhancement:`
   block (per-portal enhancement blocks are deprecated since M21). Reference:
@@ -233,8 +255,8 @@ Compose profile, backups, and deployment model — live in
   `OUTBOX_DRAIN_INTERVAL_SECONDS` tick; the drainer re-enqueues it. Inspect
   `normalizer_jobs`/`dedup_jobs`/`enhancer_jobs.last_error` for the cause.
 - **Integration tests skip silently** — they are opt-in; run
-  `make test-integration` (sets `INGESTION_INTEGRATION_TEST=1` and
-  `NORMALIZATION_INTEGRATION_TEST=1`).
+  `make test-integration` (sets `INGESTION_INTEGRATION_TEST=1`,
+  `NORMALIZATION_INTEGRATION_TEST=1`, and `DOCUMENTS_INTEGRATION_TEST=1`).
 
 ## Documentation
 

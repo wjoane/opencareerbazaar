@@ -149,6 +149,7 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             # For remote jobs, use the stored input_ref URL rather than re-deriving
             # from portal config, so queued jobs are not affected by config changes.
             listing_url = input_ref if kind == "remote" else listing.listing_url
+            listing_external_id = listing.external_id
             sjob = ScrapeListingJob(
                 portal_id=portal.id, listing_url=listing_url,
                 canonical_url=listing.canonical_url, external_id=listing.external_id,
@@ -159,7 +160,7 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
 
         self._logger_for(portal_id).debug("scrape started", scrape_job_id=str(scrape_job_id),
                                           kind=kind, portal_id=portal_id,
-                                          external_id=listing.external_id, attempt=attempts)
+                                          external_id=listing_external_id, attempt=attempts)
 
         try:
             scrape = self._produce(kind, input_ref, sjob, portal)

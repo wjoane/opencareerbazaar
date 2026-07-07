@@ -19,13 +19,11 @@ import socket
 import uuid
 from typing import Callable
 
-from botocore.exceptions import ClientError
 from jobfitengine_ingestion import (
     FilesystemSpoolStore,
     HttpxClient,
     S3ArtifactStore,
     S3SpoolStore,
-    boto3_client_from_env,
 )
 from jobfitengine_shared.logging import get_logger
 
@@ -35,29 +33,9 @@ from app.services.ingestion.discovery_run import DiscoveryRunService
 from app.services.ingestion.dispatch import ScrapeDispatchService
 from app.services.ingestion.scheduler import PortalSchedulerService
 from app.services.ingestion.scrape_worker import ScrapeWorkerService
+from app.services.object_storage import build_s3_client, ensure_bucket
 
 log = get_logger("ingestion", "general")
-
-_BUCKET_EXISTS_CODES = {"BucketAlreadyOwnedByYou", "BucketAlreadyExists"}
-
-
-def _ensure_bucket(s3_client: object, bucket: str) -> None:
-    """Create *bucket* if it does not already exist.
-
-    MinIO raises ``BucketAlreadyOwnedByYou`` on a repeat create; AWS S3 is
-    idempotent for the owner in us-east-1 and raises the same error elsewhere.
-    Startup never fails on S3 errors, but anything other than "already
-    exists" is logged so a misconfigured endpoint or bad credentials surface
-    here instead of as an opaque missing-bucket error mid-scrape.
-    """
-    try:
-        s3_client.create_bucket(Bucket=bucket)  # type: ignore[attr-defined]
-    except ClientError as err:
-        code = err.response.get("Error", {}).get("Code", "")
-        if code not in _BUCKET_EXISTS_CODES:
-            log.warn("bucket create failed", bucket=bucket, error_code=code, exc=err)
-    except Exception as err:  # noqa: BLE001
-        log.warn("bucket create failed", bucket=bucket, exc=err)
 
 
 def _install_lifecycle_rule(s3_client: object, bucket: str, prefix: str, ttl_seconds: int) -> None:
@@ -88,12 +66,8 @@ def _install_lifecycle_rule(s3_client: object, bucket: str, prefix: str, ttl_sec
 def build_spool_store() -> S3SpoolStore | FilesystemSpoolStore:
     """Return an S3SpoolStore for production or FilesystemSpoolStore for dev/demo."""
     if settings.s3_endpoint_url or settings.app_env != "development":
-        client = boto3_client_from_env(
-            endpoint_url=settings.s3_endpoint_url, region_name=settings.s3_region,
-            aws_access_key_id=settings.s3_access_key_id,
-            aws_secret_access_key=settings.s3_secret_access_key, use_ssl=settings.s3_use_ssl,
-        )
-        _ensure_bucket(client, settings.scrape_spool_bucket)
+        client = build_s3_client()
+        ensure_bucket(client, settings.scrape_spool_bucket, log)
         _install_lifecycle_rule(
             client, settings.scrape_spool_bucket,
             settings.scrape_spool_prefix, settings.scrape_spool_ttl_seconds,
@@ -119,23 +93,15 @@ def build_raw_artifact_store() -> S3ArtifactStore:
     bucket and prefix, or the normalizer will 404 on keys the scrape worker
     wrote. Use this factory wherever raw artifacts are read or written.
     """
-    s3 = boto3_client_from_env(
-        endpoint_url=settings.s3_endpoint_url, region_name=settings.s3_region,
-        aws_access_key_id=settings.s3_access_key_id,
-        aws_secret_access_key=settings.s3_secret_access_key, use_ssl=settings.s3_use_ssl,
-    )
-    _ensure_bucket(s3, settings.s3_bucket_raw)
+    s3 = build_s3_client()
+    ensure_bucket(s3, settings.s3_bucket_raw, log)
     return S3ArtifactStore(s3, bucket=settings.s3_bucket_raw,
                            prefix=settings.ingestion_artifact_prefix)
 
 
 def build_scrape_worker(*, http_timeout_seconds: float = 30.0) -> ScrapeWorkerService:
-    s3 = boto3_client_from_env(
-        endpoint_url=settings.s3_endpoint_url, region_name=settings.s3_region,
-        aws_access_key_id=settings.s3_access_key_id,
-        aws_secret_access_key=settings.s3_secret_access_key, use_ssl=settings.s3_use_ssl,
-    )
-    _ensure_bucket(s3, settings.s3_bucket_raw)
+    s3 = build_s3_client()
+    ensure_bucket(s3, settings.s3_bucket_raw, log)
     return ScrapeWorkerService(
         session_factory=get_session_factory(), http=HttpxClient(timeout_seconds=http_timeout_seconds),
         store=S3ArtifactStore(s3, bucket=settings.s3_bucket_raw,

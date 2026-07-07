@@ -2,7 +2,7 @@
 
 Status: Partially implemented.
 
-The current relational schema is defined by Alembic migrations `0001_ingestion_state` through `0011_cluster_enhancer_jobs` (`0009_enhancer_jobs` introduced the enhancement outbox, `0010_ingestion_run_resume_state` the resumable-discovery cursor, and `0011` rekeyed `enhancer_jobs` onto `job_clusters` for the M21 pipeline reorder). It stores ingestion state, canonical normalized jobs, deterministic deduplication clusters, company identity/ATS resolution keys, and cluster enhancement bookkeeping. Qdrant is available in Compose, but product retrieval collections are planned.
+The current relational schema is defined by Alembic migrations `0001_ingestion_state` through `0012_users_resumes_profiles` (`0009_enhancer_jobs` introduced the enhancement outbox, `0010_ingestion_run_resume_state` the resumable-discovery cursor, `0011` rekeyed `enhancer_jobs` onto `job_clusters` for the M21 pipeline reorder, and `0012` added ownership plus resume/profile storage for the M23 resume upload and profile extraction feature). It stores ingestion state, canonical normalized jobs, deterministic deduplication clusters, company identity/ATS resolution keys, cluster enhancement bookkeeping, and user-owned resumes/profiles. Qdrant is available in Compose, but product retrieval collections are planned.
 
 ## Current entities
 
@@ -24,6 +24,11 @@ The current relational schema is defined by Alembic migrations `0001_ingestion_s
 | `job_cluster_languages` | Merged language rows for a cluster. |
 | `dedup_jobs` | Outbox rows for deduplicating a normalized job version. |
 | `enhancer_jobs` | Cluster-keyed outbox rows for the terminal LLM enhancement stage (M21). |
+| `users` | Owning account for resumes and profiles. Auth is not wired yet: a single default local user is seeded by migration `0012` and all API operations attach to it (M23). |
+| `resumes` | One uploaded resume file per row: original filename/content type/size, MinIO `storage_key`, parsed plain text, parse status/error (M23). |
+| `user_profiles` | One editable candidate profile per row: `name`, extraction/review `status`, owning `user_id` (M23). |
+| `profile_versions` | Append-only history of a profile's structured data (`ProfileData` JSONB), tagged `extraction` or `manual_edit`, optionally tracing back to the source resume (M23). |
+| `profile_sources` | Many-to-many join recording which resumes have contributed to a profile, for future multi-resume merge (M23). |
 
 ## Current ER diagram
 
@@ -46,6 +51,13 @@ erDiagram
     job_clusters ||--o{ job_cluster_languages : requires
     job_versions ||--o| dedup_jobs : queues
     job_clusters ||--o| enhancer_jobs : queues
+
+    users ||--o{ resumes : uploads
+    users ||--o{ user_profiles : owns
+    user_profiles ||--o{ profile_versions : versions
+    user_profiles ||--o{ profile_sources : sources
+    resumes ||--o{ profile_sources : contributes_to
+    resumes ||--o{ profile_versions : extracted_from
 ```
 
 ## Important constraints
@@ -63,14 +75,15 @@ erDiagram
 - `companies.name_canonical` is the unique insert/race guard. `companies.match_key` (legal-suffix-aware name key) and `companies.domain` (website host) are non-unique resolution keys added in `0007_company_match_keys`, so forward-only company resolution can reuse a row without merging existing duplicates.
 - `companies.ats_portal` / `companies.ats_slug` (migration `0008_company_ats_fields`, indexed by `(ats_portal, ats_slug)`) record the applicant-tracking system and per-board slug that owns an employer's authoritative postings.
 - `normalizer_jobs.status` adds a `skipped` value (free-text `String(32)`, no migration) for listings whose employer is ingested via an ATS board instead.
+- `resumes.storage_key` points at the raw file in the `s3_bucket_documents` MinIO bucket; `resumes.parse_status`/`parse_error` record layout-blind text-extraction outcome (`ResumeParseError` reason codes from `packages/documents`).
+- `user_profiles.status` (`empty`/`extracting`/`extraction_failed`/`ready`) tracks the async `extract_profile` Celery task; the current data lives in the highest-`version` `profile_versions` row for that profile (`uq_profile_versions_profile_version` on `(profile_id, version)`).
+- `profile_versions.source` distinguishes an LLM `extraction` from a user `manual_edit`; `source_resume_id` is `SET NULL` on resume deletion so version history survives it.
+- Soft delete: `resumes.deleted_at` / `user_profiles.deleted_at` follow the repo's no-hard-delete convention for user-owned data.
 
 ## Planned data areas
 
 Tables and collections still to design or implement:
 
-- users and auth records
-- resumes
-- user profiles
 - job chunks
 - profile chunks
 - application chunks

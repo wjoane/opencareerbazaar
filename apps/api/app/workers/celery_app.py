@@ -24,6 +24,7 @@ celery_app = Celery(
         "app.workers.enhancement_tasks",
         "app.workers.dedup_tasks",
         "app.workers.outbox_tasks",
+        "app.workers.documents_tasks",
     ],
 )
 
@@ -37,6 +38,7 @@ celery_app.conf.task_routes = {
     "app.workers.normalization_tasks.normalize_listing": {"queue": "normalization"},
     "app.workers.enhancement_tasks.enhance_cluster": {"queue": "enhancement"},
     "app.workers.dedup_tasks.deduplicate_version": {"queue": "deduplication"},
+    "app.workers.documents_tasks.extract_profile": {"queue": "documents"},
     # Cross-cutting maintenance dispatcher; rides the beat-driven ingestion queue.
     "app.workers.outbox_tasks.drain_stalled_outboxes": {"queue": "ingestion"},
 }

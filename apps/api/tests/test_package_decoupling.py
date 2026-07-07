@@ -30,12 +30,14 @@ PIPELINE_PACKAGES = {
 
 ENHANCEMENT_PACKAGE = "jobfitengine_enhancement"
 
+DOCUMENTS_PACKAGE = "jobfitengine_documents"
+
 LLM_PACKAGES = {"jobfitengine_ai", "jobfitengine_llm_gateway"}
 
 LLM_CONSUMER_PACKAGES = {"jobfitengine_normalization", ENHANCEMENT_PACKAGE}
 
 PUBLIC_API_ONLY_PACKAGES = (
-    PIPELINE_PACKAGES | {"jobfitengine_llm_gateway", ENHANCEMENT_PACKAGE}
+    PIPELINE_PACKAGES | {"jobfitengine_llm_gateway", ENHANCEMENT_PACKAGE, DOCUMENTS_PACKAGE}
 )
 
 PUBLIC_SUBMODULE_PREFIXES = ("jobfitengine_shared.", "jobfitengine_ai.prompts")
@@ -76,7 +78,7 @@ def _imported_modules(py_file: pathlib.Path) -> set[str]:
 @pytest.mark.parametrize("package", sorted(PIPELINE_PACKAGES))
 def test_no_sibling_pipeline_imports(package: str) -> None:
     root = _package_root(package)
-    forbidden = (PIPELINE_PACKAGES - {package}) | {ENHANCEMENT_PACKAGE}
+    forbidden = (PIPELINE_PACKAGES - {package}) | {ENHANCEMENT_PACKAGE, DOCUMENTS_PACKAGE}
     offenders: list[str] = []
     for py_file in sorted(root.rglob("*.py")):
         bad = _imported_top_levels(py_file) & forbidden
@@ -87,13 +89,26 @@ def test_no_sibling_pipeline_imports(package: str) -> None:
 
 def test_enhancement_imports_only_normalization_of_the_pipeline() -> None:
     root = _package_root(ENHANCEMENT_PACKAGE)
-    forbidden = PIPELINE_PACKAGES - {"jobfitengine_normalization"}
+    forbidden = (PIPELINE_PACKAGES - {"jobfitengine_normalization"}) | {DOCUMENTS_PACKAGE}
     offenders: list[str] = []
     for py_file in sorted(root.rglob("*.py")):
         bad = _imported_top_levels(py_file) & forbidden
         if bad:
             offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
     assert not offenders, "enhancement may only depend on normalization:\n" + "\n".join(offenders)
+
+
+def test_documents_stays_out_of_the_job_pipeline() -> None:
+    root = _package_root(DOCUMENTS_PACKAGE)
+    forbidden = PIPELINE_PACKAGES | {ENHANCEMENT_PACKAGE}
+    offenders: list[str] = []
+    for py_file in sorted(root.rglob("*.py")):
+        bad = _imported_top_levels(py_file) & forbidden
+        if bad:
+            offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
+    assert not offenders, (
+        "documents may depend only on shared/ai/llm_gateway:\n" + "\n".join(offenders)
+    )
 
 
 @pytest.mark.parametrize("package", sorted(PIPELINE_PACKAGES - LLM_CONSUMER_PACKAGES))
@@ -112,7 +127,7 @@ def test_only_llm_consumers_use_llm_packages(package: str) -> None:
 
 def test_shared_remains_a_leaf_package() -> None:
     root = _package_root("jobfitengine_shared")
-    forbidden = PIPELINE_PACKAGES | LLM_PACKAGES
+    forbidden = PIPELINE_PACKAGES | LLM_PACKAGES | {ENHANCEMENT_PACKAGE, DOCUMENTS_PACKAGE}
     offenders: list[str] = []
     for py_file in sorted(root.rglob("*.py")):
         bad = _imported_top_levels(py_file) & forbidden

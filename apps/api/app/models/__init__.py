@@ -18,6 +18,17 @@ from app.models.cluster import (
     JobClusterLanguage,
     JobClusterLocation,
 )
+from app.models.documents import (
+    DEFAULT_USER_ID,
+    ProfileSource,
+    ProfileStatus,
+    ProfileVersion,
+    ProfileVersionSource,
+    Resume,
+    ResumeParseStatus,
+    User,
+    UserProfile,
+)
 from app.models.enhancement import (
     EnhancerJob,
     EnhancerJobStatus,
@@ -33,6 +44,7 @@ from app.models.ingestion import (
 
 __all__ = [
     "Company",
+    "DEFAULT_USER_ID",
     "DedupJob",
     "EnhancerJob",
     "EnhancerJobStatus",
@@ -46,7 +58,15 @@ __all__ = [
     "JobLocation",
     "JobVersion",
     "NormalizerJob",
+    "ProfileSource",
+    "ProfileStatus",
+    "ProfileVersion",
+    "ProfileVersionSource",
     "RawListingSnapshot",
+    "Resume",
+    "ResumeParseStatus",
     "ScrapeJob",
     "SourceListingRef",
+    "User",
+    "UserProfile",
 ]

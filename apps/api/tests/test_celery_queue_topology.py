@@ -18,6 +18,7 @@ CONSUMED_QUEUES = {
     "normalization",
     "enhancement",
     "deduplication",
+    "documents",
     # docker-compose.yml `scraper-worker` service --queues
     "scraping",
 }

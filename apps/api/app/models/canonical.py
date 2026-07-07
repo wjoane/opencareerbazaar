@@ -34,6 +34,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models._utils import _pg_enum_owned, _pg_enum_ref, _utcnow
+from app.models.ingestion import IngestionPortal
 from jobfitengine_deduplication import MatchReason
 from jobfitengine_normalization import NormalizationStatus
 from jobfitengine_shared.enums import (

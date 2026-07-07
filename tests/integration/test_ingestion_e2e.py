@@ -161,15 +161,23 @@ def portal(tmp_path: Path):
 
 @contextmanager
 def _cleanup_after(session_factory, portal_id: str):
-    """Delete every row this test inserts so reruns stay clean."""
-    yield
-    with session_factory() as session:
-        row = session.execute(
-            select(IngestionPortal).where(IngestionPortal.portal_id == portal_id)
-        ).scalar_one_or_none()
-        if row is not None:
-            session.delete(row)
-            session.commit()
+    """Delete every row this test inserts so reruns stay clean.
+
+    Cleanup runs in a ``finally`` so a test failure still leaves the shared,
+    module-scoped throwaway database clean for the next test in this module —
+    otherwise a failing test's leftover portal/listing rows make the next
+    test's discovery run see them as already-known and enqueue nothing.
+    """
+    try:
+        yield
+    finally:
+        with session_factory() as session:
+            row = session.execute(
+                select(IngestionPortal).where(IngestionPortal.portal_id == portal_id)
+            ).scalar_one_or_none()
+            if row is not None:
+                session.delete(row)
+                session.commit()
 
 
 def test_full_run_persists_to_postgres_and_minio(
@@ -277,7 +285,14 @@ def test_celery_task_callable_runs_end_to_end(
     cfg_path.write_text(_PORTAL_YAML, encoding="utf-8")
 
     from app.core.config import settings
+    from app.db import session as db_session
     monkeypatch.setattr(settings, "portals_config_path", str(cfg_path))
+    # scrape_listing's _portal_id_for_job() reaches for the module-level
+    # get_session_factory() singleton directly rather than going through
+    # build_scrape_worker()/build_discovery_service() (which we monkeypatch
+    # below), so it must be pointed at the same throwaway database or it
+    # looks the job up in the dev database and finds nothing.
+    monkeypatch.setattr(db_session, "_session_factory", session_factory)
 
     when = datetime(2026, 5, 15, 13, 0, tzinfo=timezone.utc)
     spool = FilesystemSpoolStore(tmp_path / "spool")

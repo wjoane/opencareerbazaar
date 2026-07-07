@@ -20,7 +20,7 @@ from .clients.base import CompletionClient
 from .clients.fake import DeterministicFakeCompletionClient
 from .clients.litellm import LiteLLMCompletionClient
 from .contracts import CompletionRequest, CompletionResponse
-from .errors import CompletionError, LLMGatewayError
+from .errors import CompletionError, LLMGatewayError, is_transient
 
 __all__ = [
     "CompletionClient",
@@ -30,4 +30,5 @@ __all__ = [
     "DeterministicFakeCompletionClient",
     "LLMGatewayError",
     "LiteLLMCompletionClient",
+    "is_transient",
 ]

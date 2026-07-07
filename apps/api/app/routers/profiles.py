@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.db.session import get_session
+from app.schemas.documents import (
+    ProfileListResponse,
+    ProfileResponse,
+    ProfileUpdateRequest,
+)
+from app.services.documents import (
+    NoParsedResumeError,
+    ProfileNotFoundError,
+    ProfileService,
+)
+from app.workers.documents_tasks import extract_profile
+
+router = APIRouter()
+
+
+def get_profile_service(session: Session = Depends(get_session)) -> ProfileService:
+    return ProfileService(
+        session,
+        enqueue_extraction=lambda resume_id, profile_id: extract_profile.delay(
+            resume_id, profile_id
+        ),
+    )
+
+
+@router.get("", response_model=ProfileListResponse)
+def list_profiles(
+    service: ProfileService = Depends(get_profile_service),
+) -> ProfileListResponse:
+    return ProfileListResponse(
+        profiles=[
+            ProfileResponse.from_pair(profile, version)
+            for profile, version in service.list()
+        ]
+    )
+
+
+@router.get("/{profile_id}", response_model=ProfileResponse)
+def get_profile(
+    profile_id: uuid.UUID, service: ProfileService = Depends(get_profile_service)
+) -> ProfileResponse:
+    pair = service.get(profile_id)
+    if pair is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return ProfileResponse.from_pair(*pair)
+
+
+@router.patch("/{profile_id}", response_model=ProfileResponse)
+def update_profile(
+    profile_id: uuid.UUID,
+    body: ProfileUpdateRequest,
+    service: ProfileService = Depends(get_profile_service),
+) -> ProfileResponse:
+    try:
+        profile, version = service.update(profile_id, body.data)
+    except ProfileNotFoundError as err:
+        raise HTTPException(status_code=404, detail="Profile not found") from err
+    return ProfileResponse.from_pair(profile, version)
+
+
+@router.post("/{profile_id}/extract", status_code=202)
+def reextract_profile(
+    profile_id: uuid.UUID, service: ProfileService = Depends(get_profile_service)
+) -> dict[str, str]:
+    try:
+        service.request_extraction(profile_id)
+    except ProfileNotFoundError as err:
+        raise HTTPException(status_code=404, detail="Profile not found") from err
+    except NoParsedResumeError as err:
+        raise HTTPException(
+            status_code=409, detail="Profile has no successfully parsed resume"
+        ) from err
+    return {"status": "extraction_enqueued"}

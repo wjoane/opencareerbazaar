@@ -8,8 +8,9 @@ Outside that environment they skip cleanly.
 Skip protocol:
 
 * the marker fixture :func:`integration_env_or_skip` looks at
-  ``INGESTION_INTEGRATION_TEST`` (must be ``1``) and verifies the
-  required services answer their advertised ports;
+  ``INGESTION_INTEGRATION_TEST`` or ``DOCUMENTS_INTEGRATION_TEST`` (either
+  must be ``1``) and verifies the required services answer their
+  advertised ports;
 * tests that opt in declare ``@pytest.mark.usefixtures("integration_env_or_skip")``
   (or use it as a fixture directly) and the rest of the fixtures
   assume the services are live.
@@ -64,8 +65,13 @@ def _service_required(env_var: str, default: str) -> tuple[str, int]:
 def integration_env_or_skip() -> None:
     """Skip the test unless integration services are reachable."""
 
-    if os.environ.get("INGESTION_INTEGRATION_TEST") != "1":
-        pytest.skip("set INGESTION_INTEGRATION_TEST=1 to run integration tests")
+    if os.environ.get("INGESTION_INTEGRATION_TEST") != "1" and os.environ.get(
+        "DOCUMENTS_INTEGRATION_TEST"
+    ) != "1":
+        pytest.skip(
+            "set INGESTION_INTEGRATION_TEST=1 or DOCUMENTS_INTEGRATION_TEST=1 "
+            "to run integration tests"
+        )
 
     # Postgres
     from app.core.config import settings as _settings
