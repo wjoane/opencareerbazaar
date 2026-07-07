@@ -22,7 +22,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.session import get_session
 from app.main import app
 from app.models.canonical import Company, Job, JobVersion
@@ -39,6 +38,8 @@ from app.models.ingestion import (
 from app.services.admin.pipeline_stats import PipelineStatsService
 from jobfitengine_deduplication import DedupJobStatus, MatchReason
 from jobfitengine_normalization import NormalizationStatus
+
+from _support import create_authenticated_client
 
 _WHEN = datetime(2026, 7, 7, tzinfo=timezone.utc)
 
@@ -231,64 +232,72 @@ def test_summary_run_filter_scopes_every_stage(db: Session, seed: Seed) -> None:
 
 
 @pytest.fixture()
-def client(db: Session, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(settings, "admin_api_token", "sekrit")
-    app.dependency_overrides[get_session] = lambda: db
+def admin_client(db: Session) -> TestClient:
+    """Create an authenticated TestClient with an admin user session."""
+    from app.models.auth import UserRole
+
+    client = create_authenticated_client(db, email="admin@example.com", role=UserRole.ADMIN)
     try:
-        yield TestClient(app)
+        yield client
     finally:
         app.dependency_overrides.clear()
 
 
 def _get(client: TestClient, path: str):
-    return client.get(path, headers={"X-Admin-Token": "sekrit"})
+    """GET request using authenticated client."""
+    return client.get(path)
 
 
-def test_admin_endpoints_reject_missing_or_wrong_token(client: TestClient) -> None:
-    assert client.get("/api/v1/admin/portals").status_code == 401
-    assert client.get(
-        "/api/v1/admin/portals", headers={"X-Admin-Token": "wrong"}
-    ).status_code == 401
+def test_admin_endpoints_reject_missing_session(db: Session) -> None:
+    """Admin endpoints return 401 without a valid session."""
+    app.dependency_overrides[get_session] = lambda: db
+    try:
+        unauthenticated_client = TestClient(app)
+        assert unauthenticated_client.get("/api/v1/admin/portals").status_code == 401
+    finally:
+        app.dependency_overrides.clear()
 
 
-def test_admin_endpoints_return_503_when_token_unconfigured(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(settings, "admin_api_token", None)
-    assert _get(client, "/api/v1/admin/portals").status_code == 503
+def test_admin_endpoints_reject_non_admin_user(db: Session) -> None:
+    """Admin endpoints return 403 for non-admin users."""
+    client = create_authenticated_client(db, email="user@example.com")
+    try:
+        assert client.get("/api/v1/admin/portals").status_code == 403
+    finally:
+        app.dependency_overrides.clear()
 
 
-def test_portals_endpoint_includes_latest_run(client: TestClient, seed: Seed) -> None:
-    body = _get(client, "/api/v1/admin/portals").json()
+def test_portals_endpoint_includes_latest_run(admin_client: TestClient, seed: Seed) -> None:
+    body = _get(admin_client, "/api/v1/admin/portals").json()
     by_slug = {p["portal_id"]: p for p in body["portals"]}
     assert by_slug["portal-a"]["last_run_status"] == "running"  # RA2 is newest
     assert by_slug["portal-b"]["last_run_status"] == "failed"
 
 
 def test_runs_endpoint_lists_portal_runs_with_page_counts(
-    client: TestClient, seed: Seed
+    admin_client: TestClient, seed: Seed
 ) -> None:
-    body = _get(client, f"/api/v1/admin/portals/{seed.portal_a.id}/runs").json()
+    body = _get(admin_client, f"/api/v1/admin/portals/{seed.portal_a.id}/runs").json()
     assert [r["mode"] for r in body["runs"]] == ["incremental", "full"]
     assert body["runs"][1]["pages_crawled"] == 2
     assert body["runs"][1]["listings_discovered"] == 0
 
 
-def test_run_pages_endpoint_returns_page_stats(client: TestClient, seed: Seed) -> None:
-    body = _get(client, f"/api/v1/admin/runs/{seed.run_a1.id}/pages").json()
+def test_run_pages_endpoint_returns_page_stats(admin_client: TestClient, seed: Seed) -> None:
+    body = _get(admin_client, f"/api/v1/admin/runs/{seed.run_a1.id}/pages").json()
     assert body["run_id"] == str(seed.run_a1.id)
     assert [p["listings_new"] for p in body["pages"]] == [2, 0]
     assert body["pages"][0]["url"] == "https://x/a?page=1"
 
 
-def test_run_pages_endpoint_404s_on_unknown_run(client: TestClient) -> None:
-    response = _get(client, f"/api/v1/admin/runs/{uuid.uuid4()}/pages")
+def test_run_pages_endpoint_404s_on_unknown_run(admin_client: TestClient) -> None:
+    response = _get(admin_client, f"/api/v1/admin/runs/{uuid.uuid4()}/pages")
     assert response.status_code == 404
 
 
-def test_summary_endpoint_serves_filtered_counts(client: TestClient, seed: Seed) -> None:
+def test_summary_endpoint_serves_filtered_counts(admin_client: TestClient, seed: Seed) -> None:
     response = _get(
-        client,
+        admin_client,
         f"/api/v1/admin/pipeline/summary?portal_uid={seed.portal_a.id}",
     )
     assert response.status_code == 200

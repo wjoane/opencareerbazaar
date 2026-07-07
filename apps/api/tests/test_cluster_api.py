@@ -29,6 +29,7 @@ from jobfitengine_shared.enums import (
     SalaryPeriod,
     Seniority,
 )
+from _support import create_authenticated_client
 
 
 def test_schemas_importable() -> None:
@@ -646,15 +647,12 @@ def test_get_cluster_detail_multiple_members(db: Session) -> None:
 
 @pytest.fixture()
 def test_client(db: Session) -> TestClient:
-    from app.db.session import get_session
-
-    def _override():
-        yield db
-
-    app.dependency_overrides[get_session] = _override
-    client = TestClient(app)
-    yield client
-    app.dependency_overrides.clear()
+    """Create an authenticated TestClient with a regular user session."""
+    client = create_authenticated_client(db, email="test@example.com")
+    try:
+        yield client
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_http_search_200(test_client: TestClient, db: Session) -> None:

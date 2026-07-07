@@ -11,10 +11,6 @@ class Settings(BaseSettings):
     project_name: str = "jobfitengine"
     cors_allowed_origins: list[str] = ["http://localhost:3000"]
 
-    # Shared secret for the read-only /api/v1/admin endpoints (checked
-    # against the X-Admin-Token header). Unset disables the admin API.
-    admin_api_token: str | None = None
-
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, v: object) -> list[str]:
@@ -137,5 +133,10 @@ class Settings(BaseSettings):
     # interval_minutes values in portals.yml are ignored.
     discovery_full_interval_minutes: int = 1440
     discovery_incremental_interval_minutes: int = 60
+
+    # Authentication (M25)
+    session_ttl_days: int = 14
+    auth_rate_limit_attempts: int = 10
+    auth_rate_limit_window_seconds: int = 60
 
 settings = Settings()

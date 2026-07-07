@@ -18,9 +18,9 @@ Status: MVP shipped (M6); profile page added (M23).
   deduplication → enhancement pipeline. Per-stage status donuts (discovery
   shows both listing lifecycle and run health), optional portal → run
   drilldown, a runs table with page counts, and a new-listings-per-page
-  chart. Gated by the shared `ADMIN_API_TOKEN` (entered once, kept in
-  sessionStorage, sent as `X-Admin-Token`; a 401 returns to the gate).
-  Data auto-refreshes every 10 s. Not linked from the public nav.
+  chart. Gated by admin role (M25: role-based session auth); unauthenticated
+  users see a login screen. Data auto-refreshes every 10 s. Not linked from
+  the public nav.
 - Stub pages: About, How it works, FAQ, Contact, Privacy, Terms, Cookies, For employers, Sign in / Sign up / Reset password (auth deferred)
 
 ## Stack

@@ -21,7 +21,10 @@ from jobfitengine_llm_gateway import CompletionError
 
 @pytest.fixture()
 def stored(db: Session) -> tuple[Resume, UserProfile]:
-    user = User(email="task@example.com")
+    user = User(
+        email="task@example.com",
+        password_hash="$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    )
     db.add(user)
     db.flush()
     profile = UserProfile(user_id=user.id, name="Main", status=ProfileStatus.EXTRACTING)

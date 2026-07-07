@@ -34,8 +34,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models._utils import _pg_enum_owned, _utcnow
-
-DEFAULT_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+from app.models.auth import UserRole
 
 
 class ResumeParseStatus(StrEnum):
@@ -64,6 +63,12 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     display_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[UserRole] = mapped_column(
+        _pg_enum_owned(UserRole, "user_role_enum"),
+        nullable=False,
+        default=UserRole.USER,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )

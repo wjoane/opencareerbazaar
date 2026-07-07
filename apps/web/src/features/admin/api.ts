@@ -40,32 +40,28 @@ export interface PageStat {
   fetched_at: string | null;
 }
 
-function adminFetch<T>(path: string, token: string): Promise<T> {
-  return apiFetch<T>(path, { headers: { "X-Admin-Token": token } });
-}
-
 export function fetchPipelineSummary(
-  token: string,
   filters: { portalUid?: string; runUid?: string } = {},
 ): Promise<PipelineSummary> {
   const params = new URLSearchParams();
   if (filters.portalUid) params.set("portal_uid", filters.portalUid);
   if (filters.runUid) params.set("run_uid", filters.runUid);
   const query = params.toString();
-  return adminFetch(`/api/v1/admin/pipeline/summary${query ? `?${query}` : ""}`, token);
+  return apiFetch<PipelineSummary>(`/api/v1/admin/pipeline/summary${query ? `?${query}` : ""}`);
 }
 
-export function fetchPortals(token: string): Promise<{ portals: PortalSummary[] }> {
-  return adminFetch("/api/v1/admin/portals", token);
+export function fetchPortals(): Promise<{ portals: PortalSummary[] }> {
+  return apiFetch<{ portals: PortalSummary[] }>("/api/v1/admin/portals");
 }
 
-export function fetchRuns(token: string, portalUid: string): Promise<{ runs: RunSummary[] }> {
-  return adminFetch(`/api/v1/admin/portals/${portalUid}/runs`, token);
+export function fetchRuns(portalUid: string): Promise<{ runs: RunSummary[] }> {
+  return apiFetch<{ runs: RunSummary[] }>(`/api/v1/admin/portals/${portalUid}/runs`);
 }
 
 export function fetchRunPages(
-  token: string,
   runUid: string,
 ): Promise<{ run_id: string; pages: PageStat[] }> {
-  return adminFetch(`/api/v1/admin/runs/${runUid}/pages`, token);
+  return apiFetch<{ run_id: string; pages: PageStat[] }>(
+    `/api/v1/admin/runs/${runUid}/pages`,
+  );
 }

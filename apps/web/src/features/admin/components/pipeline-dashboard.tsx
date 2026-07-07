@@ -9,59 +9,46 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ApiError } from "@/lib/api-client";
 import { fetchPipelineSummary, fetchPortals, fetchRunPages, fetchRuns } from "../api";
 import { PagesPanel } from "./pages-panel";
 import { RunsTable } from "./runs-table";
 import { StatusDonut } from "./status-donut";
-import { TokenGate, useAdminToken } from "./token-gate";
 
 const POLL_MS = 10_000;
 const ALL_PORTALS = "__all__";
 
-function PipelineDashboardInner({
-  token,
-  onAuthError,
-}: {
-  token: string;
-  onAuthError: () => void;
-}) {
+export function PipelineDashboard() {
   const [portalUid, setPortalUid] = useState<string | null>(null);
   const [runUid, setRunUid] = useState<string | null>(null);
 
-  const handleError = (error: unknown) => {
-    if (error instanceof ApiError && error.status === 401) onAuthError();
-  };
-
   const portals = useQuery({
-    queryKey: ["admin", "portals", token],
-    queryFn: () => fetchPortals(token),
+    queryKey: ["admin", "portals"],
+    queryFn: () => fetchPortals(),
     refetchInterval: POLL_MS,
   });
   const summary = useQuery({
-    queryKey: ["admin", "summary", token, portalUid, runUid],
+    queryKey: ["admin", "summary", portalUid, runUid],
     queryFn: () =>
-      fetchPipelineSummary(token, {
+      fetchPipelineSummary({
         portalUid: portalUid ?? undefined,
         runUid: runUid ?? undefined,
       }),
     refetchInterval: POLL_MS,
   });
   const runs = useQuery({
-    queryKey: ["admin", "runs", token, portalUid],
-    queryFn: () => fetchRuns(token, portalUid as string),
+    queryKey: ["admin", "runs", portalUid],
+    queryFn: () => fetchRuns(portalUid as string),
     enabled: portalUid !== null,
     refetchInterval: POLL_MS,
   });
   const pages = useQuery({
-    queryKey: ["admin", "pages", token, runUid],
-    queryFn: () => fetchRunPages(token, runUid as string),
+    queryKey: ["admin", "pages", runUid],
+    queryFn: () => fetchRunPages(runUid as string),
     enabled: runUid !== null,
     refetchInterval: POLL_MS,
   });
 
   const firstError = [portals, summary, runs, pages].find((q) => q.isError)?.error;
-  if (firstError) handleError(firstError);
 
   const selectPortal = (value: string) => {
     setPortalUid(value === ALL_PORTALS ? null : value);
@@ -149,16 +136,5 @@ function PipelineDashboardInner({
         </section>
       )}
     </div>
-  );
-}
-
-export function PipelineDashboard() {
-  const [token, setToken] = useAdminToken();
-  return (
-    <TokenGate token={token} onSubmit={setToken}>
-      {token && (
-        <PipelineDashboardInner token={token} onAuthError={() => setToken(null)} />
-      )}
-    </TokenGate>
   );
 }

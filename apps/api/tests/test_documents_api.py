@@ -4,15 +4,19 @@ import sys
 import uuid
 
 import pytest
+from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.db.session import get_session
 from app.main import app
 from app.models.documents import Resume, User
 from app.routers.profiles import get_profile_service
 from app.routers.resumes import get_resume_service
 from app.services.documents import ProfileService, ResumeService
+
+from _support import create_user_with_session
 
 sys.path.insert(0, "/packages/documents/tests")
 from fixtures import docx_with_text  # noqa: E402
@@ -27,27 +31,34 @@ class FakeStore:
 
 @pytest.fixture()
 def client(db: Session):
-    user = User(email="api@example.com")
-    db.add(user)
-    db.commit()
+    """Authenticated client + service overrides that fake only object storage.
+
+    ``user_id`` is threaded from the real ``get_current_user`` dependency
+    (like production wiring does), not hardcoded to a single user, so tests
+    using two different session cookies genuinely exercise per-user scoping.
+    """
+    _, token = create_user_with_session(db, email="api@example.com")
+
     enqueued: list[tuple[str, str]] = []
 
-    def _resume_service():
+    def _resume_service(current_user: User = Depends(get_current_user)):
         return ResumeService(
             db, object_store=FakeStore(), bucket="test", max_size_bytes=1024 * 1024,
-            enqueue_extraction=lambda r, p: enqueued.append((r, p)), user_id=user.id,
+            enqueue_extraction=lambda r, p: enqueued.append((r, p)), user_id=current_user.id,
         )
 
-    def _profile_service():
+    def _profile_service(current_user: User = Depends(get_current_user)):
         return ProfileService(
-            db, enqueue_extraction=lambda r, p: enqueued.append((r, p)), user_id=user.id
+            db, enqueue_extraction=lambda r, p: enqueued.append((r, p)), user_id=current_user.id
         )
 
     app.dependency_overrides[get_session] = lambda: db
     app.dependency_overrides[get_resume_service] = _resume_service
     app.dependency_overrides[get_profile_service] = _profile_service
     try:
-        yield TestClient(app), enqueued
+        test_client = TestClient(app)
+        test_client.cookies.set("jfe_session", token)
+        yield test_client, enqueued
     finally:
         app.dependency_overrides.clear()
 
@@ -189,3 +200,32 @@ def test_upload_storage_failure_is_503_without_committed_rows(
     assert response.status_code == 503
     assert response.json()["detail"] == "Document storage unavailable"
     assert db.query(Resume).count() == 0
+
+
+def test_resume_ownership_returns_404_for_other_user(client, db: Session) -> None:
+    """A resume id that exists but belongs to another user 404s, not 403 (no existence leak)."""
+    test_client, _ = client
+    resume_id = _upload(test_client)["resume"]["id"]
+
+    _, other_token = create_user_with_session(db, email="other-resume@example.com")
+    other_client = TestClient(app)
+    other_client.cookies.set("jfe_session", other_token)
+
+    assert other_client.get(f"/api/v1/resumes/{resume_id}").status_code == 404
+    assert other_client.delete(f"/api/v1/resumes/{resume_id}").status_code == 404
+
+
+def test_profile_ownership_returns_404_for_other_user(client, db: Session) -> None:
+    """A profile id that exists but belongs to another user 404s on read and write."""
+    test_client, _ = client
+    profile_id = _upload(test_client)["profile"]["id"]
+
+    _, other_token = create_user_with_session(db, email="other-profile@example.com")
+    other_client = TestClient(app)
+    other_client.cookies.set("jfe_session", other_token)
+
+    assert other_client.get(f"/api/v1/profiles/{profile_id}").status_code == 404
+    patch = other_client.patch(
+        f"/api/v1/profiles/{profile_id}", json={"data": {"summary": "hijacked"}}
+    )
+    assert patch.status_code == 404

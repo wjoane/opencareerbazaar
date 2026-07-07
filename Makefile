@@ -5,7 +5,7 @@ DC := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" ||
 COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-integration lint lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision clean prod-up prod-down
+.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-integration lint lint-api lint-web lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision user-list user-promote user-demote user-reset-password clean prod-up prod-down
 
 
 help:
@@ -32,6 +32,12 @@ help:
 	@echo "  make db-migrate           Run Alembic migrations"
 	@echo "  make db-revision msg=...  Create Alembic revision"
 	@echo ""
+	@echo "User management:"
+	@echo "  make user-list                              List all users"
+	@echo "  make user-promote EMAIL=user@example.com    Promote a user to admin"
+	@echo "  make user-demote EMAIL=user@example.com     Demote an admin to user"
+	@echo "  make user-reset-password EMAIL=user@example.com  Reset a user's password"
+	@echo ""
 	@echo "Cleanup:"
 	@echo "  make clean                Remove containers, volumes, and local cache"
 	@echo ""
@@ -52,6 +58,8 @@ help:
 	@echo ""
 	@echo "Lint:"
 	@echo "  make lint                 Run linters (API, web, packages)"
+	@echo "  make lint-api             Run linters for the API"
+	@echo "  make lint-web             Run linters for the web app"
 	@echo "  make lint-packages        Run linters for all repo packages"
 	@echo "  make lint-shared          Run shared package linters"
 	@echo "  make lint-llm-gateway     Run llm_gateway package linters"
@@ -125,6 +133,21 @@ db-revision:
 	@test -n "$(msg)" || (echo "Usage: make db-revision msg='describe change'" && exit 1)
 	$(_dev_cmd) exec api alembic revision --autogenerate -m "$(msg)"
 
+user-list:
+	$(_dev_cmd) exec api python -m app.scripts.manage_users list
+
+user-promote:
+	@test -n "$(EMAIL)" || (echo "Error: EMAIL required. Usage: make user-promote EMAIL=user@example.com" && exit 1)
+	$(_dev_cmd) exec api python -m app.scripts.manage_users promote $(EMAIL)
+
+user-demote:
+	@test -n "$(EMAIL)" || (echo "Error: EMAIL required. Usage: make user-demote EMAIL=user@example.com" && exit 1)
+	$(_dev_cmd) exec api python -m app.scripts.manage_users demote $(EMAIL)
+
+user-reset-password:
+	@test -n "$(EMAIL)" || (echo "Error: EMAIL required. Usage: make user-reset-password EMAIL=user@example.com" && exit 1)
+	$(_dev_cmd) exec api python -m app.scripts.manage_users reset-password $(EMAIL)
+
 clean:
 	$(_dev_cmd) down -v --remove-orphans
 	rm -rf apps/web/.next apps/web/node_modules apps/api/.pytest_cache apps/api/.ruff_cache
@@ -170,11 +193,15 @@ test-integration:
 		-e DOCUMENTS_INTEGRATION_TEST=1 \
 		api pytest /tests/integration
 
-lint: lint-packages
+lint: lint-packages lint-api lint-web
+
+lint-api:
 	$(_dev_cmd) exec api ruff check .
 	$(_dev_cmd) exec api mypy app
 	$(_dev_cmd) exec api pylint app tests
 	$(_dev_cmd) exec api python -m vulture /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
+
+lint-web:
 	$(_dev_cmd) exec web npm run lint
 	$(_dev_cmd) exec web npm run knip
 

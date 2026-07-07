@@ -22,6 +22,62 @@ import pytest
 
 
 @contextmanager
+def _authenticated_client(fastapi_app):
+    """Create a real user + session row in the dev DB and an authenticated TestClient.
+
+    This e2e test runs against the live dev database (see module docstring),
+    so it needs an auth session backed by a real row, not a mocked dependency.
+    The user is created and torn down within this context, mirroring how
+    ``_cleanup_after`` owns the resume/profile/S3 object it creates.
+    """
+    import hashlib
+    import secrets
+    from datetime import timedelta
+
+    from fastapi.testclient import TestClient
+    from sqlalchemy import delete
+
+    from app.db.session import get_session_factory
+    from app.models._utils import _utcnow
+    from app.models.auth import UserRole, UserSession
+    from app.models.documents import User
+    from app.services.auth.passwords import PasswordHasher
+
+    session_factory = get_session_factory()
+
+    with session_factory() as session:
+        user = User(
+            email=f"e2e-{secrets.token_hex(6)}@example.com",
+            password_hash=PasswordHasher().hash(secrets.token_urlsafe(16)),
+            role=UserRole.USER,
+        )
+        session.add(user)
+        session.flush()
+        user_id = user.id
+
+        raw_token = secrets.token_urlsafe(32)
+        session.add(
+            UserSession(
+                user_id=user_id,
+                token_hash=hashlib.sha256(raw_token.encode()).hexdigest(),
+                expires_at=_utcnow() + timedelta(hours=1),
+            )
+        )
+        session.commit()
+
+    client = TestClient(fastapi_app)
+    client.cookies.set("jfe_session", raw_token)
+
+    try:
+        yield client
+    finally:
+        with session_factory() as session:
+            session.execute(delete(UserSession).where(UserSession.user_id == user_id))
+            session.execute(delete(User).where(User.id == user_id))
+            session.commit()
+
+
+@contextmanager
 def _cleanup_after(resume_id: str):
     """Delete the resume/profile rows and the S3 object this test creates.
 
@@ -93,8 +149,6 @@ def test_resume_to_edited_profile_round_trip(monkeypatch) -> None:
     sys.path.insert(0, "/packages/documents/tests")
     from fixtures import docx_with_text
 
-    from fastapi.testclient import TestClient
-
     import app.workers.documents_tasks as tasks
     from app.main import app as fastapi_app
     from jobfitengine_documents import ProfileExtractionPipeline
@@ -119,29 +173,29 @@ def test_resume_to_edited_profile_round_trip(monkeypatch) -> None:
         ),
     )
 
-    client = TestClient(fastapi_app)
-    upload = client.post(
-        "/api/v1/resumes",
-        files={
-            "file": (
-                "cv.docx",
-                docx_with_text(["Jane Doe", "Engineer at Acme"]),
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            )
-        },
-    )
-    assert upload.status_code == 201, upload.text
-    resume_id = upload.json()["resume"]["id"]
-    profile_id = upload.json()["profile"]["id"]
-
-    with _cleanup_after(resume_id):
-        profile = client.get(f"/api/v1/profiles/{profile_id}").json()
-        assert profile["status"] == "ready"
-        assert profile["data"]["summary"] == "Engineer"
-
-        patched = client.patch(
-            f"/api/v1/profiles/{profile_id}",
-            json={"data": {**profile["data"], "summary": "Edited"}},
+    with _authenticated_client(fastapi_app) as client:
+        upload = client.post(
+            "/api/v1/resumes",
+            files={
+                "file": (
+                    "cv.docx",
+                    docx_with_text(["Jane Doe", "Engineer at Acme"]),
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
+            },
         )
-        assert patched.status_code == 200
-        assert patched.json()["version"] == profile["version"] + 1
+        assert upload.status_code == 201, upload.text
+        resume_id = upload.json()["resume"]["id"]
+        profile_id = upload.json()["profile"]["id"]
+
+        with _cleanup_after(resume_id):
+            profile = client.get(f"/api/v1/profiles/{profile_id}").json()
+            assert profile["status"] == "ready"
+            assert profile["data"]["summary"] == "Engineer"
+
+            patched = client.patch(
+                f"/api/v1/profiles/{profile_id}",
+                json={"data": {**profile["data"], "summary": "Edited"}},
+            )
+            assert patched.status_code == 200
+            assert patched.json()["version"] == profile["version"] + 1

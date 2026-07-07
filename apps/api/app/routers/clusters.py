@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.db.session import get_session
 from app.schemas.clusters import (
     ClusterDetailResponse,
@@ -13,7 +14,7 @@ from app.schemas.clusters import (
 )
 from app.services.clusters.service import ClusterQueryService
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.post("/search", response_model=ClusterSearchResponse)

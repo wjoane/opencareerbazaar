@@ -5,7 +5,9 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.db.session import get_session
+from app.models.documents import User
 from app.schemas.documents import (
     ProfileListResponse,
     ProfileResponse,
@@ -18,15 +20,19 @@ from app.services.documents import (
 )
 from app.workers.documents_tasks import extract_profile
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-def get_profile_service(session: Session = Depends(get_session)) -> ProfileService:
+def get_profile_service(
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> ProfileService:
     return ProfileService(
         session,
         enqueue_extraction=lambda resume_id, profile_id: extract_profile.delay(
             resume_id, profile_id
         ),
+        user_id=user.id,
     )
 
 

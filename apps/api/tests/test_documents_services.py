@@ -35,7 +35,10 @@ class FakeStore:
 
 @pytest.fixture()
 def user(db: Session) -> User:
-    row = User(email="svc@example.com")
+    row = User(
+        email="svc@example.com",
+        password_hash="$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    )
     db.add(row)
     db.commit()
     return row

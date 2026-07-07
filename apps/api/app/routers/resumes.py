@@ -6,8 +6,10 @@ from functools import lru_cache
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.core.config import settings
 from app.db.session import get_session
+from app.models.documents import User
 from app.schemas.documents import ProfileResponse, ResumeResponse, UploadResumeResponse
 from app.services.documents import (
     ProfileNotFoundError,
@@ -22,7 +24,7 @@ from jobfitengine_shared.logging import get_logger
 
 log = get_logger("documents", "general")
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @lru_cache(maxsize=1)
@@ -32,7 +34,10 @@ def _documents_store() -> S3Client:
     return client
 
 
-def get_resume_service(session: Session = Depends(get_session)) -> ResumeService:
+def get_resume_service(
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> ResumeService:
     return ResumeService(
         session,
         object_store=_documents_store(),
@@ -41,6 +46,7 @@ def get_resume_service(session: Session = Depends(get_session)) -> ResumeService
         enqueue_extraction=lambda resume_id, profile_id: extract_profile.delay(
             resume_id, profile_id
         ),
+        user_id=user.id,
     )
 
 

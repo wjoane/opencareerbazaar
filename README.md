@@ -51,6 +51,26 @@ Deep-dives: [`docs/system-architecture.md`](docs/system-architecture.md),
 [`docs/database-schema.md`](docs/database-schema.md), and the three pipeline
 component docs under [`docs/components/`](docs/components/).
 
+## Authentication (M25)
+
+The application uses email + password authentication with server-side Postgres sessions.
+
+- **User Registration**: `POST /api/v1/auth/register`
+- **Login**: `POST /api/v1/auth/login`
+- **Session Cookie**: `jfe_session` (httpOnly, first-party, 14-day rolling TTL)
+- **Role-based Access**: Users have roles (`user` or `admin`); admin users can access the pipeline dashboard
+
+### User Management (terminal)
+
+```bash
+make user-list                                    # List all users
+make user-promote EMAIL=user@example.com          # Promote user to admin
+make user-demote EMAIL=user@example.com           # Demote admin to user
+make user-reset-password EMAIL=user@example.com   # Generate temporary password
+```
+
+See [`docs/specs/M25-user-auth.md`](docs/specs/M25-user-auth.md) for full specification.
+
 ## Module map
 
 ```text
@@ -153,9 +173,8 @@ For iterating on a portal config or scraper driver without Docker:
   `profile_versions` row (`source=manual_edit`).
 - `POST /api/v1/profiles/{profile_id}/extract` — re-run extraction against
   the profile's most recently parsed resume (202, async).
-- `GET /api/v1/admin/*` — read-only pipeline monitoring behind the shared
-  `ADMIN_API_TOKEN` secret (sent as `X-Admin-Token`): `pipeline/summary`
-  (per-stage status counts, optional `portal_uid`/`run_uid` scoping),
+- `GET /api/v1/admin/*` — read-only pipeline monitoring (admin role only):
+  `pipeline/summary` (per-stage status counts, optional `portal_uid`/`run_uid` scoping),
   `portals`, `portals/{portal_uid}/runs`, `runs/{run_uid}/pages`. Feeds
   the `/admin` dashboard in `apps/web`.
 

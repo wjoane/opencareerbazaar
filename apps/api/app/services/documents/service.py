@@ -22,7 +22,6 @@ from sqlalchemy.orm import Session
 
 from app.models._utils import _utcnow
 from app.models.documents import (
-    DEFAULT_USER_ID,
     ProfileSource,
     ProfileStatus,
     ProfileVersion,
@@ -98,7 +97,7 @@ class ResumeService:
         bucket: str,
         max_size_bytes: int,
         enqueue_extraction: EnqueueExtraction,
-        user_id: uuid.UUID = DEFAULT_USER_ID,
+        user_id: uuid.UUID,
     ) -> None:
         self._session = session
         self._store = object_store
@@ -263,7 +262,7 @@ class ProfileService:
         session: Session,
         *,
         enqueue_extraction: EnqueueExtraction,
-        user_id: uuid.UUID = DEFAULT_USER_ID,
+        user_id: uuid.UUID ,
     ) -> None:
         self._session = session
         self._enqueue = enqueue_extraction

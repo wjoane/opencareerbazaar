@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.core.admin_auth import require_admin_token
+from app.core.auth import require_admin
 from app.db.session import get_session
 from app.schemas.admin import (
     PipelineSummaryResponse,
@@ -15,7 +15,7 @@ from app.schemas.admin import (
 )
 from app.services.admin.pipeline_stats import PipelineStatsService
 
-router = APIRouter(dependencies=[Depends(require_admin_token)])
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 def get_stats_service(session: Session = Depends(get_session)) -> PipelineStatsService:

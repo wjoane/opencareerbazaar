@@ -1,8 +1,14 @@
 # API application
 
-Status: Partially implemented.
+Status: Core features implemented (auth, cluster search, profiles; ranking/applications planned).
 
-The API application is the backend entry point for `jobfitengine.com`. Today it exposes `GET /health`, the cluster search/detail endpoints (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{cluster_id}`), resume/profile routes, and the read-only admin monitoring endpoints under `/api/v1/admin` (guarded by `ADMIN_API_TOKEN` via the `X-Admin-Token` header; see the root README's HTTP section). It runs the full background pipeline — ingestion, normalization, deduplication, and enhancement workers. Product routes for rankings, applications, and generated documents are planned.
+The API application is the backend entry point for `jobfitengine.com`. Today it exposes:
+- `GET /health`, cluster search/detail endpoints (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{cluster_id}`)
+- User authentication (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`)
+- Resume/profile routes (upload, extraction, editing)
+- Read-only admin monitoring endpoints under `/api/v1/admin` (admin role only; see the root README's HTTP section)
+
+It also runs the full background pipeline — ingestion, normalization, deduplication, and enhancement workers. Product routes for rankings, applications, and generated documents are planned.
 
 ## Responsibilities
 
@@ -32,6 +38,8 @@ The health and clusters routers are registered today. Route handlers stay thin; 
 - Qdrant client
 - boto3 or MinIO client
 - LangChain and LangGraph through `packages/ai`
+- **argon2-cffi**: Argon2id password hashing (OWASP-recommended, no 72-byte truncation)
+- **email-validator**: RFC-compliant validation backing Pydantic's `EmailStr` on auth request schemas
 
 ## Local commands
 

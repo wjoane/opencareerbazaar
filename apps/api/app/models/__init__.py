@@ -5,6 +5,10 @@ class with :data:`app.db.base.Base.metadata`. Alembic's ``env.py``
 imports it so autogenerate sees the full schema.
 """
 
+from app.models.auth import (
+    UserRole,
+    UserSession,
+)
 from app.models.canonical import (
     Company,
     Job,
@@ -19,7 +23,6 @@ from app.models.cluster import (
     JobClusterLocation,
 )
 from app.models.documents import (
-    DEFAULT_USER_ID,
     ProfileSource,
     ProfileStatus,
     ProfileVersion,
@@ -44,7 +47,6 @@ from app.models.ingestion import (
 
 __all__ = [
     "Company",
-    "DEFAULT_USER_ID",
     "DedupJob",
     "EnhancerJob",
     "EnhancerJobStatus",
@@ -69,4 +71,6 @@ __all__ = [
     "SourceListingRef",
     "User",
     "UserProfile",
+    "UserRole",
+    "UserSession",
 ]

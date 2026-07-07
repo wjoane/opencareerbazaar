@@ -19,7 +19,11 @@ from app.models.documents import (
 
 
 def _make_user(db: Session) -> User:
-    user = User(email=f"{uuid.uuid4().hex}@example.com", display_name="Test User")
+    user = User(
+        email=f"{uuid.uuid4().hex}@example.com",
+        display_name="Test User",
+        password_hash="$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    )
     db.add(user)
     db.commit()
     return user
@@ -82,9 +86,10 @@ def test_profile_source_links_resume(db: Session) -> None:
 
 
 def test_user_email_unique(db: Session) -> None:
-    db.add(User(email="dup@example.com"))
+    password_hash = "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    db.add(User(email="dup@example.com", password_hash=password_hash))
     db.commit()
-    db.add(User(email="dup@example.com"))
+    db.add(User(email="dup@example.com", password_hash=password_hash))
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
