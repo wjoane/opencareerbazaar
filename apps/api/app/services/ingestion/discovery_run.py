@@ -153,6 +153,7 @@ class DiscoveryRunService:
             open_refs = self._listings_with_open_jobs(session, portal_uid)
 
         def on_page(new_listings: list[DiscoveredListing], resume: dict[str, Any]) -> None:
+            page = resume.pop("page", None)
             page_resume = (
                 {**resume, "ats_slug_index": ats_slug_index}
                 if ats_slug_index is not None else resume
@@ -160,6 +161,7 @@ class DiscoveryRunService:
             enqueued = self._enqueue(
                 portal, portal_uid, run_id, new_listings, discovery.fetch_cache,
                 id_namespace=id_namespace, resume_state=page_resume, open_refs=open_refs,
+                page=page,
             )
             totals["discovered"] += len(new_listings)
             totals["enqueued"] += enqueued
@@ -233,7 +235,7 @@ class DiscoveryRunService:
         self, portal: PortalConfig, portal_uid: uuid.UUID, run_id: uuid.UUID,
         listings: list[DiscoveredListing], feed_cache: dict[str, HttpResponse],
         id_namespace: str | None = None, *, resume_state: dict[str, Any] | None = None,
-        open_refs: set[uuid.UUID],
+        open_refs: set[uuid.UUID], page: dict[str, Any] | None = None,
     ) -> int:
         """Insert one queued ScrapeJob per listing that has no open job.
 
@@ -243,9 +245,11 @@ class DiscoveryRunService:
         deleted. If the outer commit fails, all parts written in this call are
         rolled back via best-effort deletes.
 
-        Also advances the owning ``IngestionRun``'s discovered/enqueued counters
-        and ``resume_state`` in the same commit, so a kill right after this call
-        returns leaves the run durably resumable from ``resume_state``.
+        Also advances the owning ``IngestionRun``'s discovered/enqueued counters,
+        per-page stats (``pages_crawled`` / ``page_stats``, from the ``page``
+        descriptor stripped off the discovery payload), and ``resume_state`` in
+        the same commit, so a kill right after this call returns leaves the run
+        durably resumable from ``resume_state``.
 
         ``open_refs`` is owned by the caller (one query per ``_discover_one``
         call, not per page) and mutated in place as jobs are enqueued here, so
@@ -301,6 +305,14 @@ class DiscoveryRunService:
                 assert run_row is not None
                 run_row.listings_discovered += len(listings)
                 run_row.listings_enqueued += enqueued
+                if page is not None:
+                    run_row.pages_crawled += 1
+                    run_row.page_stats = [*(run_row.page_stats or []), {
+                        "index": page.get("index"),
+                        "url": page.get("url"),
+                        "listings_new": len(listings),
+                        "fetched_at": now.isoformat(),
+                    }]
                 run_row.resume_state = resume_state
                 session.commit()
             except Exception:

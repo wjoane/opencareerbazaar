@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.core.correlation_middleware import CorrelationIdMiddleware
 from app.core.logging_setup import setup_logging
+from app.routers.admin import router as admin_router
 from app.routers.clusters import router as clusters_router
 from app.routers.health import router as health_router
 from app.routers.profiles import router as profiles_router
@@ -25,7 +26,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_allowed_origins,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Accept", "Authorization", "X-Correlation-ID", "X-Request-ID"],
+    allow_headers=["Content-Type", "Accept", "Authorization", "X-Correlation-ID", "X-Request-ID", "X-Admin-Token"],
     expose_headers=["X-Correlation-ID"],
 )
 app.add_middleware(CorrelationIdMiddleware)
@@ -34,6 +35,7 @@ app.include_router(health_router, prefix="/health", tags=["health"])
 app.include_router(clusters_router, prefix="/api/v1/clusters", tags=["clusters"])
 app.include_router(resumes_router, prefix="/api/v1/resumes", tags=["resumes"])
 app.include_router(profiles_router, prefix="/api/v1/profiles", tags=["profiles"])
+app.include_router(admin_router, prefix="/api/v1/admin", tags=["admin"])
 
 
 @app.exception_handler(Exception)

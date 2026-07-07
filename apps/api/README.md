@@ -2,7 +2,7 @@
 
 Status: Partially implemented.
 
-The API application is the backend entry point for `jobfitengine.com`. Today it exposes `GET /health` plus the cluster search/detail endpoints (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{cluster_id}`) and runs the full background pipeline — ingestion, normalization, deduplication, and enhancement workers. Product routes for users, resumes, rankings, applications, and generated documents are planned.
+The API application is the backend entry point for `jobfitengine.com`. Today it exposes `GET /health`, the cluster search/detail endpoints (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{cluster_id}`), resume/profile routes, and the read-only admin monitoring endpoints under `/api/v1/admin` (guarded by `ADMIN_API_TOKEN` via the `X-Admin-Token` header; see the root README's HTTP section). It runs the full background pipeline — ingestion, normalization, deduplication, and enhancement workers. Product routes for rankings, applications, and generated documents are planned.
 
 ## Responsibilities
 

@@ -37,6 +37,11 @@ class DiscoveryRun:
     fetched_urls: list[str]
 
 
+# Fired once per absorbed page (including pages that yield no new
+# listings). The second argument is the resume-cursor payload
+# (start_url_index / next_url / page_index) plus a "page" descriptor
+# ({"index", "url"}) describing the page just walked; consumers that
+# persist the cursor should strip "page" first.
 OnPageCallback = Callable[[list[DiscoveredListing], dict[str, Any]], None]
 
 
@@ -250,12 +255,13 @@ class DiscoveryService:
                 if next_url == current_url:
                     next_url = None
 
-            if walk.on_page is not None and new_count:
-                new_listings = state.listings[-new_count:]
+            if walk.on_page is not None:
+                new_listings = state.listings[-new_count:] if new_count else []
                 walk.on_page(new_listings, {
                     "start_url_index": walk.start_url_index,
                     "next_url": next_url,
                     "page_index": page_index + 1,
+                    "page": {"index": page_index, "url": current_url},
                 })
 
             if stop:
@@ -386,9 +392,13 @@ class DiscoveryService:
                 mode=state.mode,
                 seen=state.seen_external_ids,
             )
-            if walk.on_page is not None and new_count:
-                new_listings = state.listings[-new_count:]
-                walk.on_page(new_listings, {"start_url_index": walk.start_url_index, "page_index": page_index + 1})
+            if walk.on_page is not None:
+                new_listings = state.listings[-new_count:] if new_count else []
+                walk.on_page(new_listings, {
+                    "start_url_index": walk.start_url_index,
+                    "page_index": page_index + 1,
+                    "page": {"index": page_index, "url": response.final_url},
+                })
             if stop:
                 return True
             if stage.pagination is None or new_count == 0:

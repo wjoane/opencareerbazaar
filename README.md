@@ -153,6 +153,11 @@ For iterating on a portal config or scraper driver without Docker:
   `profile_versions` row (`source=manual_edit`).
 - `POST /api/v1/profiles/{profile_id}/extract` — re-run extraction against
   the profile's most recently parsed resume (202, async).
+- `GET /api/v1/admin/*` — read-only pipeline monitoring behind the shared
+  `ADMIN_API_TOKEN` secret (sent as `X-Admin-Token`): `pipeline/summary`
+  (per-stage status counts, optional `portal_uid`/`run_uid` scoping),
+  `portals`, `portals/{portal_uid}/runs`, `runs/{run_uid}/pages`. Feeds
+  the `/admin` dashboard in `apps/web`.
 
 API principles: `/api/v1` prefix, typed request/response schemas, UUID ids.
 Planned endpoint groups (matching, applications, feedback) are listed in

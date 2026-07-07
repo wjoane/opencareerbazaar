@@ -13,6 +13,14 @@ Status: MVP shipped (M6); profile page added (M23).
   (`extracting` status auto-refetches every 2s), review/edit the extracted
   data, save manual edits, and retry extraction after a failure. Talks to
   `POST /api/v1/resumes` and the `/api/v1/profiles` routes.
+- `/admin` pipeline dashboard (`src/app/admin/`, `src/features/admin/`,
+  M24): read-only monitoring of the discovery → scraping → normalization →
+  deduplication → enhancement pipeline. Per-stage status donuts (discovery
+  shows both listing lifecycle and run health), optional portal → run
+  drilldown, a runs table with page counts, and a new-listings-per-page
+  chart. Gated by the shared `ADMIN_API_TOKEN` (entered once, kept in
+  sessionStorage, sent as `X-Admin-Token`; a 401 returns to the gate).
+  Data auto-refreshes every 10 s. Not linked from the public nav.
 - Stub pages: About, How it works, FAQ, Contact, Privacy, Terms, Cookies, For employers, Sign in / Sign up / Reset password (auth deferred)
 
 ## Stack
@@ -24,6 +32,9 @@ Status: MVP shipped (M6); profile page added (M23).
 - TanStack Query v5 (RSC prefetch + HydrationBoundary)
 - Zod-free filter schema (plain TypeScript codec in `filter-schema.ts`)
 - `react-markdown` + `rehype-sanitize` for job description rendering
+- Recharts for the `/admin` dashboard charts (donuts + bar chart; chosen
+  over hand-rolled SVG for tooltips/legends/responsiveness at one
+  well-known dependency)
 - Vitest + React Testing Library for unit tests
 - Playwright for E2E (config present; tests wired in future milestone)
 

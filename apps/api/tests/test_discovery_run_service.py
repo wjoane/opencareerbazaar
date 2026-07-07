@@ -216,6 +216,42 @@ def test_paged_full_scan_enqueues_a_job_per_page_as_discovered(tmp_path):
         assert run.status == "completed"
 
 
+def test_paged_full_scan_records_per_page_stats(tmp_path):
+    """Every walked page — including the empty terminator — lands in
+    pages_crawled / page_stats with its own new-listings count."""
+    sf = _sf()
+    when = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _PAGED_REMOTE_YAML)
+    http = FakeHttpClient()
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=1",
+        [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"},
+         {"id": "b", "hostedUrl": "https://jobs.lever.co/b"}],
+    )
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+        [{"id": "c", "hostedUrl": "https://jobs.lever.co/c"}],
+    )
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json&page=3", [],
+    )
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    _service(sf, spool, http, when).run_for_portal(portal, mode="full")
+    with sf() as s:
+        run = s.scalar(select(IngestionRun))
+        assert run.pages_crawled == 3
+        assert run.page_stats == [
+            {"index": 0, "url": "https://api.lever.co/v0/postings/lever?mode=json&page=1",
+             "listings_new": 2, "fetched_at": when.isoformat()},
+            {"index": 1, "url": "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+             "listings_new": 1, "fetched_at": when.isoformat()},
+            {"index": 2, "url": "https://api.lever.co/v0/postings/lever?mode=json&page=3",
+             "listings_new": 0, "fetched_at": when.isoformat()},
+        ]
+        # The page descriptor is stripped before the cursor is persisted.
+        assert run.resume_state is None
+
+
 def test_open_jobs_are_queried_once_per_walk_not_once_per_page(tmp_path, monkeypatch):
     """Regression test: with per-page persistence, re-querying the portal's
     open-jobs set inside _enqueue would re-scan it on every page (quadratic
@@ -636,10 +672,11 @@ def test_ats_slug_index_survives_mid_company_page_commits(tmp_path, monkeypatch)
 
     def _boom(*args, **kwargs):
         call_n[0] += 1
-        # Call #1 = acme page 1. Call #2 = globex page 1. Call #3 = globex
-        # page 2 — the in-progress company's *own second* page, not a
-        # company boundary.
-        if call_n[0] == 3:
+        # Call #1 = acme page 1. Call #2 = acme page 2 (empty pages fire
+        # too, for per-page stats). Call #3 = globex page 1. Call #4 =
+        # globex page 2 — the in-progress company's *own second* page,
+        # not a company boundary.
+        if call_n[0] == 4:
             raise RuntimeError("killed mid-company, mid-page")
         return real_enqueue(*args, **kwargs)
 

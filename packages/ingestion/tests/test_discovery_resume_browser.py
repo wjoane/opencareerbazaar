@@ -130,8 +130,10 @@ def test_browser_on_page_reports_page_index_cursor(tmp_path) -> None:
     service = _spa_service(browser)
     service.run_full(portal, on_page=lambda listings, resume: resume_states.append(resume))
     assert resume_states == [
-        {"start_url_index": 0, "page_index": 1},
-        {"start_url_index": 0, "page_index": 2},
+        {"start_url_index": 0, "page_index": 1,
+         "page": {"index": 0, "url": "https://spa.example.com/board?page=1"}},
+        {"start_url_index": 0, "page_index": 2,
+         "page": {"index": 1, "url": "https://spa.example.com/board?page=2"}},
     ]
 
 

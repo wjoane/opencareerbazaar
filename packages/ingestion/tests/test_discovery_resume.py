@@ -126,7 +126,9 @@ def test_on_page_is_invoked_once_per_page_with_only_that_pages_listings(tmp_path
     calls: list[list[str]] = []
     service = _service(http)
     service.run_full(portal, on_page=lambda listings, resume: calls.append([listing.external_id for listing in listings]))
-    assert calls == [["a", "b"], ["c"]]
+    # Page 3 yields nothing new but still fires, so per-page stats can
+    # record the empty page that terminated the walk.
+    assert calls == [["a", "b"], ["c"], []]
 
 
 def test_on_page_resume_state_carries_the_next_url(tmp_path) -> None:
@@ -137,6 +139,7 @@ def test_on_page_resume_state_carries_the_next_url(tmp_path) -> None:
     service.run_full(portal, on_page=lambda listings, resume: resume_states.append(resume))
     assert resume_states[0] == {
         "start_url_index": 0, "next_url": "https://board.example.com/page/2", "page_index": 1,
+        "page": {"index": 0, "url": "https://board.example.com/"},
     }
     # PageParamStrategy is pure — it computes the next templated URL from
     # page_index alone, with no knowledge that page 3 turns out empty. A
@@ -145,6 +148,11 @@ def test_on_page_resume_state_carries_the_next_url(tmp_path) -> None:
     # to pre-verify emptiness.
     assert resume_states[1] == {
         "start_url_index": 0, "next_url": "https://board.example.com/page/3", "page_index": 2,
+        "page": {"index": 1, "url": "https://board.example.com/page/2"},
+    }
+    assert resume_states[2] == {
+        "start_url_index": 0, "next_url": None, "page_index": 3,
+        "page": {"index": 2, "url": "https://board.example.com/page/3"},
     }
 
 

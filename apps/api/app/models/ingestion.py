@@ -99,6 +99,13 @@ class IngestionRun(Base):
     a status state machine: ``running -> completed`` on success,
     ``running -> failed`` on uncaught error. ``error`` is free-form text
     truncated by the caller.
+
+    ``pages_crawled`` / ``page_stats`` record the per-page discovery walk
+    (one ``page_stats`` entry per absorbed page:
+    ``{index, url, listings_new, fetched_at}``), appended in the same
+    per-page transaction that advances ``resume_state``. Pages are only
+    ever read grouped by run (admin dashboard), hence JSON on the run
+    row rather than a child table.
     """
 
     __tablename__ = "ingestion_runs"
@@ -128,6 +135,8 @@ class IngestionRun(Base):
     listings_partial: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     listings_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     listings_enqueued: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    pages_crawled: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    page_stats: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     resume_state: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
     portal: Mapped[IngestionPortal] = relationship(back_populates="runs")

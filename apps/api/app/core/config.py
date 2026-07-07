@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     project_name: str = "jobfitengine"
     cors_allowed_origins: list[str] = ["http://localhost:3000"]
 
+    # Shared secret for the read-only /api/v1/admin endpoints (checked
+    # against the X-Admin-Token header). Unset disables the admin API.
+    admin_api_token: str | None = None
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, v: object) -> list[str]:
