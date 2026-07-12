@@ -8,7 +8,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.canonical import Job
-from app.models.cluster import JobCluster, JobClusterLocation
+from app.models.cluster import JobCluster, JobClusterLanguage, JobClusterLocation
 from app.models.ingestion import IngestionPortal
 from app.schemas.clusters import (
     ClusterDetailResponse,
@@ -23,10 +23,11 @@ from app.schemas.clusters import (
     ClusterSourcePortalSummary,
     ClusterSummary,
     IncludeUnknownField,
+    LanguageFilter,
     SortDirection,
     SortField,
 )
-from jobfitengine_shared.enums import EducationLevel
+from jobfitengine_shared.enums import CEFR_ORDER, EducationLevel
 
 
 _EDUCATION_ORDER = [
@@ -209,6 +210,7 @@ class ClusterQueryService:
         stmt = self._apply_enum_filters(stmt, filters, include)
         stmt = self._apply_salary_filter(stmt, filters, include)
         stmt = self._apply_location_filter(stmt, filters, include)
+        stmt = self._apply_language_filter(stmt, filters, include)
         stmt = self._apply_skills_filter(stmt, filters, include)
         stmt = self._apply_skills_exclude_filter(stmt, filters)
         return stmt
@@ -303,6 +305,42 @@ class ClusterQueryService:
             )
             return stmt.where(or_(has_matching_country, ~has_any_country))
         return stmt.where(has_matching_country)
+
+    def _apply_language_filter(
+        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
+    ) -> Any:
+        if not filters.languages:
+            return stmt
+        include_unknown = IncludeUnknownField.LANGUAGE in include
+        predicate: ColumnElement[bool] = or_(
+            *(
+                self._language_entry_predicate(entry, include_unknown)
+                for entry in filters.languages
+            )
+        )
+        if include_unknown:
+            has_any_language = (
+                select(JobClusterLanguage.id)
+                .where(JobClusterLanguage.cluster_id == JobCluster.id)
+                .exists()
+            )
+            predicate = or_(predicate, ~has_any_language)
+        return stmt.where(predicate)
+
+    def _language_entry_predicate(
+        self, entry: LanguageFilter, include_unknown: bool
+    ) -> ColumnElement[bool]:
+        conditions: list[ColumnElement[bool]] = [
+            JobClusterLanguage.cluster_id == JobCluster.id,
+            JobClusterLanguage.language_iso639_1 == entry.language_iso639_1,
+        ]
+        if entry.level is not None:
+            acceptable = CEFR_ORDER[CEFR_ORDER.index(entry.level):]
+            level_match: ColumnElement[bool] = JobClusterLanguage.level.in_(acceptable)
+            if include_unknown:
+                level_match = or_(level_match, JobClusterLanguage.level.is_(None))
+            conditions.append(level_match)
+        return select(JobClusterLanguage.id).where(*conditions).exists()
 
     def _apply_skills_filter(
         self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]

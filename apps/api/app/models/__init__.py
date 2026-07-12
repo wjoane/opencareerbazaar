@@ -44,6 +44,9 @@ from app.models.ingestion import (
     ScrapeJob,
     SourceListingRef,
 )
+from app.models.matching import (
+    ProfileMatchFilter,
+)
 
 __all__ = [
     "Company",
@@ -60,6 +63,7 @@ __all__ = [
     "JobLocation",
     "JobVersion",
     "NormalizerJob",
+    "ProfileMatchFilter",
     "ProfileSource",
     "ProfileStatus",
     "ProfileVersion",

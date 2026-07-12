@@ -11,8 +11,13 @@ Status: MVP shipped (M6); profile page added (M23).
 - `/profile` page (`src/app/profile/`, `src/features/profile/`): upload a
   PDF/DOCX resume, poll while the backend extracts a structured profile
   (`extracting` status auto-refetches every 2s), review/edit the extracted
-  data, save manual edits, and retry extraction after a failure. Talks to
-  `POST /api/v1/resumes` and the `/api/v1/profiles` routes.
+  data, save manual edits, and retry extraction after a failure. Since M26:
+  **finalize** a `ready` profile (confirmation dialog with immutability +
+  external-LLM egress disclosure), **duplicate** to iterate, a read-only editor
+  once finalized, and a per-profile **match-filter** editor
+  (`src/features/matching/`, incl. the language filter). Talks to
+  `POST /api/v1/resumes` and the `/api/v1/profiles` routes (incl.
+  `finalize`/`duplicate`/`match-filter`).
 - `/admin` pipeline dashboard (`src/app/admin/`, `src/features/admin/`,
   M24): read-only monitoring of the discovery → scraping → normalization →
   deduplication → enhancement pipeline. Per-stage status donuts (discovery

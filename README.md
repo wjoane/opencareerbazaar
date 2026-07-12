@@ -71,6 +71,39 @@ make user-reset-password EMAIL=user@example.com   # Generate temporary password
 
 See [`docs/specs/M25-user-auth.md`](docs/specs/M25-user-auth.md) for full specification.
 
+## Profiles and matching (M23, M26)
+
+A user profile is built by uploading a resume (M23) and moves through a small
+lifecycle. Since M26 it can be **finalized** into an immutable matching subject;
+iteration then happens by duplicating into a fresh editable copy.
+
+```mermaid
+stateDiagram-v2
+    [*] --> empty: create / upload resume
+    empty --> extracting: resume parsed, extraction enqueued
+    extracting --> ready: extraction succeeded
+    extracting --> extraction_failed: extraction error
+    extraction_failed --> extracting: re-extract
+    ready --> extracting: re-extract
+    ready --> ready: manual edit (PATCH)
+    ready --> finalized: POST /finalize
+    finalized --> [*]: immutable (duplicate to iterate)
+```
+
+- Only a `ready` profile can be finalized (`POST /finalize`); any other status
+  returns **409**.
+- A `finalized` profile is immutable: `PATCH` and `POST /extract` return **409**
+  (enforced in the service layer, not just the UI).
+- `POST /duplicate` forks any profile with content into a fresh `ready` copy
+  (name `"<name> (copy)"`), copying the latest version data as version 1 and the
+  `profile_sources` links; the original stays finalized.
+- Each profile carries at most one persisted `ClusterFilters` match filter.
+
+Matching (finalization gating, filter semantics incl. the language filter,
+privacy/egress) is documented in [`docs/matching.md`](docs/matching.md); the
+full multi-milestone design is in
+[`docs/specs/M26-M30-job-matching.md`](docs/specs/M26-M30-job-matching.md).
+
 ## Module map
 
 ```text
@@ -170,16 +203,27 @@ For iterating on a portal config or scraper driver without Docker:
 - `GET /api/v1/profiles` / `GET /api/v1/profiles/{profile_id}` — list/fetch
   a profile with its latest `profile_versions` data.
 - `PATCH /api/v1/profiles/{profile_id}` — save a manual edit as a new
-  `profile_versions` row (`source=manual_edit`).
+  `profile_versions` row (`source=manual_edit`); **409** on a finalized profile.
 - `POST /api/v1/profiles/{profile_id}/extract` — re-run extraction against
-  the profile's most recently parsed resume (202, async).
+  the profile's most recently parsed resume (202, async); **409** on a finalized
+  profile.
+- `POST /api/v1/profiles/{profile_id}/finalize` — freeze a `ready` profile into
+  the immutable `finalized` state (M26); **409** from any other status.
+- `POST /api/v1/profiles/{profile_id}/duplicate` — fork a profile into a fresh
+  editable `ready` copy to iterate on a finalized one (201).
+- `GET`/`PUT`/`DELETE /api/v1/profiles/{profile_id}/match-filter` — the one
+  persisted `ClusterFilters`-shaped match filter per profile (M26). See
+  [`docs/matching.md`](docs/matching.md).
 - `GET /api/v1/admin/*` — read-only pipeline monitoring (admin role only):
   `pipeline/summary` (per-stage status counts, optional `portal_uid`/`run_uid` scoping),
   `portals`, `portals/{portal_uid}/runs`, `runs/{run_uid}/pages`. Feeds
   the `/admin` dashboard in `apps/web`.
 
 API principles: `/api/v1` prefix, typed request/response schemas, UUID ids.
-Planned endpoint groups (matching, applications, feedback) are listed in
+The matching endpoint group is being built out across M26–M30
+([`docs/matching.md`](docs/matching.md)); the match filter (M26) is live, scoring
+and the matches/feedback API are planned. Other planned groups (applications,
+document generation) are listed in
 [`docs/future-plans.md`](docs/future-plans.md).
 
 ### Celery tasks (internal, not public APIs)

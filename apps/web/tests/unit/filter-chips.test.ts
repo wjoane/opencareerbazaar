@@ -55,4 +55,34 @@ describe("toFilterChips", () => {
     const next = toFilterChips({ skills: ["python", "go"] })[0].remove({ skills: ["python", "go"] });
     expect(next.skills).toEqual(["go"]);
   });
+
+  it("labels a language with its curated name and minimum level", () => {
+    const chip = toFilterChips({ languages: [{ language_iso639_1: "de", level: "b2" }] })
+      .find((c) => c.id === "languages:de");
+    expect(chip?.label).toBe("German ≥ B2");
+  });
+
+  it("omits the level suffix when a language has no minimum level", () => {
+    const chip = toFilterChips({ languages: [{ language_iso639_1: "en" }] })
+      .find((c) => c.id === "languages:en");
+    expect(chip?.label).toBe("English");
+  });
+
+  it("falls back to the raw ISO code for a language outside the curated list", () => {
+    const chip = toFilterChips({ languages: [{ language_iso639_1: "xx", level: "c1" }] })
+      .find((c) => c.id === "languages:xx");
+    expect(chip?.label).toBe("xx ≥ C1");
+  });
+
+  it("removes a single language while preserving the others", () => {
+    const f = { languages: [{ language_iso639_1: "de", level: "b2" as const }, { language_iso639_1: "fr" }] };
+    const chip = toFilterChips(f).find((c) => c.id === "languages:de");
+    expect(chip!.remove(f).languages).toEqual([{ language_iso639_1: "fr" }]);
+  });
+
+  it("drops the languages key entirely when removing the last language", () => {
+    const f = { languages: [{ language_iso639_1: "de", level: "b2" as const }] };
+    const chip = toFilterChips(f).find((c) => c.id === "languages:de");
+    expect(chip!.remove(f)).toEqual({});
+  });
 });

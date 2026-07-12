@@ -3,13 +3,18 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { FinalizeDialog } from "@/features/profile/components/finalize-dialog";
 import { ParseFailureNotice } from "@/features/profile/components/parse-failure-notice";
 import { ProfileEditor } from "@/features/profile/components/profile-editor";
 import { StatusBanner } from "@/features/profile/components/status-banner";
 import { UploadCard } from "@/features/profile/components/upload-card";
+import { MatchFilterEditor } from "@/features/matching/components/match-filter-editor";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  duplicateProfile,
   extractProfile,
+  finalizeProfile,
   getProfile,
   listProfiles,
   patchProfile,
@@ -20,6 +25,7 @@ import {
 export default function ProfilePage() {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [parseFailureReason, setParseFailureReason] = useState<
     string | null | undefined
   >(undefined);
@@ -67,7 +73,25 @@ export default function ProfilePage() {
     onSuccess: invalidate,
   });
 
+  const finalizeMutation = useMutation({
+    mutationFn: () => finalizeProfile(activeId as string),
+    onSuccess: () => {
+      setFinalizeOpen(false);
+      invalidate();
+    },
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: () => duplicateProfile(activeId as string),
+    onSuccess: (copy) => {
+      setSelectedId(copy.id);
+      void queryClient.invalidateQueries({ queryKey: ["profiles"] });
+    },
+  });
+
   const profile = profileQuery.data;
+  const isFinalized = profile?.status === "finalized";
+  const hasContent = profile?.data != null;
 
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
@@ -89,23 +113,62 @@ export default function ProfilePage() {
       ) : null}
       {profile ? (
         <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-semibold">{profile.name}</h2>
+            {isFinalized ? <Badge>Finalized</Badge> : null}
+          </div>
           <StatusBanner status={profile.status} />
-          {profile.status === "extraction_failed" ? (
-            <Button
-              onClick={() => retryMutation.mutate()}
-              disabled={retryMutation.isPending}
-            >
-              Retry extraction
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            {profile.status === "ready" ? (
+              <Button onClick={() => setFinalizeOpen(true)}>
+                Finalize profile
+              </Button>
+            ) : null}
+            {hasContent ? (
+              <Button
+                variant="outline"
+                onClick={() => duplicateMutation.mutate()}
+                disabled={duplicateMutation.isPending}
+              >
+                {duplicateMutation.isPending ? "Duplicating…" : "Duplicate"}
+              </Button>
+            ) : null}
+            {profile.status === "extraction_failed" ? (
+              <Button
+                onClick={() => retryMutation.mutate()}
+                disabled={retryMutation.isPending}
+              >
+                Retry extraction
+              </Button>
+            ) : null}
+          </div>
+          {finalizeMutation.isError ? (
+            <p className="text-sm text-red-600">
+              Finalizing failed — only a ready profile can be finalized.
+            </p>
+          ) : null}
+          {duplicateMutation.isError ? (
+            <p className="text-sm text-red-600">
+              Duplicating the profile failed — please try again.
+            </p>
           ) : null}
           {profile.status !== "extracting" ? (
             <ProfileEditor
               key={`${profile.id}-${profile.version ?? 0}`}
               initial={profile.data}
               saving={saveMutation.isPending}
+              readOnly={isFinalized}
               onSave={(data) => saveMutation.mutate(data)}
             />
           ) : null}
+          {isFinalized ? <MatchFilterEditor profileId={profile.id} /> : null}
+          <FinalizeDialog
+            open={finalizeOpen}
+            profileName={profile.name}
+            pending={finalizeMutation.isPending}
+            onOpenChange={setFinalizeOpen}
+            onConfirm={() => finalizeMutation.mutate()}
+          />
         </section>
       ) : null}
     </main>

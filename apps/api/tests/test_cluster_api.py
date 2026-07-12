@@ -10,21 +10,25 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.models.canonical import Company, Job
-from app.models.cluster import JobCluster, JobClusterLocation
+from app.models.cluster import JobCluster, JobClusterLanguage, JobClusterLocation
 from app.models.ingestion import IngestionPortal, SourceListingRef
 from app.schemas.clusters import (
     ClusterFilters,
     ClusterPage,
     ClusterSearchRequest,
     ClusterSort,
+    IncludeUnknownField,
+    LanguageFilter,
     SortDirection,
     SortField,
 )
 from app.services.clusters.service import ClusterQueryService
 from jobfitengine_shared.enums import (
+    CefrLevel,
     EducationLevel,
     EmploymentType,
     JobStatus,
+    LanguageRequirement,
     RemotePolicy,
     SalaryPeriod,
     Seniority,
@@ -464,6 +468,175 @@ def test_filter_skills_partial_match_excluded(db: Session) -> None:
     )
 
     assert result.total == 0
+
+
+# Language filter (M26-T4)
+
+
+def _make_language(
+    session: Session,
+    *,
+    cluster: JobCluster,
+    iso: str,
+    level: CefrLevel | None,
+) -> JobClusterLanguage:
+    language = JobClusterLanguage(
+        cluster_id=cluster.id,
+        language_iso639_1=iso,
+        level=level,
+        requirement=LanguageRequirement.REQUIRED,
+        raw_text=f"{iso} {level or ''}".strip(),
+    )
+    session.add(language)
+    session.flush()
+    return language
+
+
+def test_filter_language_level_ordering(db: Session) -> None:
+    c_c1 = _make_cluster(db, title="C1")
+    c_native = _make_cluster(db, title="Native")
+    c_a2 = _make_cluster(db, title="A2")
+    _make_language(db, cluster=c_c1, iso="de", level=CefrLevel.C1)
+    _make_language(db, cluster=c_native, iso="de", level=CefrLevel.NATIVE)
+    _make_language(db, cluster=c_a2, iso="de", level=CefrLevel.A2)
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(
+                languages=[LanguageFilter(language_iso639_1="de", level=CefrLevel.B2)]
+            )
+        )
+    )
+
+    assert {item.title for item in result.items} == {"C1", "Native"}
+
+
+def test_filter_language_wrong_code_excluded(db: Session) -> None:
+    c_de = _make_cluster(db, title="German")
+    c_fr = _make_cluster(db, title="French")
+    _make_language(db, cluster=c_de, iso="de", level=CefrLevel.C1)
+    _make_language(db, cluster=c_fr, iso="fr", level=CefrLevel.C1)
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(
+                languages=[LanguageFilter(language_iso639_1="de", level=CefrLevel.B2)]
+            )
+        )
+    )
+
+    assert {item.title for item in result.items} == {"German"}
+
+
+def test_filter_language_code_only_matches_any_level(db: Session) -> None:
+    c_a2 = _make_cluster(db, title="A2")
+    c_native = _make_cluster(db, title="Native")
+    c_null = _make_cluster(db, title="Null Level")
+    c_other = _make_cluster(db, title="Other Lang")
+    _make_language(db, cluster=c_a2, iso="en", level=CefrLevel.A2)
+    _make_language(db, cluster=c_native, iso="en", level=CefrLevel.NATIVE)
+    _make_language(db, cluster=c_null, iso="en", level=None)
+    _make_language(db, cluster=c_other, iso="fr", level=CefrLevel.C1)
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(
+                languages=[LanguageFilter(language_iso639_1="en")]
+            )
+        )
+    )
+
+    assert {item.title for item in result.items} == {"A2", "Native", "Null Level"}
+
+
+def test_filter_language_null_level_excluded_when_level_requested(db: Session) -> None:
+    c_null = _make_cluster(db, title="Null Level")
+    c_c1 = _make_cluster(db, title="C1")
+    _make_language(db, cluster=c_null, iso="en", level=None)
+    _make_language(db, cluster=c_c1, iso="en", level=CefrLevel.C1)
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(
+                languages=[LanguageFilter(language_iso639_1="en", level=CefrLevel.B2)]
+            )
+        )
+    )
+
+    assert {item.title for item in result.items} == {"C1"}
+
+
+def test_filter_language_null_level_matched_with_include_unknown(db: Session) -> None:
+    c_null = _make_cluster(db, title="Null Level")
+    c_a2 = _make_cluster(db, title="A2")
+    _make_language(db, cluster=c_null, iso="en", level=None)
+    _make_language(db, cluster=c_a2, iso="en", level=CefrLevel.A2)
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(
+                languages=[LanguageFilter(language_iso639_1="en", level=CefrLevel.B2)],
+                include_unknown=[IncludeUnknownField.LANGUAGE],
+            )
+        )
+    )
+
+    assert {item.title for item in result.items} == {"Null Level"}
+
+
+def test_filter_language_no_rows_only_with_include_unknown(db: Session) -> None:
+    c_none = _make_cluster(db, title="No Languages")
+    c_en = _make_cluster(db, title="Has English")
+    _make_language(db, cluster=c_en, iso="en", level=CefrLevel.C1)
+    db.commit()
+
+    without_unknown = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(
+                languages=[LanguageFilter(language_iso639_1="en", level=CefrLevel.B2)]
+            )
+        )
+    )
+    assert {item.title for item in without_unknown.items} == {"Has English"}
+
+    with_unknown = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(
+                languages=[LanguageFilter(language_iso639_1="en", level=CefrLevel.B2)],
+                include_unknown=[IncludeUnknownField.LANGUAGE],
+            )
+        )
+    )
+    assert {item.title for item in with_unknown.items} == {"No Languages", "Has English"}
+    assert c_none.title == "No Languages"
+
+
+def test_filter_language_multi_language_or(db: Session) -> None:
+    c_de = _make_cluster(db, title="German")
+    c_fr = _make_cluster(db, title="French")
+    c_es = _make_cluster(db, title="Spanish")
+    _make_language(db, cluster=c_de, iso="de", level=CefrLevel.C1)
+    _make_language(db, cluster=c_fr, iso="fr", level=CefrLevel.C1)
+    _make_language(db, cluster=c_es, iso="es", level=CefrLevel.C1)
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(
+            filters=ClusterFilters(
+                languages=[
+                    LanguageFilter(language_iso639_1="de", level=CefrLevel.B2),
+                    LanguageFilter(language_iso639_1="fr", level=CefrLevel.B2),
+                ]
+            )
+        )
+    )
+
+    assert {item.title for item in result.items} == {"German", "French"}
 
 
 # Task 7 — Sort

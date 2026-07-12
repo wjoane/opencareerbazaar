@@ -15,6 +15,8 @@ from app.schemas.documents import (
 )
 from app.services.documents import (
     NoParsedResumeError,
+    ProfileFinalizedError,
+    ProfileNotFinalizableError,
     ProfileNotFoundError,
     ProfileService,
 )
@@ -68,6 +70,10 @@ def update_profile(
         profile, version = service.update(profile_id, body.data)
     except ProfileNotFoundError as err:
         raise HTTPException(status_code=404, detail="Profile not found") from err
+    except ProfileFinalizedError as err:
+        raise HTTPException(
+            status_code=409, detail="Profile is finalized and immutable"
+        ) from err
     return ProfileResponse.from_pair(profile, version)
 
 
@@ -79,8 +85,38 @@ def reextract_profile(
         service.request_extraction(profile_id)
     except ProfileNotFoundError as err:
         raise HTTPException(status_code=404, detail="Profile not found") from err
+    except ProfileFinalizedError as err:
+        raise HTTPException(
+            status_code=409, detail="Profile is finalized and immutable"
+        ) from err
     except NoParsedResumeError as err:
         raise HTTPException(
             status_code=409, detail="Profile has no successfully parsed resume"
         ) from err
     return {"status": "extraction_enqueued"}
+
+
+@router.post("/{profile_id}/finalize", response_model=ProfileResponse)
+def finalize_profile(
+    profile_id: uuid.UUID, service: ProfileService = Depends(get_profile_service)
+) -> ProfileResponse:
+    try:
+        profile, version = service.finalize(profile_id)
+    except ProfileNotFoundError as err:
+        raise HTTPException(status_code=404, detail="Profile not found") from err
+    except ProfileNotFinalizableError as err:
+        raise HTTPException(
+            status_code=409, detail="Only a ready profile can be finalized"
+        ) from err
+    return ProfileResponse.from_pair(profile, version)
+
+
+@router.post("/{profile_id}/duplicate", status_code=201, response_model=ProfileResponse)
+def duplicate_profile(
+    profile_id: uuid.UUID, service: ProfileService = Depends(get_profile_service)
+) -> ProfileResponse:
+    try:
+        profile, version = service.duplicate(profile_id)
+    except ProfileNotFoundError as err:
+        raise HTTPException(status_code=404, detail="Profile not found") from err
+    return ProfileResponse.from_pair(profile, version)

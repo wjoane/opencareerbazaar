@@ -43,6 +43,7 @@ class ProfileResponse(BaseModel):
     status: ProfileStatus
     version: int | None
     data: ProfileData | None
+    finalized_at: datetime | None
     updated_at: datetime
 
     @classmethod
@@ -55,6 +56,7 @@ class ProfileResponse(BaseModel):
             status=profile.status,
             version=version.version if version else None,
             data=ProfileData.model_validate(version.data) if version else None,
+            finalized_at=profile.finalized_at,
             updated_at=profile.updated_at,
         )
 

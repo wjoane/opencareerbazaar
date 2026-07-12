@@ -12,6 +12,7 @@ import { EMPTY_PROFILE_DATA } from "../api";
 interface ProfileEditorProps {
   initial: ProfileData | null;
   saving: boolean;
+  readOnly?: boolean;
   onSave: (data: ProfileData) => void;
 }
 
@@ -29,7 +30,12 @@ function splitCsv(value: string): string[] {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
-export function ProfileEditor({ initial, saving, onSave }: ProfileEditorProps) {
+export function ProfileEditor({
+  initial,
+  saving,
+  readOnly = false,
+  onSave,
+}: ProfileEditorProps) {
   const [data, setData] = useState<ProfileData>(initial ?? EMPTY_PROFILE_DATA);
 
   function patch(update: Partial<ProfileData>) {
@@ -56,12 +62,12 @@ export function ProfileEditor({ initial, saving, onSave }: ProfileEditorProps) {
 
   return (
     <form
-      className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
         onSave(data);
       }}
     >
+      <fieldset disabled={readOnly} className="space-y-6">
       <section className="space-y-2">
         <h3 className="font-semibold">Contact</h3>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -171,9 +177,12 @@ export function ProfileEditor({ initial, saving, onSave }: ProfileEditorProps) {
         />
       </section>
 
-      <Button type="submit" disabled={saving}>
-        {saving ? "Saving…" : "Save profile"}
-      </Button>
+      {!readOnly && (
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving…" : "Save profile"}
+        </Button>
+      )}
+      </fieldset>
     </form>
   );
 }

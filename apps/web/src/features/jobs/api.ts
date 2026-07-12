@@ -1,19 +1,25 @@
 import { apiFetch } from "@/lib/api-client";
 
-export type EmploymentType = "full_time" | "part_time" | "contract" | "internship" | "temporary" | "freelance" | "apprenticeship" | "seasonal";
-export type Seniority = "intern" | "junior" | "mid" | "senior" | "lead" | "principal" | "staff" | "manager" | "director" | "executive";
+export type EmploymentType = "full_time" | "part_time" | "contract" | "internship" | "temporary" | "freelance" | "volunteer";
+export type Seniority = "intern" | "junior" | "mid" | "senior" | "lead" | "principal" | "staff" | "director" | "executive";
 export type RemotePolicy = "remote" | "hybrid" | "onsite";
-export type ContractTerm = "permanent" | "fixed_term" | "apprenticeship" | "seasonal";
-export type VisaSponsorship = "offered" | "not_offered";
+export type ContractTerm = "permanent" | "fixed_term" | "temporary" | "seasonal" | "apprenticeship";
+export type VisaSponsorship = "offered" | "not_offered" | "case_by_case";
 export type EducationLevel = "none" | "high_school" | "associate" | "bachelor" | "master" | "phd";
-export type SalaryPeriod = "yearly" | "monthly" | "weekly" | "daily" | "hourly";
+export type SalaryPeriod = "yearly" | "monthly" | "weekly" | "daily" | "hourly" | "one_time";
+export type CefrLevel = "a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native";
 
 export type IncludeUnknownField =
   | "employment_type" | "seniority" | "remote_policy" | "contract_term"
-  | "visa_sponsorship" | "education_min" | "salary" | "country" | "skills";
+  | "visa_sponsorship" | "education_min" | "salary" | "country" | "skills" | "language";
 
 export type SortField = "posted_at" | "member_count" | "salary_min" | "created_at";
 export type SortDirection = "asc" | "desc";
+
+export interface LanguageFilter {
+  language_iso639_1: string;
+  level?: CefrLevel;
+}
 
 export interface ClusterFilters {
   employment_type?: EmploymentType[];
@@ -29,6 +35,7 @@ export interface ClusterFilters {
   country_iso2?: string[];
   skills?: string[];
   skills_exclude?: string[];
+  languages?: LanguageFilter[];
   include_unknown?: IncludeUnknownField[];
 }
 
@@ -92,7 +99,7 @@ interface ClusterLocationDetail {
 
 interface ClusterLanguageDetail {
   language_iso639_1: string;
-  level: string | null;
+  level: CefrLevel | null;
   requirement: string;
   raw_text: string;
 }

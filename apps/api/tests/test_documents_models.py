@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -68,6 +69,35 @@ def test_profile_version_unique_per_profile(db: Session) -> None:
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
+
+
+def test_profile_finalized_status_round_trips(db: Session) -> None:
+    user = _make_user(db)
+    finalized_at = datetime(2026, 7, 12, 10, 30, tzinfo=timezone.utc)
+    profile = UserProfile(
+        user_id=user.id,
+        name="Finalized",
+        status=ProfileStatus.FINALIZED,
+        finalized_at=finalized_at,
+    )
+    db.add(profile)
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(UserProfile, profile.id)
+    assert loaded is not None
+    assert loaded.status == ProfileStatus.FINALIZED
+    # SQLite (the in-memory test backend) does not preserve tzinfo on round-trip,
+    # so compare against the naive wall-clock value; PostgreSQL keeps it tz-aware.
+    assert loaded.finalized_at == finalized_at.replace(tzinfo=None)
+
+
+def test_profile_finalized_at_defaults_none(db: Session) -> None:
+    user = _make_user(db)
+    profile = UserProfile(user_id=user.id, name="Main")
+    db.add(profile)
+    db.commit()
+    assert profile.finalized_at is None
 
 
 def test_profile_source_links_resume(db: Session) -> None:

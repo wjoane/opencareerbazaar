@@ -1,5 +1,7 @@
 from app.services.documents.service import (
     NoParsedResumeError,
+    ProfileFinalizedError,
+    ProfileNotFinalizableError,
     ProfileNotFoundError,
     ProfileService,
     ResumeService,
@@ -10,6 +12,8 @@ from app.services.documents.service import (
 
 __all__ = [
     "NoParsedResumeError",
+    "ProfileFinalizedError",
+    "ProfileNotFinalizableError",
     "ProfileNotFoundError",
     "ProfileService",
     "ResumeService",

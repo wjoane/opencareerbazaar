@@ -105,6 +105,23 @@ class LanguageRequirement(StrEnum):
     NICE_TO_HAVE = "nice_to_have"
 
 
+CEFR_ORDER: tuple[CefrLevel, ...] = (
+    CefrLevel.A1,
+    CefrLevel.A2,
+    CefrLevel.B1,
+    CefrLevel.B2,
+    CefrLevel.C1,
+    CefrLevel.C2,
+    CefrLevel.NATIVE,
+)
+"""CEFR proficiency levels ordered lowest to highest.
+
+Single source of truth for ranking ``CefrLevel`` values, shared by the
+cluster language filter (``apps/api/app/services/clusters``) and the
+``packages/matching`` fit-features. ``NATIVE`` ranks above ``C2``.
+"""
+
+
 class CompanySize(StrEnum):
     XS = "1-10"
     S = "11-50"

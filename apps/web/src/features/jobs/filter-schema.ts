@@ -1,20 +1,21 @@
 import type {
   ClusterFilters, EmploymentType, Seniority, RemotePolicy, ContractTerm,
-  VisaSponsorship, EducationLevel, SalaryPeriod, SortField, SortDirection,
-  IncludeUnknownField,
+  VisaSponsorship, EducationLevel, SalaryPeriod, CefrLevel, LanguageFilter,
+  SortField, SortDirection, IncludeUnknownField,
 } from "./api";
 
 const csv = (s: string | null) =>
   s ? s.split(",").map((v) => v.trim()).filter(Boolean) : undefined;
 
-const EMPLOYMENT_TYPES: EmploymentType[] = ["full_time","part_time","contract","internship","temporary","freelance","apprenticeship","seasonal"];
-const SENIORITIES: Seniority[] = ["intern","junior","mid","senior","lead","principal","staff","manager","director","executive"];
+const EMPLOYMENT_TYPES: EmploymentType[] = ["full_time","part_time","contract","internship","temporary","freelance","volunteer"];
+const SENIORITIES: Seniority[] = ["intern","junior","mid","senior","lead","principal","staff","director","executive"];
 const REMOTE_POLICIES: RemotePolicy[] = ["remote","hybrid","onsite"];
-const CONTRACT_TERMS: ContractTerm[] = ["permanent","fixed_term","apprenticeship","seasonal"];
-const VISA: VisaSponsorship[] = ["offered","not_offered"];
+const CONTRACT_TERMS: ContractTerm[] = ["permanent","fixed_term","temporary","seasonal","apprenticeship"];
+const VISA: VisaSponsorship[] = ["offered","not_offered","case_by_case"];
 const EDUCATION: EducationLevel[] = ["none","high_school","associate","bachelor","master","phd"];
-const PERIODS: SalaryPeriod[] = ["yearly","monthly","weekly","daily","hourly"];
-const INCLUDE_UNKNOWN: IncludeUnknownField[] = ["employment_type","seniority","remote_policy","contract_term","visa_sponsorship","education_min","salary","country","skills"];
+const PERIODS: SalaryPeriod[] = ["yearly","monthly","weekly","daily","hourly","one_time"];
+const CEFR_LEVELS: CefrLevel[] = ["a1","a2","b1","b2","c1","c2","native"];
+const INCLUDE_UNKNOWN: IncludeUnknownField[] = ["employment_type","seniority","remote_policy","contract_term","visa_sponsorship","education_min","salary","country","skills","language"];
 const SORT_FIELDS: SortField[] = ["posted_at","member_count","salary_min","created_at"];
 
 const filterEnum = <T extends string>(allowed: readonly T[], vals: string[] | undefined): T[] | undefined => {
@@ -22,6 +23,41 @@ const filterEnum = <T extends string>(allowed: readonly T[], vals: string[] | un
   const ok = vals.filter((v): v is T => (allowed as readonly string[]).includes(v));
   return ok.length ? ok : undefined;
 };
+
+/**
+ * Codec for the `lang` URL param: comma-separated `<iso>[:<level>]` segments
+ * (e.g. `en,de:b2`). Malformed segments — bad ISO code, unknown CEFR level, or
+ * extra colons — are dropped rather than rejecting the whole param, and a
+ * language may appear at most once (first occurrence wins).
+ */
+function parseLanguages(raw: string | null): LanguageFilter[] | undefined {
+  const segments = csv(raw);
+  if (!segments) return undefined;
+  const out: LanguageFilter[] = [];
+  const seen = new Set<string>();
+  for (const segment of segments) {
+    const [isoRaw, levelRaw, ...extra] = segment.split(":");
+    if (extra.length) continue;
+    const iso = isoRaw.trim().toLowerCase();
+    if (!/^[a-z]{2}$/.test(iso) || seen.has(iso)) continue;
+    let level: CefrLevel | undefined;
+    if (levelRaw !== undefined) {
+      const candidate = levelRaw.trim().toLowerCase();
+      if (!(CEFR_LEVELS as string[]).includes(candidate)) continue;
+      level = candidate as CefrLevel;
+    }
+    seen.add(iso);
+    out.push(level ? { language_iso639_1: iso, level } : { language_iso639_1: iso });
+  }
+  return out.length ? out : undefined;
+}
+
+function serializeLanguages(languages: LanguageFilter[] | undefined): string | undefined {
+  if (!languages?.length) return undefined;
+  return languages
+    .map((l) => (l.level ? `${l.language_iso639_1}:${l.level}` : l.language_iso639_1))
+    .join(",");
+}
 
 export type FilterState = {
   filters: ClusterFilters;
@@ -63,6 +99,7 @@ function normalizeFilters(f: ClusterFilters): ClusterFilters {
     if (next.salary_currency && next.salary_period) activeFields.add("salary");
     if (next.country_iso2?.length) activeFields.add("country");
     if (next.skills?.length) activeFields.add("skills");
+    if (next.languages?.length) activeFields.add("language");
     const filtered = next.include_unknown.filter((f) => activeFields.has(f));
     if (filtered.length) next.include_unknown = filtered;
     else delete next.include_unknown;
@@ -70,7 +107,7 @@ function normalizeFilters(f: ClusterFilters): ClusterFilters {
   return next;
 }
 
-type FilterErrors = { salary?: string; skills?: string };
+export type FilterErrors = { salary?: string; skills?: string };
 
 /**
  * Field-level validation for the advanced filters form. Mirrors the backend
@@ -104,6 +141,7 @@ export function parseSearchParams(sp: URLSearchParams): FilterState {
   f.country_iso2 = csv(sp.get("country_iso2"))?.map((c) => c.toUpperCase());
   f.skills = csv(sp.get("skills"))?.map((s) => s.toLowerCase());
   f.skills_exclude = csv(sp.get("skills_exclude"))?.map((s) => s.toLowerCase());
+  f.languages = parseLanguages(sp.get("lang"));
   f.include_unknown = filterEnum(INCLUDE_UNKNOWN, csv(sp.get("include_unknown")));
 
   const min = sp.get("salary_min"); if (min) f.salary_min = Number(min);
@@ -144,6 +182,8 @@ export function toSearchParams(state: FilterState): URLSearchParams {
   setList("country_iso2", f.country_iso2);
   setList("skills", f.skills);
   setList("skills_exclude", f.skills_exclude);
+  const lang = serializeLanguages(f.languages);
+  if (lang) sp.set("lang", lang);
   setList("include_unknown", f.include_unknown);
   if (f.education_min) sp.set("education_min", f.education_min);
   if (f.salary_min != null) sp.set("salary_min", String(f.salary_min));

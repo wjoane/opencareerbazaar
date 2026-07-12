@@ -57,3 +57,16 @@ def test_no_unspecified_sentinel(enum_cls: type) -> None:
     assert not {m.value for m in enum_cls} & forbidden, (
         f"{enum_cls.__name__} must not contain a sentinel value; use NULL instead"
     )
+
+
+def test_cefr_order_is_ascending_and_complete() -> None:
+    assert enums.CEFR_ORDER == (
+        enums.CefrLevel.A1,
+        enums.CefrLevel.A2,
+        enums.CefrLevel.B1,
+        enums.CefrLevel.B2,
+        enums.CefrLevel.C1,
+        enums.CefrLevel.C2,
+        enums.CefrLevel.NATIVE,
+    )
+    assert set(enums.CEFR_ORDER) == set(enums.CefrLevel)

@@ -4,6 +4,7 @@ import {
   VISA_OPTIONS, EDUCATION_OPTIONS,
 } from "./filter-options";
 import { countryByCode } from "@/lib/countries";
+import { languageLabel } from "@/lib/languages";
 import { formatSalary } from "@/lib/format";
 
 type FilterChip = { id: string; label: string; remove: (f: ClusterFilters) => ClusterFilters };
@@ -18,6 +19,14 @@ function dropValue(f: ClusterFilters, key: keyof ClusterFilters, value: string):
   if (rest.length) next[key] = rest;
   else delete next[key];
   return next as ClusterFilters;
+}
+
+function dropLanguage(f: ClusterFilters, iso: string): ClusterFilters {
+  const rest = (f.languages ?? []).filter((l) => l.language_iso639_1 !== iso);
+  const next = { ...f };
+  if (rest.length) next.languages = rest;
+  else delete next.languages;
+  return next;
 }
 
 function dropKeys(f: ClusterFilters, keys: (keyof ClusterFilters)[]): ClusterFilters {
@@ -36,6 +45,7 @@ const INCLUDE_UNKNOWN_LABEL: Record<IncludeUnknownField, string> = {
   salary: "+no salary",
   country: "+no country",
   skills: "+no skills",
+  language: "+no language",
 };
 
 /**
@@ -83,6 +93,13 @@ export function toFilterChips(f: ClusterFilters): FilterChip[] {
 
   arrayChips("skills", f.skills, (v) => v);
   arrayChips("skills_exclude", f.skills_exclude, (v) => `not ${v}`);
+  (f.languages ?? []).forEach((l) =>
+    chips.push({
+      id: `languages:${l.language_iso639_1}`,
+      label: languageLabel(l.language_iso639_1, l.level),
+      remove: (cur) => dropLanguage(cur, l.language_iso639_1),
+    }),
+  );
   arrayChips("include_unknown", f.include_unknown, (v) => INCLUDE_UNKNOWN_LABEL[v as IncludeUnknownField]);
 
   return chips;

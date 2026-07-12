@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from jobfitengine_deduplication import MatchReason
 from jobfitengine_shared.enums import (
@@ -32,6 +32,7 @@ class IncludeUnknownField(StrEnum):
     SALARY = "salary"
     COUNTRY = "country"
     SKILLS = "skills"
+    LANGUAGE = "language"
 
 
 class SortDirection(StrEnum):
@@ -44,6 +45,19 @@ class SortField(StrEnum):
     MEMBER_COUNT = "member_count"
     SALARY_MIN = "salary_min"
     CREATED_AT = "created_at"
+
+
+class LanguageFilter(BaseModel):
+    language_iso639_1: str
+    level: CefrLevel | None = None
+
+    @field_validator("language_iso639_1")
+    @classmethod
+    def _validate_iso(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if len(normalized) != 2 or not normalized.isalpha():
+            raise ValueError("language_iso639_1 must be exactly two letters")
+        return normalized
 
 
 class ClusterFilters(BaseModel):
@@ -60,6 +74,7 @@ class ClusterFilters(BaseModel):
     country_iso2: list[str] | None = None
     skills: list[str] | None = None
     skills_exclude: list[str] | None = None
+    languages: list[LanguageFilter] | None = None
     include_unknown: list[IncludeUnknownField] | None = None
 
     @model_validator(mode="after")

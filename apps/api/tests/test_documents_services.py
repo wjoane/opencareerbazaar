@@ -9,11 +9,15 @@ from app.models.documents import (
     ProfileSource,
     ProfileStatus,
     ProfileVersionSource,
+    Resume,
     ResumeParseStatus,
     User,
+    UserProfile,
 )
 from app.services.documents.service import (
     NoParsedResumeError,
+    ProfileFinalizedError,
+    ProfileNotFinalizableError,
     ProfileNotFoundError,
     ProfileService,
     ResumeService,
@@ -166,3 +170,95 @@ def test_request_extraction_without_parsed_resume_raises(db: Session, user: User
     db.commit()
     with pytest.raises(NoParsedResumeError):
         service.request_extraction(profile.id)
+
+
+def _ready_profile(db: Session, service: ProfileService, user: User) -> UserProfile:
+    profile = UserProfile(user_id=user.id, name="Main")
+    db.add(profile)
+    db.commit()
+    service.update(profile.id, ProfileData(summary="first"))
+    return profile
+
+
+def test_finalize_non_ready_profile_raises(db: Session, user: User) -> None:
+    service = ProfileService(db, enqueue_extraction=lambda *a: None, user_id=user.id)
+    profile = UserProfile(user_id=user.id, name="Empty")
+    db.add(profile)
+    db.commit()
+    with pytest.raises(ProfileNotFinalizableError):
+        service.finalize(profile.id)
+
+
+def test_finalize_sets_status_and_timestamp(db: Session, user: User) -> None:
+    service = ProfileService(db, enqueue_extraction=lambda *a: None, user_id=user.id)
+    profile = _ready_profile(db, service, user)
+    finalized, version = service.finalize(profile.id)
+    assert finalized.status == ProfileStatus.FINALIZED
+    assert finalized.finalized_at is not None
+    assert version.version == 1
+
+
+def test_finalize_twice_raises(db: Session, user: User) -> None:
+    service = ProfileService(db, enqueue_extraction=lambda *a: None, user_id=user.id)
+    profile = _ready_profile(db, service, user)
+    service.finalize(profile.id)
+    with pytest.raises(ProfileNotFinalizableError):
+        service.finalize(profile.id)
+
+
+def test_update_on_finalized_profile_raises(db: Session, user: User) -> None:
+    service = ProfileService(db, enqueue_extraction=lambda *a: None, user_id=user.id)
+    profile = _ready_profile(db, service, user)
+    service.finalize(profile.id)
+    with pytest.raises(ProfileFinalizedError):
+        service.update(profile.id, ProfileData(summary="second"))
+
+
+def test_request_extraction_on_finalized_profile_raises(db: Session, user: User) -> None:
+    service = ProfileService(db, enqueue_extraction=lambda *a: None, user_id=user.id)
+    profile = _ready_profile(db, service, user)
+    service.finalize(profile.id)
+    with pytest.raises(ProfileFinalizedError):
+        service.request_extraction(profile.id)
+
+
+def test_duplicate_creates_editable_copy_and_leaves_original_finalized(
+    db: Session, user: User
+) -> None:
+    service = ProfileService(db, enqueue_extraction=lambda *a: None, user_id=user.id)
+    profile = _ready_profile(db, service, user)
+    resume = Resume(
+        user_id=user.id,
+        original_filename="cv.pdf",
+        content_type=PDF_CONTENT_TYPE,
+        file_size_bytes=1,
+        storage_key="resumes/x/cv.pdf",
+        parse_status=ResumeParseStatus.PARSED,
+    )
+    db.add(resume)
+    db.flush()
+    db.add(ProfileSource(profile_id=profile.id, resume_id=resume.id))
+    db.commit()
+    original, source_version = service.finalize(profile.id)
+
+    copy_profile, copy_version = service.duplicate(profile.id)
+
+    assert copy_profile.id != original.id
+    assert copy_profile.user_id == user.id
+    assert copy_profile.name == "Main (copy)"
+    assert copy_profile.status == ProfileStatus.READY
+    assert copy_version.version == 1
+    assert copy_version.source == ProfileVersionSource.MANUAL_EDIT
+    assert copy_version.data == source_version.data
+
+    db.refresh(original)
+    assert original.status == ProfileStatus.FINALIZED
+
+    copied_links = db.query(ProfileSource).filter_by(profile_id=copy_profile.id).all()
+    assert [link.resume_id for link in copied_links] == [resume.id]
+
+
+def test_duplicate_missing_profile_raises(db: Session, user: User) -> None:
+    service = ProfileService(db, enqueue_extraction=lambda *a: None, user_id=user.id)
+    with pytest.raises(ProfileNotFoundError):
+        service.duplicate(uuid.uuid4())

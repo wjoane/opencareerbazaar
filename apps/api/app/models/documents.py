@@ -48,6 +48,7 @@ class ProfileStatus(StrEnum):
     EXTRACTING = "extracting"
     EXTRACTION_FAILED = "extraction_failed"
     READY = "ready"
+    FINALIZED = "finalized"
 
 
 class ProfileVersionSource(StrEnum):
@@ -124,6 +125,9 @@ class UserProfile(Base):
         _pg_enum_owned(ProfileStatus, "profile_status_enum"),
         nullable=False,
         default=ProfileStatus.EMPTY,
+    )
+    finalized_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

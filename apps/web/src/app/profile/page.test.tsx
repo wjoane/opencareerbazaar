@@ -59,7 +59,7 @@ describe("<ProfilePage> parse-failure visibility", () => {
     vi.mocked(listProfiles).mockResolvedValue({ profiles: [] });
     vi.mocked(getProfile).mockResolvedValue({
       id: "p1", name: "CV", status: "empty", version: null, data: EMPTY_DATA,
-      updated_at: "2026-01-01T00:00:00Z",
+      finalized_at: null, updated_at: "2026-01-01T00:00:00Z",
     });
     vi.mocked(uploadResume).mockResolvedValue({
       resume: {
@@ -69,7 +69,7 @@ describe("<ProfilePage> parse-failure visibility", () => {
       },
       profile: {
         id: "p1", name: "CV", status: "empty", version: null, data: EMPTY_DATA,
-        updated_at: "2026-01-01T00:00:00Z",
+        finalized_at: null, updated_at: "2026-01-01T00:00:00Z",
       },
     });
 
@@ -85,7 +85,7 @@ describe("<ProfilePage> parse-failure visibility", () => {
     vi.mocked(listProfiles).mockResolvedValue({ profiles: [] });
     vi.mocked(getProfile).mockResolvedValue({
       id: "p1", name: "CV", status: "ready", version: 1, data: EMPTY_DATA,
-      updated_at: "2026-01-01T00:00:00Z",
+      finalized_at: null, updated_at: "2026-01-01T00:00:00Z",
     });
     vi.mocked(uploadResume).mockResolvedValue({
       resume: {
@@ -95,7 +95,7 @@ describe("<ProfilePage> parse-failure visibility", () => {
       },
       profile: {
         id: "p1", name: "CV", status: "ready", version: 1, data: EMPTY_DATA,
-        updated_at: "2026-01-01T00:00:00Z",
+        finalized_at: null, updated_at: "2026-01-01T00:00:00Z",
       },
     });
 

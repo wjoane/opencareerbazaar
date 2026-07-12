@@ -68,3 +68,51 @@ describe("filter-schema URL codec", () => {
     expect(toSearchParams(s).toString()).toContain("salary_currency=EUR");
   });
 });
+
+describe("lang URL codec", () => {
+  it("round-trips languages with and without levels", () => {
+    const s = parseSearchParams(new URLSearchParams("lang=en,de:b2"));
+    expect(s.filters.languages).toEqual([
+      { language_iso639_1: "en" },
+      { language_iso639_1: "de", level: "b2" },
+    ]);
+    expect(decodeURIComponent(toSearchParams(s).toString())).toContain("lang=en,de:b2");
+  });
+
+  it("normalizes ISO code and level casing", () => {
+    const s = parseSearchParams(new URLSearchParams("lang=DE:B2"));
+    expect(s.filters.languages).toEqual([{ language_iso639_1: "de", level: "b2" }]);
+  });
+
+  it("accepts the 'native' level", () => {
+    const s = parseSearchParams(new URLSearchParams("lang=fr:native"));
+    expect(s.filters.languages).toEqual([{ language_iso639_1: "fr", level: "native" }]);
+  });
+
+  it("drops malformed segments (bad ISO, unknown level, extra colons)", () => {
+    const s = parseSearchParams(new URLSearchParams("lang=eng,de:z9,fr::b2,es:c1"));
+    expect(s.filters.languages).toEqual([{ language_iso639_1: "es", level: "c1" }]);
+  });
+
+  it("returns undefined when no valid language segment survives", () => {
+    const s = parseSearchParams(new URLSearchParams("lang=zzz,de:z9"));
+    expect(s.filters.languages).toBeUndefined();
+  });
+
+  it("de-duplicates a repeated language, keeping the first occurrence", () => {
+    const s = parseSearchParams(new URLSearchParams("lang=de:b2,de:c1"));
+    expect(s.filters.languages).toEqual([{ language_iso639_1: "de", level: "b2" }]);
+  });
+
+  it("omits lang from the serialized URL when no languages are set", () => {
+    expect(toSearchParams(parseSearchParams(new URLSearchParams())).toString()).not.toContain("lang");
+  });
+
+  it("keeps include_unknown=language only while languages are active", () => {
+    const active = parseSearchParams(new URLSearchParams("lang=de:b2&include_unknown=language"));
+    expect(active.filters.include_unknown).toEqual(["language"]);
+
+    const orphaned = parseSearchParams(new URLSearchParams("include_unknown=language"));
+    expect(orphaned.filters.include_unknown).toBeUndefined();
+  });
+});

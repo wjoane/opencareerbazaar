@@ -147,6 +147,61 @@ def test_reextract_without_resume_is_409(client, db: Session) -> None:
     assert response.status_code == 409
 
 
+def _ready_profile_id(test_client: TestClient) -> str:
+    profile_id = _upload(test_client)["profile"]["id"]
+    patch = test_client.patch(
+        f"/api/v1/profiles/{profile_id}", json={"data": {"summary": "ready"}}
+    )
+    assert patch.status_code == 200, patch.text
+    return profile_id
+
+
+def test_finalize_ready_profile_then_immutable(client) -> None:
+    test_client, _ = client
+    profile_id = _ready_profile_id(test_client)
+
+    finalize = test_client.post(f"/api/v1/profiles/{profile_id}/finalize")
+    assert finalize.status_code == 200, finalize.text
+    assert finalize.json()["status"] == "finalized"
+    assert finalize.json()["finalized_at"] is not None
+
+    patch = test_client.patch(
+        f"/api/v1/profiles/{profile_id}", json={"data": {"summary": "edit"}}
+    )
+    assert patch.status_code == 409
+
+    extract = test_client.post(f"/api/v1/profiles/{profile_id}/extract")
+    assert extract.status_code == 409
+
+
+def test_finalize_non_ready_profile_is_409(client) -> None:
+    test_client, _ = client
+    profile_id = _upload(test_client)["profile"]["id"]
+    response = test_client.post(f"/api/v1/profiles/{profile_id}/finalize")
+    assert response.status_code == 409
+
+
+def test_finalize_twice_is_409(client) -> None:
+    test_client, _ = client
+    profile_id = _ready_profile_id(test_client)
+    assert test_client.post(f"/api/v1/profiles/{profile_id}/finalize").status_code == 200
+    assert test_client.post(f"/api/v1/profiles/{profile_id}/finalize").status_code == 409
+
+
+def test_duplicate_returns_201_ready_copy(client) -> None:
+    test_client, _ = client
+    profile_id = _ready_profile_id(test_client)
+    assert test_client.post(f"/api/v1/profiles/{profile_id}/finalize").status_code == 200
+
+    response = test_client.post(f"/api/v1/profiles/{profile_id}/duplicate")
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["id"] != profile_id
+    assert body["status"] == "ready"
+    assert body["data"]["summary"] == "ready"
+    assert body["version"] == 1
+
+
 class UploadNeverReachedService(ResumeService):
     def upload(self, *, filename, content_type, data, profile_id=None):
         raise AssertionError("upload must not be reached when the declared size is oversized")

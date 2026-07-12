@@ -13,6 +13,7 @@ file content, parsed text, or profile data.
 
 from __future__ import annotations
 
+import copy
 import uuid
 from pathlib import PurePosixPath
 from typing import Callable
@@ -66,6 +67,14 @@ class StorageUnavailableError(RuntimeError):
 
 class NoParsedResumeError(RuntimeError):
     """Extraction was requested for a profile with no successfully parsed resume."""
+
+
+class ProfileNotFinalizableError(RuntimeError):
+    """Finalization was requested for a profile that is not in ``READY`` status."""
+
+
+class ProfileFinalizedError(RuntimeError):
+    """A mutating operation was attempted on a finalized (immutable) profile."""
 
 
 def next_profile_version(session: Session, profile_id: uuid.UUID) -> int:
@@ -293,6 +302,7 @@ class ProfileService:
         profile = self._owned_profile(profile_id)
         if profile is None:
             raise ProfileNotFoundError(f"profile {profile_id} not found")
+        self._reject_if_finalized(profile)
         version = ProfileVersion(
             profile_id=profile.id,
             version=next_profile_version(self._session, profile.id),
@@ -311,6 +321,7 @@ class ProfileService:
         profile = self._owned_profile(profile_id)
         if profile is None:
             raise ProfileNotFoundError(f"profile {profile_id} not found")
+        self._reject_if_finalized(profile)
         resume = self._session.scalars(
             select(Resume)
             .join(ProfileSource, ProfileSource.resume_id == Resume.id)
@@ -333,6 +344,77 @@ class ProfileService:
             resume_id=str(resume.id),
         )
         self._enqueue(str(resume.id), str(profile_id))
+
+    def finalize(
+        self, profile_id: uuid.UUID
+    ) -> tuple[UserProfile, ProfileVersion | None]:
+        """Freeze a ``READY`` profile into the immutable ``FINALIZED`` state.
+
+        Only ``READY`` profiles are finalizable; any other status (including
+        an already-finalized profile) raises ``ProfileNotFinalizableError``.
+        """
+        profile = self._owned_profile(profile_id)
+        if profile is None:
+            raise ProfileNotFoundError(f"profile {profile_id} not found")
+        if profile.status != ProfileStatus.READY:
+            raise ProfileNotFinalizableError(
+                f"profile {profile_id} is {profile.status}, not ready"
+            )
+        profile.status = ProfileStatus.FINALIZED
+        profile.finalized_at = _utcnow()
+        self._session.commit()
+        log.info("profile finalized", profile_id=str(profile_id))
+        return profile, self._current_version(profile_id)
+
+    def duplicate(
+        self, profile_id: uuid.UUID
+    ) -> tuple[UserProfile, ProfileVersion]:
+        """Fork a profile into a fresh, editable ``READY`` copy owned by the same user.
+
+        Copies the source's latest version data as version 1 (source
+        ``MANUAL_EDIT``) and its ``profile_sources`` links. The primary use is
+        iterating on a finalized profile without mutating the immutable
+        original.
+        """
+        profile = self._owned_profile(profile_id)
+        if profile is None:
+            raise ProfileNotFoundError(f"profile {profile_id} not found")
+        source_version = self._current_version(profile_id)
+        if source_version is None:
+            raise ProfileNotFoundError(f"profile {profile_id} has no content to copy")
+        copied = UserProfile(
+            user_id=self._user_id,
+            name=f"{profile.name} (copy)",
+            status=ProfileStatus.READY,
+        )
+        self._session.add(copied)
+        self._session.flush()
+        copied_version = ProfileVersion(
+            profile_id=copied.id,
+            version=1,
+            data=copy.deepcopy(source_version.data),
+            source=ProfileVersionSource.MANUAL_EDIT,
+        )
+        self._session.add(copied_version)
+        for link in self._session.scalars(
+            select(ProfileSource).where(ProfileSource.profile_id == profile_id)
+        ).all():
+            self._session.add(
+                ProfileSource(profile_id=copied.id, resume_id=link.resume_id)
+            )
+        self._session.commit()
+        log.info(
+            "profile duplicated",
+            profile_id=str(profile_id),
+            copy_profile_id=str(copied.id),
+        )
+        return copied, copied_version
+
+    def _reject_if_finalized(self, profile: UserProfile) -> None:
+        if profile.status == ProfileStatus.FINALIZED:
+            raise ProfileFinalizedError(
+                f"profile {profile.id} is finalized and immutable"
+            )
 
     def _owned_profile(self, profile_id: uuid.UUID) -> UserProfile | None:
         return self._session.scalars(

@@ -6,6 +6,8 @@ const MESSAGES: Record<ProfileStatus, string> = {
   extraction_failed:
     "Extraction failed. You can retry, or fill the profile in manually below.",
   ready: "Profile extracted. Review the data below and correct anything that is off.",
+  finalized:
+    "This profile is finalized and read-only. Duplicate it to keep iterating.",
 };
 
 export function StatusBanner({ status }: { status: ProfileStatus }) {

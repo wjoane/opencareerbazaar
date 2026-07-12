@@ -48,7 +48,12 @@ export interface ProfileData {
 }
 
 type ResumeParseStatus = "uploaded" | "parsed" | "parse_failed";
-export type ProfileStatus = "empty" | "extracting" | "extraction_failed" | "ready";
+export type ProfileStatus =
+  | "empty"
+  | "extracting"
+  | "extraction_failed"
+  | "ready"
+  | "finalized";
 
 interface ResumeResponse {
   id: string;
@@ -60,12 +65,13 @@ interface ResumeResponse {
   created_at: string;
 }
 
-interface ProfileResponse {
+export interface ProfileResponse {
   id: string;
   name: string;
   status: ProfileStatus;
   version: number | null;
   data: ProfileData | null;
+  finalized_at: string | null;
   updated_at: string;
 }
 
@@ -101,6 +107,14 @@ export function patchProfile(id: string, data: ProfileData): Promise<ProfileResp
 
 export function extractProfile(id: string): Promise<{ status: string }> {
   return apiFetch(`/api/v1/profiles/${id}/extract`, { method: "POST" });
+}
+
+export function finalizeProfile(id: string): Promise<ProfileResponse> {
+  return apiFetch(`/api/v1/profiles/${id}/finalize`, { method: "POST" });
+}
+
+export function duplicateProfile(id: string): Promise<ProfileResponse> {
+  return apiFetch(`/api/v1/profiles/${id}/duplicate`, { method: "POST" });
 }
 
 export const EMPTY_PROFILE_DATA: ProfileData = {

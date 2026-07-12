@@ -5,7 +5,7 @@ Status: Core features implemented (auth, cluster search, profiles; ranking/appli
 The API application is the backend entry point for `jobfitengine.com`. Today it exposes:
 - `GET /health`, cluster search/detail endpoints (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{cluster_id}`)
 - User authentication (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`)
-- Resume/profile routes (upload, extraction, editing)
+- Resume/profile routes (upload, extraction, editing, finalize/duplicate lifecycle, and the per-profile match filter — see [`docs/matching.md`](../../docs/matching.md))
 - Read-only admin monitoring endpoints under `/api/v1/admin` (admin role only; see the root README's HTTP section)
 
 It also runs the full background pipeline — ingestion, normalization, deduplication, and enhancement workers. Product routes for rankings, applications, and generated documents are planned.

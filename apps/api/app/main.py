@@ -9,6 +9,7 @@ from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
 from app.routers.clusters import router as clusters_router
 from app.routers.health import router as health_router
+from app.routers.matching import router as matching_router
 from app.routers.profiles import router as profiles_router
 from app.routers.resumes import router as resumes_router
 from jobfitengine_shared.logging import get_logger
@@ -37,6 +38,7 @@ app.include_router(auth_router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(clusters_router, prefix="/api/v1/clusters", tags=["clusters"])
 app.include_router(resumes_router, prefix="/api/v1/resumes", tags=["resumes"])
 app.include_router(profiles_router, prefix="/api/v1/profiles", tags=["profiles"])
+app.include_router(matching_router, prefix="/api/v1/profiles", tags=["matching"])
 app.include_router(admin_router, prefix="/api/v1/admin", tags=["admin"])
 
 

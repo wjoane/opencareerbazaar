@@ -51,6 +51,11 @@ by the Postgres native ENUM types, the normalization/deduplication Pydantic
 contracts, and the SQLAlchemy column definitions. `NULL` is the only
 "unknown / missing" value — no enum carries an `unspecified` sentinel.
 
+Also exports `CEFR_ORDER: tuple[CefrLevel, ...]` — the CEFR levels ordered
+lowest to highest (`A1 … C2, NATIVE`). Single source of truth for ranking
+`CefrLevel` values, shared by the cluster language filter and the
+`packages/matching` fit-features so both rank proficiency identically.
+
 Moved here from `jobfitengine_normalization` in M14. (The pipeline-state enums
 `NormalizationStatus`, `ExtractionStrategy`, `ValidationStatus` stay in
 `jobfitengine_normalization.enums`.)
