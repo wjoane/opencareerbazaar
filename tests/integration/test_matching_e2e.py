@@ -23,100 +23,29 @@ exactly as in production.
 
 from __future__ import annotations
 
-import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
+from _matching_support import (
+    ASSESSMENT as _ASSESSMENT,
+    EXPECTED_SCORE as _EXPECTED_SCORE,
+    make_cluster as _make_cluster,
+    make_profile as _make_profile,
+    utcnow as _utcnow,
+)
+
 pytestmark = pytest.mark.usefixtures("integration_env_or_skip")
-
-_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-)
-
-# skills 0.9 * 0.30 + experience 0.8 * 0.20 + location_remote 0.7 * 0.15
-# = 0.535 over renormalized weight 0.65 => 0.823 (matches test_matching_tasks).
-_ASSESSMENT = json.dumps(
-    {
-        "subscores": {
-            "skills": 0.9,
-            "experience": 0.8,
-            "languages": None,
-            "location_remote": 0.7,
-            "education": None,
-            "salary_fit": None,
-        },
-        "rationale": "Strong skills and experience overlap.",
-    }
-)
-_EXPECTED_SCORE = Decimal("0.823")
-
-_PROFILE_DATA = {
-    "contact": {"name": "Ada Lovelace", "email": "ada@example.com", "location": "Berlin"},
-    "summary": "Backend engineer.",
-    "skills": ["python", "sql"],
-}
 
 
 @pytest.fixture(scope="module")
 def session_factory(throwaway_db):
     engine = throwaway_db("_matching_e2e")
     return sessionmaker(bind=engine, future=True, autoflush=False, expire_on_commit=False)
-
-
-def _utcnow() -> datetime:
-    return datetime.now(tz=timezone.utc)
-
-
-def _make_cluster(title: str):
-    from app.models.cluster import JobCluster
-    from jobfitengine_deduplication import MatchReason
-
-    return JobCluster(
-        match_reason=MatchReason.SINGLETON,
-        merge_strategy="recency-fill-v1",
-        fingerprint_loose=f"sha256:{uuid.uuid4().hex}",
-        title=title,
-        description_markdown="md",
-        description_plain="Lead the backend team. Python and SQL required.",
-        skills=["python", "sql"],
-        member_count=1,
-    )
-
-
-def _make_profile(s, *, status, name: str):
-    from app.models.documents import (
-        ProfileVersion,
-        ProfileVersionSource,
-        User,
-        UserProfile,
-    )
-    from app.models.matching import ProfileMatchFilter
-
-    user = User(
-        email=f"matching-e2e-{uuid.uuid4().hex}@example.com",
-        password_hash=_PASSWORD_HASH,
-    )
-    s.add(user)
-    s.flush()
-    profile = UserProfile(user_id=user.id, name=name, status=status)
-    s.add(profile)
-    s.flush()
-    s.add(
-        ProfileVersion(
-            profile_id=profile.id,
-            version=1,
-            data=_PROFILE_DATA,
-            source=ProfileVersionSource.MANUAL_EDIT,
-        )
-    )
-    s.add(ProfileMatchFilter(profile_id=profile.id, filters={}))
-    return profile
 
 
 def _seed_scenario(session_factory, base: datetime) -> dict[str, uuid.UUID]:

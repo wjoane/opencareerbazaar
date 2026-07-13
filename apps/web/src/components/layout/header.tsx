@@ -18,7 +18,11 @@ export function Header() {
   const { data: user, isPending } = useCurrentUser();
 
   const navWithAuth = user
-    ? [{ href: "/profile", label: "Profile" }, ...NAV]
+    ? [
+        { href: "/profile", label: "Profile" },
+        { href: "/matches", label: "Matches" },
+        ...NAV,
+      ]
     : NAV;
 
   return (

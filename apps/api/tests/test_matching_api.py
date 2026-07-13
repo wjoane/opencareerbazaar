@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,12 +10,58 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_session
 from app.main import app
+from app.models.cluster import JobCluster
 from app.models.documents import ProfileStatus, UserProfile
-from app.models.matching import ProfileMatchFilter
+from app.models.matching import (
+    MatchFeedback,
+    MatchScore,
+    MatchScoreSource,
+    MatchScoringJob,
+    MatchScoringJobStatus,
+    ProfileMatchFilter,
+)
+from jobfitengine_deduplication import MatchReason
 
 from _support import create_user_with_session
 
 BASE = "/api/v1/profiles"
+
+
+def _cluster(db: Session, title: str) -> JobCluster:
+    cluster = JobCluster(
+        match_reason=MatchReason.SINGLETON,
+        merge_strategy="recency_fill",
+        fingerprint_loose="fp_" + uuid.uuid4().hex[:8],
+        title=title,
+        description_markdown="# Job",
+        member_count=1,
+    )
+    db.add(cluster)
+    db.commit()
+    return cluster
+
+
+def _score(
+    db: Session,
+    profile_id: uuid.UUID,
+    cluster: JobCluster,
+    *,
+    score: str = "0.700",
+    feedback: MatchFeedback | None = None,
+    subscores: dict | None = None,
+) -> None:
+    db.add(
+        MatchScore(
+            profile_id=profile_id,
+            cluster_id=cluster.id,
+            score=Decimal(score),
+            source=MatchScoreSource.LLM,
+            feedback=feedback,
+            subscores=subscores,
+            scored_at=datetime.now(tz=timezone.utc),
+        )
+    )
+    db.commit()
 
 
 @pytest.fixture()
@@ -163,3 +211,161 @@ def test_delete_returns_204_then_get_404(client, db: Session) -> None:
 
     assert client.delete(f"{BASE}/{profile_id}/match-filter").status_code == 204
     assert client.get(f"{BASE}/{profile_id}/match-filter").status_code == 404
+
+
+def test_list_matches_returns_threshold_and_excludes_dismissed(
+    client, db: Session
+) -> None:
+    profile_id, token = _owned_profile(db, "matches@example.com")
+    client.cookies.set("jfe_session", token)
+    pid = uuid.UUID(profile_id)
+    kept = _cluster(db, "Kept")
+    dismissed = _cluster(db, "Dismissed")
+    _score(db, pid, kept, score="0.800")
+    _score(db, pid, dismissed, score="0.900", feedback=MatchFeedback.DISMISSED)
+
+    response = client.get(f"{BASE}/{profile_id}/matches")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["threshold"] == 0.60
+    assert body["total"] == 1
+    assert [item["id"] for item in body["items"]] == [str(kept.id)]
+    assert body["items"][0]["score"] == "0.800"
+
+    with_dismissed = client.get(
+        f"{BASE}/{profile_id}/matches", params={"include_dismissed": "true"}
+    ).json()
+    assert with_dismissed["total"] == 2
+
+
+def test_list_matches_foreign_profile_returns_404(client, db: Session) -> None:
+    profile_id, _ = _owned_profile(db, "matchowner@example.com")
+    _, other_token = create_user_with_session(db, email="matchother@example.com")
+    other = TestClient(app)
+    other.cookies.set("jfe_session", other_token)
+
+    assert other.get(f"{BASE}/{profile_id}/matches").status_code == 404
+    assert other.get(f"{BASE}/{profile_id}/matches/stats").status_code == 404
+
+
+def test_list_matches_invalid_stored_filter_returns_422(client, db: Session) -> None:
+    profile_id, token = _owned_profile(db, "drift@example.com")
+    client.cookies.set("jfe_session", token)
+    db.add(
+        ProfileMatchFilter(
+            profile_id=uuid.UUID(profile_id),
+            filters={"seniority": ["no_such_level"]},
+        )
+    )
+    db.commit()
+
+    assert client.get(f"{BASE}/{profile_id}/matches").status_code == 422
+
+
+def test_list_matches_limit_over_100_returns_422(client, db: Session) -> None:
+    profile_id, token = _owned_profile(db, "limit@example.com")
+    client.cookies.set("jfe_session", token)
+    assert (
+        client.get(f"{BASE}/{profile_id}/matches", params={"limit": 200}).status_code
+        == 422
+    )
+
+
+def test_matches_stats_reports_counts(client, db: Session) -> None:
+    profile_id, token = _owned_profile(db, "stats@example.com")
+    client.cookies.set("jfe_session", token)
+    pid = uuid.UUID(profile_id)
+    _score(db, pid, _cluster(db, "A"))
+    db.add(
+        MatchScoringJob(
+            profile_id=pid,
+            cluster_id=_cluster(db, "B").id,
+            status=MatchScoringJobStatus.QUEUED.value,
+        )
+    )
+    db.commit()
+
+    stats = client.get(f"{BASE}/{profile_id}/matches/stats")
+    assert stats.status_code == 200, stats.text
+    body = stats.json()
+    assert body["scored"] == 1
+    assert body["pending"] == 1
+    assert body["failed"] == 0
+    assert body["by_source"] == {"llm": 1}
+
+
+def _feedback_url(profile_id: str, cluster: JobCluster) -> str:
+    return f"{BASE}/{profile_id}/matches/{cluster.id}/feedback"
+
+
+def test_feedback_set_then_clear_round_trip(client, db: Session) -> None:
+    profile_id, token = _owned_profile(db, "fb-roundtrip@example.com")
+    client.cookies.set("jfe_session", token)
+    cluster = _cluster(db, "Match")
+    _score(db, uuid.UUID(profile_id), cluster, score="0.900", subscores={"skills": 0.9})
+
+    down = client.post(_feedback_url(profile_id, cluster), json={"feedback": "down"})
+    assert down.status_code == 200, down.text
+    body = down.json()
+    assert body["feedback"] == "down"
+    assert body["source"] == "feedback"
+    assert body["score"] == "0.000"
+    assert body["feedback_at"] is not None
+
+    cleared = client.post(_feedback_url(profile_id, cluster), json={"feedback": None})
+    assert cleared.status_code == 200, cleared.text
+    cleared_body = cleared.json()
+    assert cleared_body["feedback"] is None
+    assert cleared_body["source"] == "llm"
+    assert cleared_body["score"] == "0.900"
+
+
+def test_feedback_clear_without_subscores_returns_409(client, db: Session) -> None:
+    profile_id, token = _owned_profile(db, "fb-409@example.com")
+    client.cookies.set("jfe_session", token)
+    cluster = _cluster(db, "NoSub")
+    _score(
+        db,
+        uuid.UUID(profile_id),
+        cluster,
+        feedback=MatchFeedback.DOWN,
+        subscores=None,
+    )
+
+    resp = client.post(_feedback_url(profile_id, cluster), json={"feedback": None})
+    assert resp.status_code == 409, resp.text
+
+
+def test_feedback_missing_score_returns_404(client, db: Session) -> None:
+    profile_id, token = _owned_profile(db, "fb-404@example.com")
+    client.cookies.set("jfe_session", token)
+    cluster = _cluster(db, "Unscored")
+
+    resp = client.post(_feedback_url(profile_id, cluster), json={"feedback": "up"})
+    assert resp.status_code == 404, resp.text
+
+
+def test_feedback_foreign_profile_returns_404(client, db: Session) -> None:
+    profile_id, _ = _owned_profile(db, "fb-owner@example.com")
+    cluster = _cluster(db, "Owned")
+    _score(db, uuid.UUID(profile_id), cluster)
+
+    _, other_token = create_user_with_session(db, email="fb-other@example.com")
+    other = TestClient(app)
+    other.cookies.set("jfe_session", other_token)
+
+    resp = other.post(_feedback_url(profile_id, cluster), json={"feedback": "up"})
+    assert resp.status_code == 404, resp.text
+
+
+def test_feedback_set_is_idempotent(client, db: Session) -> None:
+    profile_id, token = _owned_profile(db, "fb-idem@example.com")
+    client.cookies.set("jfe_session", token)
+    cluster = _cluster(db, "Idem")
+    _score(db, uuid.UUID(profile_id), cluster, subscores={"skills": 0.5})
+
+    first = client.post(_feedback_url(profile_id, cluster), json={"feedback": "up"})
+    second = client.post(_feedback_url(profile_id, cluster), json={"feedback": "up"})
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["feedback_at"] == first.json()["feedback_at"]

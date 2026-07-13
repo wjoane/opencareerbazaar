@@ -158,5 +158,9 @@ class Settings(BaseSettings):
     # Beat interval for the continuous dispatch tick (M27-T6): each run scores
     # newly enhanced clusters against every finalized profile's stored filter.
     matching_dispatch_interval_seconds: int = 300
+    # Matches-page cutoff (M28): scores at or above this value are the "above the
+    # line" matches. Returned in the list response so the UI defaults to it; it
+    # never filters rows out server-side (below-threshold rows are still listed).
+    matching_display_threshold: float = 0.60
 
 settings = Settings()

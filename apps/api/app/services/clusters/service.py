@@ -14,17 +14,15 @@ from app.schemas.clusters import (
     ClusterFilters,
     ClusterLanguageDetail,
     ClusterLocationDetail,
-    ClusterLocationSummary,
     ClusterMemberJob,
     ClusterSearchRequest,
     ClusterSearchResponse,
     ClusterSort,
-    ClusterSourcePortalSummary,
-    ClusterSummary,
     SortDirection,
     SortField,
 )
 from app.services.clusters.filters import apply_cluster_filters, session_dialect
+from app.services.clusters.summaries import load_source_portals, to_cluster_summary
 
 
 _SORT_COLUMNS: dict[SortField, Any] = {
@@ -58,37 +56,14 @@ class ClusterQueryService:
         )
 
         cluster_ids = [c.id for c in rows]
-        portals_by_cluster: dict[uuid.UUID, list[ClusterSourcePortalSummary]] = {
-            cid: [] for cid in cluster_ids
-        }
-        if cluster_ids:
-            join_rows = self._s.execute(
-                select(
-                    Job.cluster_id,
-                    IngestionPortal.portal_id,
-                    IngestionPortal.name,
-                    IngestionPortal.icon_filename,
-                )
-                .join(IngestionPortal, IngestionPortal.id == Job.portal_uid)
-                .where(Job.cluster_id.in_(cluster_ids))
-            ).all()
-            for cluster_id, portal_id, portal_name, icon_filename in join_rows:
-                bucket = portals_by_cluster.setdefault(cluster_id, [])
-                if len(bucket) < 5 and not any(p.portal_id == portal_id for p in bucket):
-                    bucket.append(
-                        ClusterSourcePortalSummary(
-                            portal_id=portal_id,
-                            portal_name=portal_name,
-                            portal_icon_filename=icon_filename,
-                        )
-                    )
+        portals_by_cluster = load_source_portals(self._s, cluster_ids)
 
         return ClusterSearchResponse(
             total=total,
             limit=request.page.limit,
             offset=request.page.offset,
             items=[
-                self._to_summary(c, portals_by_cluster.get(c.id, []))
+                to_cluster_summary(c, portals_by_cluster.get(c.id, []))
                 for c in rows
             ],
         )
@@ -206,32 +181,3 @@ class ClusterQueryService:
         col = _SORT_COLUMNS[sort.field]
         direction = col.desc() if sort.direction == SortDirection.DESC else col.asc()
         return stmt.order_by(nullslast(direction))
-
-    def _to_summary(
-        self,
-        c: JobCluster,
-        source_portals: list[ClusterSourcePortalSummary],
-    ) -> ClusterSummary:
-        return ClusterSummary(
-            id=c.id,
-            title=c.title,
-            member_count=c.member_count,
-            posted_at=c.posted_at,
-            employment_type=c.employment_type,
-            seniority=c.seniority,
-            remote_policy=c.remote_policy,
-            salary_min=c.salary_min,
-            salary_max=c.salary_max,
-            salary_currency=c.salary_currency,
-            salary_period=c.salary_period,
-            locations=[
-                ClusterLocationSummary(
-                    country_iso2=loc.country_iso2,
-                    city=loc.city,
-                    is_primary=loc.is_primary,
-                )
-                for loc in c.locations
-            ],
-            skills=list(c.skills) if c.skills else None,
-            source_portals=source_portals,
-        )

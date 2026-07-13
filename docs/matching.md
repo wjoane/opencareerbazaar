@@ -1,7 +1,8 @@
 # Job matching
 
-**Status:** In progress — M26 shipped (profile finalization + persisted match filter)
-and M27 shipped (LLM scoring pipeline). M28–M30 are planned.
+**Status:** In progress — M26 shipped (profile finalization + persisted match filter),
+M27 shipped (LLM scoring pipeline), and M28 shipped (matches read API, feedback
+capture, and the `/matches` page). M29–M30 are planned.
 
 Matching turns a finished user profile into scored job recommendations. A user
 freezes a profile into an immutable **finalized** state, attaches exactly one
@@ -25,7 +26,7 @@ marked **planned**.
 |---|---|---|
 | M26 | Profile finalization lifecycle + one persisted match filter per profile (incl. the language filter) | Shipped |
 | M27 | LLM scoring pipeline: outbox + `matching` Celery queue, prompt, worker, backfill + continuous dispatch | Shipped |
-| M28 | `/matches` page, match read API, feedback capture | Planned |
+| M28 | `/matches` page, match read API, feedback capture | Shipped |
 | M29 | MLflow activation, feature extraction, per-profile ridge training, model inference takeover | Planned |
 | M30 | Drift-triggered retraining, LLM trickle, admin observability, failure hardening | Planned |
 
@@ -337,11 +338,156 @@ An operator running a custom worker command must include `matching` in
 
 See spec §7 and §12.
 
-## Matches page and feedback — planned (M28)
+## Matches page and feedback (M28)
 
-The `/matches` page, the match read API, and feedback capture (👍 / 👎 / dismiss,
-with clear/restore semantics and the display threshold) land in **M28**. See
-spec §8.
+M28 surfaces the persisted `match_scores` rows: a read API for a profile's scored
+clusters and their stats, a feedback endpoint that turns 👍 / 👎 / dismiss into
+high-weight labels, and a `/matches` page that partitions results around a
+display threshold. Every endpoint is ownership-scoped exactly like the
+match-filter routes — the profile must belong to the caller and not be
+soft-deleted, else **404**.
+
+### Matches API reference
+
+All three endpoints hang off `/api/v1/profiles/{profile_id}` and require an
+authenticated session.
+
+#### `GET /api/v1/profiles/{profile_id}/matches`
+
+Lists the profile's scored clusters, filter-scoped and paginated.
+
+| Query param | Type | Default | Notes |
+|---|---|---|---|
+| `include_dismissed` | `bool` | `false` | When `false`, rows whose `feedback` is `dismissed` are excluded. |
+| `limit` | `int` | `20` | `ge=1`, `le=100`. |
+| `offset` | `int` | `0` | `ge=0`. |
+
+The response is a `MatchListResponse`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `total` | `int` | Count of matching rows before pagination (after filter scoping and the dismissed exclusion). |
+| `limit` / `offset` | `int` | Echo of the applied page. |
+| `threshold` | `float` | `settings.matching_display_threshold` (see [threshold behavior](#display-threshold)). Display-only — it never filters the rows. |
+| `items` | `list[MatchItem]` | The scored clusters. |
+
+Each `MatchItem` is a full `ClusterSummary` (reusing the browse schema) plus the
+`match_scores` fields for the pair: `score` (`Decimal`, 3 decimals), `subscores`
+(the per-dimension object, or `null`), `rationale` (`str` or `null`), `source`
+(`llm` / `model` / `feedback`), `feedback` (`up` / `down` / `dismissed` or
+`null`), and `scored_at`.
+
+**List semantics** ([`MatchQueryService`](../apps/api/app/services/matching/query_service.py)):
+
+- The profile's **current** stored filter is re-applied at read time via
+  `apply_cluster_filters`. Narrowing the filter **hides** rows from the page while
+  the underlying `match_scores` rows persist; a later widen re-surfaces them
+  without re-scoring (spec decision #2, mirrored in
+  [Filter edits versus scores](#filter-edits-versus-scores)).
+- A profile with **no** stored filter row applies no filter and shows every scored
+  cluster (a `None` filter is a no-op).
+- A stored filter that no longer validates against `ClusterFilters` (enum drift)
+  returns **422** — the same strictness as the match-filter read, because listing
+  against a silently widened filter would surface scores the user can no longer
+  express as a filter.
+- Rows are ordered **`score DESC, scored_at DESC`**.
+
+Errors: **404** (foreign/missing/deleted profile), **422** (stored filter no
+longer valid; detail `"Stored match filter is no longer valid; please re-save
+your match filter"`).
+
+#### `GET /api/v1/profiles/{profile_id}/matches/stats`
+
+Returns a `MatchStatsResponse` for the profile:
+
+| Field | Type | Source |
+|---|---|---|
+| `scored` | `int` | Count of persisted `match_scores` rows. |
+| `pending` | `int` | `match_scoring_jobs` outbox rows in status `queued` **or** `in_progress`. |
+| `failed` | `int` | `match_scoring_jobs` outbox rows in status `failed`. |
+| `by_source` | `dict[str, int]` | Persisted scores grouped by `source` (`llm` / `model` / `feedback`). |
+
+Errors: **404** for a foreign/missing/deleted profile.
+
+#### `POST /api/v1/profiles/{profile_id}/matches/{cluster_id}/feedback`
+
+Sets or clears feedback on one score. Body:
+
+```json
+{ "feedback": "up" | "down" | "dismissed" | null }
+```
+
+The response is a `MatchFeedbackResponse` — deliberately lighter than a
+`MatchItem` (no cluster summary): `profile_id`, `cluster_id`, `score`, `source`,
+`feedback`, `feedback_at`, `scored_at`. The `/matches` UI needs only the mutated
+score fields to reconcile its optimistic update.
+
+Errors:
+
+| Status | Condition | Detail |
+|---|---|---|
+| **404** | Foreign/missing/deleted profile | `Profile not found` |
+| **404** | No `match_scores` row for the `(profile, cluster)` pair | `Match score not found` |
+| **409** | Clearing a score whose `subscores` is `NULL` (nothing to recompute from) | `Cannot clear feedback: no subscores to recompute the score from` |
+| **409** | Clearing recomputes but no dimension is both present and positively weighted (`NoScorableDimensionsError`) | `Cannot clear feedback: preserved subscores have no scorable dimension` |
+
+### Feedback semantics
+
+Feedback is a per-score provenance override, handled by
+[`MatchFeedbackService`](../apps/api/app/services/matching/feedback_service.py).
+
+**Setting 👍 / 👎 / dismiss** overwrites the stored `score` and stamps the
+provenance:
+
+| Feedback | New `score` | `source` |
+|---|---|---|
+| `up` | `1.000` | `feedback` |
+| `down` | `0.000` | `feedback` |
+| `dismissed` | `0.000` | `feedback` |
+
+It also records `feedback` and `feedback_at`. **`subscores` and `rationale` are
+never modified** — they are preserved so a later clear can recompute the original
+overall. Because the score row is now `source=feedback`, the scoring worker will
+**never overwrite it**: user labels outrank machine scores (see
+[the scoring architecture](#architecture-backfill-dispatch-and-the-outbox)).
+
+**Clearing** (`feedback: null`) restores the machine score:
+
+1. If `subscores` is `NULL`, raise `SubscoresUnavailableError` → **409** (there is
+   nothing to recompute from — this only happens for a score that was
+   feedback-only from the start).
+2. Otherwise recompute the overall from the **preserved** `subscores` via
+   `compute_overall` with the **current** weights (so a weight change since the
+   original scoring is reflected on restore), applying the same null-drop /
+   renormalization rule as [scoring](#null-drop-and-renormalization).
+3. Restore `source` to the machine origin — always **`llm`** today; when the
+   `model_version_id` column arrives in M29, a model-scored row restores to
+   `model`.
+4. Clear `feedback` and `feedback_at`.
+
+**Idempotent replay.** Re-applying the state a row is already in is a no-op — it
+does not bump `updated_at` and returns the unchanged row: setting the same
+feedback again, or clearing a row that already has no feedback.
+
+### Display threshold
+
+`MATCHING_DISPLAY_THRESHOLD` (`settings.matching_display_threshold`, default
+**0.60**) is a **display-only** cut. It is returned as `threshold` on the list
+response and **never filters rows server-side** — the API always returns every
+scored, filter-matching, non-dismissed row and lets the client decide how to
+present them.
+
+The `/matches` UI partitions the returned items into an above-threshold section
+and a below-threshold section separated by a labelled divider (each section stays
+sorted by score, since the API already orders by score). A `?threshold=<n>` URL
+parameter overrides the server default per view (a finite value in `[0, 1]`;
+anything else falls back to the response `threshold`). Changing the threshold only
+re-partitions the already-fetched rows — it triggers no refetch and no
+server-side filtering.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MATCHING_DISPLAY_THRESHOLD` | `0.60` | Display-only cutoff returned on the matches list response; the UI partitions above/below it and honors a `?threshold=` override. Never filters server-side. |
 
 ## Training and inference — planned (M29)
 
@@ -363,5 +509,7 @@ configuration — `MATCHING_LLM_MODEL`, the six `MATCHING_WEIGHT_*` weights,
 `MATCHING_JOB_DESCRIPTION_MAX_CHARS`, `MATCHING_PROFILE_SCORING_CAP`,
 `MATCHING_DISPATCH_INTERVAL_SECONDS`, and `LOG_MATCHING_LEVEL` — documented in
 the [scoring environment reference](#environment-reference) above and mirrored in
-`.env-example`. Remaining variables (the `MLFLOW_POSTGRES_*` group) arrive with
-the milestones that add them; the full table is in spec §12.
+`.env-example`. M28 adds one variable — `MATCHING_DISPLAY_THRESHOLD` (default
+`0.60`), documented under [Display threshold](#display-threshold) and likewise
+mirrored in `.env-example`. Remaining variables (the `MLFLOW_POSTGRES_*` group)
+arrive with the milestones that add them; the full table is in spec §12.

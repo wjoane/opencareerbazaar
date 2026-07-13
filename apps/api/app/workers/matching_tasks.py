@@ -45,6 +45,7 @@ from app.db.session import get_session_factory
 from app.models import documents as doc_models, matching as matching_models
 from app.models.cluster import JobCluster
 from app.services.matching.dispatch import MatchScoringDispatchService
+from app.services.matching.weights import build_match_weights
 from app.workers.celery_app import celery_app
 from jobfitengine_documents import ProfileData
 from jobfitengine_llm_gateway import LiteLLMCompletionClient
@@ -52,7 +53,6 @@ from jobfitengine_matching import (
     LlmMatchScore,
     LlmMatchScorer,
     MatchScoringParseError,
-    MatchWeights,
     NoScorableDimensionsError,
     compute_overall,
     redact_profile,
@@ -91,17 +91,6 @@ def _build_completion_client() -> LiteLLMCompletionClient:
 
 def _scoring_model() -> str:
     return settings.matching_llm_model or settings.default_chat_model
-
-
-def _match_weights() -> MatchWeights:
-    return MatchWeights(
-        skills=settings.matching_weight_skills,
-        experience=settings.matching_weight_experience,
-        languages=settings.matching_weight_languages,
-        location_remote=settings.matching_weight_location_remote,
-        education=settings.matching_weight_education,
-        salary_fit=settings.matching_weight_salary_fit,
-    )
 
 
 def _enum_value(value: Enum | None) -> str | None:
@@ -259,7 +248,7 @@ def _process(s: Session, *, job: matching_models.MatchScoringJob) -> None:
         result = _score_with_llm(
             profile_json=profile_json, job_json=job_json, model=_scoring_model()
         )
-        overall = compute_overall(result.assessment.subscores, _match_weights())
+        overall = compute_overall(result.assessment.subscores, build_match_weights())
 
         now = _utcnow()
         if existing is None:

@@ -11,7 +11,7 @@ function makeRequest(path: string, sessionToken?: string): NextRequest {
 }
 
 describe("middleware", () => {
-  it.each(["/jobs", "/profile", "/admin"])(
+  it.each(["/jobs", "/profile", "/matches", "/admin"])(
     "redirects %s to sign-in with next= when there is no session cookie",
     (path) => {
       const response = middleware(makeRequest(path));
@@ -23,7 +23,7 @@ describe("middleware", () => {
     },
   );
 
-  it.each(["/jobs", "/profile", "/admin"])(
+  it.each(["/jobs", "/profile", "/matches", "/admin"])(
     "passes %s through when a session cookie is present",
     (path) => {
       const response = middleware(makeRequest(path, "some-token"));

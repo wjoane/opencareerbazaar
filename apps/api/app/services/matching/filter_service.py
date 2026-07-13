@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.models.documents import ProfileStatus, UserProfile
 from app.models.matching import ProfileMatchFilter
 from app.schemas.clusters import ClusterFilters
+from app.services.matching.ownership import require_owned_profile
 from jobfitengine_shared.logging import get_logger
 
 log = get_logger("api", "general")
@@ -122,16 +123,12 @@ class MatchFilterService:
             log.info("match filter deleted", profile_id=str(profile_id))
 
     def _require_owned_profile(self, profile_id: uuid.UUID) -> UserProfile:
-        owned = self._session.scalars(
-            select(UserProfile).where(
-                UserProfile.id == profile_id,
-                UserProfile.user_id == self._user_id,
-                UserProfile.deleted_at.is_(None),
-            )
-        ).first()
-        if owned is None:
-            raise MatchFilterNotFoundError(f"profile {profile_id} not found")
-        return owned
+        return require_owned_profile(
+            self._session,
+            self._user_id,
+            profile_id,
+            not_found=MatchFilterNotFoundError,
+        )
 
     def _filter_for(self, profile_id: uuid.UUID) -> ProfileMatchFilter | None:
         return self._session.scalars(

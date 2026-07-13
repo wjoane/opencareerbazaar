@@ -18,6 +18,21 @@ Status: MVP shipped (M6); profile page added (M23).
   (`src/features/matching/`, incl. the language filter). Talks to
   `POST /api/v1/resumes` and the `/api/v1/profiles` routes (incl.
   `finalize`/`duplicate`/`match-filter`).
+- `/matches` page (`src/app/matches/`, `src/features/matching/`, M28):
+  scored job recommendations for a finalized profile. A profile selector
+  (finalized profiles only) and the selected profile plus an optional threshold
+  override live in the URL (`?profile=<id>&threshold=<n>`); the threshold defaults
+  from the API list response (`MATCHING_DISPLAY_THRESHOLD`, 0.60). Matches render
+  in above-/below-threshold sections split by a divider, each row showing a
+  2-decimal score badge, a source badge (LLM / Model / Feedback), an expandable
+  six-subscore breakdown with rationale, and 👍 / 👎 / dismiss controls with
+  optimistic updates and rollback (dismiss removes the row from the default view).
+  A stats banner reports "N scored · M pending" from `/matches/stats`, and an
+  egress-disclosure note repeats that a redacted profile is sent to external LLM
+  providers. Talks to the `/api/v1/profiles/{id}/matches`,
+  `.../matches/stats`, and `.../matches/{cluster_id}/feedback` routes; cluster
+  detail opens through the existing `@modal` overlay. A **Matches** nav link (and
+  the **Profile** link) appear only for logged-in users.
 - `/admin` pipeline dashboard (`src/app/admin/`, `src/features/admin/`,
   M24): read-only monitoring of the discovery → scraping → normalization →
   deduplication → enhancement pipeline. Per-stage status donuts (discovery
@@ -51,6 +66,7 @@ src/
     @modal/               # Parallel route slot — cluster detail overlay
     jobs/[id]/            # Standalone cluster detail page
     profile/              # Resume upload + profile review/edit page (M23)
+    matches/              # Scored matches for a finalized profile (M28)
     about/ faq/ ...       # Stub content pages
     page.tsx              # Home page (RSC with prefetch)
     layout.tsx            # Root layout — Providers + modal slot
@@ -66,6 +82,19 @@ src/
       upload-card.tsx     # File picker + upload trigger
       status-banner.tsx   # Extraction status (empty/extracting/failed/ready)
       profile-editor.tsx  # Editable form for the extracted ProfileData
+  features/matching/        # Match filter editor (M26) + /matches page (M28)
+    api.ts                # Typed API client (matches list/stats/feedback)
+    hooks.ts              # TanStack Query hooks incl. optimistic feedback
+    components/
+      matches-view.tsx    # Page body: profile select, stats, threshold override
+      match-list.tsx      # Above/below-threshold partition + divider
+      match-row.tsx       # Scored row (adapts jobs/cluster-row.tsx)
+      score-badge.tsx     # 2-decimal score
+      score-breakdown.tsx # Six subscore bars + rationale ("n/a" for nulls)
+      source-badge.tsx    # LLM / Model / Feedback provenance
+      feedback-controls.tsx # 👍 / 👎 / dismiss with optimistic update + rollback
+      profile-select.tsx  # Finalized-profile picker
+      match-filter-editor.tsx # Per-profile match filter (M26)
   features/jobs/
     api.ts                # Typed API client + all response types
     filter-schema.ts      # URL ↔ FilterState codec, toApiRequest, validateFilters

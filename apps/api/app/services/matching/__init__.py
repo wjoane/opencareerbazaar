@@ -1,13 +1,25 @@
 from app.services.matching.dispatch import MatchScoringDispatchService
+from app.services.matching.feedback_service import (
+    MatchFeedbackService,
+    MatchScoreNotFoundError,
+    SubscoresUnavailableError,
+)
 from app.services.matching.filter_service import (
     InvalidStoredFilterError,
     MatchFilterNotFoundError,
     MatchFilterService,
 )
+from app.services.matching.ownership import ProfileNotFoundError
+from app.services.matching.query_service import MatchQueryService
 
 __all__ = [
     "InvalidStoredFilterError",
+    "MatchFeedbackService",
     "MatchFilterNotFoundError",
     "MatchFilterService",
+    "MatchQueryService",
+    "MatchScoreNotFoundError",
     "MatchScoringDispatchService",
+    "ProfileNotFoundError",
+    "SubscoresUnavailableError",
 ]

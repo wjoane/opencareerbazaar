@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 const PROTECTED_ROUTES = [
   "/jobs",
   "/profile",
+  "/matches",
   "/admin",
 ];
 
@@ -34,6 +35,7 @@ export const config = {
     // Match all protected routes, including modal intercepted routes at /jobs/[id]
     "/jobs/:path*",
     "/profile/:path*",
+    "/matches/:path*",
     "/admin/:path*",
   ],
 };
