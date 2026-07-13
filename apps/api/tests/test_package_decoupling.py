@@ -32,6 +32,8 @@ ENHANCEMENT_PACKAGE = "jobfitengine_enhancement"
 
 DOCUMENTS_PACKAGE = "jobfitengine_documents"
 
+MATCHING_PACKAGE = "jobfitengine_matching"
+
 LLM_PACKAGES = {"jobfitengine_ai", "jobfitengine_llm_gateway"}
 
 LLM_CONSUMER_PACKAGES = {"jobfitengine_normalization", ENHANCEMENT_PACKAGE}
@@ -108,6 +110,20 @@ def test_documents_stays_out_of_the_job_pipeline() -> None:
             offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
     assert not offenders, (
         "documents may depend only on shared/ai/llm_gateway:\n" + "\n".join(offenders)
+    )
+
+
+def test_matching_stays_orm_and_app_free() -> None:
+    root = _package_root(MATCHING_PACKAGE)
+    forbidden = PIPELINE_PACKAGES | {ENHANCEMENT_PACKAGE, "sqlalchemy", "app"}
+    offenders: list[str] = []
+    for py_file in sorted(root.rglob("*.py")):
+        bad = _imported_top_levels(py_file) & forbidden
+        if bad:
+            offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
+    assert not offenders, (
+        "matching must stay ORM-free and app-free (clients are injected):\n"
+        + "\n".join(offenders)
     )
 
 

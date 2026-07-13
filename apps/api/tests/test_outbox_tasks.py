@@ -13,7 +13,12 @@ from _support import configure_sqlite_savepoints
 
 import app.workers.outbox_tasks as ot
 from app.db.base import Base
-from app.models import cluster as cluster_models, enhancement as enh_models, ingestion as ing
+from app.models import (
+    cluster as cluster_models,
+    enhancement as enh_models,
+    ingestion as ing,
+    matching as matching_models,
+)
 from jobfitengine_deduplication import DedupJobStatus
 
 NOW = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
@@ -41,10 +46,16 @@ class _Recorder:
 
 @pytest.fixture()
 def recorders(monkeypatch):
-    rec = {"normalizer": _Recorder(), "enhancer": _Recorder(), "dedup": _Recorder()}
+    rec = {
+        "normalizer": _Recorder(),
+        "enhancer": _Recorder(),
+        "dedup": _Recorder(),
+        "match": _Recorder(),
+    }
     monkeypatch.setattr(ot, "normalize_listing", rec["normalizer"])
     monkeypatch.setattr(ot, "enhance_cluster", rec["enhancer"])
     monkeypatch.setattr(ot, "deduplicate_version", rec["dedup"])
+    monkeypatch.setattr(ot, "score_match", rec["match"])
     return rec
 
 
@@ -86,6 +97,25 @@ def _dedup(s, *, status=DedupJobStatus.PENDING, marker=OLD, attempts=0) -> uuid.
     return version_id
 
 
+def _match_scoring(
+    s, *, status=matching_models.MatchScoringJobStatus.QUEUED, marker=OLD, attempts=0
+) -> uuid.UUID:
+    profile_id, cluster_id = uuid.uuid4(), uuid.uuid4()
+    terminal = status in (
+        matching_models.MatchScoringJobStatus.COMPLETED,
+        matching_models.MatchScoringJobStatus.SKIPPED,
+        matching_models.MatchScoringJobStatus.FAILED,
+    )
+    row = matching_models.MatchScoringJob(
+        profile_id=profile_id, cluster_id=cluster_id, status=status, attempts=attempts,
+        enqueued_at=marker, started_at=None,
+        completed_at=marker if terminal else None,
+    )
+    s.add(row)
+    s.flush()
+    return row.id
+
+
 def _is_now(ts: datetime) -> bool:
     """SQLite hands datetimes back tz-naive; compare wall-clock instants only."""
     return ts is not None and ts.replace(tzinfo=None) == NOW.replace(tzinfo=None)
@@ -103,14 +133,18 @@ def test_redrives_one_stalled_row_per_outbox(session, recorders):
         norm_id = _normalizer(s)
         enh_cid = _enhancer(s)
         ded_vid = _dedup(s)
+        match_id = _match_scoring(s)
         s.commit()
 
     counts = _drain(session)
 
-    assert counts == {"normalizer_jobs": 1, "enhancer_jobs": 1, "dedup_jobs": 1}
+    assert counts == {
+        "normalizer_jobs": 1, "enhancer_jobs": 1, "dedup_jobs": 1, "match_scoring_jobs": 1,
+    }
     assert recorders["normalizer"].ids == [str(norm_id)]
     assert recorders["enhancer"].ids == [str(enh_cid)]
     assert recorders["dedup"].ids == [str(ded_vid)]
+    assert recorders["match"].ids == [str(match_id)]
 
     with session() as s:
         norm = s.scalars(select(ing.NormalizerJob)).one()
@@ -119,6 +153,8 @@ def test_redrives_one_stalled_row_per_outbox(session, recorders):
         assert enh.status == "in_progress" and _is_now(enh.started_at)
         ded = s.scalars(select(cluster_models.DedupJob)).one()
         assert ded.status == DedupJobStatus.IN_PROGRESS and _is_now(ded.enqueued_at)
+        match = s.scalars(select(matching_models.MatchScoringJob)).one()
+        assert match.status == "in_progress" and _is_now(match.started_at)
 
 
 def test_fresh_rows_are_not_redriven(session, recorders):
@@ -126,12 +162,16 @@ def test_fresh_rows_are_not_redriven(session, recorders):
         _normalizer(s, marker=RECENT)
         _enhancer(s, marker=RECENT)
         _dedup(s, marker=RECENT)
+        _match_scoring(s, marker=RECENT)
         s.commit()
 
     counts = _drain(session)
 
-    assert counts == {"normalizer_jobs": 0, "enhancer_jobs": 0, "dedup_jobs": 0}
+    assert counts == {
+        "normalizer_jobs": 0, "enhancer_jobs": 0, "dedup_jobs": 0, "match_scoring_jobs": 0,
+    }
     assert recorders["enhancer"].ids == []
+    assert recorders["match"].ids == []
 
 
 def test_terminal_rows_are_not_redriven(session, recorders):
@@ -190,3 +230,38 @@ def test_batch_size_caps_redrives_per_tick(session, recorders):
 
     assert counts["enhancer_jobs"] == 2
     assert len(recorders["enhancer"].ids) == 2
+
+
+def test_redrives_stalled_match_scoring_row(session, recorders):
+    """The fourth outbox spec redrives a stalled match_scoring_jobs row."""
+    with session() as s:
+        stalled = _match_scoring(s)  # queued + OLD marker => stalled
+        _match_scoring(s, marker=RECENT)  # fresh => untouched
+        _match_scoring(
+            s, status=matching_models.MatchScoringJobStatus.COMPLETED
+        )  # terminal => untouched
+        s.commit()
+
+    counts = _drain(session)
+
+    assert counts["match_scoring_jobs"] == 1
+    assert recorders["match"].ids == [str(stalled)]
+    with session() as s:
+        row = s.get(matching_models.MatchScoringJob, stalled)
+        assert row.status == "in_progress" and _is_now(row.started_at)
+
+
+def test_failed_match_scoring_row_redriven_only_under_attempt_cap(session, recorders):
+    with session() as s:
+        under_cap = _match_scoring(
+            s, status=matching_models.MatchScoringJobStatus.FAILED, attempts=4
+        )
+        _match_scoring(
+            s, status=matching_models.MatchScoringJobStatus.FAILED, attempts=5
+        )  # at cap => not redriven
+        s.commit()
+
+    counts = _drain(session)
+
+    assert counts["match_scoring_jobs"] == 1
+    assert recorders["match"].ids == [str(under_cap)]

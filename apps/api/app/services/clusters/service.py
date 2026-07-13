@@ -3,12 +3,11 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import Text, and_, cast, func, nullslast, or_, select
-from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy import func, nullslast, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.canonical import Job
-from app.models.cluster import JobCluster, JobClusterLanguage, JobClusterLocation
+from app.models.cluster import JobCluster
 from app.models.ingestion import IngestionPortal
 from app.schemas.clusters import (
     ClusterDetailResponse,
@@ -22,22 +21,11 @@ from app.schemas.clusters import (
     ClusterSort,
     ClusterSourcePortalSummary,
     ClusterSummary,
-    IncludeUnknownField,
-    LanguageFilter,
     SortDirection,
     SortField,
 )
-from jobfitengine_shared.enums import CEFR_ORDER, EducationLevel
+from app.services.clusters.filters import apply_cluster_filters, session_dialect
 
-
-_EDUCATION_ORDER = [
-    EducationLevel.NONE,
-    EducationLevel.HIGH_SCHOOL,
-    EducationLevel.ASSOCIATE,
-    EducationLevel.BACHELOR,
-    EducationLevel.MASTER,
-    EducationLevel.PHD,
-]
 
 _SORT_COLUMNS: dict[SortField, Any] = {
     SortField.POSTED_AT: JobCluster.posted_at,
@@ -204,196 +192,15 @@ class ClusterQueryService:
         )
 
     def _apply_filters(self, stmt: Any, filters: ClusterFilters | None) -> Any:
-        if not filters:
-            return stmt
-        include = set(filters.include_unknown or [])
-        stmt = self._apply_enum_filters(stmt, filters, include)
-        stmt = self._apply_salary_filter(stmt, filters, include)
-        stmt = self._apply_location_filter(stmt, filters, include)
-        stmt = self._apply_language_filter(stmt, filters, include)
-        stmt = self._apply_skills_filter(stmt, filters, include)
-        stmt = self._apply_skills_exclude_filter(stmt, filters)
-        return stmt
+        """Delegate to the module-level :func:`apply_cluster_filters`.
 
-    def _apply_enum_filters(
-        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
-    ) -> Any:
-        def enum_pred(col: Any, values: Any, field: IncludeUnknownField) -> ColumnElement[bool]:
-            p: ColumnElement[bool] = col.in_(values)
-            if field in include:
-                p = or_(p, col.is_(None))
-            return p
-
-        if filters.employment_type:
-            stmt = stmt.where(enum_pred(
-                JobCluster.employment_type, filters.employment_type,
-                IncludeUnknownField.EMPLOYMENT_TYPE,
-            ))
-        if filters.seniority:
-            stmt = stmt.where(enum_pred(
-                JobCluster.seniority, filters.seniority, IncludeUnknownField.SENIORITY,
-            ))
-        if filters.remote_policy:
-            stmt = stmt.where(enum_pred(
-                JobCluster.remote_policy, filters.remote_policy,
-                IncludeUnknownField.REMOTE_POLICY,
-            ))
-        if filters.contract_term:
-            stmt = stmt.where(enum_pred(
-                JobCluster.contract_term, filters.contract_term,
-                IncludeUnknownField.CONTRACT_TERM,
-            ))
-        if filters.visa_sponsorship:
-            stmt = stmt.where(enum_pred(
-                JobCluster.visa_sponsorship, filters.visa_sponsorship,
-                IncludeUnknownField.VISA_SPONSORSHIP,
-            ))
-        if filters.education_min is not None:
-            idx = _EDUCATION_ORDER.index(filters.education_min)
-            stmt = stmt.where(enum_pred(
-                JobCluster.education_min, _EDUCATION_ORDER[idx:],
-                IncludeUnknownField.EDUCATION_MIN,
-            ))
-        return stmt
-
-    def _apply_salary_filter(
-        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
-    ) -> Any:
-        if not (filters.salary_currency and filters.salary_period):
-            return stmt
-        has_salary = or_(
-            JobCluster.salary_min.is_not(None),
-            JobCluster.salary_max.is_not(None),
+        Kept as a thin instance method so callers that already hold a service can
+        filter without resolving the dialect themselves; dispatch and other
+        session-free callers use ``apply_cluster_filters`` directly.
+        """
+        return apply_cluster_filters(
+            stmt, filters, dialect=session_dialect(self._s)
         )
-        currency_period = (
-            JobCluster.salary_currency == filters.salary_currency,
-            JobCluster.salary_period == filters.salary_period,
-        )
-        salary_range: ColumnElement[bool] | None = None
-        if filters.salary_min is not None:
-            salary_range = JobCluster.salary_min >= filters.salary_min
-            if filters.salary_max is not None:
-                salary_range = salary_range & (JobCluster.salary_max <= filters.salary_max)
-        elif filters.salary_max is not None:
-            salary_range = JobCluster.salary_max <= filters.salary_max
-        matched = and_(*currency_period, salary_range) if salary_range is not None else and_(*currency_period)
-        if IncludeUnknownField.SALARY in include:
-            return stmt.where(or_(matched, ~has_salary))
-        return stmt.where(matched)
-
-    def _apply_location_filter(
-        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
-    ) -> Any:
-        if not filters.country_iso2:
-            return stmt
-        has_matching_country = (
-            select(JobClusterLocation.id)
-            .where(
-                JobClusterLocation.cluster_id == JobCluster.id,
-                JobClusterLocation.country_iso2.in_(filters.country_iso2),
-            )
-            .exists()
-        )
-        if IncludeUnknownField.COUNTRY in include:
-            has_any_country = (
-                select(JobClusterLocation.id)
-                .where(
-                    JobClusterLocation.cluster_id == JobCluster.id,
-                    JobClusterLocation.country_iso2.is_not(None),
-                )
-                .exists()
-            )
-            return stmt.where(or_(has_matching_country, ~has_any_country))
-        return stmt.where(has_matching_country)
-
-    def _apply_language_filter(
-        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
-    ) -> Any:
-        if not filters.languages:
-            return stmt
-        include_unknown = IncludeUnknownField.LANGUAGE in include
-        predicate: ColumnElement[bool] = or_(
-            *(
-                self._language_entry_predicate(entry, include_unknown)
-                for entry in filters.languages
-            )
-        )
-        if include_unknown:
-            has_any_language = (
-                select(JobClusterLanguage.id)
-                .where(JobClusterLanguage.cluster_id == JobCluster.id)
-                .exists()
-            )
-            predicate = or_(predicate, ~has_any_language)
-        return stmt.where(predicate)
-
-    def _language_entry_predicate(
-        self, entry: LanguageFilter, include_unknown: bool
-    ) -> ColumnElement[bool]:
-        conditions: list[ColumnElement[bool]] = [
-            JobClusterLanguage.cluster_id == JobCluster.id,
-            JobClusterLanguage.language_iso639_1 == entry.language_iso639_1,
-        ]
-        if entry.level is not None:
-            acceptable = CEFR_ORDER[CEFR_ORDER.index(entry.level):]
-            level_match: ColumnElement[bool] = JobClusterLanguage.level.in_(acceptable)
-            if include_unknown:
-                level_match = or_(level_match, JobClusterLanguage.level.is_(None))
-            conditions.append(level_match)
-        return select(JobClusterLanguage.id).where(*conditions).exists()
-
-    def _apply_skills_filter(
-        self, stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField]
-    ) -> Any:
-        if not filters.skills:
-            return stmt
-        normalized = [s.lower() for s in filters.skills]
-        include_null = IncludeUnknownField.SKILLS in include
-        try:
-            dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
-        except AttributeError:
-            dialect = "postgresql"
-        if dialect == "postgresql":
-            skills_match: ColumnElement[bool] = JobCluster.skills.contains(normalized)
-            if include_null:
-                skills_match = or_(skills_match, JobCluster.skills.is_(None))
-            return stmt.where(skills_match)
-        for skill in normalized:
-            skill_match: ColumnElement[bool] = func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%')
-            if include_null:
-                skill_match = or_(
-                    skill_match,
-                    or_(
-                        cast(JobCluster.skills, Text) == "null",
-                        func.length(cast(JobCluster.skills, Text)) <= 2,
-                    ),
-                )
-            stmt = stmt.where(skill_match)
-        return stmt
-
-    def _apply_skills_exclude_filter(self, stmt: Any, filters: ClusterFilters) -> Any:
-        if not filters.skills_exclude:
-            return stmt
-        normalized_excl = [s.lower() for s in filters.skills_exclude]
-        try:
-            dialect = self._s.bind.dialect.name  # type: ignore[union-attr]
-        except AttributeError:
-            dialect = "postgresql"
-        if dialect == "postgresql":
-            return stmt.where(
-                or_(
-                    JobCluster.skills.is_(None),
-                    ~JobCluster.skills.op("&&")(normalized_excl),
-                )
-            )
-        for skill in normalized_excl:
-            stmt = stmt.where(
-                or_(
-                    JobCluster.skills.is_(None),
-                    ~func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%'),
-                )
-            )
-        return stmt
 
     def _apply_sort(self, stmt: Any, sort: ClusterSort) -> Any:
         col = _SORT_COLUMNS[sort.field]

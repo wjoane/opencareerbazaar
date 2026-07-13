@@ -27,3 +27,24 @@ def test_cache_returns_same_object():
     assert get_prompt("normalization/work_from_anywhere") is get_prompt(
         "normalization/work_from_anywhere"
     )
+
+
+def test_loads_matching_score_fit_prompt():
+    tmpl = get_prompt("matching/score_fit")
+    assert tmpl.key == "matching/score_fit"
+    assert tmpl.version == 1
+    assert tmpl.input_vars == ("profile_json", "job_json", "dimensions_spec")
+
+
+def test_matching_score_fit_renders_all_input_vars():
+    tmpl = get_prompt("matching/score_fit")
+    rendered = tmpl.render(
+        {
+            "profile_json": "PROFILE-DATA",
+            "job_json": "JOB-DATA",
+            "dimensions_spec": "SPEC-DATA",
+        }
+    )
+    assert "PROFILE-DATA" in rendered
+    assert "JOB-DATA" in rendered
+    assert "SPEC-DATA" in rendered

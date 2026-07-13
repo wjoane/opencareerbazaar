@@ -139,4 +139,24 @@ class Settings(BaseSettings):
     auth_rate_limit_attempts: int = 10
     auth_rate_limit_window_seconds: int = 60
 
+    # Matching (M27) — LLM scoring. ``matching_llm_model`` empty falls back to
+    # ``default_chat_model`` (the ``free-llm-pool`` alias). The six weights feed
+    # the deterministic ``compute_overall``; null dimensions are dropped and the
+    # remaining weights renormalized, so the weights need not sum to 1.
+    matching_llm_model: str = ""
+    matching_weight_skills: float = 0.30
+    matching_weight_experience: float = 0.20
+    matching_weight_languages: float = 0.15
+    matching_weight_location_remote: float = 0.15
+    matching_weight_education: float = 0.10
+    matching_weight_salary_fit: float = 0.10
+    matching_job_description_max_chars: int = 8000
+    # Backfill cap: a filter save on a finalized profile enqueues at most this
+    # many of the newest matching clusters. The continuous dispatch tick (M27-T6)
+    # is uncapped; only the one-shot backfill is bounded.
+    matching_profile_scoring_cap: int = 500
+    # Beat interval for the continuous dispatch tick (M27-T6): each run scores
+    # newly enhanced clusters against every finalized profile's stored filter.
+    matching_dispatch_interval_seconds: int = 300
+
 settings = Settings()

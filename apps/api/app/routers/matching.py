@@ -15,6 +15,7 @@ from app.services.matching import (
     MatchFilterNotFoundError,
     MatchFilterService,
 )
+from app.workers.matching_tasks import backfill_profile_matches
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -27,7 +28,13 @@ def get_match_filter_service(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ) -> MatchFilterService:
-    return MatchFilterService(session, user_id=user.id)
+    return MatchFilterService(
+        session,
+        user_id=user.id,
+        enqueue_backfill=lambda profile_id: backfill_profile_matches.delay(
+            str(profile_id)
+        ),
+    )
 
 
 @router.get("/{profile_id}/match-filter", response_model=MatchFilterResponse)

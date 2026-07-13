@@ -1,0 +1,379 @@
+"""Celery task for the M27 LLM match-scoring stage.
+
+Consumes one ``match_scoring_jobs`` outbox row (its ``id`` is the task's single
+string argument) and produces exactly one ``match_scores`` row for the
+``(profile, cluster)`` pair. The LLM judge lives in ``packages/matching``
+(:class:`LlmMatchScorer`); this task only wires it to the ORM, the settings,
+and the outbox lifecycle.
+
+Failure policy mirrors :mod:`app.workers.enhancement_tasks`:
+
+- **Permanent** (mark the outbox row failed/skipped, *no* re-raise, so Celery
+  does not autoretry a deterministic failure): a vanished profile/cluster/filter
+  row, a profile that is not ``FINALIZED`` (→ ``skipped``), a
+  :class:`MatchScoringParseError` (unparseable/invalid LLM output), or a
+  :class:`NoScorableDimensionsError` (every dimension the job stated was null).
+- **Transient** (mark failed and re-raise): any other error — e.g. a gateway
+  timeout or 5xx. Celery autoretries; exhausted retries are redriven by the
+  periodic outbox drain.
+
+User feedback is never overwritten: if the existing ``match_scores`` row already
+carries ``feedback``, the outbox row is completed as ``skipped`` and the score is
+left untouched.
+
+The write is atomic: the ``match_scores`` upsert and the outbox row's
+``completed`` transition share one commit. The upsert reads the existing row
+first (needed anyway for the feedback guard) and updates it in place or inserts a
+new one — a dialect-agnostic upsert that works identically on PostgreSQL and the
+sqlite test schema. Only one outbox row exists per pair (``UNIQUE`` constraint),
+so no concurrent-insert race is possible.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+from enum import Enum
+from typing import Any, Callable
+
+from sqlalchemy import desc, select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.db.session import get_session_factory
+from app.models import documents as doc_models, matching as matching_models
+from app.models.cluster import JobCluster
+from app.services.matching.dispatch import MatchScoringDispatchService
+from app.workers.celery_app import celery_app
+from jobfitengine_documents import ProfileData
+from jobfitengine_llm_gateway import LiteLLMCompletionClient
+from jobfitengine_matching import (
+    LlmMatchScore,
+    LlmMatchScorer,
+    MatchScoringParseError,
+    MatchWeights,
+    NoScorableDimensionsError,
+    compute_overall,
+    redact_profile,
+)
+from jobfitengine_shared.logging import get_logger
+
+log = get_logger("matching", "general")
+
+
+class _TargetMissing(RuntimeError):
+    """A row the scoring task depends on has vanished.
+
+    Permanent: retrying cannot resurrect a deleted profile, cluster, filter, or
+    profile-version row, so the outbox row is marked failed without a Celery
+    retry (mirrors the enhancement task's ``_TargetMissing`` handling).
+    """
+
+
+# Deterministic failures: re-running with the same inputs fails identically, so
+# the outbox row is marked failed without re-raising (Celery would only burn its
+# retries on the same error).
+_PERMANENT_ERRORS = (_TargetMissing, MatchScoringParseError, NoScorableDimensionsError)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(tz=timezone.utc)
+
+
+def _build_completion_client() -> LiteLLMCompletionClient:
+    return LiteLLMCompletionClient(
+        base_url=settings.litellm_base_url,
+        api_key=settings.litellm_master_key,
+        timeout_seconds=settings.llm_completion_timeout_seconds,
+    )
+
+
+def _scoring_model() -> str:
+    return settings.matching_llm_model or settings.default_chat_model
+
+
+def _match_weights() -> MatchWeights:
+    return MatchWeights(
+        skills=settings.matching_weight_skills,
+        experience=settings.matching_weight_experience,
+        languages=settings.matching_weight_languages,
+        location_remote=settings.matching_weight_location_remote,
+        education=settings.matching_weight_education,
+        salary_fit=settings.matching_weight_salary_fit,
+    )
+
+
+def _enum_value(value: Enum | None) -> str | None:
+    return None if value is None else value.value
+
+
+def _decimal_to_float(value: Decimal | None) -> float | None:
+    return None if value is None else float(value)
+
+
+def _cluster_to_json(cluster: JobCluster) -> dict[str, Any]:
+    """Project a cluster into the JSON-serializable job document the LLM sees.
+
+    ``description_plain`` is truncated to ``matching_job_description_max_chars``;
+    ``Decimal`` and enum columns are coerced to plain floats/strings so the
+    document round-trips through :func:`json.dumps` in the scorer.
+    """
+    description = cluster.description_plain or ""
+    return {
+        "title": cluster.title,
+        "description": description[: settings.matching_job_description_max_chars],
+        "employment_type": _enum_value(cluster.employment_type),
+        "contract_term": _enum_value(cluster.contract_term),
+        "seniority": _enum_value(cluster.seniority),
+        "remote_policy": _enum_value(cluster.remote_policy),
+        "work_from_anywhere": _enum_value(cluster.work_from_anywhere),
+        "visa_sponsorship": _enum_value(cluster.visa_sponsorship),
+        "salary_min": _decimal_to_float(cluster.salary_min),
+        "salary_max": _decimal_to_float(cluster.salary_max),
+        "salary_currency": cluster.salary_currency,
+        "salary_period": _enum_value(cluster.salary_period),
+        "experience_min_years": _decimal_to_float(cluster.experience_min_years),
+        "experience_max_years": _decimal_to_float(cluster.experience_max_years),
+        "education_min": _enum_value(cluster.education_min),
+        "skills": list(cluster.skills or []),
+        "languages": [
+            {
+                "language_iso639_1": lang.language_iso639_1,
+                "level": _enum_value(lang.level),
+                "requirement": _enum_value(lang.requirement),
+            }
+            for lang in cluster.languages
+        ],
+        "locations": [
+            {
+                "country_iso2": loc.country_iso2,
+                "region": loc.region,
+                "city": loc.city,
+            }
+            for loc in cluster.locations
+        ],
+    }
+
+
+def _latest_profile_data(s: Session, profile_id: uuid.UUID) -> ProfileData:
+    version = s.scalars(
+        select(doc_models.ProfileVersion)
+        .where(doc_models.ProfileVersion.profile_id == profile_id)
+        .order_by(desc(doc_models.ProfileVersion.version))
+        .limit(1)
+    ).first()
+    if version is None:
+        raise _TargetMissing(f"profile {profile_id} has no version data")
+    return ProfileData.model_validate(version.data)
+
+
+def _score_with_llm(
+    *, profile_json: dict[str, Any], job_json: dict[str, Any], model: str
+) -> LlmMatchScore:
+    with _build_completion_client() as client:
+        scorer = LlmMatchScorer(
+            completion_client=client,
+            model=model,
+            timeout_seconds=settings.llm_completion_timeout_seconds,
+        )
+        return scorer.score(profile=profile_json, job=job_json)
+
+
+def _begin_attempt(job: matching_models.MatchScoringJob) -> None:
+    job.status = matching_models.MatchScoringJobStatus.IN_PROGRESS
+    job.started_at = _utcnow()
+    job.attempts = (job.attempts or 0) + 1
+    job.last_error = None
+    job.completed_at = None
+
+
+def _mark_failed(job: matching_models.MatchScoringJob, exc: Exception) -> None:
+    job.status = matching_models.MatchScoringJobStatus.FAILED
+    job.last_error = str(exc)[:1000]
+    job.completed_at = _utcnow()
+
+
+def _mark_skipped(job: matching_models.MatchScoringJob) -> None:
+    job.status = matching_models.MatchScoringJobStatus.SKIPPED
+    job.completed_at = _utcnow()
+
+
+def _apply_score(
+    score: matching_models.MatchScore, result: LlmMatchScore, overall: Decimal, now: datetime
+) -> None:
+    score.score = overall
+    score.subscores = result.assessment.subscores.model_dump(mode="json")
+    score.rationale = result.assessment.rationale
+    score.source = matching_models.MatchScoreSource.LLM
+    score.prompt_key = result.prompt_key
+    score.prompt_version = result.prompt_version
+    score.scored_at = now
+
+
+def _process(s: Session, *, job: matching_models.MatchScoringJob) -> None:
+    """Score the pair (or skip) and finalize the outbox row in one commit."""
+    profile_id, cluster_id = job.profile_id, job.cluster_id
+    try:
+        profile = s.get(doc_models.UserProfile, profile_id)
+        if profile is None or profile.deleted_at is not None:
+            raise _TargetMissing(f"profile {profile_id} not found for scoring job")
+        cluster = s.get(JobCluster, cluster_id)
+        if cluster is None:
+            raise _TargetMissing(f"cluster {cluster_id} not found for scoring job")
+        filter_row = s.scalars(
+            select(matching_models.ProfileMatchFilter).where(
+                matching_models.ProfileMatchFilter.profile_id == profile_id
+            )
+        ).first()
+        if filter_row is None:
+            raise _TargetMissing(f"match filter for profile {profile_id} not found")
+
+        if profile.status != doc_models.ProfileStatus.FINALIZED:
+            _mark_skipped(job)
+            s.commit()
+            log.info(
+                "match scoring skipped: profile not finalized",
+                profile_id=str(profile_id), cluster_id=str(cluster_id),
+                status=profile.status.value,
+            )
+            return
+
+        existing = s.scalars(
+            select(matching_models.MatchScore).where(
+                matching_models.MatchScore.profile_id == profile_id,
+                matching_models.MatchScore.cluster_id == cluster_id,
+            )
+        ).first()
+        if existing is not None and existing.feedback is not None:
+            _mark_skipped(job)
+            s.commit()
+            log.info(
+                "match scoring skipped: user feedback preserved",
+                profile_id=str(profile_id), cluster_id=str(cluster_id),
+            )
+            return
+
+        profile_json = redact_profile(_latest_profile_data(s, profile_id))
+        job_json = _cluster_to_json(cluster)
+        result = _score_with_llm(
+            profile_json=profile_json, job_json=job_json, model=_scoring_model()
+        )
+        overall = compute_overall(result.assessment.subscores, _match_weights())
+
+        now = _utcnow()
+        if existing is None:
+            existing = matching_models.MatchScore(
+                profile_id=profile_id, cluster_id=cluster_id
+            )
+            s.add(existing)
+        _apply_score(existing, result, overall, now)
+
+        job.status = matching_models.MatchScoringJobStatus.COMPLETED
+        job.completed_at = now
+        s.commit()
+        log.info(
+            "match scored",
+            profile_id=str(profile_id), cluster_id=str(cluster_id), score=str(overall),
+        )
+    except _PERMANENT_ERRORS as exc:
+        s.rollback()
+        _mark_failed(job, exc)
+        s.commit()
+        log.error(
+            "match scoring permanently failed (no retry)",
+            profile_id=str(profile_id), cluster_id=str(cluster_id),
+            error_type=type(exc).__name__, exc=exc,
+        )
+    except Exception as exc:  # noqa: BLE001
+        s.rollback()
+        _mark_failed(job, exc)
+        s.commit()
+        log.error(
+            "match scoring failed",
+            profile_id=str(profile_id), cluster_id=str(cluster_id), exc=exc,
+        )
+        raise
+
+
+def score_match_callable(
+    job_id: str, *, session_factory: Callable[[], Session] | None = None
+) -> None:
+    session_factory = session_factory or get_session_factory()
+    job_uid = uuid.UUID(job_id)
+
+    with session_factory() as s:
+        job = s.get(matching_models.MatchScoringJob, job_uid)
+        if job is None:
+            log.warn("match scoring job vanished before processing", job_id=job_id)
+            return
+        _begin_attempt(job)
+        s.commit()
+        _process(s, job=job)
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.matching_tasks.score_match",
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    max_retries=3,
+)
+def score_match(job_id: str) -> None:
+    score_match_callable(job_id)
+
+
+def _enqueue_score(job_id: uuid.UUID) -> Any:
+    return score_match.delay(str(job_id))
+
+
+def backfill_profile_matches_callable(
+    profile_id: str,
+    *,
+    session_factory: Callable[[], Session] | None = None,
+    enqueue_score: Callable[[uuid.UUID], Any] | None = None,
+) -> list[uuid.UUID]:
+    """Score the newest unscored clusters matching a finalized profile's filter.
+
+    Delegates to :class:`MatchScoringDispatchService`; the Celery enqueue is
+    injected (defaulting to ``score_match.delay``) so tests can drive it without
+    a broker.
+    """
+    session_factory = session_factory or get_session_factory()
+    enqueue = enqueue_score or _enqueue_score
+    profile_uid = uuid.UUID(profile_id)
+    with session_factory() as s:
+        service = MatchScoringDispatchService(s, enqueue_score=enqueue)
+        return service.backfill_profile(profile_uid)
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.matching_tasks.backfill_profile_matches",
+)
+def backfill_profile_matches(profile_id: str) -> None:
+    backfill_profile_matches_callable(profile_id)
+
+
+def dispatch_match_scoring_callable(
+    *,
+    session_factory: Callable[[], Session] | None = None,
+    enqueue_score: Callable[[uuid.UUID], Any] | None = None,
+) -> list[uuid.UUID]:
+    """Score newly enhanced clusters against every finalized profile's filter.
+
+    The steady-state dispatch tick (M27-T6); delegates to
+    :meth:`MatchScoringDispatchService.dispatch_new_clusters`. The Celery enqueue
+    is injected (defaulting to ``score_match.delay``) so tests drive it without a
+    broker.
+    """
+    session_factory = session_factory or get_session_factory()
+    enqueue = enqueue_score or _enqueue_score
+    with session_factory() as s:
+        service = MatchScoringDispatchService(s, enqueue_score=enqueue)
+        return service.dispatch_new_clusters()
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.matching_tasks.dispatch_match_scoring",
+)
+def dispatch_match_scoring() -> None:
+    dispatch_match_scoring_callable()

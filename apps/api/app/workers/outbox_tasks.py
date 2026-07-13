@@ -1,7 +1,8 @@
 """Periodic safety net that redrives stalled outbox rows.
 
-The pipeline hands work between stages through three outbox tables, each with a
-status state machine: ``normalizer_jobs -> dedup_jobs -> enhancer_jobs``. A row
+The pipeline hands work between stages through outbox tables, each with a status
+state machine: ``normalizer_jobs -> dedup_jobs -> enhancer_jobs``, plus the
+standalone ``match_scoring_jobs`` scoring outbox (M27). A row
 is normally enqueued onto Celery by the previous stage (``.delay``). Two failure
 modes leave a row in a non-terminal state with **no in-flight task**:
 
@@ -33,10 +34,16 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_session_factory
-from app.models import cluster as cluster_models, enhancement as enh_models, ingestion as ing
+from app.models import (
+    cluster as cluster_models,
+    enhancement as enh_models,
+    ingestion as ing,
+    matching as matching_models,
+)
 from app.workers.celery_app import celery_app
 from app.workers.dedup_tasks import deduplicate_version
 from app.workers.enhancement_tasks import enhance_cluster
+from app.workers.matching_tasks import score_match
 from app.workers.normalization_tasks import normalize_listing
 from jobfitengine_deduplication import DedupJobStatus
 from jobfitengine_shared.logging import get_logger
@@ -86,6 +93,12 @@ def _requeue_dedup(row: cluster_models.DedupJob, now: datetime) -> None:
     row.status = DedupJobStatus.IN_PROGRESS
     row.enqueued_at = now
     row.processed_at = None
+
+
+def _requeue_match_scoring(row: matching_models.MatchScoringJob, now: datetime) -> None:
+    row.status = matching_models.MatchScoringJobStatus.IN_PROGRESS
+    row.started_at = now
+    row.completed_at = None
 
 
 _OUTBOX_SPECS: tuple[_OutboxSpec, ...] = (
@@ -138,6 +151,22 @@ _OUTBOX_SPECS: tuple[_OutboxSpec, ...] = (
         id_for_task=lambda row: str(row.cluster_id),
         enqueue=lambda task_id: enhance_cluster.delay(task_id),
         requeue=_requeue_enhancer,
+    ),
+    _OutboxSpec(
+        label="match_scoring_jobs",
+        model=matching_models.MatchScoringJob,
+        status_col=matching_models.MatchScoringJob.status,
+        last_change=(
+            matching_models.MatchScoringJob.completed_at,
+            matching_models.MatchScoringJob.started_at,
+            matching_models.MatchScoringJob.enqueued_at,
+        ),
+        attempts_col=matching_models.MatchScoringJob.attempts,
+        redrivable_states=("queued", "in_progress"),
+        failed_state="failed",
+        id_for_task=lambda row: str(row.id),
+        enqueue=lambda task_id: score_match.delay(task_id),
+        requeue=_requeue_match_scoring,
     ),
 )
 
@@ -227,6 +256,7 @@ def drain_stalled_outboxes_callable(
             normalizer_jobs=counts["normalizer_jobs"],
             dedup_jobs=counts["dedup_jobs"],
             enhancer_jobs=counts["enhancer_jobs"],
+            match_scoring_jobs=counts["match_scoring_jobs"],
         )
     return counts
 

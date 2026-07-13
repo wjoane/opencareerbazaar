@@ -45,6 +45,7 @@ RUN pip install --upgrade pip \
     && pip install -e /packages/deduplication \
     && pip install -e /packages/enhancement \
     && pip install -e /packages/documents \
+    && pip install -e /packages/matching \
     && pip install -e .[dev] \
     && playwright install --with-deps chromium
 

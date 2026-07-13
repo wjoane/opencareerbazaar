@@ -34,10 +34,10 @@ def user(db: Session) -> User:
     return row
 
 
-def _profile(db: Session, user: User) -> UserProfile:
-    profile = UserProfile(
-        user_id=user.id, name="Main", status=ProfileStatus.READY
-    )
+def _profile(
+    db: Session, user: User, *, status: ProfileStatus = ProfileStatus.READY
+) -> UserProfile:
+    profile = UserProfile(user_id=user.id, name="Main", status=status)
     db.add(profile)
     db.commit()
     return profile
@@ -137,6 +137,30 @@ def test_stored_filter_that_no_longer_validates_raises(db: Session, user: User) 
     db.commit()
     with pytest.raises(InvalidStoredFilterError):
         _service(db, user).get(profile.id)
+
+
+def test_put_on_finalized_profile_enqueues_backfill(db: Session, user: User) -> None:
+    profile = _profile(db, user, status=ProfileStatus.FINALIZED)
+    enqueued: list[uuid.UUID] = []
+    service = MatchFilterService(
+        db, user_id=user.id, enqueue_backfill=enqueued.append
+    )
+
+    service.put(profile.id, ClusterFilters(seniority=[Seniority.SENIOR]))
+
+    assert enqueued == [profile.id]
+
+
+def test_put_on_non_finalized_profile_does_not_enqueue(db: Session, user: User) -> None:
+    profile = _profile(db, user, status=ProfileStatus.READY)
+    enqueued: list[uuid.UUID] = []
+    service = MatchFilterService(
+        db, user_id=user.id, enqueue_backfill=enqueued.append
+    )
+
+    service.put(profile.id, ClusterFilters(seniority=[Seniority.SENIOR]))
+
+    assert enqueued == []
 
 
 def test_deleting_profile_cascades_filter_row() -> None:

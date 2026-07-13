@@ -5,7 +5,7 @@ DC := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" ||
 COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-integration lint lint-api lint-web lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision user-list user-promote user-demote user-reset-password clean prod-up prod-down
+.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-matching test-integration lint lint-api lint-web lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents lint-matching format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision user-list user-promote user-demote user-reset-password clean prod-up prod-down
 
 
 help:
@@ -53,6 +53,7 @@ help:
 	@echo "  make test-normalization   Run normalization package tests"
 	@echo "  make test-enhancement     Run enhancement package tests"
 	@echo "  make test-documents       Run documents package tests"
+	@echo "  make test-matching        Run matching package tests"
 	@echo "  make test-deduplication   Run deduplication package tests"
 	@echo "  make test-integration     Run integration tests"
 	@echo ""
@@ -68,6 +69,7 @@ help:
 	@echo "  make lint-normalization   Run normalization package linters"
 	@echo "  make lint-enhancement     Run enhancement package linters"
 	@echo "  make lint-documents       Run documents package linters"
+	@echo "  make lint-matching        Run matching package linters"
 	@echo "  make lint-deduplication   Run deduplication package linters"
 	@echo "  make format               Format code"
 	@echo ""
@@ -160,7 +162,7 @@ test-api:
 test-web:
 	$(_dev_cmd) exec web npm test
 
-test-packages: test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents
+test-packages: test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-matching
 
 test-shared:
 	$(_dev_cmd) exec -w /packages/shared api python -m pytest
@@ -182,6 +184,9 @@ test-enhancement:
 
 test-documents:
 	$(_dev_cmd) exec -w /packages/documents api python -m pytest
+
+test-matching:
+	$(_dev_cmd) exec -w /packages/matching api python -m pytest
 
 test-deduplication:
 	$(_dev_cmd) exec -w /packages/deduplication api python -m pytest
@@ -205,7 +210,7 @@ lint-web:
 	$(_dev_cmd) exec web npm run lint
 	$(_dev_cmd) exec web npm run knip
 
-lint-packages: lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents
+lint-packages: lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents lint-matching
 
 lint-shared:
 	$(_dev_cmd) exec -w /packages/shared api ruff check .
@@ -246,6 +251,11 @@ lint-documents:
 	$(_dev_cmd) exec -w /packages/documents api ruff check .
 	$(_dev_cmd) exec -w /packages/documents api mypy src
 	$(_dev_cmd) exec -w /packages/documents api python -m pylint src/jobfitengine_documents tests
+
+lint-matching:
+	$(_dev_cmd) exec -w /packages/matching api ruff check .
+	$(_dev_cmd) exec -w /packages/matching api mypy src
+	$(_dev_cmd) exec -w /packages/matching api python -m pylint src/jobfitengine_matching tests
 
 lint-deduplication:
 	$(_dev_cmd) exec -w /packages/deduplication api ruff check .

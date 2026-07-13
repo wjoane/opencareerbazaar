@@ -25,6 +25,7 @@ celery_app = Celery(
         "app.workers.dedup_tasks",
         "app.workers.outbox_tasks",
         "app.workers.documents_tasks",
+        "app.workers.matching_tasks",
     ],
 )
 
@@ -39,6 +40,9 @@ celery_app.conf.task_routes = {
     "app.workers.enhancement_tasks.enhance_cluster": {"queue": "enhancement"},
     "app.workers.dedup_tasks.deduplicate_version": {"queue": "deduplication"},
     "app.workers.documents_tasks.extract_profile": {"queue": "documents"},
+    "app.workers.matching_tasks.score_match": {"queue": "matching"},
+    "app.workers.matching_tasks.backfill_profile_matches": {"queue": "matching"},
+    "app.workers.matching_tasks.dispatch_match_scoring": {"queue": "matching"},
     # Cross-cutting maintenance dispatcher; rides the beat-driven ingestion queue.
     "app.workers.outbox_tasks.drain_stalled_outboxes": {"queue": "ingestion"},
 }
@@ -60,6 +64,10 @@ celery_app.conf.beat_schedule = {
     "drain-stalled-outboxes": {
         "task": "app.workers.outbox_tasks.drain_stalled_outboxes",
         "schedule": settings.outbox_drain_interval_seconds,
+    },
+    "matching-dispatch-new-clusters": {
+        "task": "app.workers.matching_tasks.dispatch_match_scoring",
+        "schedule": settings.matching_dispatch_interval_seconds,
     },
 }
 

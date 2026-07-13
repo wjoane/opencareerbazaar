@@ -1,0 +1,185 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+
+import pytest
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.models.cluster import JobCluster
+from app.models.documents import ProfileStatus, User, UserProfile
+from app.models.matching import (
+    MatchDispatchState,
+    MatchFeedback,
+    MatchScore,
+    MatchScoreSource,
+    MatchScoringJob,
+    MatchScoringJobStatus,
+)
+from jobfitengine_deduplication import MatchReason
+
+TEST_PASSWORD_HASH = (
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+)
+
+
+def _profile(db: Session) -> UserProfile:
+    user = User(email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH)
+    db.add(user)
+    db.flush()
+    profile = UserProfile(user_id=user.id, name="Main", status=ProfileStatus.FINALIZED)
+    db.add(profile)
+    db.commit()
+    return profile
+
+
+def _cluster(db: Session) -> JobCluster:
+    cluster = JobCluster(
+        match_reason=MatchReason.SINGLETON,
+        merge_strategy="recency-fill-v1",
+        fingerprint_loose=f"sha256:{uuid.uuid4().hex}",
+        title="Senior Engineer",
+        description_markdown="A job.",
+    )
+    db.add(cluster)
+    db.commit()
+    return cluster
+
+
+def test_match_score_round_trip(db: Session) -> None:
+    profile = _profile(db)
+    cluster = _cluster(db)
+    scored_at = datetime(2026, 7, 12, 10, 30, tzinfo=timezone.utc)
+    score = MatchScore(
+        profile_id=profile.id,
+        cluster_id=cluster.id,
+        score=Decimal("0.875"),
+        subscores={"skills": 0.9, "experience": 0.8},
+        rationale="Strong overlap.",
+        source=MatchScoreSource.LLM,
+        prompt_key="matching/score_fit",
+        prompt_version=1,
+        scored_at=scored_at,
+    )
+    db.add(score)
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchScore, score.id)
+    assert loaded is not None
+    assert loaded.score == Decimal("0.875")
+    assert loaded.subscores == {"skills": 0.9, "experience": 0.8}
+    assert loaded.source == MatchScoreSource.LLM
+    assert loaded.prompt_key == "matching/score_fit"
+    assert loaded.prompt_version == 1
+    assert loaded.feedback is None
+    assert loaded.feedback_at is None
+    assert loaded.created_at is not None
+    assert loaded.updated_at is not None
+
+
+def test_match_score_feedback_round_trips(db: Session) -> None:
+    profile = _profile(db)
+    cluster = _cluster(db)
+    score = MatchScore(
+        profile_id=profile.id,
+        cluster_id=cluster.id,
+        score=Decimal("0.500"),
+        source=MatchScoreSource.LLM,
+        scored_at=datetime.now(tz=timezone.utc),
+        feedback=MatchFeedback.UP,
+        feedback_at=datetime.now(tz=timezone.utc),
+    )
+    db.add(score)
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchScore, score.id)
+    assert loaded is not None
+    assert loaded.feedback == MatchFeedback.UP
+    assert loaded.feedback_at is not None
+
+
+def test_match_score_pair_unique(db: Session) -> None:
+    profile = _profile(db)
+    cluster = _cluster(db)
+    common = dict(
+        profile_id=profile.id,
+        cluster_id=cluster.id,
+        source=MatchScoreSource.LLM,
+        scored_at=datetime.now(tz=timezone.utc),
+    )
+    db.add(MatchScore(score=Decimal("0.100"), **common))
+    db.commit()
+    db.add(MatchScore(score=Decimal("0.200"), **common))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+@pytest.mark.parametrize("bad_score", [Decimal("1.001"), Decimal("-0.001")])
+def test_match_score_check_rejects_out_of_range(db: Session, bad_score: Decimal) -> None:
+    profile = _profile(db)
+    cluster = _cluster(db)
+    db.add(
+        MatchScore(
+            profile_id=profile.id,
+            cluster_id=cluster.id,
+            score=bad_score,
+            source=MatchScoreSource.LLM,
+            scored_at=datetime.now(tz=timezone.utc),
+        )
+    )
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+def test_match_scoring_job_defaults(db: Session) -> None:
+    profile = _profile(db)
+    cluster = _cluster(db)
+    job = MatchScoringJob(profile_id=profile.id, cluster_id=cluster.id)
+    db.add(job)
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchScoringJob, job.id)
+    assert loaded is not None
+    assert loaded.status == MatchScoringJobStatus.QUEUED
+    assert loaded.attempts == 0
+    assert loaded.last_error is None
+    assert loaded.enqueued_at is not None
+    assert loaded.started_at is None
+    assert loaded.completed_at is None
+
+
+def test_match_scoring_job_pair_unique(db: Session) -> None:
+    profile = _profile(db)
+    cluster = _cluster(db)
+    db.add(MatchScoringJob(profile_id=profile.id, cluster_id=cluster.id))
+    db.commit()
+    db.add(MatchScoringJob(profile_id=profile.id, cluster_id=cluster.id))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+def test_match_dispatch_state_singleton_allows_id_one(db: Session) -> None:
+    db.add(MatchDispatchState(id=1))
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchDispatchState, 1)
+    assert loaded is not None
+    assert loaded.enhancer_watermark is None
+    assert loaded.updated_at is not None
+
+
+def test_match_dispatch_state_singleton_check_rejects_other_id(db: Session) -> None:
+    db.add(MatchDispatchState(id=2))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()

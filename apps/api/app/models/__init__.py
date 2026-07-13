@@ -45,6 +45,12 @@ from app.models.ingestion import (
     SourceListingRef,
 )
 from app.models.matching import (
+    MatchDispatchState,
+    MatchFeedback,
+    MatchScore,
+    MatchScoreSource,
+    MatchScoringJob,
+    MatchScoringJobStatus,
     ProfileMatchFilter,
 )
 
@@ -62,6 +68,12 @@ __all__ = [
     "JobLanguage",
     "JobLocation",
     "JobVersion",
+    "MatchDispatchState",
+    "MatchFeedback",
+    "MatchScore",
+    "MatchScoreSource",
+    "MatchScoringJob",
+    "MatchScoringJobStatus",
     "NormalizerJob",
     "ProfileMatchFilter",
     "ProfileSource",

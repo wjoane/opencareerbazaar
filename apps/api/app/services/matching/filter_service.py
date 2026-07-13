@@ -12,17 +12,24 @@ router maps to 422 rather than silently widening the filter (spec §11).
 from __future__ import annotations
 
 import uuid
+from typing import Any, Callable
 
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.documents import UserProfile
+from app.models.documents import ProfileStatus, UserProfile
 from app.models.matching import ProfileMatchFilter
 from app.schemas.clusters import ClusterFilters
 from jobfitengine_shared.logging import get_logger
 
 log = get_logger("api", "general")
+
+EnqueueBackfill = Callable[[uuid.UUID], Any]
+
+
+def _noop_backfill(_profile_id: uuid.UUID) -> None:
+    """Default enqueue: do nothing (used when no dispatcher is wired in)."""
 
 
 class MatchFilterNotFoundError(LookupError):
@@ -39,9 +46,16 @@ class InvalidStoredFilterError(RuntimeError):
 
 
 class MatchFilterService:
-    def __init__(self, session: Session, user_id: uuid.UUID) -> None:
+    def __init__(
+        self,
+        session: Session,
+        user_id: uuid.UUID,
+        *,
+        enqueue_backfill: EnqueueBackfill = _noop_backfill,
+    ) -> None:
         self._session = session
         self._user_id = user_id
+        self._enqueue_backfill = enqueue_backfill
 
     def get(self, profile_id: uuid.UUID) -> tuple[ProfileMatchFilter, ClusterFilters]:
         """Return the stored filter row and its strictly re-parsed document.
@@ -73,8 +87,13 @@ class MatchFilterService:
         Stores ``filters.model_dump(mode="json", exclude_none=True)`` so the
         persisted JSONB is always a valid ``ClusterFilters`` document. Raises
         ``MatchFilterNotFoundError`` when the profile is not owned.
+
+        When the target profile is ``FINALIZED``, the injected
+        ``enqueue_backfill`` is invoked *after* the filter is committed
+        (persist-then-publish) so the newest matching clusters are scored against
+        the just-saved filter. Non-finalized profiles never trigger scoring.
         """
-        self._require_owned_profile(profile_id)
+        profile = self._require_owned_profile(profile_id)
         payload = filters.model_dump(mode="json", exclude_none=True)
         row = self._filter_for(profile_id)
         if row is None:
@@ -85,6 +104,8 @@ class MatchFilterService:
         self._session.commit()
         self._session.refresh(row)
         log.info("match filter saved", profile_id=str(profile_id))
+        if profile.status == ProfileStatus.FINALIZED:
+            self._enqueue_backfill(profile_id)
         return row, filters
 
     def delete(self, profile_id: uuid.UUID) -> None:
@@ -100,7 +121,7 @@ class MatchFilterService:
             self._session.commit()
             log.info("match filter deleted", profile_id=str(profile_id))
 
-    def _require_owned_profile(self, profile_id: uuid.UUID) -> None:
+    def _require_owned_profile(self, profile_id: uuid.UUID) -> UserProfile:
         owned = self._session.scalars(
             select(UserProfile).where(
                 UserProfile.id == profile_id,
@@ -110,6 +131,7 @@ class MatchFilterService:
         ).first()
         if owned is None:
             raise MatchFilterNotFoundError(f"profile {profile_id} not found")
+        return owned
 
     def _filter_for(self, profile_id: uuid.UUID) -> ProfileMatchFilter | None:
         return self._session.scalars(

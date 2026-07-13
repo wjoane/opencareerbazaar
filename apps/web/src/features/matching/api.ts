@@ -1,7 +1,7 @@
 import { apiFetch } from "@/lib/api-client";
 import type { ClusterFilters } from "@/features/jobs/api";
 
-export interface MatchFilterResponse {
+interface MatchFilterResponse {
   profile_id: string;
   filters: ClusterFilters;
   updated_at: string;
