@@ -23,6 +23,7 @@ from app.models.matching import (
     MatchScoreSource,
     MatchScoringJob,
     MatchScoringJobStatus,
+    MatchTrickleState,
 )
 from jobfitengine_deduplication import MatchReason
 
@@ -107,6 +108,73 @@ def test_match_score_feedback_round_trips(db: Session) -> None:
     assert loaded is not None
     assert loaded.feedback == MatchFeedback.UP
     assert loaded.feedback_at is not None
+
+
+def test_match_score_drift_fields_round_trip(db: Session) -> None:
+    profile = _profile(db)
+    cluster = _cluster(db)
+    stamped = datetime(2026, 7, 14, 9, 0, tzinfo=timezone.utc)
+    score = MatchScore(
+        profile_id=profile.id,
+        cluster_id=cluster.id,
+        score=Decimal("1.000"),
+        source=MatchScoreSource.FEEDBACK,
+        feedback=MatchFeedback.UP,
+        model_predicted=Decimal("0.640"),
+        label_updated_at=stamped,
+        scored_at=datetime.now(tz=timezone.utc),
+    )
+    db.add(score)
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchScore, score.id)
+    assert loaded is not None
+    assert loaded.model_predicted == Decimal("0.640")
+    assert loaded.label_updated_at.replace(tzinfo=timezone.utc) == stamped
+
+
+def test_match_score_drift_fields_default_null(db: Session) -> None:
+    profile = _profile(db)
+    cluster = _cluster(db)
+    score = MatchScore(
+        profile_id=profile.id,
+        cluster_id=cluster.id,
+        score=Decimal("0.500"),
+        source=MatchScoreSource.LLM,
+        scored_at=datetime.now(tz=timezone.utc),
+    )
+    db.add(score)
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchScore, score.id)
+    assert loaded is not None
+    assert loaded.model_predicted is None
+    assert loaded.label_updated_at is None
+
+
+def test_match_trickle_state_round_trip(db: Session) -> None:
+    profile = _profile(db)
+    last_run = datetime(2026, 7, 14, 6, 0, tzinfo=timezone.utc)
+    db.add(MatchTrickleState(profile_id=profile.id, last_run_at=last_run))
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchTrickleState, profile.id)
+    assert loaded is not None
+    assert loaded.last_run_at.replace(tzinfo=timezone.utc) == last_run
+
+
+def test_match_trickle_state_last_run_nullable(db: Session) -> None:
+    profile = _profile(db)
+    db.add(MatchTrickleState(profile_id=profile.id))
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchTrickleState, profile.id)
+    assert loaded is not None
+    assert loaded.last_run_at is None
 
 
 def test_match_score_pair_unique(db: Session) -> None:

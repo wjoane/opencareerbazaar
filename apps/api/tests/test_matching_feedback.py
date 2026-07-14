@@ -194,6 +194,56 @@ def test_clear_when_already_cleared_is_noop(db: Session, user: User) -> None:
     assert result.source == MatchScoreSource.LLM
 
 
+def test_feedback_on_model_row_captures_model_predicted(
+    db: Session, user: User
+) -> None:
+    profile = _profile(db, user)
+    cluster = _cluster(db)
+    _score(
+        db, profile, cluster, score="0.640", source=MatchScoreSource.MODEL
+    )
+
+    result = _service(db, user).set_feedback(profile.id, cluster.id, MatchFeedback.UP)
+
+    assert result.model_predicted == Decimal("0.640")
+    assert result.score == Decimal("1.000")
+    assert result.source == MatchScoreSource.FEEDBACK
+    assert result.label_updated_at is not None
+
+
+def test_feedback_on_llm_row_leaves_model_predicted_null(
+    db: Session, user: User
+) -> None:
+    profile = _profile(db, user)
+    cluster = _cluster(db)
+    _score(db, profile, cluster, source=MatchScoreSource.LLM)
+
+    result = _service(db, user).set_feedback(profile.id, cluster.id, MatchFeedback.DOWN)
+
+    assert result.model_predicted is None
+    assert result.label_updated_at is not None
+
+
+def test_clear_feedback_leaves_drift_fields_untouched(
+    db: Session, user: User
+) -> None:
+    profile = _profile(db, user)
+    cluster = _cluster(db)
+    _score(
+        db, profile, cluster, score="0.640", source=MatchScoreSource.MODEL,
+        subscores={"skills": 0.9},
+    )
+    svc = _service(db, user)
+
+    svc.set_feedback(profile.id, cluster.id, MatchFeedback.UP)
+    stamp = svc.set_feedback(profile.id, cluster.id, MatchFeedback.UP).label_updated_at
+    cleared = svc.set_feedback(profile.id, cluster.id, None)
+
+    assert cleared.feedback is None
+    assert cleared.model_predicted == Decimal("0.640")
+    assert cleared.label_updated_at == stamp
+
+
 def test_missing_score_raises_not_found(db: Session, user: User) -> None:
     profile = _profile(db, user)
     with pytest.raises(MatchScoreNotFoundError):

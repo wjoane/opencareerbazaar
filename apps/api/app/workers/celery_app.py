@@ -43,7 +43,9 @@ celery_app.conf.task_routes = {
     "app.workers.matching_tasks.score_match": {"queue": "matching"},
     "app.workers.matching_tasks.backfill_profile_matches": {"queue": "matching"},
     "app.workers.matching_tasks.dispatch_match_scoring": {"queue": "matching"},
+    "app.workers.matching_tasks.matching_maintenance": {"queue": "matching"},
     "app.workers.matching_tasks.train_match_model": {"queue": "matching"},
+    "app.workers.matching_tasks.rescore_match_llm": {"queue": "matching"},
     # Cross-cutting maintenance dispatcher; rides the beat-driven ingestion queue.
     "app.workers.outbox_tasks.drain_stalled_outboxes": {"queue": "ingestion"},
 }
@@ -69,6 +71,10 @@ celery_app.conf.beat_schedule = {
     "matching-dispatch-new-clusters": {
         "task": "app.workers.matching_tasks.dispatch_match_scoring",
         "schedule": settings.matching_dispatch_interval_seconds,
+    },
+    "matching-maintenance": {
+        "task": "app.workers.matching_tasks.matching_maintenance",
+        "schedule": settings.matching_maintenance_interval_seconds,
     },
 }
 

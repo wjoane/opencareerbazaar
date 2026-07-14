@@ -57,6 +57,7 @@ from app.models import documents as doc_models, matching as matching_models
 from app.models.cluster import JobCluster
 from app.services.matching.dispatch import MatchScoringDispatchService
 from app.services.matching.docs import build_job_doc
+from app.services.matching.maintenance_service import MatchMaintenanceService
 from app.services.matching.model_cache import PredictorCache
 from app.services.matching.training_service import MatchTrainingService
 from app.services.matching.weights import build_match_weights
@@ -195,6 +196,28 @@ def _score_with_llm(
         return scorer.score(profile=profile_json, job=job_json)
 
 
+def _run_llm_scorer(
+    s: Session, profile_id: uuid.UUID, cluster: JobCluster
+) -> tuple[LlmMatchScore, Decimal]:
+    """Judge one ``(profile, cluster)`` pair with the LLM and collapse to overall.
+
+    The single LLM scoring path shared by the ``score_match`` worker (no-active-
+    model branch) and the ``rescore_match_llm`` trickle: redact the latest profile
+    version, score it against the cluster JSON, and compute the weighted overall.
+    Raises :class:`_TargetMissing` when the profile has no version data and the
+    scorer's permanent errors (``MatchScoringParseError`` /
+    ``NoScorableDimensionsError``) unchanged.
+    """
+    profile_json = redact_profile(_latest_profile_data(s, profile_id))
+    result = _score_with_llm(
+        profile_json=profile_json,
+        job_json=_cluster_to_json(cluster),
+        model=_scoring_model(),
+    )
+    overall = compute_overall(result.assessment.subscores, build_match_weights())
+    return result, overall
+
+
 def _begin_attempt(job: matching_models.MatchScoringJob) -> None:
     job.status = matching_models.MatchScoringJobStatus.IN_PROGRESS
     job.started_at = _utcnow()
@@ -217,6 +240,13 @@ def _mark_skipped(job: matching_models.MatchScoringJob) -> None:
 def _apply_score(
     score: matching_models.MatchScore, result: LlmMatchScore, overall: Decimal, now: datetime
 ) -> None:
+    """Write an LLM-path score. An LLM score is a training label, so it stamps
+    ``label_updated_at``; when it overwrites a model-scored row it preserves the
+    model's prediction into ``model_predicted`` (a free drift datapoint),
+    otherwise the existing ``model_predicted`` is left as-is.
+    """
+    if score.source == matching_models.MatchScoreSource.MODEL:
+        score.model_predicted = score.score
     score.score = overall
     score.subscores = result.assessment.subscores.model_dump(mode="json")
     score.rationale = result.assessment.rationale
@@ -225,6 +255,7 @@ def _apply_score(
     score.prompt_version = result.prompt_version
     score.model_version_id = None
     score.scored_at = now
+    score.label_updated_at = now
 
 
 def _apply_model_score(
@@ -233,7 +264,12 @@ def _apply_model_score(
     model_version_id: uuid.UUID,
     now: datetime,
 ) -> None:
-    """Write a model-path score: fit-feature subscores, no rationale/prompt."""
+    """Write a model-path score: fit-feature subscores, no rationale/prompt.
+
+    A model prediction is not a training label, so ``label_updated_at`` is left
+    untouched; ``model_predicted`` is reset to NULL because the row now *is* the
+    model's prediction.
+    """
     score.score = prediction.score
     score.subscores = prediction.subscores
     score.rationale = None
@@ -241,6 +277,7 @@ def _apply_model_score(
     score.prompt_key = None
     score.prompt_version = None
     score.model_version_id = model_version_id
+    score.model_predicted = None
     score.scored_at = now
 
 
@@ -345,13 +382,7 @@ def _process(
             existing = _ensure_score_row(s, existing, profile_id, cluster_id)
             _apply_model_score(existing, prediction, model_row.id, _utcnow())
         else:
-            profile_json = redact_profile(_latest_profile_data(s, profile_id))
-            result = _score_with_llm(
-                profile_json=profile_json,
-                job_json=_cluster_to_json(cluster),
-                model=_scoring_model(),
-            )
-            overall = compute_overall(result.assessment.subscores, build_match_weights())
+            result, overall = _run_llm_scorer(s, profile_id, cluster)
             existing = _ensure_score_row(s, existing, profile_id, cluster_id)
             _apply_score(existing, result, overall, _utcnow())
 
@@ -414,6 +445,107 @@ def score_match(job_id: str) -> None:
 
 def _enqueue_score(job_id: uuid.UUID) -> Any:
     return score_match.delay(str(job_id))
+
+
+def _rescore(s: Session, score_id: uuid.UUID) -> None:
+    """Re-judge one trickle-selected model score with the LLM (see the task doc).
+
+    The prior model score is preserved into ``model_predicted`` (a free drift
+    datapoint) and the row is rewritten as an LLM label — both handled by
+    :func:`_apply_score`, which already captures a model row's prediction and
+    stamps ``label_updated_at``. There is no outbox row: a lost rescore is
+    re-picked by tomorrow's trickle, so permanent conditions return cleanly and
+    only transient errors re-raise for Celery autoretry.
+    """
+    score = s.get(matching_models.MatchScore, score_id)
+    if score is None:
+        log.warn("trickle rescore skipped: score row vanished", score_id=str(score_id))
+        return
+    if score.feedback is not None:
+        log.info(
+            "trickle rescore skipped: feedback appeared",
+            score_id=str(score_id), feedback=score.feedback.value,
+        )
+        return
+    if score.source != matching_models.MatchScoreSource.MODEL:
+        log.info(
+            "trickle rescore skipped: row already re-labelled",
+            score_id=str(score_id), source=score.source.value,
+        )
+        return
+
+    profile_id, cluster_id = score.profile_id, score.cluster_id
+    try:
+        profile = s.get(doc_models.UserProfile, profile_id)
+        if profile is None or profile.deleted_at is not None:
+            log.warn(
+                "trickle rescore skipped: profile vanished",
+                score_id=str(score_id), profile_id=str(profile_id),
+            )
+            return
+        if profile.status != doc_models.ProfileStatus.FINALIZED:
+            log.info(
+                "trickle rescore skipped: profile not finalized",
+                score_id=str(score_id), profile_id=str(profile_id),
+                status=profile.status.value,
+            )
+            return
+        cluster = s.get(JobCluster, cluster_id)
+        if cluster is None:
+            log.warn(
+                "trickle rescore skipped: cluster vanished",
+                score_id=str(score_id), cluster_id=str(cluster_id),
+            )
+            return
+
+        result, overall = _run_llm_scorer(s, profile_id, cluster)
+        _apply_score(score, result, overall, _utcnow())
+        s.commit()
+        log.info(
+            "trickle rescored",
+            score_id=str(score_id), profile_id=str(profile_id),
+            cluster_id=str(cluster_id), score=str(score.score),
+        )
+    except _PERMANENT_ERRORS as exc:
+        s.rollback()
+        log.error(
+            "trickle rescore permanently failed (no retry)",
+            score_id=str(score_id), profile_id=str(profile_id),
+            cluster_id=str(cluster_id), error_type=type(exc).__name__, exc=exc,
+        )
+    except Exception as exc:  # noqa: BLE001
+        s.rollback()
+        log.error(
+            "trickle rescore failed",
+            score_id=str(score_id), profile_id=str(profile_id),
+            cluster_id=str(cluster_id), exc=exc,
+        )
+        raise
+
+
+def rescore_match_llm_callable(
+    score_id: str,
+    *,
+    session_factory: Callable[[], Session] | None = None,
+) -> None:
+    """Re-label one model-scored ``match_scores`` row via the LLM (M30-T3)."""
+    session_factory = session_factory or get_session_factory()
+    with session_factory() as s:
+        _rescore(s, uuid.UUID(score_id))
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.matching_tasks.rescore_match_llm",
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    max_retries=3,
+)
+def rescore_match_llm(score_id: str) -> None:
+    rescore_match_llm_callable(score_id)
+
+
+def _enqueue_rescore(score_id: uuid.UUID) -> Any:
+    return rescore_match_llm.delay(str(score_id))
 
 
 def backfill_profile_matches_callable(
@@ -482,6 +614,59 @@ def dispatch_match_scoring_callable(
 )
 def dispatch_match_scoring() -> None:
     dispatch_match_scoring_callable()
+
+
+def matching_maintenance_callable(
+    *,
+    session_factory: Callable[[], Session] | None = None,
+    enqueue_train: Callable[[uuid.UUID], Any] | None = None,
+    enqueue_rescore: Callable[[uuid.UUID], Any] | None = None,
+) -> list[uuid.UUID]:
+    """Consolidated hourly maintenance tick (M30-T2/T3): drift retrains + trickle.
+
+    Enqueues ``train_match_model`` for every profile whose fresh labels have
+    drifted from its active model, then dispatches the daily LLM trickle
+    (M30-T3): for each finalized active-model profile due within
+    :data:`~app.services.matching.maintenance_service.TRICKLE_WINDOW`, its
+    least-confident model scores are re-judged by ``rescore_match_llm``. The M29
+    quality gate still decides retrain acceptance. Both Celery enqueues are
+    injected (defaulting to ``.delay``) so tests drive the tick without a broker.
+
+    ``last_run_at`` stamps for every due profile are committed *before* any
+    rescore is published (persist-then-publish): a lost enqueue is re-picked by
+    tomorrow's trickle. Returns the profile ids a retrain was enqueued for.
+    """
+    session_factory = session_factory or get_session_factory()
+    enqueue_training = enqueue_train or _enqueue_train
+    enqueue_relabel = enqueue_rescore or _enqueue_rescore
+    with session_factory() as s:
+        service = MatchMaintenanceService(s)
+        drifted = service.drifted_profile_ids()
+        for profile_id in drifted:
+            enqueue_training(profile_id)
+
+        due = service.trickle_due_score_ids()
+        for profile_id in due:
+            service.mark_trickle_ran(profile_id)
+        s.commit()
+
+        trickle_score_ids = [score_id for ids in due.values() for score_id in ids]
+        for score_id in trickle_score_ids:
+            enqueue_relabel(score_id)
+
+        log.info(
+            "matching maintenance tick",
+            drift_retrains=len(drifted),
+            trickle_rescores=len(trickle_score_ids),
+        )
+        return drifted
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.matching_tasks.matching_maintenance",
+)
+def matching_maintenance() -> None:
+    matching_maintenance_callable()
 
 
 def train_match_model_callable(

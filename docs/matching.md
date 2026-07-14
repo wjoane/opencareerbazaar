@@ -1,9 +1,10 @@
 # Job matching
 
-**Status:** In progress — M26 shipped (profile finalization + persisted match filter),
-M27 shipped (LLM scoring pipeline), M28 shipped (matches read API, feedback
-capture, and the `/matches` page), and M29 shipped (MLflow activation,
-per-profile ridge training, model takeover of scoring). M30 is planned.
+**Status:** Shipped (M26–M30). M26 (profile finalization + persisted match
+filter), M27 (LLM scoring pipeline), M28 (matches read API, feedback capture,
+and the `/matches` page), M29 (MLflow activation, per-profile ridge training,
+model takeover of scoring), and M30 (drift-triggered retraining, the daily LLM
+trickle, admin observability, and failure hardening) are all shipped.
 
 Matching turns a finished user profile into scored job recommendations. A user
 freezes a profile into an immutable **finalized** state, attaches exactly one
@@ -16,10 +17,11 @@ training labels.
 
 The full design lives in
 [`docs/specs/M26-M30-job-matching.md`](specs/M26-M30-job-matching.md); this
-document is the living reference for the shipped behavior and grows one milestone
-at a time. Sections for scoring, the matches UI, training/inference, and loop
-hardening are placeholders until their milestones land — they are explicitly
-marked **planned**.
+document is the living reference for the shipped behavior. The
+[end-to-end lifecycle](#end-to-end-lifecycle) narrative ties the milestones
+together, the [configuration reference](#configuration-reference) mirrors spec
+§12, and the [operational runbook](#operational-runbook) covers the loop's four
+failure modes.
 
 ## Milestones at a glance
 
@@ -29,7 +31,7 @@ marked **planned**.
 | M27 | LLM scoring pipeline: outbox + `matching` Celery queue, prompt, worker, backfill + continuous dispatch | Shipped |
 | M28 | `/matches` page, match read API, feedback capture | Shipped |
 | M29 | MLflow activation, feature extraction, per-profile ridge training, model inference takeover | Shipped |
-| M30 | Drift-triggered retraining, LLM trickle, admin observability, failure hardening | Planned |
+| M30 | Drift-triggered retraining, LLM trickle, admin observability, failure hardening | Shipped |
 
 ## Profile lifecycle and finalization gating
 
@@ -676,24 +678,364 @@ artifact landed under the models bucket in MinIO
 A failure at `log_text` with an S3 error means the `AWS_*` /
 `MLFLOW_S3_ENDPOINT_URL` mapping is wrong or the bucket is missing.
 
-## Loop hardening — planned (M30)
+## Loop hardening (M30)
 
-Drift-triggered retraining, the daily LLM trickle, admin observability, and the
-failure-mode contracts (poison-message handling, MLflow-outage degradation) land
-in **M30**, along with the end-to-end operational runbook. See spec §10.
+Once a model takes over scoring it stops producing training labels, and the
+world it was trained on keeps moving. M30 keeps the loop alive and honest: it
+records what the model predicted at each label's time so **drift** becomes
+measurable, retrains when enough fresh labels disagree with the live model, runs
+a small **daily LLM trickle** to keep labels growing, exposes a single admin view
+for loop health, and pins down the failure-mode contracts (covered in the
+[operational runbook](#operational-runbook)).
 
-## Configuration
+### Prediction bookkeeping
 
-M26 introduced **no new environment variables**. M27 adds the scoring
-configuration — `MATCHING_LLM_MODEL`, the six `MATCHING_WEIGHT_*` weights,
-`MATCHING_JOB_DESCRIPTION_MAX_CHARS`, `MATCHING_PROFILE_SCORING_CAP`,
-`MATCHING_DISPATCH_INTERVAL_SECONDS`, and `LOG_MATCHING_LEVEL` — documented in
-the [scoring environment reference](#environment-reference) above and mirrored in
-`.env-example`. M28 adds one variable — `MATCHING_DISPLAY_THRESHOLD` (default
-`0.60`), documented under [Display threshold](#display-threshold) and likewise
-mirrored in `.env-example`. M29 adds the training/inference group —
-`MATCHING_MIN_TRAINING_LABELS`, `MATCHING_FEEDBACK_SAMPLE_WEIGHT`,
-`MATCHING_RETRAIN_MAE_TOLERANCE`, `MATCHING_MODEL_CACHE_SIZE`, and the
-`MLFLOW_POSTGRES_*` group (DB, USER, PASSWORD) — documented under
-[Training and inference](#environment-reference-m29) and mirrored in
-`.env-example`; the full table is in spec §12.
+Drift is "the label disagrees with what the model thought", so every label needs
+to remember what the model thought. Two `match_scores` columns and a bookkeeping
+table (migration `0019_matching_drift`) carry that state:
+
+- **`model_predicted`** (`NUMERIC(4,3)`, NULL) — the active model's own
+  prediction for the pair at the moment a *label* is written. The LLM scoring
+  path and the trickle set it to the row's prior model score **before**
+  overwriting (a free drift datapoint); it is NULL when no model has scored the
+  pair yet. A model-path write resets it to NULL, because the row now *is* the
+  model's prediction.
+- **`label_updated_at`** (`TIMESTAMPTZ`, NULL) — stamped whenever an LLM or
+  feedback **label** is written (not on model-path writes, which are predictions,
+  not labels). Drift only counts labels newer than the last train attempt, so
+  this is the freshness clock.
+- **`match_trickle_state`** (`profile_id` PK, `last_run_at`) — per-profile daily
+  trickle bookkeeping (see [the trickle](#daily-llm-trickle)).
+
+Both write paths that produce a label — `_apply_score` in the scoring worker and
+`MatchFeedbackService` — populate the fields.
+
+### Drift-triggered retraining
+
+Retrains after the first model are **drift-driven**, decided by
+[`MatchMaintenanceService`](../apps/api/app/services/matching/maintenance_service.py)
+and enqueued by the hourly maintenance beat (below). A profile has *drifted* when
+enough fresh labels disagree with the model that produced (or should have
+produced) them:
+
+- **Baseline (anti-hot-loop).** Only labels newer than the profile's **last train
+  attempt** count. The baseline is
+  `GREATEST(active.trained_at, MAX(trained_at) over REJECTED candidates)` —
+  computed in Python from two scalar queries to stay dialect-agnostic. A rejected
+  retrain consumes its labels exactly like an accepted one, so a divergent batch
+  the quality gate already turned down **cannot re-trigger** the same retrain
+  forever. A rejected candidate that never trained (label-floor rejection) has
+  `trained_at IS NULL` and is ignored, so it cannot poison the baseline. With no
+  prior attempt the baseline is `None` and every label counts.
+- **Divergence count.** `match_scores` rows with `source IN (llm, feedback)`, a
+  recorded `model_predicted`, `label_updated_at` past the baseline, and
+  `abs(score - model_predicted) > MATCHING_DRIFT_DELTA` (default 0.15). At
+  `>= MATCHING_DRIFT_MIN_LABELS` (default 25) such rows the profile has drifted.
+
+A drifted profile gets a `train_match_model` task — the **same** M29 task, so the
+[quality gate](#quality-gate) still decides whether the retrain is actually
+accepted; drift only decides *when to try*. Profiles with a `CANDIDATE` inside
+the 1 h guard window are skipped (a train is already in flight).
+
+### Consolidated maintenance beat
+
+A single hourly beat task, `matching_maintenance`
+(`MATCHING_MAINTENANCE_INTERVAL_SECONDS`, default 3600 s, queue `matching`), runs
+both slow-loop jobs: it enqueues `train_match_model` for every drifted profile,
+then dispatches the daily trickle. The 5-minute `dispatch_match_scoring` tick is
+unchanged — it still owns steady-state scoring dispatch and the first-train
+trigger; only drift retrains and the trickle live on the hourly beat.
+
+### Daily LLM trickle
+
+Because a live model no longer emits labels, the trickle re-injects a trickle of
+LLM labels so the next drift check and retrain have fresh signal. Per finalized,
+active-model profile, at most once every
+[`TRICKLE_WINDOW`](../apps/api/app/services/matching/maintenance_service.py) (24 h):
+
+1. Select up to `MATCHING_TRICKLE_DAILY_BUDGET` (default 10) `match_scores` rows
+   with `source=model` and `feedback IS NULL`, ordered **least-confident first**
+   (`abs(score - 0.5)` ascending; `scored_at` descending breaks ties).
+2. Stamp `match_trickle_state.last_run_at` for every due profile and commit
+   **before** publishing any task (persist-then-publish); a lost enqueue is
+   re-picked tomorrow. A profile with zero eligible rows is still stamped, so it
+   is not re-scanned every tick.
+3. Enqueue `rescore_match_llm(score_id)` for each selected row.
+
+`rescore_match_llm` skips the row if feedback appeared meanwhile or it is no
+longer a model row, preserves the prior model score into `model_predicted`, runs
+the LLM scorer, and rewrites the row with `source=llm` and a fresh
+`label_updated_at`. There is **no outbox row** for a trickle rescore: a lost or
+transiently-failed rescore is simply re-picked by tomorrow's trickle, so
+permanent conditions return cleanly and only transient errors re-raise for Celery
+autoretry.
+
+> **Future work — novelty prioritization.** The trickle picks the model's
+> *least-confident* rows (`abs(score - 0.5)` smallest). It does **not** yet prefer
+> *unusual* jobs — a cluster whose features are far from the profile's training
+> distribution is where a model is most likely wrong, but v1 has no novelty
+> signal. A later iteration can rank trickle candidates by distance from the
+> training set (or model prediction variance) instead of, or alongside,
+> confidence. Tracked as a spec §3 non-goal.
+
+### Admin observability
+
+`GET /api/v1/admin/matching/overview` (behind `require_admin`; a non-admin caller
+gets **403**) answers "is the matching loop healthy?" in one call. For every
+finalized, non-deleted profile it returns one row
+([`MatchAdminOverviewService`](../apps/api/app/services/matching/admin_overview_service.py)):
+
+| Field | Meaning |
+|---|---|
+| `label_counts` | `match_scores` counts by source (`llm` / `model` / `feedback`). |
+| `outbox_depth` | Open `match_scoring_jobs` counts: `queued`, `in_progress`, `failed`. |
+| `active_model` | The active model's `extractor`, `holdout_mae`, `holdout_r2`, `trained_at`, `label_count` (or `null` when none is active). |
+| `pending_drift_count` | Fresh divergent labels against the active model (the same count the drift check compares to `MATCHING_DRIFT_MIN_LABELS`, echoed as `drift_min_labels` at the top level). |
+| `last_trickle_run_at` | `match_trickle_state.last_run_at`, or `null` if the trickle never ran. |
+
+The web admin surface (`apps/web/src/app/admin/matching/page.tsx`) renders these
+rows per profile.
+
+## End-to-end lifecycle
+
+The whole loop, from a finished profile to a self-maintaining model, in the order
+events actually happen:
+
+```
+finalize ─► save filter ─► backfill ─► LLM labels ─► first train ─► model takeover
+                              ▲                          (≥ 100)          │
+                              │                                           ▼
+                       dispatch tick ◄── new enhanced clusters      feedback / drift
+                                                                          │
+                                                        ┌─────────────────┤
+                                                        ▼                 ▼
+                                                  daily trickle     drift retrain
+                                                  (LLM re-labels)   (quality gate)
+```
+
+1. **Finalize** — `POST /api/v1/profiles/{id}/finalize` freezes a `ready` profile
+   into the immutable `finalized` state
+   ([lifecycle](#profile-lifecycle-and-finalization-gating)). Matching is gated on
+   this state, so a score always refers to a fixed profile snapshot.
+2. **Save the filter** — `PUT …/match-filter` stores one validated `ClusterFilters`
+   document. On a **finalized** profile this triggers **backfill**: the newest
+   matching, unscored clusters are enqueued to `match_scoring_jobs`, capped at
+   `MATCHING_PROFILE_SCORING_CAP` (500). New enhanced clusters keep arriving via
+   the 5-minute [dispatch tick](#architecture-backfill-dispatch-and-the-outbox),
+   uncapped.
+3. **LLM bootstrap** — with no active model, `score_match` scores each pair with
+   the [LLM judge](#scoring-pipeline-m27): a redacted profile plus the job text
+   yield six subscores and a deterministic overall, written `source=llm`.
+4. **First train** — once a profile has `>= MATCHING_MIN_TRAINING_LABELS` (100)
+   `match_scores` rows (with no active model and no in-flight candidate), the
+   dispatch tick's [first-train trigger](#first-train-trigger) enqueues
+   `train_match_model`.
+5. **Quality gate** — training fits a per-profile ridge model, logs it to MLflow,
+   and (when an incumbent exists) only activates the candidate if its holdout MAE
+   is no worse than the incumbent's plus `MATCHING_RETRAIN_MAE_TOLERANCE`. The
+   first ever model has no incumbent and activates outright.
+6. **Model takeover** — with an active model, `score_match` scores with the
+   [`MatchPredictor`](#model-takeover-in-score_match) instead of the LLM
+   (`source=model`, fit-feature subscores). Feedback rows are never overwritten,
+   on either path.
+7. **Feedback** — 👍 / 👎 / dismiss overwrite the score to a `feedback` label and
+   record `model_predicted` / `label_updated_at`; these labels outweigh bootstrap
+   labels in the next fit ([feedback semantics](#feedback-semantics)).
+8. **Drift + trickle** — the hourly [maintenance beat](#consolidated-maintenance-beat)
+   retrains a profile whose fresh labels have [drifted](#drift-triggered-retraining)
+   from its model, and the [daily trickle](#daily-llm-trickle) re-judges the
+   model's least-confident scores with the LLM so labels keep growing. Each
+   retrain runs back through the same quality gate at step 5.
+
+## Configuration reference
+
+Every matching variable, its default (from
+[`config.py`](../apps/api/app/core/config.py)), and the milestone that introduced
+it. This table mirrors spec §12; all values are present in `.env-example`.
+
+| Env var | Default | Milestone | Purpose |
+|---|---|---|---|
+| `MATCHING_LLM_MODEL` | `""` (→ `DEFAULT_CHAT_MODEL`, i.e. `free-llm-pool`) | M27 | LLM alias for scoring |
+| `MATCHING_WEIGHT_SKILLS` | `0.30` | M27 | Overall-score weight |
+| `MATCHING_WEIGHT_EXPERIENCE` | `0.20` | M27 | Overall-score weight |
+| `MATCHING_WEIGHT_LANGUAGES` | `0.15` | M27 | Overall-score weight |
+| `MATCHING_WEIGHT_LOCATION_REMOTE` | `0.15` | M27 | Overall-score weight |
+| `MATCHING_WEIGHT_EDUCATION` | `0.10` | M27 | Overall-score weight |
+| `MATCHING_WEIGHT_SALARY_FIT` | `0.10` | M27 | Overall-score weight |
+| `MATCHING_JOB_DESCRIPTION_MAX_CHARS` | `8000` | M27 | Prompt truncation |
+| `MATCHING_PROFILE_SCORING_CAP` | `500` | M27 | Backfill burst cap per filter save |
+| `MATCHING_DISPATCH_INTERVAL_SECONDS` | `300` | M27 | Continuous dispatch tick |
+| `LOG_MATCHING_LEVEL` | `INFO` | M27 | Matching component log level |
+| `MATCHING_DISPLAY_THRESHOLD` | `0.60` | M28 | Matches-page cutoff |
+| `MATCHING_MIN_TRAINING_LABELS` | `100` | M29 | First-train trigger |
+| `MATCHING_FEEDBACK_SAMPLE_WEIGHT` | `5.0` | M29 | Feedback label weight in training |
+| `MATCHING_RETRAIN_MAE_TOLERANCE` | `0.0` | M29 | Quality-gate slack |
+| `MATCHING_MODEL_CACHE_SIZE` | `8` | M29 | Per-process predictor LRU size |
+| `MLFLOW_POSTGRES_USER` / `_PASSWORD` / `_DB` | `mlflow` / `mlflow` / `mlflow` | M29 | MLflow tracking DB (init script) |
+| `MATCHING_DRIFT_DELTA` | `0.15` | M30 | Label-vs-prediction divergence threshold |
+| `MATCHING_DRIFT_MIN_LABELS` | `25` | M30 | Divergent labels needed to retrain |
+| `MATCHING_MAINTENANCE_INTERVAL_SECONDS` | `3600` | M30 | Maintenance beat (drift + trickle) |
+| `MATCHING_TRICKLE_DAILY_BUDGET` | `10` | M30 | LLM re-labels per profile per day |
+
+Reused, not matching-specific: `MLFLOW_TRACKING_URI`, `MLFLOW_ARTIFACT_ROOT`,
+`OUTBOX_*`, `DEFAULT_CHAT_MODEL`, `LITELLM_*`, `S3_*`. The `MLFLOW_POSTGRES_*`
+defaults shown are the `.env-example` / compose values (spec §12 lists them as
+deployment-supplied); the worker also needs `MLFLOW_S3_ENDPOINT_URL` and `AWS_*`
+mapped from `S3_*` for MinIO artifact download (see
+[Training and inference](#environment-reference-m29)).
+
+## Operational runbook
+
+Diagnosis and recovery for the four ways the loop degrades. All SQL examples run
+against the app database; from a compose deployment:
+
+```bash
+docker compose exec postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}"
+```
+
+Matching services and workers log to `<LOG_DIR>/matching/general/<date>.log`
+(component `matching`); the outbox drain logs under
+`<LOG_DIR>/api/general/<date>.log` (it runs as the `api` component).
+
+### 1. Stalled matching outbox
+
+**Symptom.** Scored counts stop rising; `/matches/stats` shows a growing
+`pending` (or non-zero `failed`); the admin overview's `outbox_depth` climbs.
+
+**Diagnose.**
+
+- Admin view: `GET /api/v1/admin/matching/overview` → per-profile `outbox_depth`
+  (`queued` / `in_progress` / `failed`). User-facing equivalent for one profile:
+  `GET …/matches/stats` (`pending` = queued + in_progress, `failed`).
+- Inspect the outbox directly:
+
+  ```sql
+  SELECT status, count(*), max(attempts) AS max_attempts
+  FROM match_scoring_jobs
+  GROUP BY status;
+
+  -- the actual failures, with their last error:
+  SELECT id, profile_id, cluster_id, attempts, last_error, started_at
+  FROM match_scoring_jobs
+  WHERE status = 'failed'
+  ORDER BY attempts DESC
+  LIMIT 20;
+  ```
+
+- Grep the matching log for `match scoring failed` /
+  `match scoring permanently failed`.
+
+**How the drain behaves.** The beat task `drain_stalled_outboxes`
+(`OUTBOX_DRAIN_INTERVAL_SECONDS`, default 60 s) redrives `match_scoring_jobs`
+rows whose last activity is older than `OUTBOX_STALE_AFTER_SECONDS` (300 s) and
+whose status is `queued` / `in_progress`, **plus** `failed` rows still under
+`OUTBOX_DRAIN_MAX_ATTEMPTS` (5). A row stuck `in_progress` (dead worker) or a lost
+enqueue therefore self-heals within a couple of minutes. A **poison message** — a
+row that fails deterministically — stops being redriven once its `attempts`
+reaches the cap; it then sits `failed` with `attempts >= 5` and its
+`last_error` explains why. That is the terminal state, not a bug: fix the root
+cause (or delete the row), don't raise the cap.
+
+**Common causes.** No worker consuming the `matching` queue (the default compose
+worker lists `matching` in `--queues`; a custom worker command must too — see
+[Operations](#operations-the-matching-celery-queue)); the LLM gateway down (rows
+autoretry then redrive transiently — recover the gateway); a genuinely
+unscoreable pair (permanent — `MatchScoringParseError` /
+`NoScorableDimensionsError`, capped as above).
+
+### 2. Failed-train triage
+
+**Symptom.** A profile never gets an active model, or a retrain didn't take. Its
+newest `match_models` row is `REJECTED`.
+
+`REJECTED` is one status with three distinct causes — tell them apart from the
+row's columns and the log:
+
+| Cause | Row fingerprint | Log line |
+|---|---|---|
+| **Label floor** (`< MATCHING_MIN_TRAINING_LABELS`) | `trained_at IS NULL`, `mlflow_run_id IS NULL`, `label_count < 100` | `match model training rejected: not enough labels` |
+| **Trainer / registry exception** | `trained_at IS NULL`, `mlflow_run_id IS NULL` (train or MLflow log threw) | `match model training failed, candidate rejected` (+ `error_type`) |
+| **Lost the quality gate** | `trained_at` set, `mlflow_run_id` / `holdout_mae` set | `match model candidate lost quality gate` (+ `candidate_mae`, `incumbent_mae`) |
+
+**Diagnose.**
+
+```sql
+SELECT id, status, label_count, feedback_label_count,
+       holdout_mae, holdout_r2, mlflow_run_id, trained_at, created_at
+FROM match_models
+WHERE profile_id = '<uuid>'
+ORDER BY created_at DESC;
+```
+
+A rejected candidate **keeps** its `mlflow_run_id` and holdout metrics, so a lost
+gate is still an inspectable MLflow run — open it in the MLflow UI
+(<http://localhost:5000>) for params (extractor, alpha, label counts) and metrics
+(MAE / R²). A label-floor or exception rejection has no run to inspect; check the
+matching log with the candidate's `model_id`.
+
+**Note on stuck retrains.** A crashed run leaves a `CANDIDATE` row that blocks new
+trains for the 1 h guard window (`CANDIDATE_GUARD_WINDOW`); it ages out on its
+own. If you must retrain sooner, delete the stale candidate:
+`DELETE FROM match_models WHERE profile_id = '<uuid>' AND status = 'candidate';`.
+
+### 3. MLflow (or MinIO) outage
+
+The registry going down must never wedge scoring or corrupt the model set. Two
+directions, deliberately opposite:
+
+- **Scoring degrades to the LLM path.** If the active model's predictor cannot be
+  loaded (MLflow or MinIO unreachable), `score_match` logs a **warn**
+  (`match model load failed, falling back to LLM scoring`) and scores that pair
+  with the LLM instead. The outbox row **completes normally** — an outage is not a
+  scoring failure and does not increment `attempts` or poison the queue. Rows
+  written during the outage are `source=llm`; the model path resumes
+  automatically once the registry is back (the next load succeeds and the cache
+  refills).
+- **Training fails safe.** During the [quality gate](#quality-gate), loading the
+  incumbent is deliberately **not** swallowed: if it throws, the candidate is
+  `REJECTED` and the incumbent stays `ACTIVE`. An outage must never activate an
+  ungated model. A first-ever train (no incumbent) that can't reach MLflow to log
+  its run simply rejects its candidate; the first-train trigger re-enqueues it on
+  a later tick once the registry recovers.
+
+**Diagnose.** Grep the matching log for `match model load failed`; confirm
+`by_source` in `/matches/stats` shifting back toward `llm` during the outage.
+Bring MLflow and MinIO back, verify with the
+[smoke test](#mlflow-tracking-backend-m29-t1); no manual score fix-up is needed.
+
+### 4. Re-bootstrapping a profile
+
+To throw away a profile's scores and rebuild them from scratch, delete the score
+and outbox rows and re-save the filter. Because `match_scoring_jobs` is
+`UNIQUE (profile_id, cluster_id)` and backfill inserts `ON CONFLICT DO NOTHING`, a
+leftover **completed** outbox row would silently block re-enqueue — so the outbox
+rows must go too. And while any `ACTIVE` model exists, new scores come from the
+**model**, not the LLM; delete the models to bootstrap fresh from LLM labels.
+
+```sql
+-- re-bootstrap profile '<uuid>' from LLM labels:
+DELETE FROM match_scores        WHERE profile_id = '<uuid>';
+DELETE FROM match_scoring_jobs  WHERE profile_id = '<uuid>';
+DELETE FROM match_models        WHERE profile_id = '<uuid>';  -- else the model re-scores
+DELETE FROM match_trickle_state WHERE profile_id = '<uuid>';  -- reset the daily trickle
+```
+
+Then re-save the filter to trigger backfill:
+
+```
+PUT /api/v1/profiles/<uuid>/match-filter   (the same filter body)
+```
+
+Backfill re-enqueues the newest matching clusters (capped at
+`MATCHING_PROFILE_SCORING_CAP`); with the models gone, `score_match` uses the LLM
+path again, and once the profile re-accumulates `MATCHING_MIN_TRAINING_LABELS`
+labels the first-train trigger fires a fresh model.
+
+- **Keep the model, just re-score in place?** Delete only `match_scores` and
+  `match_scoring_jobs` (leave `match_models`); the re-saved-filter backfill then
+  re-scores via the active model. `match_scores.model_version_id` is
+  `ON DELETE SET NULL`, so deleting a model never deletes its scores — order the
+  deletes as above (scores first) or clear `model_version_id` yourself.
+- **Narrowing then re-widening the filter does not re-score** (decision #2):
+  scores are keyed `(profile_id, cluster_id)` independently of the filter. Only
+  deleting the score rows forces a re-score.

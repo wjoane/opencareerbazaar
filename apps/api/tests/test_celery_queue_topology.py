@@ -43,3 +43,23 @@ def test_no_consumer_queue_is_orphaned() -> None:
         f"Workers declare --queues no task is routed to: {sorted(orphaned)}. "
         "Remove the stale queue or add a task route."
     )
+
+
+def test_matching_maintenance_routed_to_matching_queue() -> None:
+    routes = celery_app.conf.task_routes
+    task = "app.workers.matching_tasks.matching_maintenance"
+    assert routes[task]["queue"] == "matching"
+
+
+def test_rescore_match_llm_routed_to_matching_queue() -> None:
+    routes = celery_app.conf.task_routes
+    task = "app.workers.matching_tasks.rescore_match_llm"
+    assert routes[task]["queue"] == "matching"
+
+
+def test_matching_maintenance_beat_entry_scheduled() -> None:
+    from app.core.config import settings
+
+    entry = celery_app.conf.beat_schedule["matching-maintenance"]
+    assert entry["task"] == "app.workers.matching_tasks.matching_maintenance"
+    assert entry["schedule"] == settings.matching_maintenance_interval_seconds

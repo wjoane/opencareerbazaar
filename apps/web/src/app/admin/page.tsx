@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Container } from "@/components/layout/container";
 import { Header } from "@/components/layout/header";
 import { PipelineDashboard } from "@/features/admin/components/pipeline-dashboard";
@@ -13,7 +14,15 @@ export default function AdminPage() {
       <Header />
       <main className="flex-1">
         <Container className="py-6">
-          <h1 className="mb-6 text-xl font-semibold">Pipeline dashboard</h1>
+          <div className="mb-6 flex items-center justify-between gap-4">
+            <h1 className="text-xl font-semibold">Pipeline dashboard</h1>
+            <Link
+              href="/admin/matching"
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
+              Matching health
+            </Link>
+          </div>
           <PipelineDashboard />
         </Container>
       </main>

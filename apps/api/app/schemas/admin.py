@@ -1,9 +1,15 @@
-"""Response contracts for the read-only admin pipeline-monitoring API (M24)."""
+"""Response contracts for the read-only admin pipeline-monitoring API (M24).
+
+The matching-observability contracts (M30-T4) live here too: they answer
+"is the matching loop healthy?" per finalized profile and follow the same
+read-only admin pattern.
+"""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel
 
@@ -66,3 +72,52 @@ class PageStat(BaseModel):
 class RunPagesResponse(BaseModel):
     run_id: uuid.UUID
     pages: list[PageStat]
+
+
+class MatchLabelCounts(BaseModel):
+    """``match_scores`` counts by source for one profile (M30-T4)."""
+
+    llm: int = 0
+    model: int = 0
+    feedback: int = 0
+
+
+class MatchOutboxDepth(BaseModel):
+    """Open ``match_scoring_jobs`` counts by status for one profile (M30-T4)."""
+
+    queued: int = 0
+    in_progress: int = 0
+    failed: int = 0
+
+
+class MatchActiveModelSummary(BaseModel):
+    """The profile's ACTIVE ``match_models`` row, projected for the dashboard."""
+
+    extractor: str
+    holdout_mae: Decimal | None
+    holdout_r2: Decimal | None
+    trained_at: datetime | None
+    label_count: int
+
+
+class MatchProfileOverview(BaseModel):
+    """One row of the matching-loop health view: everything for one profile."""
+
+    profile_id: uuid.UUID
+    profile_name: str
+    label_counts: MatchLabelCounts
+    outbox_depth: MatchOutboxDepth
+    active_model: MatchActiveModelSummary | None
+    pending_drift_count: int
+    last_trickle_run_at: datetime | None
+
+
+class MatchOverviewResponse(BaseModel):
+    """Per-finalized-profile matching-loop health, plus the shared drift floor.
+
+    ``drift_min_labels`` is echoed at the top level so the UI can render each
+    row's pending drift as ``count / threshold`` without hardcoding the setting.
+    """
+
+    drift_min_labels: int
+    profiles: list[MatchProfileOverview]

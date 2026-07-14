@@ -35,7 +35,6 @@ services:
   redis:
     restart: unless-stopped
 
-  # Inherits the "future" profile from the base file; only started with --profile future.
   qdrant:
     restart: unless-stopped
 

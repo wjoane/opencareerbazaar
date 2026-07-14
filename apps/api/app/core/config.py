@@ -180,4 +180,18 @@ class Settings(BaseSettings):
     # so the cache must stay small; ridge/TF-IDF artifacts are a few MB each.
     matching_model_cache_size: int = 8
 
+    # Matching (M30) — loop hardening. The hourly maintenance beat retrains a
+    # profile when at least ``matching_drift_min_labels`` fresh labels each
+    # diverge from the model's own prediction by more than ``matching_drift_delta``.
+    # "Fresh" means newer than the last train attempt (accepted or rejected), so a
+    # batch a rejected retrain already consumed never re-triggers (anti-hot-loop);
+    # the M29 quality gate still decides whether the retrain is accepted.
+    matching_drift_delta: float = 0.15
+    matching_drift_min_labels: int = 25
+    matching_maintenance_interval_seconds: int = 3600
+    # Daily LLM trickle: after a model takes over, re-judge at most this many of a
+    # profile's least-confident model scores with the LLM once per 24h, so training
+    # labels keep growing (the model no longer produces labels on its own).
+    matching_trickle_daily_budget: int = 10
+
 settings = Settings()

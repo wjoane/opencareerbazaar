@@ -130,6 +130,14 @@ class MatchScore(Base):
     is the provenance discriminator: set when a :class:`MatchModel` produced the
     score (NULL for LLM-scored rows) and reset to NULL if that model row is
     deleted. Deleting the parent profile or cluster cascades the row.
+
+    Drift bookkeeping (M30-T1): ``model_predicted`` is what the active model
+    predicted for the pair at label time — captured from the row's own model
+    score when a label (LLM or feedback) overwrites a model-scored row, and NULL
+    when no model prediction was available. ``label_updated_at`` stamps when the
+    row last became a training label; the model path is not a label, so it never
+    sets it. Together they let the drift check measure label-vs-prediction
+    divergence without reloading a model artifact.
     """
 
     __tablename__ = "match_scores"
@@ -180,6 +188,12 @@ class MatchScore(Base):
         ForeignKey("match_models.id", ondelete="SET NULL"),
         nullable=True,
     )
+    model_predicted: Mapped[Decimal | None] = mapped_column(
+        Numeric(4, 3), nullable=True
+    )
+    label_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     scored_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
@@ -188,6 +202,27 @@ class MatchScore(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+
+
+class MatchTrickleState(Base):
+    """Per-profile bookkeeping for the daily LLM trickle (M30).
+
+    One row per profile (``profile_id`` is the PK). ``last_run_at`` records when
+    the trickle last dispatched re-label jobs for the profile, gating the 24h
+    window in the M30-T3 maintenance beat. Deleting the parent profile cascades
+    the row. This task only adds the table; the trickle logic lands in M30-T3.
+    """
+
+    __tablename__ = "match_trickle_state"
+
+    profile_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("user_profiles.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    last_run_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
 

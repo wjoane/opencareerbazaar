@@ -281,6 +281,40 @@ def test_incumbent_load_failure_rejects_candidate(session):
         assert candidate.status == MatchModelStatus.REJECTED
 
 
+class _ExplodingTrainer:
+    """A trainer that raises mid-fit, standing in for a scikit-learn blowup."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def train(self, profile, examples) -> TrainingResult:
+        self.calls += 1
+        raise RuntimeError("fit diverged")
+
+
+def test_trainer_exception_rejects_candidate_incumbent_stays_active(session):
+    """A training run that raises mid-fit leaves the incumbent ACTIVE and the
+    candidate REJECTED (not stuck CANDIDATE), without leaking the exception (M30-T5).
+    """
+    profile_id = _seed_profile(session)
+    incumbent_id = _add_active_model(session, profile_id)
+    trainer = _ExplodingTrainer()
+
+    with session() as s:
+        # train_profile handles the failure internally; no exception escapes.
+        candidate = _service(s, trainer=trainer).train_profile(profile_id)
+        assert candidate is not None
+
+    assert trainer.calls == 1
+    with session() as s:
+        incumbent = s.get(MatchModel, incumbent_id)
+        assert incumbent.status == MatchModelStatus.ACTIVE
+        candidate = s.scalars(
+            select(MatchModel).where(MatchModel.id != incumbent_id)
+        ).one()
+        assert candidate.status == MatchModelStatus.REJECTED
+
+
 def test_label_count_short_circuits_without_training(session):
     profile_id = _seed_profile(session, score_count=_MIN_LABELS - 1)
     trainer = _FakeTrainer(holdout_mae=0.1)

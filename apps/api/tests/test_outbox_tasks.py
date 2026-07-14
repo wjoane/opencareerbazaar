@@ -265,3 +265,51 @@ def test_failed_match_scoring_row_redriven_only_under_attempt_cap(session, recor
 
     assert counts["match_scoring_jobs"] == 1
     assert recorders["match"].ids == [str(under_cap)]
+
+
+def test_poison_match_scoring_row_stops_redriving_at_max_attempts(
+    session, recorders, monkeypatch
+):
+    """A match_scoring_jobs row that fails every attempt is redriven exactly
+    ``settings.outbox_drain_max_attempts`` times, then abandoned (M30-T5).
+
+    Locks in the poison-message contract end-to-end against the drain's own
+    ``settings.outbox_drain_max_attempts`` (not a hard-coded cap): each drain
+    tick redrives the FAILED row while the worker keeps failing it; once the
+    attempt count reaches the cap the row leaves the redrive set for good.
+    """
+    monkeypatch.setattr(ot.settings, "outbox_drain_max_attempts", 3)
+
+    with session() as s:
+        job_id = _match_scoring(
+            s, status=matching_models.MatchScoringJobStatus.FAILED, attempts=0
+        )
+        s.commit()
+
+    redrives = 0
+    for _ in range(ot.settings.outbox_drain_max_attempts + 3):
+        counts = ot.drain_stalled_outboxes_callable(
+            session_factory=session, now=NOW,
+            stale_after_seconds=STALE_AFTER, batch_size=100,
+        )
+        if counts["match_scoring_jobs"] == 0:
+            break
+        redrives += 1
+        # Simulate the worker consuming the redriven row and failing it again:
+        # bump the attempt count and age it back past the staleness cutoff so the
+        # next tick reconsiders it (the real worker's ``_begin_attempt`` /
+        # ``_mark_failed`` do exactly this).
+        with session() as s:
+            row = s.get(matching_models.MatchScoringJob, job_id)
+            row.status = matching_models.MatchScoringJobStatus.FAILED
+            row.attempts += 1
+            row.started_at = OLD
+            row.completed_at = OLD
+            s.commit()
+
+    assert redrives == ot.settings.outbox_drain_max_attempts
+    assert recorders["match"].ids == [str(job_id)] * redrives
+    with session() as s:
+        row = s.get(matching_models.MatchScoringJob, job_id)
+        assert row.attempts == ot.settings.outbox_drain_max_attempts
+        assert row.status == matching_models.MatchScoringJobStatus.FAILED

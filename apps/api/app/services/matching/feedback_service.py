@@ -12,6 +12,15 @@ never modified, so clearing can recompute the original overall from them via
 to the model/LLM origin — always ``llm`` until the ``model_version_id`` column
 arrives in M29 — and drops the feedback fields.
 
+Drift bookkeeping (M30-T1): setting feedback is a training label, so it stamps
+``label_updated_at = now``. When the row was model-scored (``source == model``),
+its current machine ``score`` is copied into ``model_predicted`` before being
+overwritten — the model's prediction at label time, captured without reloading
+the artifact. LLM-sourced rows leave ``model_predicted`` NULL: no model
+prediction is available for them here. Clearing a label removes it rather than
+creating one, so it leaves both ``label_updated_at`` and ``model_predicted``
+untouched.
+
 Operations are idempotent: replaying the state a row is already in makes no
 change (and does not bump ``updated_at``). Clearing a row whose ``subscores``
 is ``NULL`` raises :class:`SubscoresUnavailableError`; a recompute that finds no
@@ -90,10 +99,14 @@ class MatchFeedbackService:
         return score
 
     def _apply(self, score: MatchScore, feedback: MatchFeedback) -> None:
+        now = _utcnow()
+        if score.source == MatchScoreSource.MODEL:
+            score.model_predicted = score.score
         score.score = _FEEDBACK_SCORES[feedback]
         score.source = MatchScoreSource.FEEDBACK
         score.feedback = feedback
-        score.feedback_at = _utcnow()
+        score.feedback_at = now
+        score.label_updated_at = now
 
     def _clear(self, score: MatchScore) -> None:
         if score.subscores is None:

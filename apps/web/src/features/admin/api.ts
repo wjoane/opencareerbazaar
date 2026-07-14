@@ -65,3 +65,42 @@ export function fetchRunPages(
     `/api/v1/admin/runs/${runUid}/pages`,
   );
 }
+
+export interface MatchLabelCounts {
+  llm: number;
+  model: number;
+  feedback: number;
+}
+
+export interface MatchOutboxDepth {
+  queued: number;
+  in_progress: number;
+  failed: number;
+}
+
+export interface MatchActiveModelSummary {
+  extractor: string;
+  holdout_mae: string | null;
+  holdout_r2: string | null;
+  trained_at: string | null;
+  label_count: number;
+}
+
+export interface MatchProfileOverview {
+  profile_id: string;
+  profile_name: string;
+  label_counts: MatchLabelCounts;
+  outbox_depth: MatchOutboxDepth;
+  active_model: MatchActiveModelSummary | null;
+  pending_drift_count: number;
+  last_trickle_run_at: string | null;
+}
+
+export interface MatchOverview {
+  drift_min_labels: number;
+  profiles: MatchProfileOverview[];
+}
+
+export function fetchMatchingOverview(): Promise<MatchOverview> {
+  return apiFetch<MatchOverview>("/api/v1/admin/matching/overview");
+}
