@@ -154,9 +154,12 @@ make db-migrate        # apply Alembic migrations (0001-0012)
 make test              # backend + frontend + package tests, all in Docker
 ```
 
-The web UI is at `http://localhost:3000`, the API at `http://localhost:8088`.
-Qdrant and MLflow are declared behind the Compose `future` profile and do
-not start with `make dev-up`. `make help` lists all targets.
+The web UI is at `http://localhost:3000`, the API at `http://localhost:8088`,
+and the MLflow UI at `http://localhost:5000` (Postgres-backed as of M29; on a
+pre-M29 Postgres volume, create its database once — see
+[`docs/matching.md`](docs/matching.md)). Qdrant is declared behind the Compose
+`future` profile and does not start with `make dev-up`. `make help` lists all
+targets.
 
 ### Developer demo flow
 

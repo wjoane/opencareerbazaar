@@ -122,6 +122,23 @@ cluster language filter (``apps/api/app/services/clusters``) and the
 """
 
 
+EDUCATION_ORDER: tuple[EducationLevel, ...] = (
+    EducationLevel.NONE,
+    EducationLevel.HIGH_SCHOOL,
+    EducationLevel.ASSOCIATE,
+    EducationLevel.BACHELOR,
+    EducationLevel.MASTER,
+    EducationLevel.PHD,
+)
+"""Education attainment levels ordered lowest to highest.
+
+Single source of truth for ranking ``EducationLevel`` values, shared by the
+cluster ``education_min`` filter (``apps/api/app/services/clusters``) and the
+``packages/matching`` education fit-feature. Keeping one order guarantees the
+SQL filter and the fit-feature rank levels identically.
+"""
+
+
 class CompanySize(StrEnum):
     XS = "1-10"
     S = "11-50"

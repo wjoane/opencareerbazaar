@@ -1,8 +1,9 @@
 # Job matching
 
 **Status:** In progress — M26 shipped (profile finalization + persisted match filter),
-M27 shipped (LLM scoring pipeline), and M28 shipped (matches read API, feedback
-capture, and the `/matches` page). M29–M30 are planned.
+M27 shipped (LLM scoring pipeline), M28 shipped (matches read API, feedback
+capture, and the `/matches` page), and M29 shipped (MLflow activation,
+per-profile ridge training, model takeover of scoring). M30 is planned.
 
 Matching turns a finished user profile into scored job recommendations. A user
 freezes a profile into an immutable **finalized** state, attaches exactly one
@@ -27,7 +28,7 @@ marked **planned**.
 | M26 | Profile finalization lifecycle + one persisted match filter per profile (incl. the language filter) | Shipped |
 | M27 | LLM scoring pipeline: outbox + `matching` Celery queue, prompt, worker, backfill + continuous dispatch | Shipped |
 | M28 | `/matches` page, match read API, feedback capture | Shipped |
-| M29 | MLflow activation, feature extraction, per-profile ridge training, model inference takeover | Planned |
+| M29 | MLflow activation, feature extraction, per-profile ridge training, model inference takeover | Shipped |
 | M30 | Drift-triggered retraining, LLM trickle, admin observability, failure hardening | Planned |
 
 ## Profile lifecycle and finalization gating
@@ -460,9 +461,11 @@ overall. Because the score row is now `source=feedback`, the scoring worker will
    `compute_overall` with the **current** weights (so a weight change since the
    original scoring is reflected on restore), applying the same null-drop /
    renormalization rule as [scoring](#null-drop-and-renormalization).
-3. Restore `source` to the machine origin — always **`llm`** today; when the
-   `model_version_id` column arrives in M29, a model-scored row restores to
-   `model`.
+3. Restore `source` to the machine origin: **`model`** when the row's
+   `model_version_id` is set (the score came from a per-profile model, M29),
+   otherwise **`llm`**. Note the [model-row subscores caveat](#model-row-subscores-caveat):
+   for a model row the recomputed value is a weighted fit-feature average, not
+   the original prediction — the daily trickle or next retrain (M30) corrects it.
 4. Clear `feedback` and `feedback_at`.
 
 **Idempotent replay.** Re-applying the state a row is already in is a no-op — it
@@ -489,12 +492,189 @@ server-side filtering.
 |---|---|---|
 | `MATCHING_DISPLAY_THRESHOLD` | `0.60` | Display-only cutoff returned on the matches list response; the UI partitions above/below it and honors a `?threshold=` override. Never filters server-side. |
 
-## Training and inference — planned (M29)
+## Training and inference (M29)
 
-Per-profile model training (MLflow registry, the `FeatureExtractor` seam and the
-`tfidf_structured_v1` extractor, ridge training with a quality gate, and model
-takeover of scoring) lands in **M29**. The MLflow runbook (init-script caveat,
-smoke test) will live here. See spec §9.
+Once a profile accumulates enough LLM-scored (and feedback) labels, a
+per-profile **ridge regression** model is trained from them and takes over
+scoring from the LLM. The pure ML layer — feature extraction, training,
+inference, and the MLflow registry calls — lives in `packages/matching`
+(ORM-free, clients injected); the app side owns label assembly, the
+`match_models` registry table, and the Celery task
+(`apps/api/app/services/matching/training_service.py`,
+`apps/api/app/workers/matching_tasks.py::train_match_model`).
+
+### Model lifecycle
+
+Each training attempt is one row in `match_models`, moving through a native
+enum status:
+
+```mermaid
+stateDiagram-v2
+    [*] --> candidate: train_match_model starts (row committed first)
+    candidate --> active: won the quality gate (or no incumbent)
+    candidate --> rejected: too few labels / training failed / lost the gate
+    active --> retired: superseded by a newer active model
+    retired --> [*]
+    rejected --> [*]
+```
+
+- The **`candidate`** row is inserted and committed at task start. This is the
+  duplicate-train guard: a second run finding a candidate younger than **1 h**
+  skips instead of training concurrently. A crashed run leaves a stale
+  candidate that simply ages out of the window; every *handled* failure marks
+  its candidate `rejected`.
+- At most **one `active` model per profile**, enforced by a partial unique
+  index (`uq_match_models_active_per_profile`). Activation is transactional:
+  the incumbent flips `active → retired` before the candidate flips
+  `candidate → active`, in one commit.
+- Rejected candidates keep their `mlflow_run_id` and holdout metrics — a lost
+  gate is still an inspectable MLflow run.
+
+### First-train trigger
+
+The continuous dispatch tick (M27) also runs the first-train check: every
+finalized, non-deleted profile with a stored filter, **no active model**, no
+candidate inside the guard window, and at least
+`MATCHING_MIN_TRAINING_LABELS` (default 100) `match_scores` rows gets a
+`train_match_model` task enqueued (queue `matching`). Retrains after the first
+model are **drift-driven** and land in M30.
+
+### Labels and training
+
+Every `match_scores` row of the profile becomes one training example:
+`label = score`, and the example counts as **feedback** when `source =
+feedback` or `feedback` is set. Feedback examples carry
+`MATCHING_FEEDBACK_SAMPLE_WEIGHT` (default 5.0) as their ridge
+`sample_weight`, so user judgments outweigh bootstrap LLM labels in the fit.
+
+The trainer (`RidgeMatchTrainer`) splits labels into ~80/20 train/holdout
+**deterministically** — holdout membership is a hash of `cluster_id`, so the
+same labels always split the same way — fits `tfidf_structured_v1` features
+(TF-IDF word + char n-grams over title+description, hstacked with six dense
+fit-features) plus `Ridge(alpha=1.0)`, and reports holdout **MAE** and **R²**.
+The run is logged to MLflow (params, metrics, and the pickled pipeline as the
+artifact) and the returned `run_id` / `model_uri` land on the `match_models`
+row.
+
+### Quality gate
+
+A candidate never silently replaces a better incumbent. When the profile
+already has an active model, the incumbent's pipeline is loaded from MLflow
+and evaluated **on the candidate's own holdout**; the candidate wins iff
+
+```
+candidate_mae <= incumbent_mae + MATCHING_RETRAIN_MAE_TOLERANCE   (default 0.0)
+```
+
+The loser is `rejected`. If the incumbent cannot be loaded during the gate
+(registry outage), the **candidate is rejected** and the incumbent stays
+active — an outage must never activate an ungated model. (The scoring-time
+fallback is the opposite direction: see below.)
+
+### Model takeover in `score_match`
+
+Once a profile has an active model, the `score_match` worker scores with it
+instead of the LLM:
+
+- The predictor is loaded through a **bounded per-process LRU cache**
+  (`MATCHING_MODEL_CACHE_SIZE`, default 8), keyed by the `match_models` row id
+  — a retrain activates a *new* row, so the cache can never serve a stale
+  artifact.
+- Model-path rows are written with `source = model`, `model_version_id`
+  pointing at the active row, the six fit-feature values as `subscores`, and
+  `rationale` / prompt fields NULL. Predictions are clipped to `[0, 1]` and
+  quantized to 3 decimals, same as the LLM path.
+- **Fallback:** if the predictor cannot be loaded (MLflow or MinIO down), the
+  worker logs a warning and scores with the **LLM path** instead — a registry
+  outage must not poison the scoring queue.
+- Feedback rows are still never overwritten, on either path.
+
+#### Model-row subscores caveat
+
+LLM-row `subscores` are per-dimension **judgments** from the judge prompt.
+Model-row `subscores` are the six **code-computed fit-features**
+(skills overlap, experience fit, language fit, location/remote fit, education
+fit, salary overlap) for the scored job — stored for transparency, but *not*
+LLM judgments and *not* the inputs the overall score was averaged from (the
+model's prediction is the score). Consequence: clearing feedback on a
+model-scored row recomputes a weighted fit-feature average, not the original
+prediction; the daily LLM trickle or the next retrain (M30) corrects it.
+
+### The extractor seam
+
+Feature extraction sits behind the `FeatureExtractor` Protocol
+(`packages/matching/src/jobfitengine_matching/features.py`): `name`,
+`fit(profile, jobs)`, `transform(jobs) -> sparse matrix`. `tfidf_structured_v1`
+is the only implementation today. To add an embeddings extractor later:
+
+1. Implement the Protocol in `packages/matching` (new `name`, e.g.
+   `embeddings_v1`), keeping clients injected — no direct model-provider calls.
+2. Have the trainer use it; the extractor name is logged to MLflow and stored
+   on `match_models.feature_extractor`, so old rows remain interpretable.
+3. Nothing else changes: the pipeline object (profile + extractor + regressor)
+   is pickled whole, so inference and the registry are extractor-agnostic.
+
+### Environment reference (M29)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MATCHING_MIN_TRAINING_LABELS` | `100` | Labels needed before the first train is triggered (also the floor inside the task). |
+| `MATCHING_FEEDBACK_SAMPLE_WEIGHT` | `5.0` | Ridge `sample_weight` for feedback-bearing labels. |
+| `MATCHING_RETRAIN_MAE_TOLERANCE` | `0.0` | Quality-gate slack added to the incumbent's MAE. |
+| `MATCHING_MODEL_CACHE_SIZE` | `8` | Loaded predictors kept per worker process (LRU). |
+| `MLFLOW_TRACKING_URI` | `http://mlflow:5000` | Tracking server used for logging runs and resolving `runs:/…` artifacts. |
+| `MLFLOW_POSTGRES_DB` / `_USER` / `_PASSWORD` | — | MLflow's tracking database (created by the postgres init script). |
+
+The **worker** compose service additionally maps `MLFLOW_S3_ENDPOINT_URL` and
+`AWS_*` from the `S3_*` values: MLflow artifacts are uploaded/downloaded by the
+*client's* boto3 directly against MinIO, not proxied through the tracking
+server. An operator running workers outside compose must provide the same
+variables.
+
+### MLflow tracking backend (M29-T1)
+
+The `mlflow` compose service is first-class as of M29-T1: it starts with
+`make dev-up`, stores tracking data in a dedicated Postgres database
+(`MLFLOW_POSTGRES_DB` / `MLFLOW_POSTGRES_USER` / `MLFLOW_POSTGRES_PASSWORD`,
+mirrored in `.env-example`), and writes artifacts to the MinIO models bucket
+(`MLFLOW_ARTIFACT_ROOT`). The database is created by
+`infra/postgres/init/02-mlflow.sh`.
+
+**Caveat — existing deployments.** Postgres runs `/docker-entrypoint-initdb.d`
+scripts **only when the data volume is empty**, so any deployment that predates
+M29 already has a populated volume and the mlflow user/database will *not* be
+created automatically. Run the init script once by hand (it reads the
+`MLFLOW_POSTGRES_*` values already present in the container's environment):
+
+```bash
+docker compose exec postgres /docker-entrypoint-initdb.d/02-mlflow.sh
+```
+
+The previous parked service used a SQLite store on the `mlflow_data` volume;
+that volume is retired without migration — this repo is pre-production and no
+tracking data existed.
+
+**Smoke test.** Verify the Postgres backend and the MinIO artifact path
+end-to-end from the api container:
+
+```bash
+docker compose exec api python - <<'PY'
+import mlflow
+mlflow.set_tracking_uri("http://mlflow:5000")
+mlflow.set_experiment("smoke")
+with mlflow.start_run() as run:
+    mlflow.log_param("smoke", 1)
+    mlflow.log_metric("value", 0.5)
+    mlflow.log_text("hello", "smoke.txt")
+print("run:", run.info.run_id)
+PY
+```
+
+Then confirm the run appears in the MLflow UI (<http://localhost:5000>) and the
+artifact landed under the models bucket in MinIO
+(<http://localhost:9001>, path `mlflow/<experiment_id>/<run_id>/artifacts/`).
+A failure at `log_text` with an S3 error means the `AWS_*` /
+`MLFLOW_S3_ENDPOINT_URL` mapping is wrong or the bucket is missing.
 
 ## Loop hardening — planned (M30)
 
@@ -511,5 +691,9 @@ configuration — `MATCHING_LLM_MODEL`, the six `MATCHING_WEIGHT_*` weights,
 the [scoring environment reference](#environment-reference) above and mirrored in
 `.env-example`. M28 adds one variable — `MATCHING_DISPLAY_THRESHOLD` (default
 `0.60`), documented under [Display threshold](#display-threshold) and likewise
-mirrored in `.env-example`. Remaining variables (the `MLFLOW_POSTGRES_*` group)
-arrive with the milestones that add them; the full table is in spec §12.
+mirrored in `.env-example`. M29 adds the training/inference group —
+`MATCHING_MIN_TRAINING_LABELS`, `MATCHING_FEEDBACK_SAMPLE_WEIGHT`,
+`MATCHING_RETRAIN_MAE_TOLERANCE`, `MATCHING_MODEL_CACHE_SIZE`, and the
+`MLFLOW_POSTGRES_*` group (DB, USER, PASSWORD) — documented under
+[Training and inference](#environment-reference-m29) and mirrored in
+`.env-example`; the full table is in spec §12.

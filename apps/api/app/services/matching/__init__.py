@@ -11,6 +11,10 @@ from app.services.matching.filter_service import (
 )
 from app.services.matching.ownership import ProfileNotFoundError
 from app.services.matching.query_service import MatchQueryService
+from app.services.matching.training_service import (
+    MatchTrainingService,
+    TrainingTargetMissingError,
+)
 
 __all__ = [
     "InvalidStoredFilterError",
@@ -20,6 +24,8 @@ __all__ = [
     "MatchQueryService",
     "MatchScoreNotFoundError",
     "MatchScoringDispatchService",
+    "MatchTrainingService",
     "ProfileNotFoundError",
     "SubscoresUnavailableError",
+    "TrainingTargetMissingError",
 ]

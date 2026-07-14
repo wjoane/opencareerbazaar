@@ -65,6 +65,21 @@ class MatchFeedback(StrEnum):
     DISMISSED = "dismissed"
 
 
+class MatchModelStatus(StrEnum):
+    """Lifecycle states for a :class:`MatchModel` registry row.
+
+    A profile has at most one ``ACTIVE`` model at a time (enforced by a partial
+    unique index). ``CANDIDATE`` rows are freshly trained and awaiting the
+    quality gate, ``REJECTED`` lost the gate or failed training, and ``RETIRED``
+    was superseded by a newer active model.
+    """
+
+    CANDIDATE = "candidate"
+    ACTIVE = "active"
+    REJECTED = "rejected"
+    RETIRED = "retired"
+
+
 class MatchScoringJobStatus(StrEnum):
     """Lifecycle states for a :class:`MatchScoringJob` outbox row.
 
@@ -111,8 +126,10 @@ class MatchScore(Base):
     At most one row per pair (``profile_id, cluster_id`` is ``UNIQUE``); the
     scoring worker upserts. ``score`` is a ``NUMERIC(4,3)`` in ``[0, 1]``, the
     weighted overall computed from the optional ``subscores``. ``feedback`` is
-    user-supplied and is never overwritten by re-scoring. Deleting the parent
-    profile or cluster cascades the row.
+    user-supplied and is never overwritten by re-scoring. ``model_version_id``
+    is the provenance discriminator: set when a :class:`MatchModel` produced the
+    score (NULL for LLM-scored rows) and reset to NULL if that model row is
+    deleted. Deleting the parent profile or cluster cascades the row.
     """
 
     __tablename__ = "match_scores"
@@ -157,6 +174,11 @@ class MatchScore(Base):
     )
     feedback_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    model_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("match_models.id", ondelete="SET NULL"),
+        nullable=True,
     )
     scored_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
@@ -230,6 +252,70 @@ class MatchDispatchState(Base):
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
     enhancer_watermark: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+
+
+class MatchModel(Base):
+    """App-side registry row for a per-profile match-scoring model (M29).
+
+    Points at the trained artifact in MLflow (``mlflow_run_id`` /
+    ``mlflow_model_uri`` are NULL while training is in flight) and records the
+    holdout metrics and label counts behind the quality gate. A profile has at
+    most one ``ACTIVE`` model at any time, enforced by the partial unique index
+    ``uq_match_models_active_per_profile`` — multiple ``CANDIDATE`` /
+    ``REJECTED`` / ``RETIRED`` rows per profile are allowed. Deleting the parent
+    profile cascades its model rows; ``match_scores.model_version_id`` is set
+    NULL when a referenced model row is deleted.
+
+    ``label_count`` / ``feedback_label_count`` default to ``0`` so the training
+    task can insert a bare ``CANDIDATE`` row before the label set is assembled.
+    """
+
+    __tablename__ = "match_models"
+    __table_args__ = (
+        Index(
+            "uq_match_models_active_per_profile",
+            "profile_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+            sqlite_where=text("status = 'active'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    profile_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("user_profiles.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    status: Mapped[MatchModelStatus] = mapped_column(
+        _pg_enum_owned(MatchModelStatus, "match_model_status_enum"),
+        nullable=False,
+    )
+    feature_extractor: Mapped[str] = mapped_column(String, nullable=False)
+    mlflow_run_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    mlflow_model_uri: Mapped[str | None] = mapped_column(String, nullable=True)
+    label_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    feedback_label_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    holdout_mae: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    holdout_r2: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    trained_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    activated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow

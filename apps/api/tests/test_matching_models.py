@@ -5,14 +5,20 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
+from _support import configure_sqlite_savepoints
+from app.db.base import Base
 from app.models.cluster import JobCluster
 from app.models.documents import ProfileStatus, User, UserProfile
 from app.models.matching import (
     MatchDispatchState,
     MatchFeedback,
+    MatchModel,
+    MatchModelStatus,
     MatchScore,
     MatchScoreSource,
     MatchScoringJob,
@@ -183,3 +189,136 @@ def test_match_dispatch_state_singleton_check_rejects_other_id(db: Session) -> N
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
+
+
+def _model(
+    profile: UserProfile,
+    status: MatchModelStatus,
+    *,
+    extractor: str = "tfidf_structured_v1",
+) -> MatchModel:
+    return MatchModel(
+        profile_id=profile.id,
+        status=status,
+        feature_extractor=extractor,
+    )
+
+
+def test_match_model_round_trip(db: Session) -> None:
+    profile = _profile(db)
+    model = MatchModel(
+        profile_id=profile.id,
+        status=MatchModelStatus.CANDIDATE,
+        feature_extractor="tfidf_structured_v1",
+    )
+    db.add(model)
+    db.commit()
+    db.expire_all()
+
+    loaded = db.get(MatchModel, model.id)
+    assert loaded is not None
+    assert loaded.status == MatchModelStatus.CANDIDATE
+    assert loaded.feature_extractor == "tfidf_structured_v1"
+    assert loaded.mlflow_run_id is None
+    assert loaded.mlflow_model_uri is None
+    assert loaded.label_count == 0
+    assert loaded.feedback_label_count == 0
+    assert loaded.holdout_mae is None
+    assert loaded.holdout_r2 is None
+    assert loaded.trained_at is None
+    assert loaded.activated_at is None
+    assert loaded.created_at is not None
+    assert loaded.updated_at is not None
+
+
+def test_match_model_second_active_per_profile_rejected(db: Session) -> None:
+    profile = _profile(db)
+    db.add(_model(profile, MatchModelStatus.ACTIVE))
+    db.commit()
+
+    db.add(_model(profile, MatchModelStatus.ACTIVE))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+def test_match_model_partial_index_allows_non_active_duplicates(db: Session) -> None:
+    profile = _profile(db)
+    db.add(_model(profile, MatchModelStatus.ACTIVE))
+    db.add(_model(profile, MatchModelStatus.CANDIDATE))
+    db.add(_model(profile, MatchModelStatus.CANDIDATE))
+    db.add(_model(profile, MatchModelStatus.REJECTED))
+    db.add(_model(profile, MatchModelStatus.REJECTED))
+    db.add(_model(profile, MatchModelStatus.RETIRED))
+    db.add(_model(profile, MatchModelStatus.RETIRED))
+    db.commit()
+
+    active_count = (
+        db.query(MatchModel)
+        .filter(
+            MatchModel.profile_id == profile.id,
+            MatchModel.status == MatchModelStatus.ACTIVE,
+        )
+        .count()
+    )
+    total = db.query(MatchModel).filter(MatchModel.profile_id == profile.id).count()
+    assert active_count == 1
+    assert total == 7
+
+
+def test_match_model_active_allowed_for_different_profiles(db: Session) -> None:
+    profile_a = _profile(db)
+    profile_b = _profile(db)
+    db.add(_model(profile_a, MatchModelStatus.ACTIVE))
+    db.add(_model(profile_b, MatchModelStatus.ACTIVE))
+    db.commit()
+
+    active_total = (
+        db.query(MatchModel).filter(MatchModel.status == MatchModelStatus.ACTIVE).count()
+    )
+    assert active_total == 2
+
+
+def test_match_score_model_version_fk_sets_null_on_model_delete() -> None:
+    """Deleting a model row nulls the referencing ``match_scores`` rows.
+
+    Verified on an FK-enabled sqlite engine; the default test engine does not
+    enforce foreign keys, so ``ON DELETE SET NULL`` cannot be observed there.
+    """
+    engine = configure_sqlite_savepoints(
+        create_engine(
+            "sqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        ),
+        enable_foreign_keys=True,
+    )
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as session:
+            profile = _profile(session)
+            cluster = _cluster(session)
+            model = _model(profile, MatchModelStatus.ACTIVE)
+            session.add(model)
+            session.commit()
+
+            score = MatchScore(
+                profile_id=profile.id,
+                cluster_id=cluster.id,
+                score=Decimal("0.750"),
+                source=MatchScoreSource.MODEL,
+                model_version_id=model.id,
+                scored_at=datetime.now(tz=timezone.utc),
+            )
+            session.add(score)
+            session.commit()
+
+            session.delete(model)
+            session.commit()
+            session.expire_all()
+
+            loaded = session.get(MatchScore, score.id)
+            assert loaded is not None
+            assert loaded.model_version_id is None
+    finally:
+        Base.metadata.drop_all(engine)

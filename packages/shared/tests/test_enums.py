@@ -70,3 +70,15 @@ def test_cefr_order_is_ascending_and_complete() -> None:
         enums.CefrLevel.NATIVE,
     )
     assert set(enums.CEFR_ORDER) == set(enums.CefrLevel)
+
+
+def test_education_order_is_ascending_and_complete() -> None:
+    assert enums.EDUCATION_ORDER == (
+        enums.EducationLevel.NONE,
+        enums.EducationLevel.HIGH_SCHOOL,
+        enums.EducationLevel.ASSOCIATE,
+        enums.EducationLevel.BACHELOR,
+        enums.EducationLevel.MASTER,
+        enums.EducationLevel.PHD,
+    )
+    assert set(enums.EDUCATION_ORDER) == set(enums.EducationLevel)

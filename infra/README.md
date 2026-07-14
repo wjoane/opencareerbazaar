@@ -10,11 +10,17 @@ This folder contains local infrastructure configuration for the development and 
 - MinIO for S3-compatible object storage.
 - LiteLLM as the model gateway.
 - Ollama for local model serving.
-- MLflow for experiment tracking.
+- MLflow for experiment tracking (M29). Tracking store: a dedicated Postgres
+  database created by `postgres/init/02-mlflow.sh`; artifacts: the MinIO models
+  bucket. The image is built locally from `mlflow/Dockerfile` because the stock
+  `ghcr.io/mlflow/mlflow` image lacks the Postgres driver (`psycopg2`) and S3
+  client (`boto3`). On deployments whose Postgres volume predates M29, create
+  the mlflow user/database once by hand — see `docs/matching.md`
+  (MLflow tracking backend).
 
-> Qdrant and MLflow are gated behind the Compose `future` profile: they do
-> **not** start with `make dev-up`. Enable them with
-> `docker-compose --profile future ... up` once a consumer ships.
+> Qdrant is gated behind the Compose `future` profile: it does **not** start
+> with `make dev-up`. Enable it with `docker-compose --profile future ... up`
+> once a consumer ships.
 
 ## Adding a service
 

@@ -163,4 +163,21 @@ class Settings(BaseSettings):
     # never filters rows out server-side (below-threshold rows are still listed).
     matching_display_threshold: float = 0.60
 
+    # Matching (M29) — per-profile model training. A profile's first training
+    # run is triggered once it has accumulated ``matching_min_training_labels``
+    # match scores; feedback-bearing labels weigh
+    # ``matching_feedback_sample_weight`` times a bootstrap LLM label in the
+    # ridge fit. The quality gate lets a candidate replace the incumbent iff
+    # ``candidate_mae <= incumbent_mae + matching_retrain_mae_tolerance`` on the
+    # candidate's holdout. ``mlflow_tracking_uri`` is where training runs and
+    # model artifacts are logged (the M29-T1 MLflow service).
+    matching_min_training_labels: int = 100
+    matching_feedback_sample_weight: float = 5.0
+    matching_retrain_mae_tolerance: float = 0.0
+    mlflow_tracking_uri: str = "http://mlflow:5000"
+    # Inference (M29-T5): loaded predictors are kept in a bounded per-process
+    # LRU keyed by model row id. The worker image is shared across all queues,
+    # so the cache must stay small; ridge/TF-IDF artifacts are a few MB each.
+    matching_model_cache_size: int = 8
+
 settings = Settings()

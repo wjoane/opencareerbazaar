@@ -1,10 +1,21 @@
-"""Celery task for the M27 LLM match-scoring stage.
+"""Celery tasks for the matching pipeline: LLM scoring (M27) and training (M29).
 
-Consumes one ``match_scoring_jobs`` outbox row (its ``id`` is the task's single
-string argument) and produces exactly one ``match_scores`` row for the
-``(profile, cluster)`` pair. The LLM judge lives in ``packages/matching``
-(:class:`LlmMatchScorer`); this task only wires it to the ORM, the settings,
-and the outbox lifecycle.
+``score_match`` consumes one ``match_scoring_jobs`` outbox row (its ``id`` is
+the task's single string argument) and produces exactly one ``match_scores``
+row for the ``(profile, cluster)`` pair. The LLM judge lives in
+``packages/matching`` (:class:`LlmMatchScorer`); this task only wires it to
+the ORM, the settings, and the outbox lifecycle. ``train_match_model`` runs
+one per-profile training attempt through :class:`MatchTrainingService`; the
+first-train trigger inside the dispatch tick enqueues it.
+
+Model takeover (M29-T5): once a profile has an ``ACTIVE`` ``match_models``
+row, ``score_match`` scores with its :class:`MatchPredictor` (loaded through
+the bounded per-process :class:`PredictorCache`) instead of the LLM. Model
+rows carry ``source=model``, ``model_version_id``, and the six code-computed
+fit-features as ``subscores`` (not LLM judgments — documented caveat); the
+rationale and prompt fields stay NULL. A predictor that fails to load (MLflow
+or MinIO outage) logs a warning and falls back to the LLM path — a registry
+outage must not poison the scoring queue.
 
 Failure policy mirrors :mod:`app.workers.enhancement_tasks`:
 
@@ -45,6 +56,9 @@ from app.db.session import get_session_factory
 from app.models import documents as doc_models, matching as matching_models
 from app.models.cluster import JobCluster
 from app.services.matching.dispatch import MatchScoringDispatchService
+from app.services.matching.docs import build_job_doc
+from app.services.matching.model_cache import PredictorCache
+from app.services.matching.training_service import MatchTrainingService
 from app.services.matching.weights import build_match_weights
 from app.workers.celery_app import celery_app
 from jobfitengine_documents import ProfileData
@@ -52,6 +66,8 @@ from jobfitengine_llm_gateway import LiteLLMCompletionClient
 from jobfitengine_matching import (
     LlmMatchScore,
     LlmMatchScorer,
+    MatchPrediction,
+    MatchPredictor,
     MatchScoringParseError,
     NoScorableDimensionsError,
     compute_overall,
@@ -60,6 +76,16 @@ from jobfitengine_matching import (
 from jobfitengine_shared.logging import get_logger
 
 log = get_logger("matching", "general")
+
+# One predictor cache per worker process; keyed by match_models.id, so a
+# retrain (which activates a *new* row) can never serve a stale artifact.
+_predictor_cache = PredictorCache(settings.matching_model_cache_size)
+
+LoadPredictor = Callable[[uuid.UUID, str], MatchPredictor]
+
+
+def _load_predictor_cached(model_id: uuid.UUID, model_uri: str) -> MatchPredictor:
+    return _predictor_cache.get(model_id, model_uri)
 
 
 class _TargetMissing(RuntimeError):
@@ -197,10 +223,76 @@ def _apply_score(
     score.source = matching_models.MatchScoreSource.LLM
     score.prompt_key = result.prompt_key
     score.prompt_version = result.prompt_version
+    score.model_version_id = None
     score.scored_at = now
 
 
-def _process(s: Session, *, job: matching_models.MatchScoringJob) -> None:
+def _apply_model_score(
+    score: matching_models.MatchScore,
+    prediction: MatchPrediction,
+    model_version_id: uuid.UUID,
+    now: datetime,
+) -> None:
+    """Write a model-path score: fit-feature subscores, no rationale/prompt."""
+    score.score = prediction.score
+    score.subscores = prediction.subscores
+    score.rationale = None
+    score.source = matching_models.MatchScoreSource.MODEL
+    score.prompt_key = None
+    score.prompt_version = None
+    score.model_version_id = model_version_id
+    score.scored_at = now
+
+
+def _ensure_score_row(
+    s: Session,
+    existing: matching_models.MatchScore | None,
+    profile_id: uuid.UUID,
+    cluster_id: uuid.UUID,
+) -> matching_models.MatchScore:
+    if existing is not None:
+        return existing
+    row = matching_models.MatchScore(profile_id=profile_id, cluster_id=cluster_id)
+    s.add(row)
+    return row
+
+
+def _resolve_active_predictor(
+    s: Session, profile_id: uuid.UUID, load_predictor: LoadPredictor
+) -> tuple[matching_models.MatchModel, MatchPredictor] | None:
+    """Return the profile's active model row and its loaded predictor.
+
+    ``None`` (→ LLM path) when the profile has no active model or the
+    predictor cannot be loaded — a registry/artifact-store outage degrades to
+    LLM scoring instead of failing the outbox row.
+    """
+    model = s.scalars(
+        select(matching_models.MatchModel).where(
+            matching_models.MatchModel.profile_id == profile_id,
+            matching_models.MatchModel.status == matching_models.MatchModelStatus.ACTIVE,
+        )
+    ).first()
+    if model is None or not model.mlflow_model_uri:
+        return None
+    try:
+        return model, load_predictor(model.id, model.mlflow_model_uri)
+    except Exception as exc:  # noqa: BLE001
+        log.warn(
+            "match model load failed, falling back to LLM scoring",
+            profile_id=str(profile_id),
+            model_id=str(model.id),
+            error_type=type(exc).__name__,
+            exc=exc,
+        )
+        return None
+
+
+def _process(
+    s: Session,
+    *,
+    job: matching_models.MatchScoringJob,
+    load_predictor: LoadPredictor,
+) -> None:
     """Score the pair (or skip) and finalize the outbox row in one commit."""
     profile_id, cluster_id = job.profile_id, job.cluster_id
     try:
@@ -243,27 +335,33 @@ def _process(s: Session, *, job: matching_models.MatchScoringJob) -> None:
             )
             return
 
-        profile_json = redact_profile(_latest_profile_data(s, profile_id))
-        job_json = _cluster_to_json(cluster)
-        result = _score_with_llm(
-            profile_json=profile_json, job_json=job_json, model=_scoring_model()
-        )
-        overall = compute_overall(result.assessment.subscores, build_match_weights())
-
-        now = _utcnow()
-        if existing is None:
-            existing = matching_models.MatchScore(
-                profile_id=profile_id, cluster_id=cluster_id
+        # The score row is created only after a score exists: creating it
+        # earlier would let the session autoflush a half-built row (NULL
+        # score) during the intermediate SELECTs below.
+        resolved = _resolve_active_predictor(s, profile_id, load_predictor)
+        if resolved is not None:
+            model_row, predictor = resolved
+            prediction = predictor.predict(build_job_doc(cluster))
+            existing = _ensure_score_row(s, existing, profile_id, cluster_id)
+            _apply_model_score(existing, prediction, model_row.id, _utcnow())
+        else:
+            profile_json = redact_profile(_latest_profile_data(s, profile_id))
+            result = _score_with_llm(
+                profile_json=profile_json,
+                job_json=_cluster_to_json(cluster),
+                model=_scoring_model(),
             )
-            s.add(existing)
-        _apply_score(existing, result, overall, now)
+            overall = compute_overall(result.assessment.subscores, build_match_weights())
+            existing = _ensure_score_row(s, existing, profile_id, cluster_id)
+            _apply_score(existing, result, overall, _utcnow())
 
         job.status = matching_models.MatchScoringJobStatus.COMPLETED
-        job.completed_at = now
+        job.completed_at = existing.scored_at
         s.commit()
         log.info(
             "match scored",
-            profile_id=str(profile_id), cluster_id=str(cluster_id), score=str(overall),
+            profile_id=str(profile_id), cluster_id=str(cluster_id),
+            score=str(existing.score), source=existing.source.value,
         )
     except _PERMANENT_ERRORS as exc:
         s.rollback()
@@ -286,7 +384,10 @@ def _process(s: Session, *, job: matching_models.MatchScoringJob) -> None:
 
 
 def score_match_callable(
-    job_id: str, *, session_factory: Callable[[], Session] | None = None
+    job_id: str,
+    *,
+    session_factory: Callable[[], Session] | None = None,
+    load_predictor: LoadPredictor | None = None,
 ) -> None:
     session_factory = session_factory or get_session_factory()
     job_uid = uuid.UUID(job_id)
@@ -298,7 +399,7 @@ def score_match_callable(
             return
         _begin_attempt(job)
         s.commit()
-        _process(s, job=job)
+        _process(s, job=job, load_predictor=load_predictor or _load_predictor_cached)
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -346,19 +447,34 @@ def dispatch_match_scoring_callable(
     *,
     session_factory: Callable[[], Session] | None = None,
     enqueue_score: Callable[[uuid.UUID], Any] | None = None,
+    enqueue_train: Callable[[uuid.UUID], Any] | None = None,
 ) -> list[uuid.UUID]:
     """Score newly enhanced clusters against every finalized profile's filter.
 
     The steady-state dispatch tick (M27-T6); delegates to
-    :meth:`MatchScoringDispatchService.dispatch_new_clusters`. The Celery enqueue
-    is injected (defaulting to ``score_match.delay``) so tests drive it without a
-    broker.
+    :meth:`MatchScoringDispatchService.dispatch_new_clusters`. Each tick also
+    runs the first-train trigger (M29-T4): profiles that have accumulated
+    enough match scores but have no active model (and no candidate inside the
+    guard window) get a ``train_match_model`` task enqueued. Both Celery
+    enqueues are injected (defaulting to ``.delay``) so tests drive the tick
+    without a broker.
     """
     session_factory = session_factory or get_session_factory()
     enqueue = enqueue_score or _enqueue_score
+    enqueue_training = enqueue_train or _enqueue_train
     with session_factory() as s:
         service = MatchScoringDispatchService(s, enqueue_score=enqueue)
-        return service.dispatch_new_clusters()
+        job_ids = service.dispatch_new_clusters()
+
+        due_profiles = MatchTrainingService(s).due_first_train_profile_ids()
+        for profile_id in due_profiles:
+            enqueue_training(profile_id)
+        if due_profiles:
+            log.info(
+                "first-train trigger enqueued",
+                profiles=len(due_profiles),
+            )
+        return job_ids
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -366,3 +482,34 @@ def dispatch_match_scoring_callable(
 )
 def dispatch_match_scoring() -> None:
     dispatch_match_scoring_callable()
+
+
+def train_match_model_callable(
+    profile_id: str,
+    *,
+    session_factory: Callable[[], Session] | None = None,
+    service_factory: Callable[[Session], MatchTrainingService] | None = None,
+) -> None:
+    """Train, gate, and (maybe) activate one profile's match model (M29-T4).
+
+    All failure handling lives in :class:`MatchTrainingService` — a handled
+    failure marks the candidate row ``REJECTED`` and never re-raises, because
+    retrying deterministically fails the same way and the first-train trigger /
+    drift trigger (M30) re-enqueue training once conditions change. The service
+    factory is injected so tests supply fake trainers and registries.
+    """
+    session_factory = session_factory or get_session_factory()
+    make_service = service_factory or MatchTrainingService
+    with session_factory() as s:
+        make_service(s).train_profile(uuid.UUID(profile_id))
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.matching_tasks.train_match_model",
+)
+def train_match_model(profile_id: str) -> None:
+    train_match_model_callable(profile_id)
+
+
+def _enqueue_train(profile_id: uuid.UUID) -> Any:
+    return train_match_model.delay(str(profile_id))

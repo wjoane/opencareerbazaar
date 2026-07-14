@@ -8,7 +8,17 @@ deterministic.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from jobfitengine_shared.enums import (
+    CefrLevel,
+    ContractTerm,
+    EducationLevel,
+    EmploymentType,
+    RemotePolicy,
+    SalaryPeriod,
+    Seniority,
+)
 
 DIMENSIONS: tuple[str, ...] = (
     "skills",
@@ -68,10 +78,68 @@ class MatchWeights(BaseModel):
         return self
 
 
+class LanguageProficiency(BaseModel):
+    """A single language and its CEFR level (``None`` == present, level unknown)."""
+
+    language_iso639_1: str
+    level: CefrLevel | None = None
+
+
+class JobDoc(BaseModel):
+    """ORM-free view of a scorable job cluster, the ML feature-extraction input.
+
+    Built app-side from a ``JobCluster`` row (plus its language/location rows);
+    this package never imports the ORM. ``cluster_id`` is a stable identifier
+    used only for the deterministic training holdout split.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    cluster_id: str
+    title: str = ""
+    description: str = ""
+    employment_type: EmploymentType | None = None
+    contract_term: ContractTerm | None = None
+    seniority: Seniority | None = None
+    remote_policy: RemotePolicy | None = None
+    salary_min: float | None = None
+    salary_max: float | None = None
+    salary_currency: str | None = None
+    salary_period: SalaryPeriod | None = None
+    experience_min_years: float | None = None
+    experience_max_years: float | None = None
+    education_min: EducationLevel | None = None
+    skills: list[str] = Field(default_factory=list)
+    languages: list[LanguageProficiency] = Field(default_factory=list)
+    country_iso2: list[str] = Field(default_factory=list)
+
+
+class ProfileDoc(BaseModel):
+    """ORM-free candidate view, the fixed side of a per-profile match model.
+
+    Built app-side from the latest ``ProfileVersion.data``. A model is trained
+    per profile, so a single ``ProfileDoc`` is the fit reference for every
+    :class:`JobDoc` scored against it.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    skills: list[str] = Field(default_factory=list)
+    years_experience: float | None = None
+    education_level: EducationLevel | None = None
+    languages: list[LanguageProficiency] = Field(default_factory=list)
+    country_iso2: list[str] = Field(default_factory=list)
+    open_to_remote: bool = True
+    desired_salary_min: float | None = None
+
+
 __all__ = [
     "DIMENSIONS",
     "RATIONALE_MAX_LENGTH",
+    "JobDoc",
+    "LanguageProficiency",
     "LlmMatchAssessment",
     "MatchSubscores",
     "MatchWeights",
+    "ProfileDoc",
 ]

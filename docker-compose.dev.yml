@@ -81,7 +81,6 @@ services:
     ports:
       - "11434:11434"
 
-  # Inherits the "future" profile from the base file; only started with --profile future.
   mlflow:
     ports:
       - "5000:5000"

@@ -24,6 +24,8 @@ from app.models.documents import (
 )
 from app.models.matching import (
     MatchFeedback,
+    MatchModel,
+    MatchModelStatus,
     MatchScore,
     MatchScoreSource,
     MatchScoringJob,
@@ -32,6 +34,7 @@ from app.models.matching import (
 )
 from jobfitengine_deduplication import MatchReason
 from jobfitengine_llm_gateway import CompletionError, DeterministicFakeCompletionClient
+from jobfitengine_matching import MatchPrediction
 
 TEST_PASSWORD_HASH = (
     "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
@@ -268,6 +271,153 @@ def test_vanished_job_returns_cleanly(session, monkeypatch):
 
     # No exception, nothing to mark: the outbox row is already gone.
     mt.score_match_callable(str(uuid.uuid4()), session_factory=session)
+
+
+def _add_active_model(session_factory, profile_id: uuid.UUID) -> uuid.UUID:
+    with session_factory() as s:
+        model = MatchModel(
+            profile_id=profile_id,
+            status=MatchModelStatus.ACTIVE,
+            feature_extractor="tfidf_structured_v1",
+            mlflow_run_id="active-run",
+            mlflow_model_uri="runs:/active-run/model/pipeline.pkl",
+            activated_at=_utcnow(),
+        )
+        s.add(model)
+        s.commit()
+        return model.id
+
+
+_FIT_FEATURES = {
+    "skills": 1.0,
+    "experience": 0.5,
+    "languages": 0.5,
+    "location_remote": 0.5,
+    "education": 0.5,
+    "salary_fit": 0.5,
+}
+
+
+class _FakePredictor:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def predict(self, job) -> MatchPrediction:
+        self.calls += 1
+        return MatchPrediction(score=Decimal("0.750"), subscores=dict(_FIT_FEATURES))
+
+
+def _no_llm(monkeypatch) -> None:
+    import app.workers.matching_tasks as mt
+
+    def _forbidden():
+        raise AssertionError("LLM client must not be built on the model path")
+
+    monkeypatch.setattr(mt, "_build_completion_client", _forbidden)
+
+
+def test_active_model_takes_over_scoring(session, monkeypatch):
+    import app.workers.matching_tasks as mt
+
+    _no_llm(monkeypatch)
+    profile_id, cluster_id, job_id = _seed(session)
+    model_id = _add_active_model(session, profile_id)
+    predictor = _FakePredictor()
+
+    mt.score_match_callable(
+        str(job_id),
+        session_factory=session,
+        load_predictor=lambda mid, uri: predictor,
+    )
+
+    assert predictor.calls == 1
+    with session() as s:
+        score = s.scalars(select(MatchScore)).one()
+        assert score.profile_id == profile_id and score.cluster_id == cluster_id
+        assert score.score == Decimal("0.750")
+        assert score.source == MatchScoreSource.MODEL
+        assert score.model_version_id == model_id
+        assert score.subscores == _FIT_FEATURES
+        assert score.rationale is None
+        assert score.prompt_key is None and score.prompt_version is None
+        job = s.get(MatchScoringJob, job_id)
+        assert job.status == MatchScoringJobStatus.COMPLETED
+
+
+def test_model_load_failure_falls_back_to_llm(session, monkeypatch):
+    import app.workers.matching_tasks as mt
+
+    _fake_client(monkeypatch)
+    profile_id, _, job_id = _seed(session)
+    _add_active_model(session, profile_id)
+
+    def _registry_down(mid, uri):
+        raise ConnectionError("mlflow unreachable")
+
+    mt.score_match_callable(
+        str(job_id), session_factory=session, load_predictor=_registry_down
+    )
+
+    with session() as s:
+        # Registry outage != scoring failure: the LLM path completed the row.
+        score = s.scalars(select(MatchScore)).one()
+        assert score.source == MatchScoreSource.LLM
+        assert score.score == _EXPECTED_SCORE
+        assert score.model_version_id is None
+        job = s.get(MatchScoringJob, job_id)
+        assert job.status == MatchScoringJobStatus.COMPLETED
+
+
+def test_feedback_row_skipped_even_with_active_model(session, monkeypatch):
+    import app.workers.matching_tasks as mt
+
+    _no_llm(monkeypatch)
+    profile_id, _, job_id = _seed(session, existing_feedback=MatchFeedback.UP)
+    _add_active_model(session, profile_id)
+    predictor = _FakePredictor()
+
+    mt.score_match_callable(
+        str(job_id),
+        session_factory=session,
+        load_predictor=lambda mid, uri: predictor,
+    )
+
+    assert predictor.calls == 0
+    with session() as s:
+        score = s.scalars(select(MatchScore)).one()
+        assert score.source == MatchScoreSource.FEEDBACK
+        assert s.get(MatchScoringJob, job_id).status == MatchScoringJobStatus.SKIPPED
+
+
+def test_llm_rescore_clears_model_provenance(session, monkeypatch):
+    import app.workers.matching_tasks as mt
+
+    _fake_client(monkeypatch)
+    profile_id, cluster_id, job_id = _seed(session)
+    model_id = _add_active_model(session, profile_id)
+    with session() as s:
+        # A prior model-path score for the pair; the model row then retires.
+        s.add(
+            MatchScore(
+                profile_id=profile_id,
+                cluster_id=cluster_id,
+                score=Decimal("0.400"),
+                subscores=dict(_FIT_FEATURES),
+                source=MatchScoreSource.MODEL,
+                model_version_id=model_id,
+                scored_at=_utcnow(),
+            )
+        )
+        s.get(MatchModel, model_id).status = MatchModelStatus.RETIRED
+        s.commit()
+
+    mt.score_match_callable(str(job_id), session_factory=session)
+
+    with session() as s:
+        score = s.scalars(select(MatchScore)).one()
+        assert score.source == MatchScoreSource.LLM
+        assert score.model_version_id is None
+        assert score.score == _EXPECTED_SCORE
 
 
 def test_score_logs_under_matching_component(session, monkeypatch, log_records):

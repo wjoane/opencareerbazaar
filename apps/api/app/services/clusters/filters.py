@@ -25,16 +25,7 @@ from app.schemas.clusters import (
     IncludeUnknownField,
     LanguageFilter,
 )
-from jobfitengine_shared.enums import CEFR_ORDER, EducationLevel
-
-_EDUCATION_ORDER = [
-    EducationLevel.NONE,
-    EducationLevel.HIGH_SCHOOL,
-    EducationLevel.ASSOCIATE,
-    EducationLevel.BACHELOR,
-    EducationLevel.MASTER,
-    EducationLevel.PHD,
-]
+from jobfitengine_shared.enums import CEFR_ORDER, EDUCATION_ORDER
 
 
 def session_dialect(session: Session) -> str:
@@ -103,9 +94,9 @@ def _apply_enum_filters(
             IncludeUnknownField.VISA_SPONSORSHIP,
         ))
     if filters.education_min is not None:
-        idx = _EDUCATION_ORDER.index(filters.education_min)
+        idx = EDUCATION_ORDER.index(filters.education_min)
         stmt = stmt.where(enum_pred(
-            JobCluster.education_min, _EDUCATION_ORDER[idx:],
+            JobCluster.education_min, EDUCATION_ORDER[idx:],
             IncludeUnknownField.EDUCATION_MIN,
         ))
     return stmt

@@ -43,6 +43,7 @@ celery_app.conf.task_routes = {
     "app.workers.matching_tasks.score_match": {"queue": "matching"},
     "app.workers.matching_tasks.backfill_profile_matches": {"queue": "matching"},
     "app.workers.matching_tasks.dispatch_match_scoring": {"queue": "matching"},
+    "app.workers.matching_tasks.train_match_model": {"queue": "matching"},
     # Cross-cutting maintenance dispatcher; rides the beat-driven ingestion queue.
     "app.workers.outbox_tasks.drain_stalled_outboxes": {"queue": "ingestion"},
 }
