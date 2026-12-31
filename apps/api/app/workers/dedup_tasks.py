@@ -27,7 +27,7 @@ from app.services.deduplication.service import DeduplicationService
 from app.workers.celery_app import celery_app
 from app.workers.enhancement_tasks import enhance_cluster
 from jobfitengine_deduplication import DedupJobStatus
-from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.logging import get_logger, portal_log_scope
 
 def _mark_outbox_failed(
     factory: Callable[..., Any],
@@ -76,7 +76,10 @@ def deduplicate_version_callable(
                 title_threshold=settings.fuzzy_title_threshold,
                 min_length=settings.fuzzy_min_length,
             )
-            cluster_id = DeduplicationService(s, matcher=matcher).deduplicate_version(version_uid)
+            with portal_log_scope(portal_id):
+                cluster_id = DeduplicationService(
+                    s, matcher=matcher
+                ).deduplicate_version(version_uid)
             s.commit()
         except Exception as exc:
             task_log.error("deduplication failed", job_version_id=job_version_id, exc=exc)

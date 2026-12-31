@@ -23,7 +23,7 @@ from jobfitengine_ingestion.discovery.service import DiscoveryService
 from jobfitengine_ingestion.http import HttpClient, HttpResponse
 from jobfitengine_ingestion.scrapers.registry import DriverRegistry, default_registry
 from jobfitengine_ingestion.storage.artifacts import RawArtifactStore
-from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.logging import get_logger, portal_log_scope
 
 
 PolicyFactory = Callable[[PortalConfig, HttpClient], HttpClient]
@@ -101,9 +101,10 @@ class IngestionPipeline:
         *,
         seen_content_hashes: dict[str, str] | None = None,
     ) -> PipelineResult:
-        return self._run(
-            portal, mode="full", seen_content_hashes=seen_content_hashes
-        )
+        with portal_log_scope(portal.id):
+            return self._run(
+                portal, mode="full", seen_content_hashes=seen_content_hashes
+            )
 
     def run_incremental(
         self,
@@ -112,12 +113,13 @@ class IngestionPipeline:
         seen_external_ids: set[str] | None = None,
         seen_content_hashes: dict[str, str] | None = None,
     ) -> PipelineResult:
-        return self._run(
-            portal,
-            mode="incremental",
-            seen_external_ids=seen_external_ids,
-            seen_content_hashes=seen_content_hashes,
-        )
+        with portal_log_scope(portal.id):
+            return self._run(
+                portal,
+                mode="incremental",
+                seen_external_ids=seen_external_ids,
+                seen_content_hashes=seen_content_hashes,
+            )
 
     def _run(
         self,

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from dateutil import parser as _dateutil
 from jobfitengine_shared.logging import get_logger
 
-_log = get_logger("normalization", "general")
+_log = get_logger("normalization")
 
 _FR_MONTHS = {
     "janvier": "January", "février": "February", "fevrier": "February",

@@ -22,11 +22,13 @@ services:
     image: jobfitengine-backend:latest
     env_file: .env
     environment:
+      # MLflow's default of 7 retries blocks scoring for 4 minutes before the LLM fallback.
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: 2
       MLFLOW_S3_ENDPOINT_URL: ${S3_ENDPOINT_URL}
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
       AWS_DEFAULT_REGION: ${S3_REGION}
-    command: celery -A app.workers.celery_app worker --queues ingestion,normalization,enhancement,deduplication,documents,matching
+    command: celery -A app.workers.celery_app worker --loglevel info --queues ingestion,normalization,enhancement,deduplication,documents,matching
     depends_on:
       - api
       - redis
@@ -40,7 +42,7 @@ services:
       dockerfile: apps/api/Dockerfile
     image: jobfitengine-backend:latest
     env_file: .env
-    command: celery -A app.workers.celery_app worker --queues scraping --concurrency 4
+    command: celery -A app.workers.celery_app worker --loglevel info --queues scraping --concurrency 4
     depends_on:
       - postgres
       - redis
@@ -54,7 +56,7 @@ services:
       dockerfile: apps/api/Dockerfile
     image: jobfitengine-backend:latest
     env_file: .env
-    command: celery -A app.workers.celery_app beat
+    command: celery -A app.workers.celery_app beat --loglevel info
     depends_on:
       - redis
       - postgres
@@ -77,6 +79,9 @@ services:
   postgres:
     image: postgres:18-alpine
     env_file: .env
+    environment:
+      # A new database takes its time zone from TZ, which .env sets for the log timestamps.
+      TZ: UTC
     volumes:
       - postgres_data:/var/lib/postgresql/18/docker
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -116,6 +121,7 @@ services:
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
       - ./infra/litellm/config.yaml:/app/config.yaml:ro
+      - ./infra/litellm/log_redaction.py:/app/log_redaction.py:ro
     depends_on:
       - postgres
     networks:

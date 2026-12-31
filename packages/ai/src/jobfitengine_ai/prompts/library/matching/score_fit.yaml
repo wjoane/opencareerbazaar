@@ -1,5 +1,5 @@
 key: matching/score_fit
-version: 1
+version: 2
 description: Judge how well a candidate profile fits a job posting across fixed dimensions.
 input_vars:
   - profile_json
@@ -16,14 +16,26 @@ template: |
 
   Return an object with exactly two keys:
   - "subscores": an object whose keys are the dimension json_keys listed above.
-    Each value is a number between 0 and 1 (1 = perfect fit) OR null. Use null
-    ONLY when the JOB posting does not state that dimension at all. Never use
-    null or 0 to mean "the candidate lacks it": a candidate who does not meet a
+    Each value is a number between 0 and 1 (1 = perfect fit) OR null.
+    "skills" and "experience" are ALWAYS a number: every job is an occupation
+    the candidate either has a background in or not. For the other dimensions
+    use null when the JOB posting does not state a requirement for it. Never use
+    null to mean "the candidate lacks it": a candidate who does not meet a
     stated requirement scores a low number, not null.
   - "rationale": one short paragraph (a few sentences) justifying the scores,
     citing only concrete facts found in the PROFILE and JOB JSON below.
 
   Rules:
+  - First work out from the JOB title and description what the person in this
+    job does all day, and compare that with what the candidate has done. When
+    it is a different occupation, "skills" and "experience" are both at most
+    0.2, however senior or well educated the candidate is. A neighbouring
+    specialism of the same field is not a different occupation: score how much
+    of the work carries over.
+  - An empty or missing JOB field (such as "skills": [] or a null
+    "experience_min_years") means the posting was not parsed for it. It never
+    means "no requirement" and never earns a high score: read the title and
+    description instead.
   - Score using ONLY the information present in the PROFILE and JOB JSON. Never
     invent skills, employers, titles, dates, education, certifications,
     languages, salaries, or achievements for either side.

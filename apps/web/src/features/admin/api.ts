@@ -86,12 +86,19 @@ export interface MatchActiveModelSummary {
   label_count: number;
 }
 
+export interface MatchLastTraining {
+  status: "candidate" | "active" | "retired" | "rejected";
+  at: string;
+  holdout_r2: string | null;
+}
+
 export interface MatchProfileOverview {
   profile_id: string;
   profile_name: string;
   label_counts: MatchLabelCounts;
   outbox_depth: MatchOutboxDepth;
   active_model: MatchActiveModelSummary | null;
+  last_training: MatchLastTraining | null;
   pending_drift_count: number;
   last_trickle_run_at: string | null;
 }

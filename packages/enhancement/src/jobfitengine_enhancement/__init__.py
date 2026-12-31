@@ -13,9 +13,10 @@ one-way by design.
 from __future__ import annotations
 
 from .config import EnhancementConfig, load_enhancement_config
-from .pipeline import EnhancementPipeline, EnhancementResult
+from .pipeline import RANGE_FIELDS, EnhancementPipeline, EnhancementResult
 
 __all__ = [
+    "RANGE_FIELDS",
     "EnhancementConfig",
     "EnhancementPipeline",
     "EnhancementResult",

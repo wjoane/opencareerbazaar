@@ -7,10 +7,10 @@ Failure policy mirrors the enhancement task:
 - A permanent pipeline failure (non-JSON reply, schema-invalid payload, 4xx)
   is returned by the pipeline as a failed result: profile marked
   ``extraction_failed``, no retry.
-- A transient gateway failure re-raises for Celery autoretry (backoff,
-  ``max_retries=3``); the profile stays ``extraction_failed`` between
-  attempts and flips to ``extracting``/``ready`` on the next attempt. The
-  UI's re-extract action is the manual recovery path after exhaustion.
+- A transient gateway failure re-raises for Celery autoretry after 15, 30 and
+  60 seconds, long enough to bridge a gateway restart. The profile stays
+  ``extracting`` between attempts and becomes ``extraction_failed`` after the
+  last one; the UI's re-extract action is then the manual recovery path.
 
 Never log resume text or extracted profile content — ids and statuses only.
 """
@@ -20,6 +20,7 @@ from __future__ import annotations
 import uuid
 from typing import Callable, Protocol
 
+from celery import Task
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -85,7 +86,29 @@ def _load(
     return resume, profile
 
 
+def _closed_meanwhile(s: Session, profile: UserProfile) -> bool:
+    """Whether *profile* is finalized or deleted in the database right now.
+
+    The user can delete a profile while its extraction is still running, or
+    finalize it: a manual edit makes it ``ready`` before the result arrives. The
+    row is locked so the answer holds until the caller commits.
+    """
+    s.refresh(profile, with_for_update=True)
+    deleted = profile.deleted_at is not None
+    if not deleted and profile.status != ProfileStatus.FINALIZED:
+        return False
+    s.commit()
+    log.warn(
+        "profile extraction discarded",
+        profile_id=str(profile.id),
+        reason="deleted" if deleted else "finalized",
+    )
+    return True
+
+
 def _mark_failed(s: Session, profile: UserProfile) -> None:
+    if _closed_meanwhile(s, profile):
+        return
     profile.status = ProfileStatus.EXTRACTION_FAILED
     s.commit()
 
@@ -96,6 +119,7 @@ def extract_profile_callable(
     profile_id: str,
     session_factory: Callable[[], Session] | None = None,
     pipeline_factory: Callable[[], _Pipeline] | None = None,
+    will_retry: bool = False,
 ) -> None:
     session_factory = session_factory or get_session_factory()
     pipeline_factory = pipeline_factory or _default_pipeline_factory
@@ -113,16 +137,20 @@ def extract_profile_callable(
                 exc=exc,
             )
             return
+        if _closed_meanwhile(s, profile):
+            return
         profile.status = ProfileStatus.EXTRACTING
         s.commit()
         try:
             result = pipeline_factory().run(resume.parsed_text or "")
         except Exception as exc:
             s.rollback()
-            _mark_failed(s, profile)
+            if not will_retry:
+                _mark_failed(s, profile)
             log.error(
-                "profile extraction failed, task will retry",
+                "profile extraction failed",
                 profile_id=profile_id,
+                will_retry=will_retry,
                 exc=exc,
             )
             raise
@@ -133,6 +161,8 @@ def extract_profile_callable(
                 profile_id=profile_id,
                 reason=result.error,
             )
+            return
+        if _closed_meanwhile(s, profile):
             return
         version = ProfileVersion(
             profile_id=profile.id,
@@ -156,8 +186,14 @@ def extract_profile_callable(
 @celery_app.task(  # type: ignore[untyped-decorator]
     name="app.workers.documents_tasks.extract_profile",
     autoretry_for=(Exception,),
-    retry_backoff=True,
+    retry_backoff=15,
+    retry_jitter=False,
     max_retries=3,
+    bind=True,
 )
-def extract_profile(resume_id: str, profile_id: str) -> None:
-    extract_profile_callable(resume_id=resume_id, profile_id=profile_id)
+def extract_profile(self: Task, resume_id: str, profile_id: str) -> None:
+    extract_profile_callable(
+        resume_id=resume_id,
+        profile_id=profile_id,
+        will_retry=self.request.retries < (self.max_retries or 0),
+    )

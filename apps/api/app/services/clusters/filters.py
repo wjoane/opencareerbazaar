@@ -16,10 +16,13 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import Text, and_, cast, func, or_, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.models.canonical import Job
 from app.models.cluster import JobCluster, JobClusterLanguage, JobClusterLocation
+from app.models.ingestion import IngestionPortal
 from app.schemas.clusters import (
     ClusterFilters,
     IncludeUnknownField,
@@ -51,6 +54,8 @@ def apply_cluster_filters(
     if not filters:
         return stmt
     include = set(filters.include_unknown or [])
+    stmt = _apply_keywords_filter(stmt, filters)
+    stmt = _apply_portal_filter(stmt, filters)
     stmt = _apply_enum_filters(stmt, filters, include)
     stmt = _apply_salary_filter(stmt, filters, include)
     stmt = _apply_location_filter(stmt, filters, include)
@@ -58,6 +63,32 @@ def apply_cluster_filters(
     stmt = _apply_skills_filter(stmt, filters, include, dialect)
     stmt = _apply_skills_exclude_filter(stmt, filters, dialect)
     return stmt
+
+
+def _apply_keywords_filter(stmt: Any, filters: ClusterFilters) -> Any:
+    """Keep clusters whose title or description contains every word, in any case."""
+    for word in (filters.q or "").split():
+        stmt = stmt.where(
+            or_(
+                JobCluster.title.icontains(word, autoescape=True),
+                JobCluster.description_plain.icontains(word, autoescape=True),
+            )
+        )
+    return stmt
+
+
+def _apply_portal_filter(stmt: Any, filters: ClusterFilters) -> Any:
+    """Keep clusters with at least one member job from the given portals."""
+    if not filters.portal_ids:
+        return stmt
+    return stmt.where(
+        JobCluster.id.in_(
+            select(Job.cluster_id)
+            .join(IngestionPortal, IngestionPortal.id == Job.portal_uid)
+            .where(IngestionPortal.portal_id.in_(filters.portal_ids))
+            .where(Job.cluster_id.is_not(None))
+        )
+    )
 
 
 def _apply_enum_filters(
@@ -192,6 +223,14 @@ def _language_entry_predicate(
     return select(JobClusterLanguage.id).where(*conditions).exists()
 
 
+def _lowered_skills() -> ColumnElement[Any]:
+    """``job_clusters.skills`` in lower case, as a PostgreSQL array.
+
+    Skills keep the spelling they are displayed with, so matching lowers both sides.
+    """
+    return cast(func.lower(cast(JobCluster.skills, Text)), ARRAY(Text))
+
+
 def _apply_skills_filter(
     stmt: Any, filters: ClusterFilters, include: set[IncludeUnknownField], dialect: str
 ) -> Any:
@@ -200,7 +239,7 @@ def _apply_skills_filter(
     normalized = [s.lower() for s in filters.skills]
     include_null = IncludeUnknownField.SKILLS in include
     if dialect == "postgresql":
-        skills_match: ColumnElement[bool] = JobCluster.skills.contains(normalized)
+        skills_match: ColumnElement[bool] = _lowered_skills().contains(normalized)
         if include_null:
             skills_match = or_(skills_match, JobCluster.skills.is_(None))
         return stmt.where(skills_match)
@@ -228,7 +267,7 @@ def _apply_skills_exclude_filter(
         return stmt.where(
             or_(
                 JobCluster.skills.is_(None),
-                ~JobCluster.skills.op("&&")(normalized_excl),
+                ~_lowered_skills().overlap(normalized_excl),
             )
         )
     for skill in normalized_excl:

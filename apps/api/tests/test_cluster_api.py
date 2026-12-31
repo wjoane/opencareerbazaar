@@ -445,6 +445,41 @@ def test_filter_country_iso2_multi_value(db: Session) -> None:
     assert titles == {"BE Job", "FR Job"}
 
 
+def _titles(db: Session, filters: ClusterFilters) -> set[str]:
+    page = ClusterQueryService(db).search(ClusterSearchRequest(filters=filters))
+    return {item.title for item in page.items}
+
+
+def test_filter_keywords_finds_every_word_in_title_or_description(db: Session) -> None:
+    _make_cluster(db, title="Python Engineer", description_plain="Work with Kafka.")
+    _make_cluster(db, title="Python Teacher", description_plain="Teach children.")
+    _make_cluster(db, title="Sales Lead", description_plain=None)
+    db.commit()
+
+    assert _titles(db, ClusterFilters(q="python")) == {"Python Engineer", "Python Teacher"}
+    assert _titles(db, ClusterFilters(q=" KAFKA  engineer ")) == {"Python Engineer"}
+    assert _titles(db, ClusterFilters(q="%")) == set()
+    assert len(_titles(db, ClusterFilters(q="  "))) == 3
+
+
+def test_filter_portals_and_portal_list(db: Session) -> None:
+    company = _make_company(db)
+    remote = _make_portal(db, portal_id="remotive", name="Remotive")
+    lever = _make_portal(db, portal_id="lever", name="Lever")
+    _make_portal(db, portal_id="unused", name="Unused")
+    both = _make_cluster(db, title="On both")
+    only_lever = _make_cluster(db, title="On Lever")
+    _make_job(db, cluster=both, portal=remote, company=company, url="https://a.example/1")
+    _make_job(db, cluster=both, portal=lever, company=company, url="https://a.example/2")
+    _make_job(db, cluster=only_lever, portal=lever, company=company, url="https://a.example/3")
+    db.commit()
+
+    assert _titles(db, ClusterFilters(portal_ids=["remotive"])) == {"On both"}
+    assert _titles(db, ClusterFilters(portal_ids=["remotive", "lever"])) == {"On both", "On Lever"}
+    portals = ClusterQueryService(db).portals().portals
+    assert [p.portal_name for p in portals] == ["Lever", "Remotive"]
+
+
 def test_filter_skills_and_semantics(db: Session) -> None:
     _make_cluster(db, title="Python Dev", skills=["python", "fastapi", "docker"])
     _make_cluster(db, title="JS Dev", skills=["javascript", "react"])
@@ -457,6 +492,16 @@ def test_filter_skills_and_semantics(db: Session) -> None:
 
     assert result.total == 1
     assert result.items[0].title == "Python Dev"
+
+
+def test_filter_skills_ignores_case(db: Session) -> None:
+    _make_cluster(db, title="Python Dev", skills=["Python", "React Native"])
+    db.commit()
+
+    result = ClusterQueryService(db).search(
+        ClusterSearchRequest(filters=ClusterFilters(skills=["python", "react native"]))
+    )
+    assert [c.title for c in result.items] == ["Python Dev"]
 
 
 def test_filter_skills_partial_match_excluded(db: Session) -> None:

@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/layout/container";
 import { ClusterRow } from "./cluster-row";
+import { JobSearch } from "./job-search";
 import { PaginationBar } from "./pagination-bar";
 import { PrimaryFilterBar } from "./primary-filter-bar";
 import { AdvancedFiltersSheet } from "./advanced-filters-sheet";
@@ -35,12 +36,12 @@ export function ClusterList() {
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   const advancedCount = Object.keys(state.filters).filter((k) =>
-    !["employment_type", "remote_policy", "country_iso2", "seniority"].includes(k),
+    !["q", "portal_ids", "employment_type", "remote_policy", "country_iso2", "seniority"].includes(k),
   ).length;
 
   const navigate = (next: FilterState) => {
     const params = toSearchParams(next).toString();
-    router.replace(params ? `/?${params}` : "/", { scroll: false });
+    router.replace(params ? `/jobs?${params}` : "/jobs", { scroll: false });
   };
 
   return (
@@ -58,6 +59,10 @@ export function ClusterList() {
         onApply={(s) => { setAdvancedOpen(false); navigate(s); }}
       />
       <Container className="py-6">
+        <JobSearch
+          filters={state.filters}
+          onChange={(filters) => navigate({ ...state, filters, page: 1 })}
+        />
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <p className="text-sm text-muted-foreground">
             {data ? `${data.total} job${data.total === 1 ? "" : "s"}` : "Loading…"}

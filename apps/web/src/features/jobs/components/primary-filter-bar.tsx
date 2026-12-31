@@ -65,7 +65,7 @@ export function PrimaryFilterBar({
   );
 }
 
-function MultiSelect({
+export function MultiSelect({
   label, options, value, onChange,
 }: {
   label: string;

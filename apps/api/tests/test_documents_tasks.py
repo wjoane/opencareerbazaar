@@ -14,6 +14,7 @@ from app.models.documents import (
     User,
     UserProfile,
 )
+from app.workers import documents_tasks
 from app.workers.documents_tasks import extract_profile_callable
 from jobfitengine_documents import ProfileData, ProfileExtractionResult
 from jobfitengine_llm_gateway import CompletionError
@@ -101,6 +102,46 @@ def test_transient_failure_marks_failed_and_reraises(db: Session, stored) -> Non
     assert db.query(ProfileVersion).count() == 0
 
 
+def test_transient_failure_keeps_extracting_while_a_retry_follows(
+    db: Session, stored
+) -> None:
+    resume, profile = stored
+    with pytest.raises(CompletionError):
+        extract_profile_callable(
+            resume_id=str(resume.id), profile_id=str(profile.id),
+            session_factory=_session_factory(db),
+            pipeline_factory=lambda: _FakePipeline(
+                CompletionError("timeout", provider_status=503)
+            ),
+            will_retry=True,
+        )
+    assert profile.status == ProfileStatus.EXTRACTING
+
+
+def test_task_retries_with_growing_waits_and_fails_only_at_the_end(monkeypatch) -> None:
+    attempts: list[bool] = []
+
+    def _unavailable(*, will_retry: bool, **_: str) -> None:
+        attempts.append(will_retry)
+        raise CompletionError("timeout", provider_status=503)
+
+    monkeypatch.setattr(documents_tasks, "extract_profile_callable", _unavailable)
+    waits: list[int] = []
+    original_retry = documents_tasks.extract_profile.retry
+
+    def _record_wait(*args: object, countdown: int, **kwargs: object) -> object:
+        waits.append(countdown)
+        return original_retry(*args, countdown=countdown, **kwargs)
+
+    monkeypatch.setattr(documents_tasks.extract_profile, "retry", _record_wait)
+
+    result = documents_tasks.extract_profile.apply(args=("r", "p"))
+
+    assert result.failed()
+    assert attempts == [True, True, True, False]
+    assert waits[:3] == [15, 30, 60]
+
+
 def test_missing_resume_marks_failed_without_raising(db: Session, stored) -> None:
     _, profile = stored
     extract_profile_callable(
@@ -171,3 +212,60 @@ def test_soft_deleted_profile_writes_nothing_and_does_not_raise(
     )
     assert profile.status == ProfileStatus.EXTRACTING
     assert db.query(ProfileVersion).count() == 0
+
+
+class _ClosingPipeline:
+    """Finalizes or deletes the profile while the extraction is running."""
+
+    def __init__(
+        self, db: Session, profile: UserProfile, closing: dict, outcome: _FakePipeline
+    ) -> None:
+        self._db = db
+        self._profile = profile
+        self._closing = closing
+        self._outcome = outcome
+
+    def run(self, resume_text: str) -> ProfileExtractionResult:
+        for field, value in self._closing.items():
+            setattr(self._profile, field, value)
+        self._db.commit()
+        return self._outcome.run(resume_text)
+
+
+@pytest.mark.parametrize(
+    ("closing", "status"),
+    [
+        ({"status": ProfileStatus.FINALIZED}, ProfileStatus.FINALIZED),
+        ({"deleted_at": datetime.now(timezone.utc)}, ProfileStatus.EXTRACTING),
+    ],
+)
+@pytest.mark.parametrize(
+    "result",
+    [
+        ProfileExtractionResult(profile=ProfileData(summary="late")),
+        ProfileExtractionResult(error="unusable response"),
+    ],
+)
+def test_result_is_discarded_when_profile_was_closed_meanwhile(
+    db: Session, stored, result: ProfileExtractionResult, closing: dict, status: ProfileStatus
+) -> None:
+    resume, profile = stored
+    extract_profile_callable(
+        resume_id=str(resume.id), profile_id=str(profile.id),
+        session_factory=_session_factory(db),
+        pipeline_factory=lambda: _ClosingPipeline(db, profile, closing, _FakePipeline(result)),
+    )
+    assert profile.status == status
+    assert db.query(ProfileVersion).count() == 0
+
+
+def test_already_finalized_profile_is_not_extracted(db: Session, stored) -> None:
+    resume, profile = stored
+    profile.status = ProfileStatus.FINALIZED
+    db.commit()
+    extract_profile_callable(
+        resume_id=str(resume.id), profile_id=str(profile.id),
+        session_factory=_session_factory(db),
+        pipeline_factory=lambda: pytest.fail("pipeline must not run"),
+    )
+    assert profile.status == ProfileStatus.FINALIZED

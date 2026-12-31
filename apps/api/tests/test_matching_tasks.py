@@ -174,7 +174,7 @@ def test_success_writes_score_and_completes_outbox(session, monkeypatch):
         assert score.subscores["languages"] is None
         assert score.rationale == "Strong skills and experience overlap."
         assert score.prompt_key == "matching/score_fit"
-        assert score.prompt_version == 1
+        assert score.prompt_version == 2
         assert score.scored_at is not None
         job = s.get(MatchScoringJob, job_id)
         assert job.status == MatchScoringJobStatus.COMPLETED
@@ -213,6 +213,23 @@ def test_non_finalized_profile_is_skipped(session, monkeypatch):
         assert s.scalars(select(MatchScore)).first() is None
         job = s.get(MatchScoringJob, job_id)
         assert job.status == MatchScoringJobStatus.SKIPPED
+
+
+def test_deleted_profile_is_skipped(session, monkeypatch):
+    """A failed row would be sent again by the outbox drainer."""
+    import app.workers.matching_tasks as mt
+
+    _no_llm(monkeypatch)
+    profile_id, _, job_id = _seed(session)
+    with session() as s:
+        s.get(UserProfile, profile_id).deleted_at = _utcnow()
+        s.commit()
+
+    mt.score_match_callable(str(job_id), session_factory=session)
+
+    with session() as s:
+        assert s.scalars(select(MatchScore)).first() is None
+        assert s.get(MatchScoringJob, job_id).status == MatchScoringJobStatus.SKIPPED
 
 
 def test_parse_error_marks_failed_without_retry(session, monkeypatch):

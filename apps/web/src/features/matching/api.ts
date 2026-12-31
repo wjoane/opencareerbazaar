@@ -64,14 +64,14 @@ interface MatchFeedbackResponse {
 }
 
 interface ListMatchesParams {
-  includeDismissed?: boolean;
-  limit?: number;
-  offset?: number;
+  includeDismissed: boolean;
+  limit: number;
+  offset: number;
 }
 
 export function listMatches(
   profileId: string,
-  { includeDismissed = false, limit = 100, offset = 0 }: ListMatchesParams = {},
+  { includeDismissed, limit, offset }: ListMatchesParams,
 ): Promise<MatchListResponse> {
   const query = new URLSearchParams({
     include_dismissed: String(includeDismissed),

@@ -174,7 +174,13 @@ class Settings(BaseSettings):
     matching_min_training_labels: int = 100
     matching_feedback_sample_weight: float = 5.0
     matching_retrain_mae_tolerance: float = 0.0
+    # No model below this holdout R² is ever activated (0 = no better than always
+    # predicting the average score); the LLM keeps scoring instead.
+    matching_min_holdout_r2: float = 0.2
     mlflow_tracking_uri: str = "http://mlflow:5000"
+    # Bucket behind ``MLFLOW_ARTIFACT_ROOT``; created on demand before a training
+    # run is logged, because MLflow itself never creates it.
+    s3_bucket_models: str = "jobfitengine-models"
     # Inference (M29-T5): loaded predictors are kept in a bounded per-process
     # LRU keyed by model row id. The worker image is shared across all queues,
     # so the cache must stay small; ridge/TF-IDF artifacts are a few MB each.

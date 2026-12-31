@@ -26,7 +26,7 @@ __all__ = [
     "same_origin",
 ]
 
-logger = get_logger("ingestion", "general")
+logger = get_logger("ingestion")
 
 
 def same_origin(target: str, allowed_origin: str) -> bool:

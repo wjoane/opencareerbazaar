@@ -4,8 +4,9 @@ Uploads are validated (size, declared type, extension, magic bytes) before
 any parsing touches the bytes. Originals go to the private documents
 bucket; only parsed plain text is stored in Postgres. Profile content is
 append-only via ``profile_versions``; the extraction enqueue happens after
-commit, so a lost enqueue leaves the profile in ``extracting`` — the
-re-extract endpoint is the recovery path.
+commit, so a broker outage cannot lose the stored resume. A failed enqueue
+marks the profile ``extraction_failed`` so the re-extract endpoint (and the
+UI's retry action, which only appears in that status) can recover it.
 
 Audit events (upload/delete/extract/edit) log ids and sizes only — never
 file content, parsed text, or profile data.
@@ -77,6 +78,10 @@ class ProfileFinalizedError(RuntimeError):
     """A mutating operation was attempted on a finalized (immutable) profile."""
 
 
+class ExtractionEnqueueError(RuntimeError):
+    """The extraction task could not be queued; the profile is ``extraction_failed``."""
+
+
 def next_profile_version(session: Session, profile_id: uuid.UUID) -> int:
     """Next append-only version number for *profile_id*.
 
@@ -95,6 +100,50 @@ def next_profile_version(session: Session, profile_id: uuid.UUID) -> int:
         )
     )
     return (current or 0) + 1
+
+
+def _lock_editable(session: Session, profile: UserProfile) -> None:
+    """Lock *profile* until the next commit and make sure it can still change.
+
+    Another request can finalize or delete the profile after it was loaded.
+    """
+    session.refresh(profile, with_for_update=True)
+    if profile.deleted_at is not None:
+        raise ProfileNotFoundError(f"profile {profile.id} not found")
+    _reject_if_finalized(profile)
+
+
+def _reject_if_finalized(profile: UserProfile) -> None:
+    if profile.status == ProfileStatus.FINALIZED:
+        raise ProfileFinalizedError(f"profile {profile.id} is finalized and immutable")
+
+
+def _enqueue_extraction(
+    session: Session,
+    enqueue: EnqueueExtraction,
+    profile: UserProfile,
+    resume_id: str,
+) -> None:
+    """Queue the extraction task, degrading a broker outage into a recoverable state.
+
+    The profile is already ``EXTRACTING`` and committed by the time this runs,
+    so an unhandled enqueue failure would strand it there forever. Marking it
+    ``EXTRACTION_FAILED`` instead puts the profile in the one status from which
+    both the re-extract endpoint and the UI's retry action are reachable.
+    """
+    try:
+        enqueue(resume_id, str(profile.id))
+    except Exception as err:
+        profile_id = str(profile.id)
+        profile.status = ProfileStatus.EXTRACTION_FAILED
+        session.commit()
+        log.error(
+            "extraction enqueue failed",
+            profile_id=profile_id,
+            resume_id=resume_id,
+            exc=err,
+        )
+        raise ExtractionEnqueueError("extraction queue unavailable") from err
 
 
 class ResumeService:
@@ -138,8 +187,10 @@ class ResumeService:
         resume.storage_key = (
             f"resumes/{self._user_id}/{resume.id}{_EXTENSION_BY_TYPE[content_type]}"
         )
-        self._store_original(resume, content_type, data)
         self._parse(resume, content_type, data)
+        _lock_editable(self._session, profile)
+        if resume.parse_status == ResumeParseStatus.PARSED:
+            self._store_original(resume, content_type, data)
         self._session.add(ProfileSource(profile_id=profile.id, resume_id=resume.id))
         if resume.parse_status == ResumeParseStatus.PARSED:
             profile.status = ProfileStatus.EXTRACTING
@@ -152,7 +203,7 @@ class ResumeService:
             parse_status=str(resume.parse_status),
         )
         if resume.parse_status == ResumeParseStatus.PARSED:
-            self._enqueue(str(resume.id), str(profile.id))
+            _enqueue_extraction(self._session, self._enqueue, profile, str(resume.id))
         return resume, profile
 
     def get(self, resume_id: uuid.UUID) -> Resume | None:
@@ -193,8 +244,9 @@ class ResumeService:
         """Write the original file to the object store, mapping any failure.
 
         Rolls back the pending resume/profile rows so a storage outage
-        never leaves a committed resume without a stored original; the
-        commit in ``upload`` only happens after this succeeds.
+        never leaves a parsed resume without a stored original; the
+        commit in ``upload`` only happens after this succeeds. Files that could
+        not be read are of no further use and are never stored.
         """
         try:
             self._store.put_object(
@@ -241,6 +293,7 @@ class ResumeService:
             ).first()
             if profile is None:
                 raise ProfileNotFoundError(f"profile {profile_id} not found")
+            _reject_if_finalized(profile)
             return profile
         profile = UserProfile(
             user_id=self._user_id,
@@ -302,7 +355,7 @@ class ProfileService:
         profile = self._owned_profile(profile_id)
         if profile is None:
             raise ProfileNotFoundError(f"profile {profile_id} not found")
-        self._reject_if_finalized(profile)
+        _lock_editable(self._session, profile)
         version = ProfileVersion(
             profile_id=profile.id,
             version=next_profile_version(self._session, profile.id),
@@ -321,7 +374,7 @@ class ProfileService:
         profile = self._owned_profile(profile_id)
         if profile is None:
             raise ProfileNotFoundError(f"profile {profile_id} not found")
-        self._reject_if_finalized(profile)
+        _lock_editable(self._session, profile)
         resume = self._session.scalars(
             select(Resume)
             .join(ProfileSource, ProfileSource.resume_id == Resume.id)
@@ -343,7 +396,7 @@ class ProfileService:
             profile_id=str(profile_id),
             resume_id=str(resume.id),
         )
-        self._enqueue(str(resume.id), str(profile_id))
+        _enqueue_extraction(self._session, self._enqueue, profile, str(resume.id))
 
     def finalize(
         self, profile_id: uuid.UUID
@@ -356,6 +409,7 @@ class ProfileService:
         profile = self._owned_profile(profile_id)
         if profile is None:
             raise ProfileNotFoundError(f"profile {profile_id} not found")
+        self._session.refresh(profile, with_for_update=True)
         if profile.status != ProfileStatus.READY:
             raise ProfileNotFinalizableError(
                 f"profile {profile_id} is {profile.status}, not ready"
@@ -410,11 +464,39 @@ class ProfileService:
         )
         return copied, copied_version
 
-    def _reject_if_finalized(self, profile: UserProfile) -> None:
-        if profile.status == ProfileStatus.FINALIZED:
-            raise ProfileFinalizedError(
-                f"profile {profile.id} is finalized and immutable"
+    def soft_delete(self, profile_id: uuid.UUID) -> bool:
+        """Delete the profile and the resumes no other live profile uses.
+
+        Duplicates share their source's resumes, so those stay until the last
+        profile built from them is deleted.
+        """
+        profile = self._owned_profile(profile_id)
+        if profile is None:
+            return False
+        now = _utcnow()
+        profile.deleted_at = now
+        self._session.flush()
+        used_elsewhere = (
+            select(ProfileSource.resume_id)
+            .join(UserProfile, UserProfile.id == ProfileSource.profile_id)
+            .where(UserProfile.deleted_at.is_(None))
+        )
+        orphaned = self._session.scalars(
+            select(Resume)
+            .join(ProfileSource, ProfileSource.resume_id == Resume.id)
+            .where(
+                ProfileSource.profile_id == profile_id,
+                Resume.deleted_at.is_(None),
+                Resume.id.not_in(used_elsewhere),
             )
+        ).all()
+        for resume in orphaned:
+            resume.deleted_at = now
+        self._session.commit()
+        log.info(
+            "profile deleted", profile_id=str(profile_id), resumes=len(orphaned)
+        )
+        return True
 
     def _owned_profile(self, profile_id: uuid.UUID) -> UserProfile | None:
         return self._session.scalars(

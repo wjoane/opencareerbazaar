@@ -35,7 +35,7 @@ from jobfitengine_ingestion.contracts import RawScrapeResult, ScrapeListingJob
 from jobfitengine_ingestion.scrapers.base import BaseScraperDriver
 from jobfitengine_shared.mapping import extract
 
-logger = get_logger("ingestion", "general")
+logger = get_logger("ingestion")
 
 
 class HtmlScraperDriver(BaseScraperDriver):

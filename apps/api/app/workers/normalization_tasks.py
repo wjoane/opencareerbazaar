@@ -57,7 +57,7 @@ from jobfitengine_normalization import (
     NormalizationPipeline,
     NormalizedJobVersion,
 )
-from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.logging import get_logger, portal_log_scope
 
 NORMALIZER_VERSION = "0.2.0"
 
@@ -136,13 +136,14 @@ def _ats_detection_for(
     cp = os.fspath(config_path)
     st = os.stat(cp)
     ats_portal_ids, active_ats = _ats_runtime(cp, (st.st_mtime, st.st_size))
-    return AtsDetectionService(session).detect(
-        is_ats_portal=portal_id in ats_portal_ids,
-        active_ats_systems=set(active_ats),
-        envelope=envelope,
-        config=configs[portal_id],
-        canonical_url=envelope.get("canonical_url", ""),
-    )
+    with portal_log_scope(portal_id):
+        return AtsDetectionService(session).detect(
+            is_ats_portal=portal_id in ats_portal_ids,
+            active_ats_systems=set(active_ats),
+            envelope=envelope,
+            config=configs[portal_id],
+            canonical_url=envelope.get("canonical_url", ""),
+        )
 
 
 def normalize_listing_callable(  # noqa: PLR0913

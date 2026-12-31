@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.db.session import get_session
 from app.main import app
-from app.models.documents import Resume, User
+from app.models.documents import Resume, User, UserProfile
 from app.routers.profiles import get_profile_service
 from app.routers.resumes import get_resume_service
 from app.services.documents import ProfileService, ResumeService
@@ -147,6 +147,20 @@ def test_reextract_without_resume_is_409(client, db: Session) -> None:
     assert response.status_code == 409
 
 
+@pytest.mark.parametrize(
+    ("date", "status"),
+    [("2020-03", 200), ("2020", 200), (None, 200), ("2020-13", 422), ("March 2020", 422), ("", 422)],
+)
+def test_profile_patch_checks_work_dates(client, date: str | None, status: int) -> None:
+    test_client, _ = client
+    profile_id = _upload(test_client)["profile"]["id"]
+    patch = test_client.patch(
+        f"/api/v1/profiles/{profile_id}",
+        json={"data": {"work_experience": [{"title": "Engineer", "end_date": date}]}},
+    )
+    assert patch.status_code == status, patch.text
+
+
 def _ready_profile_id(test_client: TestClient) -> str:
     profile_id = _upload(test_client)["profile"]["id"]
     patch = test_client.patch(
@@ -172,6 +186,21 @@ def test_finalize_ready_profile_then_immutable(client) -> None:
 
     extract = test_client.post(f"/api/v1/profiles/{profile_id}/extract")
     assert extract.status_code == 409
+
+    upload = test_client.post(
+        "/api/v1/resumes",
+        files={"file": ("cv.docx", docx_with_text(["New resume"]), DOCX_TYPE)},
+        data={"profile_id": profile_id},
+    )
+    assert upload.status_code == 409
+
+
+def test_delete_profile(client) -> None:
+    test_client, _ = client
+    profile_id = _ready_profile_id(test_client)
+    assert test_client.delete(f"/api/v1/profiles/{profile_id}").status_code == 204
+    assert test_client.get(f"/api/v1/profiles/{profile_id}").status_code == 404
+    assert test_client.delete(f"/api/v1/profiles/{profile_id}").status_code == 404
 
 
 def test_finalize_non_ready_profile_is_409(client) -> None:
@@ -257,6 +286,34 @@ def test_upload_storage_failure_is_503_without_committed_rows(
     assert db.query(Resume).count() == 0
 
 
+def test_upload_enqueue_failure_is_503_and_leaves_profile_retryable(
+    client, db: Session
+) -> None:
+    """A broker outage must not strand the profile in ``extracting``.
+
+    The resume is already stored and committed at that point, so the upload
+    cannot be rolled back; ``extraction_failed`` is the status the re-extract
+    endpoint and the UI retry action work from.
+    """
+    test_client, _ = client
+    user = db.query(User).filter_by(email="api@example.com").one()
+
+    def _broken_enqueue(resume_id: str, profile_id: str) -> None:
+        raise RuntimeError("broker down")
+
+    app.dependency_overrides[get_resume_service] = lambda: ResumeService(
+        db, object_store=FakeStore(), bucket="test", max_size_bytes=1024 * 1024,
+        enqueue_extraction=_broken_enqueue, user_id=user.id,
+    )
+    data = docx_with_text(["Jane Doe"])
+    response = test_client.post(
+        "/api/v1/resumes", files={"file": ("cv.docx", data, DOCX_TYPE)}
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Extraction queue unavailable"
+    assert db.query(UserProfile).one().status.value == "extraction_failed"
+
+
 def test_resume_ownership_returns_404_for_other_user(client, db: Session) -> None:
     """A resume id that exists but belongs to another user 404s, not 403 (no existence leak)."""
     test_client, _ = client
@@ -284,3 +341,5 @@ def test_profile_ownership_returns_404_for_other_user(client, db: Session) -> No
         f"/api/v1/profiles/{profile_id}", json={"data": {"summary": "hijacked"}}
     )
     assert patch.status_code == 404
+    assert other_client.delete(f"/api/v1/profiles/{profile_id}").status_code == 404
+    assert test_client.get(f"/api/v1/profiles/{profile_id}").status_code == 200

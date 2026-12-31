@@ -1,7 +1,8 @@
 "use client";
 
+import { useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { me, logout as logoutApi } from "./api";
+import { me, logout as logoutApi, type MeResponse } from "./api";
 import { ApiError } from "@/lib/api-client";
 
 const AUTH_QUERY_KEY = ["auth", "me"] as const;
@@ -30,17 +31,32 @@ export function useCurrentUser() {
 }
 
 /**
+ * Hook returning a setter for the cached current user.
+ *
+ * Sign-in and sign-up call it with the user the API just returned, so every
+ * consumer of `useCurrentUser` (the header above all) reflects the new session
+ * on the next render instead of after a reload.
+ */
+export function useSetCurrentUser() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (user: MeResponse | null) => queryClient.setQueryData(AUTH_QUERY_KEY, user),
+    [queryClient],
+  );
+}
+
+/**
  * Hook to log out the current user.
  */
 export function useLogout() {
-  const queryClient = useQueryClient();
+  const setCurrentUser = useSetCurrentUser();
   return useMutation({
     mutationFn: async () => {
       await logoutApi();
     },
     onSuccess: () => {
-      // Clear the auth query cache and redirect to home
-      queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+      // Mark the user signed out without refetching, then land on the public home page
+      setCurrentUser(null);
       window.location.href = "/";
     },
   });

@@ -32,7 +32,7 @@ from jobfitengine_ingestion import (
     SpoolStore,
 )
 
-from jobfitengine_shared.logging import Logger, get_logger
+from jobfitengine_shared.logging import Logger, get_logger, portal_log_scope
 
 from app.models import ScrapeJob, SourceListingRef
 from app.services.ingestion import persistence as P
@@ -90,8 +90,10 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
         policy_factory: PolicyFactory | None = None, worker_id: str = "worker",
         max_attempts: int = 5, backoff_base: int = 60, backoff_cap: int = 3600,
         lease_seconds: int = 600,
+        enqueue_normalization: Callable[[str], object] | None = None,
     ) -> None:
         self._sf = session_factory
+        self._enqueue_normalization = enqueue_normalization
         self._http = http
         self._store = store
         self._spool = spool
@@ -113,7 +115,6 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
     def run_one(self, scrape_job_id: uuid.UUID, portal: PortalConfig) -> None:
         portal_id = portal.id
         now = self._clock()
-        now_naive = now.replace(tzinfo=None)
         with self._sf() as session:
             # Atomically claim the job from the dispatcher. A duplicate Celery message
             # or a concurrent worker will find locked_by != 'dispatcher' and get
@@ -126,7 +127,7 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
                     ScrapeJob.id == scrape_job_id,
                     ScrapeJob.status == "in_progress",
                     ScrapeJob.locked_by == "dispatcher",
-                    ScrapeJob.lease_expires_at >= now_naive,
+                    ScrapeJob.lease_expires_at >= now,
                 )
                 .values(
                     locked_by=self._worker_id,
@@ -163,7 +164,8 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
                                           external_id=listing_external_id, attempt=attempts)
 
         try:
-            scrape = self._produce(kind, input_ref, sjob, portal)
+            with portal_log_scope(portal_id):
+                scrape = self._produce(kind, input_ref, sjob, portal)
         except PermanentScrapeError as exc:
             self._finalize_failure(scrape_job_id, str(exc), attempts,
                                    portal_id=portal_id, force_permanent=True)
@@ -213,6 +215,7 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
 
     def _finalize_success(self, job_id: uuid.UUID, ref_id: uuid.UUID, kind: str, input_ref: str, scrape: RawScrapeResult, portal_id: str) -> None:
         now = self._clock()
+        normalizer_job_id: uuid.UUID | None = None
         with self._sf() as session:
             job = session.get(ScrapeJob, job_id)
             assert job is not None
@@ -228,7 +231,7 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
                     session, portal_uid=job.portal_uid, listing=listing, run_id=job.run_uid,
                     scrape_job_id=job.id, storage_key=snapshot.storage_key, scrape=scrape, now=now,
                 )
-                P.link_latest_and_normalizer(
+                normalizer_job_id = P.link_latest_and_normalizer(
                     session, listing, portal_uid=job.portal_uid, snapshot_uid=snap_row.id,
                     content_hash=scrape.content_hash, now=now,
                 )
@@ -244,8 +247,22 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             job.completed_at = now
             job.lease_expires_at = None
             session.commit()
+        if normalizer_job_id is not None:
+            self._publish_normalization(normalizer_job_id, portal_id)
         if kind == "spool":
             self._spool.delete_part(input_ref)
+
+    def _publish_normalization(self, normalizer_job_id: uuid.UUID, portal_id: str) -> None:
+        if self._enqueue_normalization is None:
+            return
+        try:
+            self._enqueue_normalization(str(normalizer_job_id))
+        except Exception as exc:  # noqa: BLE001 - the committed row is redriven later
+            self._logger_for(portal_id).warn(
+                "normalization enqueue failed; the queued NormalizerJob will be "
+                "redriven by drain_stalled_outboxes",
+                normalizer_job_id=str(normalizer_job_id), exc=exc,
+            )
 
     def _finalize_failure(self, job_id: uuid.UUID, error: str, attempts: int, *, force_permanent: bool = False, portal_id: str = "general") -> None:
         now = self._clock()

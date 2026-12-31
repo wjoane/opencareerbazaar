@@ -32,7 +32,7 @@ def test_cache_returns_same_object():
 def test_loads_matching_score_fit_prompt():
     tmpl = get_prompt("matching/score_fit")
     assert tmpl.key == "matching/score_fit"
-    assert tmpl.version == 1
+    assert tmpl.version == 2
     assert tmpl.input_vars == ("profile_json", "job_json", "dimensions_spec")
 
 

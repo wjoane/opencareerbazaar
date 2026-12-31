@@ -9,7 +9,7 @@ import { formatSalary } from "@/lib/format";
 
 type FilterChip = { id: string; label: string; remove: (f: ClusterFilters) => ClusterFilters };
 
-function labelOf<T extends string>(opts: readonly { value: T; label: string }[], value: string): string {
+export function labelOf<T extends string>(opts: readonly { value: T; label: string }[], value: string): string {
   return opts.find((o) => o.value === value)?.label ?? value;
 }
 
@@ -63,6 +63,10 @@ export function toFilterChips(f: ClusterFilters): FilterChip[] {
     );
   };
 
+  if (f.q) {
+    chips.push({ id: "q", label: `“${f.q}”`, remove: (cur) => dropKeys(cur, ["q"]) });
+  }
+  arrayChips("portal_ids", f.portal_ids, (v) => `Portal: ${v}`);
   arrayChips("employment_type", f.employment_type, (v) => labelOf(EMPLOYMENT_OPTIONS, v));
   arrayChips("remote_policy", f.remote_policy, (v) => labelOf(REMOTE_OPTIONS, v));
   arrayChips("seniority", f.seniority, (v) => labelOf(SENIORITY_OPTIONS, v));

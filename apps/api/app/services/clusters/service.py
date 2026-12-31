@@ -15,9 +15,11 @@ from app.schemas.clusters import (
     ClusterLanguageDetail,
     ClusterLocationDetail,
     ClusterMemberJob,
+    ClusterPortalsResponse,
     ClusterSearchRequest,
     ClusterSearchResponse,
     ClusterSort,
+    ClusterSourcePortalSummary,
     SortDirection,
     SortField,
 )
@@ -66,6 +68,25 @@ class ClusterQueryService:
                 to_cluster_summary(c, portals_by_cluster.get(c.id, []))
                 for c in rows
             ],
+        )
+
+    def portals(self) -> ClusterPortalsResponse:
+        """Return the portals that at least one listed job comes from, by name."""
+        with_jobs = select(Job.portal_uid).where(Job.cluster_id.is_not(None))
+        rows = self._s.scalars(
+            select(IngestionPortal)
+            .where(IngestionPortal.id.in_(with_jobs))
+            .order_by(IngestionPortal.name)
+        )
+        return ClusterPortalsResponse(
+            portals=[
+                ClusterSourcePortalSummary(
+                    portal_id=p.portal_id,
+                    portal_name=p.name,
+                    portal_icon_filename=p.icon_filename,
+                )
+                for p in rows
+            ]
         )
 
     def get(self, cluster_id: uuid.UUID) -> ClusterDetailResponse | None:

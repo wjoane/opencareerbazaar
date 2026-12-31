@@ -10,9 +10,8 @@ import {
 import type { ProfileResponse } from "@/features/profile/api";
 
 /**
- * Picker over the user's finalized profiles (only finalized profiles have match
- * scores). Presentational: the caller supplies the already-filtered list and
- * owns the selection state, which the matches page keeps in the URL.
+ * Picker over the user's profiles. Presentational: the caller supplies the list
+ * (the matches page passes finalized profiles only) and owns the selection.
  */
 export function ProfileSelect({
   profiles,

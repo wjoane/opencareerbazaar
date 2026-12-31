@@ -122,3 +122,18 @@ def test_callable_propagates_exception_and_outbox_is_failed(session_factory, mon
         assert outbox.attempt_count == 1
         assert outbox.last_error is not None
         assert "injected" in outbox.last_error
+
+
+def test_every_line_of_a_version_is_logged_under_its_portal(session_factory, log_records) -> None:
+    version = _seed_version(session_factory)
+
+    for _ in range(2):
+        deduplicate_version_callable(
+            job_version_id=str(version.id),
+            session_factory=session_factory,
+            enqueue_enhance_task=False,
+        )
+
+    lines = [r for r in log_records if r.component == "deduplication"]
+    assert {"merge complete", "dedup skipped (already done)"} <= {r.message for r in lines}
+    assert {r.domain for r in lines} == {"lever"}

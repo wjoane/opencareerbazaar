@@ -1,4 +1,4 @@
-from jobfitengine_shared.logging import configure, get_logger
+from jobfitengine_shared.logging import configure, get_logger, portal_log_scope
 from jobfitengine_shared.logging.correlation import clear_correlation_id, set_correlation_id
 from jobfitengine_shared.logging.levels import LogLevel
 
@@ -102,3 +102,36 @@ def test_warn_and_fatal_levels_resolve():
     log.warn("w")
     log.fatal("f")
     assert [r.level for r in sink.records] == [LogLevel.WARN, LogLevel.FATAL]
+
+
+def test_logger_without_domain_follows_the_portal_scope():
+    sink = _configure(level="INFO")
+    log = get_logger("normalization")
+    log.info("before")
+    with portal_log_scope("remotive"):
+        log.info("inside")
+        with portal_log_scope("weworkremotely"):
+            log.info("nested")
+        log.info("inside again")
+    log.info("after")
+    assert [r.domain for r in sink.records] == [
+        "general", "remotive", "weworkremotely", "remotive", "general",
+    ]
+
+
+def test_explicit_domain_wins_over_the_portal_scope():
+    sink = _configure(level="INFO")
+    with portal_log_scope("remotive"):
+        get_logger("ingestion", "general").info("tick")
+        get_logger("ingestion", "workew").info("scan")
+    assert [r.domain for r in sink.records] == ["general", "workew"]
+
+
+def test_portal_scope_ends_after_an_error():
+    sink = _configure(level="INFO")
+    try:
+        with portal_log_scope("remotive"):
+            raise ValueError("boom")
+    except ValueError:
+        get_logger("ingestion").info("after")
+    assert sink.records[0].domain == "general"

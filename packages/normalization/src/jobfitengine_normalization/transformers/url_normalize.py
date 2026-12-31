@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 from jobfitengine_shared.logging import get_logger
 from jobfitengine_shared.urls import canonicalize_url
 
-_log = get_logger("normalization", "general")
+_log = get_logger("normalization")
 
 
 def normalize_url(value: str | None) -> str | None:

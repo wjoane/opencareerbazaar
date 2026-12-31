@@ -77,3 +77,26 @@ def test_coercion_failure_is_flagged_invalid():
     meta = nv.extraction_metadata["work_from_anywhere"]
     assert meta["validation_status"] == ValidationStatus.INVALID.value
     assert any(e.field == "work_from_anywhere" for e in nv.extraction_errors)
+
+
+def test_skills_are_derived_from_raw_skills_text():
+    nv = _run(
+        {"title": "Eng", "tags": "Python, Docker, and Terraform"},
+        {
+            "title": [{"strategy": "jsonpath", "path": "raw.title"}],
+            "skills_raw": [{"strategy": "jsonpath", "path": "raw.tags"}],
+        },
+    )
+    assert nv.skills == ["Python", "Docker", "Terraform"]
+
+
+def test_explicit_skills_win_over_raw_skills_text():
+    nv = _run(
+        {"title": "Eng", "tags": "Sales", "skills": ["Python"]},
+        {
+            "title": [{"strategy": "jsonpath", "path": "raw.title"}],
+            "skills_raw": [{"strategy": "jsonpath", "path": "raw.tags"}],
+            "skills": [{"strategy": "jsonpath", "path": "raw.skills"}],
+        },
+    )
+    assert nv.skills == ["Python"]

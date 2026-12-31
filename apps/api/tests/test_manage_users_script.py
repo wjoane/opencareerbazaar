@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session
 
+from _support import create_user_with_session
+
 from app.models.auth import UserRole
 from app.models.documents import User
 from app.scripts.manage_users import (
@@ -16,6 +18,7 @@ from app.scripts.manage_users import (
     _reset_password,
 )
 from app.services.auth.passwords import PasswordHasher
+from app.services.auth.service import AuthService
 
 
 @pytest.fixture
@@ -225,3 +228,24 @@ def test_promote_demote_roundtrip(db: Session, test_user: User) -> None:
     db.refresh(test_user)
     assert test_user.role == UserRole.USER
     assert ret2 == 0
+
+
+class _NoLimiter:
+    def allow(self, client_ip: str, email: str) -> bool:
+        return True
+
+    def reset(self, client_ip: str, email: str) -> None:
+        pass
+
+
+def test_reset_password_ends_only_that_users_sessions(db: Session) -> None:
+    """A stolen or forgotten session must not survive a password reset."""
+    user, token = create_user_with_session(db, email="reset@example.com")
+    other, other_token = create_user_with_session(db, email="other@example.com")
+    auth = AuthService(db, _NoLimiter(), PasswordHasher())
+
+    assert _reset_password(db, user.email) == 0
+
+    assert auth.resolve_session(token) is None
+    resolved = auth.resolve_session(other_token)
+    assert resolved is not None and resolved.id == other.id

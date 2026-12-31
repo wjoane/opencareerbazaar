@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from app.models.documents import (
     ProfileStatus,
@@ -13,6 +14,8 @@ from app.models.documents import (
     UserProfile,
 )
 from jobfitengine_documents import ProfileData
+
+_RESUME_DATE = re.compile(r"[0-9]{4}(-(0[1-9]|1[0-2]))?")
 
 
 class ResumeResponse(BaseModel):
@@ -71,4 +74,15 @@ class UploadResumeResponse(BaseModel):
 
 
 class ProfileUpdateRequest(BaseModel):
+    """A manual edit. Unlike an extraction, it has to state dates exactly."""
+
     data: ProfileData
+
+    @field_validator("data")
+    @classmethod
+    def _check_work_dates(cls, data: ProfileData) -> ProfileData:
+        for entry in data.work_experience:
+            for date in (entry.start_date, entry.end_date):
+                if date is not None and not _RESUME_DATE.fullmatch(date):
+                    raise ValueError("work experience dates must be YYYY-MM or YYYY")
+        return data

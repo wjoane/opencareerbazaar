@@ -101,7 +101,7 @@ class _FakePredictor:
 
 
 class _FakeTrainer:
-    """Return a canned winning :class:`TrainingResult` (holdout_mae 0.0)."""
+    """Return a canned winning :class:`TrainingResult` (holdout_mae 0.0, R² 1.0)."""
 
     def train(self, _profile, examples):
         from jobfitengine_matching import TrainingResult
@@ -110,7 +110,7 @@ class _FakeTrainer:
         return TrainingResult(
             pipeline=_ConstantPipeline(0.5),
             holdout_mae=0.0,
-            holdout_r2=0.0,
+            holdout_r2=1.0,
             n_train=len(examples) - len(holdout),
             n_holdout=len(holdout),
             holdout=holdout,

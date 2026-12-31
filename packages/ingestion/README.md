@@ -1,8 +1,6 @@
 # Ingestion package
 
 > **Status: implementation complete (M1–M12 shipped, 2026-05-14 → 2026-05-15).**
-> See the component README for milestone-by-milestone iteration notes:
-> [`docs/components/ingestion/README.md`](../../docs/components/ingestion/README.md).
 
 Reusable crawl, scrape, raw-artifact, mapping, and hashing logic for job source ingestion.
 
@@ -176,6 +174,3 @@ MinIO, or LLM providers. The CLI demo at
 [`scripts/run_ingestion_demo.py`](../../scripts/run_ingestion_demo.py) is
 the manual end-to-end check against the enabled live portals in
 `config/portals.example.yml`.
-
-See [`docs/components/ingestion/README.md`](../../docs/components/ingestion/README.md) for the
-component concept and implementation plan.

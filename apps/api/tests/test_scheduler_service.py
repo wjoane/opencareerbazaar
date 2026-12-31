@@ -178,6 +178,37 @@ def test_full_not_due_when_last_full_run_is_recent(sf, tmp_path):
     assert result == []
 
 
+# --- runs cut off by a killed worker ---
+
+@pytest.mark.parametrize(
+    ("last_page_minutes_ago", "result"), [(None, ["p1"]), (61, ["p1"]), (59, [])]
+)
+def test_run_without_a_new_page_for_an_hour_does_not_block(
+    sf, tmp_path, last_page_minutes_ago, result
+):
+    portal = _load_portal("p1", tmp_path)
+    with sf() as s:
+        row = _insert_portal_row(s, "p1")
+        run = _insert_run(s, row.id, "full", "running", NOW - timedelta(hours=5))
+        if last_page_minutes_ago is not None:
+            fetched_at = NOW - timedelta(minutes=last_page_minutes_ago)
+            run.page_stats = [{"index": 0, "fetched_at": fetched_at.isoformat()}]
+        s.commit()
+    with _scheduler(sf) as svc:
+        assert svc.find_due_portal_ids([portal], "full", now=NOW) == result
+
+
+def test_cut_off_full_run_does_not_block_incremental_scans(sf, tmp_path):
+    portal = _load_portal("p1", tmp_path)
+    with sf() as s:
+        row = _insert_portal_row(s, "p1")
+        _insert_run(s, row.id, "full", "completed", NOW - timedelta(hours=25))
+        _insert_run(s, row.id, "full", "running", NOW - timedelta(hours=2))
+        s.commit()
+    with _scheduler(sf) as svc:
+        assert svc.find_due_portal_ids([portal], "incremental", now=NOW) == ["p1"]
+
+
 # --- incremental mode ---
 
 def test_incremental_skipped_when_no_portal_row_exists(sf, tmp_path):

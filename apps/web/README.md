@@ -4,14 +4,19 @@ Status: MVP shipped (M6); profile page added (M23).
 
 ## What's built
 
-- Home page: cluster feed with a primary filter bar (employment type, remote policy, country, seniority + sort). Below `sm` the bar collapses to a single **Filters [N]** button + sort. Active filters render as removable chips beside the result count, with a **Clear all** control.
+- `/` landing page: public marketing placeholder (hero + sign-up CTA). The only
+  page reachable without a session besides the static content pages and `/auth/*`.
+- `/jobs` page: cluster feed with a primary filter bar (employment type, remote policy, country, seniority + sort). Below `sm` the bar collapses to a single **Filters [N]** button + sort. Active filters render as removable chips beside the result count, with a **Clear all** control.
 - Advanced filters sheet: a complete filter surface — repeats the four primary filters and adds contract term, country, visa, salary, education, and skills (must-have / must-not-have), each with an exclude-unknown checkbox. Right-side sheet on desktop, bottom sheet on mobile. Buffered edits are validated (salary min ≤ max, no skill in both lists) and Apply is blocked with inline errors until valid; only Apply writes to the URL.
 - Cluster detail: full job description, sources list with portal icons, compensation, location, requirements, skills, languages. Apply links are restricted to `http(s)`; a 404 shows a not-found state while transient/network errors show a retry.
 - Intercepted modal route: clicking a row opens a fullscreen overlay; opening in a new tab renders the standalone page
 - `/profile` page (`src/app/profile/`, `src/features/profile/`): upload a
   PDF/DOCX resume, poll while the backend extracts a structured profile
   (`extracting` status auto-refetches every 2s), review/edit the extracted
-  data, save manual edits, and retry extraction after a failure. Since M26:
+  data, save manual edits, and retry extraction after a failure. Upload errors
+  are worded from the status (`upload-error.ts`): only a 422 blames the file,
+  a 503 reports a temporary outage, and the profile list is refetched even on
+  failure so a resume that was stored but not queued stays actionable. Since M26:
   **finalize** a `ready` profile (confirmation dialog with immutability +
   external-LLM egress disclosure), **duplicate** to iterate, a read-only editor
   once finalized, and a per-profile **match-filter** editor
@@ -27,7 +32,7 @@ Status: MVP shipped (M6); profile page added (M23).
   2-decimal score badge, a source badge (LLM / Model / Feedback), an expandable
   six-subscore breakdown with rationale, and 👍 / 👎 / dismiss controls with
   optimistic updates and rollback (dismiss removes the row from the default view).
-  A stats banner reports "N scored · M pending" from `/matches/stats`, and an
+  A stats banner reports "N scored in total · M pending" from `/matches/stats`, and an
   egress-disclosure note repeats that a redacted profile is sent to external LLM
   providers. Talks to the `/api/v1/profiles/{id}/matches`,
   `.../matches/stats`, and `.../matches/{cluster_id}/feedback` routes; cluster
@@ -42,6 +47,13 @@ Status: MVP shipped (M6); profile page added (M23).
   users see a login screen. Data auto-refreshes every 10 s. Not linked from
   the public nav.
 - Stub pages: About, How it works, FAQ, Contact, Privacy, Terms, Cookies, For employers, Sign in / Sign up / Reset password (auth deferred)
+- Auth routing: `src/middleware.ts` gates `/jobs`, `/profile`, `/matches`,
+  `/account` (change password), and `/admin`, redirecting to `/auth/sign-in?next=<path>`; everything else (`/`,
+  the stub pages, `/auth/*`) is public. Sign-in and sign-up land on `next`, or
+  `/jobs` by default; sign-out lands on `/`. In the browser a 401 from a feature
+  call also redirects to sign-in — `me()` opts out of that (`redirectOn401:
+  false`), because its 401 is how the app learns nobody is signed in and
+  redirecting would eject anonymous visitors from public pages.
 
 ## Stack
 
@@ -64,11 +76,12 @@ Status: MVP shipped (M6); profile page added (M23).
 src/
   app/                    # Next.js App Router pages + parallel routes
     @modal/               # Parallel route slot — cluster detail overlay
+    jobs/                 # Cluster feed (RSC with prefetch)
     jobs/[id]/            # Standalone cluster detail page
     profile/              # Resume upload + profile review/edit page (M23)
     matches/              # Scored matches for a finalized profile (M28)
     about/ faq/ ...       # Stub content pages
-    page.tsx              # Home page (RSC with prefetch)
+    page.tsx              # Public landing page (placeholder)
     layout.tsx            # Root layout — Providers + modal slot
     providers.tsx         # QueryClient + ThemeProvider
   components/
@@ -101,7 +114,7 @@ src/
     filter-options.ts     # Shared enum option lists (DRY across bar + sheet)
     components/
       cluster-list.tsx    # Client component: query, filters, pagination
-      cluster-row.tsx     # Home page row with portal icon stack
+      cluster-row.tsx     # Jobs feed row with portal icon stack
       cluster-detail.tsx  # Full job detail (used in both overlay and standalone)
       cluster-detail-overlay.tsx
       primary-filter-bar.tsx

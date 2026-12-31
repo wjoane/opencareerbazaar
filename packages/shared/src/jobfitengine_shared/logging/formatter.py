@@ -8,13 +8,14 @@ from typing import Any
 from .record import LogRecord
 from .redaction import sanitize_text
 
-_QUOTE_CHARS = frozenset(' ,]="')
+_QUOTE_CHARS = frozenset(' ,]="\r\n')
 
 
 def _render_value(value: Any) -> str:
     text = str(value)
-    if "\n" in text or any(char in _QUOTE_CHARS for char in text):
-        text = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    if any(char in _QUOTE_CHARS for char in text):
+        text = text.replace("\\", "\\\\").replace('"', '\\"')
+        text = text.replace("\r", "\\r").replace("\n", "\\n")
         return f'"{text}"'
     return text
 

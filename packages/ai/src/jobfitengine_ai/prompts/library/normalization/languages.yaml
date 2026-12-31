@@ -1,0 +1,21 @@
+key: normalization/languages
+version: 1
+description: >-
+  JSON array of the spoken languages the job explicitly asks for, each as
+  {"language": ISO 639-1 code, "level": one of a1, a2, b1, b2, c1, c2, native or null,
+  "requirement": one of required, preferred, nice_to_have}. Use c1 for "fluent" and
+  null when no level is stated. The language the posting is written in does not count.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  From the following job description, list the spoken languages the job explicitly asks for.
+  Output only a JSON array of objects with these keys:
+  "language" (ISO 639-1 code), "level" (a1, a2, b1, b2, c1, c2, native, or null when no
+  level is stated; use c1 for "fluent") and "requirement" (required, preferred or
+  nice_to_have).
+  The language the posting is written in does not count unless the job asks for it.
+  Output 'cannot_determine' if no language is asked for.
+
+  Job description:
+  {extracted.description_plain}

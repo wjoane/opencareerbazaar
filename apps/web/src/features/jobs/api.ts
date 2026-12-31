@@ -22,6 +22,8 @@ export interface LanguageFilter {
 }
 
 export interface ClusterFilters {
+  q?: string;
+  portal_ids?: string[];
   employment_type?: EmploymentType[];
   seniority?: Seniority[];
   remote_policy?: RemotePolicy[];
@@ -144,6 +146,10 @@ export function searchClusters(req: ClusterSearchRequest): Promise<ClusterSearch
     method: "POST",
     body: JSON.stringify(req),
   });
+}
+
+export function listClusterPortals(): Promise<{ portals: ClusterSourcePortalSummary[] }> {
+  return apiFetch("/api/v1/clusters/portals");
 }
 
 export function getCluster(id: string): Promise<ClusterDetailResponse> {

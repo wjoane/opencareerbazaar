@@ -6,8 +6,8 @@ calls the injected completion client, and validates the model's reply into an
 (code fences, leading prose) via the shared ``parse_json_object`` helper.
 
 Failure policy: any output that cannot be turned into a valid assessment
-(non-JSON, missing keys, out-of-range subscore, over-long rationale) is a
-*permanent* problem and raises :class:`MatchScoringParseError`. Transient
+(non-JSON, missing keys, out-of-range subscore, over-long rationale, no skills
+subscore) is a *permanent* problem and raises :class:`MatchScoringParseError`. Transient
 gateway failures are not caught here — they propagate as
 ``LLMGatewayError`` so the calling worker can distinguish them and autoretry.
 
@@ -33,10 +33,11 @@ from .contracts import LlmMatchAssessment
 PROMPT_KEY = "matching/score_fit"
 
 DEFAULT_DIMENSIONS_SPEC = (
-    "- skills: overlap between the candidate's skills and the skills the job "
-    "requires.\n"
-    "- experience: whether the candidate's years and seniority of experience "
-    "meet what the job asks for.\n"
+    "- skills: how much of the work described in the job's title, description "
+    "and skill list the candidate has the skills to do.\n"
+    "- experience: whether the candidate's years and seniority in this same kind "
+    "of work meet what the job asks for; years in another occupation do not "
+    "count.\n"
     "- languages: whether the candidate covers the languages the job requires, "
     "at the required level.\n"
     "- location_remote: fit between the candidate's location and remote "
@@ -124,6 +125,11 @@ class LlmMatchScorer:
             raise MatchScoringParseError(
                 "match scoring response did not match the assessment schema"
             ) from err
+        subscores = assessment.subscores
+        if subscores.skills is None or subscores.experience is None:
+            raise MatchScoringParseError(
+                "match scoring response did not judge both skills and experience"
+            )
 
         return LlmMatchScore(
             assessment=assessment,

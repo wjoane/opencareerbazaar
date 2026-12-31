@@ -62,7 +62,7 @@ def test_rate_limit_paces_consecutive_gets(tmp_path) -> None:
 
     Without enforcement the live demo hammers portals back-to-back; this
     test pins the contract documented in
-    ``docs/components/ingestion/README.md`` (rate_limit section).
+    ``config/portals-yml-reference.md`` (rate_limit section).
     """
 
     portal = _portal(tmp_path, rpm=60)

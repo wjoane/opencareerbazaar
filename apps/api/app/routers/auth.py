@@ -1,8 +1,8 @@
-"""Authentication API endpoints: register, login, logout, me.
+"""Authentication API endpoints: register, login, change-password, logout, me.
 
 All endpoints are public in Step 3. Gating happens in Step 5.
-Rate limiting is applied to register and login: 10 attempts per
-(client IP, email) per 60 seconds → 429.
+Rate limiting is applied to register, login and change-password: 10 attempts
+per (client IP, email) per 60 seconds → 429.
 """
 
 from __future__ import annotations
@@ -20,7 +20,12 @@ from app.core.auth import (
 )
 from app.db.session import get_session
 from app.models.documents import User
-from app.schemas.auth import LoginRequest, MeResponse, RegisterRequest
+from app.schemas.auth import (
+    ChangePasswordRequest,
+    LoginRequest,
+    MeResponse,
+    RegisterRequest,
+)
 from app.services.auth.service import (
     AuthService,
     InvalidCredentials,
@@ -128,6 +133,37 @@ async def login(
 
     set_session_cookie(response, raw_token)
     return MeResponse.from_model(user)
+
+
+@router.post("/change-password", status_code=204)
+async def change_password(
+    request_data: ChangePasswordRequest,
+    request: Request,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> None:
+    """Change the signed-in user's password and end their other sessions.
+
+    Raises:
+        HTTPException: 401 if not authenticated, 403 if the current password is
+            wrong (401 would read as an expired session), 429 if rate-limited.
+    """
+    try:
+        _get_auth_service(session).change_password(
+            user,
+            current_password=request_data.current_password,
+            new_password=request_data.new_password,
+            client_ip=request.client.host if request.client else "unknown",
+            raw_token=request.cookies["jfe_session"],
+        )
+    except RateLimited as err:
+        log.warn("change password rate limited")
+        raise HTTPException(status_code=429, detail="Too many attempts") from err
+    except InvalidCredentials as err:
+        raise HTTPException(
+            status_code=403, detail="Current password is incorrect"
+        ) from err
+    log.info("password changed", user_id=str(user.id))
 
 
 @router.post("/logout")

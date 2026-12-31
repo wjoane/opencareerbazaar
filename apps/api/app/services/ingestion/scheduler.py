@@ -4,8 +4,9 @@ Lightweight service — only needs DB access, no HTTP client or object storage.
 """
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Literal
 
 from sqlalchemy import select
@@ -18,8 +19,23 @@ from app.core.config import settings
 from app.models import IngestionPortal, IngestionRun
 
 
+_STALLED_AFTER = timedelta(hours=1)
+
+
 def _utcnow() -> datetime:
     return datetime.now(tz=timezone.utc)
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def _last_progress(run: IngestionRun) -> datetime:
+    """When *run* was started or resumed, or saved its latest page if that is later."""
+    started_at = _as_utc(run.started_at)
+    if not run.page_stats:
+        return started_at
+    return max(started_at, datetime.fromisoformat(run.page_stats[-1]["fetched_at"]))
 
 
 class PortalSchedulerService:
@@ -31,8 +47,9 @@ class PortalSchedulerService:
     * For ``mode="incremental"``: due only if the portal has at least one
       completed full run, and the last completed incremental run is older
       than ``settings.discovery_incremental_interval_minutes``.
-    * Portals with any run currently in status ``"running"`` are skipped for
-      both modes.
+    * Portals with a run in status ``"running"`` are skipped for both modes,
+      unless it saved no page for an hour. Its worker was killed then, and the
+      next run of the same mode resumes it.
     * Disabled portals are always skipped.
     """
 
@@ -94,13 +111,7 @@ class PortalSchedulerService:
                 return True
             return False  # incremental cannot run before any full run
 
-        running = session.execute(
-            select(IngestionRun).where(
-                IngestionRun.portal_uid == portal_row.id,
-                IngestionRun.status == "running",
-            )
-        ).first()
-        if running is not None:
+        if self._has_live_run(session, portal_row.id, now, log):
             log.debug("portal skipped (run in progress)", portal_id=portal.id)
             return False
 
@@ -138,10 +149,7 @@ class PortalSchedulerService:
             log.info("portal due (no prior run for mode)", portal_id=portal.id, mode=mode)
             return True
 
-        started_at = last_run.started_at
-        if started_at.tzinfo is None:
-            started_at = started_at.replace(tzinfo=timezone.utc)
-        elapsed_seconds = (now - started_at).total_seconds()
+        elapsed_seconds = (now - _as_utc(last_run.started_at)).total_seconds()
         threshold_seconds = interval_minutes * 60
 
         due_now = elapsed_seconds >= threshold_seconds
@@ -160,6 +168,26 @@ class PortalSchedulerService:
                 remaining_minutes=round((threshold_seconds - elapsed_seconds) / 60, 1),
             )
         return due_now
+
+    @staticmethod
+    def _has_live_run(
+        session: Session, portal_uid: uuid.UUID, now: datetime, log: Logger
+    ) -> bool:
+        running = session.scalars(
+            select(IngestionRun).where(
+                IngestionRun.portal_uid == portal_uid,
+                IngestionRun.status == "running",
+            )
+        ).all()
+        for run in running:
+            last_progress = _last_progress(run)
+            if now - last_progress < _STALLED_AFTER:
+                return True
+            log.warn(
+                "stalled run ignored",
+                run_id=str(run.id), mode=run.mode, last_progress=last_progress.isoformat(),
+            )
+        return False
 
 
 def build_scheduler_service(session_factory: sessionmaker[Session]) -> PortalSchedulerService:

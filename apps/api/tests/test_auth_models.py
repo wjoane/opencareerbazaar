@@ -109,17 +109,13 @@ def test_user_session_fk_defined(db: Session) -> None:
     the schema (not testing cascade behavior, which is problematic with
     SQLite's FK implementation in tests).
     """
-    from sqlalchemy import inspect
-
-    # Get the foreign keys defined on the user_sessions table
-    mapper = inspect(UserSession)
-    fks = {fk.name for fk in mapper.mapped_table.foreign_keys}
+    foreign_keys = UserSession.__table__.foreign_keys
 
     # Should have a FK to users table
-    assert len(fks) > 0, "UserSession should have at least one foreign key"
+    assert len(foreign_keys) > 0, "UserSession should have at least one foreign key"
 
     # Verify the FK references the users table
-    for fk in mapper.mapped_table.foreign_keys:
+    for fk in foreign_keys:
         if fk.column.table.name == "users":
             # Found the FK to users; verify CASCADE is set
             assert fk.ondelete.lower() == "cascade", (

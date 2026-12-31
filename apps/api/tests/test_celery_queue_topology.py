@@ -57,6 +57,15 @@ def test_rescore_match_llm_routed_to_matching_queue() -> None:
     assert routes[task]["queue"] == "matching"
 
 
+def test_full_scans_are_checked_more_often_than_they_are_due() -> None:
+    """A new installation must not wait a whole full interval for its first scan."""
+    from app.core.config import settings
+
+    entry = celery_app.conf.beat_schedule["ingestion-dispatch-due-full-scans"]
+    assert entry["schedule"] == settings.discovery_incremental_interval_minutes * 60
+    assert entry["schedule"] < settings.discovery_full_interval_minutes * 60
+
+
 def test_matching_maintenance_beat_entry_scheduled() -> None:
     from app.core.config import settings
 

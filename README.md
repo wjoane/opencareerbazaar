@@ -2,7 +2,7 @@
 
 `jobfitengine.com` is an AI-native job intelligence and application assistant. It aggregates job ads, deduplicates and versions them, matches roles against a user profile, and helps generate ATS-friendly application material.
 
-This repository is in active build-out. The implemented core is the job pipeline — **ingest → normalize → deduplicate → enhance** — plus a cluster search API, a job-search web UI, and resume upload with LLM-based profile extraction. Product features such as RAG, LLM labeling, ranking, application assistance, authentication, and observability dashboards are planned and tracked in [`docs/future-plans.md`](docs/future-plans.md).
+This repository is in active build-out. The implemented core is the job pipeline — **ingest → normalize → deduplicate → enhance** — plus a cluster search API, a job-search web UI, resume upload with LLM-based profile extraction, and profile-to-job matching. Product features such as RAG, application assistance, and observability dashboards are planned.
 
 ## System overview
 
@@ -47,15 +47,16 @@ call per cluster.
 > whichever model is configured. Set `DEFAULT_CHAT_MODEL=ollama/qwen3:4b`
 > for fully local serving.
 
-Deep-dives: [`docs/system-architecture.md`](docs/system-architecture.md),
-[`docs/database-schema.md`](docs/database-schema.md), and the three pipeline
-component docs under [`docs/components/`](docs/components/).
+Deep-dives: the package READMEs (`packages/<name>/README.md`) and the
+feature specs under [`docs/specs/`](docs/specs/).
 
 ## Authentication (M25)
 
 The application uses email + password authentication with server-side Postgres sessions.
 
 - **User Registration**: `POST /api/v1/auth/register`
+- **Change password**: `POST /api/v1/auth/change-password` (page `/account`);
+  ends the user's other sessions
 - **Login**: `POST /api/v1/auth/login`
 - **Session Cookie**: `jfe_session` (httpOnly, first-party, 14-day rolling TTL)
 - **Role-based Access**: Users have roles (`user` or `admin`); admin users can access the pipeline dashboard
@@ -66,7 +67,7 @@ The application uses email + password authentication with server-side Postgres s
 make user-list                                    # List all users
 make user-promote EMAIL=user@example.com          # Promote user to admin
 make user-demote EMAIL=user@example.com           # Demote admin to user
-make user-reset-password EMAIL=user@example.com   # Generate temporary password
+make user-reset-password EMAIL=user@example.com   # Generate temporary password, end all sessions
 ```
 
 See [`docs/specs/M25-user-auth.md`](docs/specs/M25-user-auth.md) for full specification.
@@ -121,9 +122,9 @@ jobfitengine/
     llm_gateway/         Completion client behind the LiteLLM proxy; embeddings planned
     ai/                  Versioned YAML prompt library (public surface: jobfitengine_ai.prompts)
     documents/           Resume parsing + structured profile extraction (M23)
-    matching/            Empty skeleton (planned; see docs/future-plans.md)
+    matching/            Profile-to-job matching: features, scoring, LLM scorer (M26–M30)
   config/                portals.yml (gitignored) + portals.example.yml + reference doc
-  docs/                  Architecture docs, component deep-dives, ADRs, roadmap
+  docs/                  Matching guide and feature specs
   infra/                 LiteLLM config and infra notes
   scripts/               Host-side demo/bootstrap scripts (see scripts/README.md)
   tests/                 Cross-service integration tests
@@ -194,9 +195,11 @@ For iterating on a portal config or scraper driver without Docker:
 
 - `GET /health` → `{"status": "ok"}`
 - `POST /api/v1/clusters/search` — paginated cluster search; additive filters
-  (`q`, `remote_policy`, `employment_type`, `portal_ids`, `skills_include`,
-  `skills_exclude`, `exclude_unknown`), sort, page/page_size
+  (`q` for keywords in title or description, `portal_ids`, and the fields of
+  `ClusterFilters`), sort, limit/offset page
   (`ClusterSearchRequest` → `ClusterSearchResponse`).
+- `GET /api/v1/clusters/portals` — portals that listed jobs come from
+  (`ClusterPortalsResponse`).
 - `GET /api/v1/clusters/{cluster_id}` — full cluster record with all member
   job links (`ClusterDetailResponse`).
 - `POST /api/v1/resumes` — upload a PDF/DOCX resume (multipart, optional
@@ -206,7 +209,10 @@ For iterating on a portal config or scraper driver without Docker:
 - `GET /api/v1/profiles` / `GET /api/v1/profiles/{profile_id}` — list/fetch
   a profile with its latest `profile_versions` data.
 - `PATCH /api/v1/profiles/{profile_id}` — save a manual edit as a new
-  `profile_versions` row (`source=manual_edit`); **409** on a finalized profile.
+  `profile_versions` row (`source=manual_edit`); **409** on a finalized profile,
+  **422** for a work date that is not `YYYY-MM` or `YYYY`.
+- `DELETE /api/v1/profiles/{profile_id}` — soft-delete a profile in any status
+  together with the resumes no other profile uses (204).
 - `POST /api/v1/profiles/{profile_id}/extract` — re-run extraction against
   the profile's most recently parsed resume (202, async); **409** on a finalized
   profile.
@@ -223,17 +229,19 @@ For iterating on a portal config or scraper driver without Docker:
   the `/admin` dashboard in `apps/web`.
 
 API principles: `/api/v1` prefix, typed request/response schemas, UUID ids.
-The matching endpoint group is being built out across M26–M30
-([`docs/matching.md`](docs/matching.md)); the match filter (M26) is live, scoring
-and the matches/feedback API are planned. Other planned groups (applications,
-document generation) are listed in
-[`docs/future-plans.md`](docs/future-plans.md).
+The matching endpoints (match filter, matches, feedback; M26–M30) are
+described in [`docs/matching.md`](docs/matching.md). Other groups (applications,
+document generation) are planned.
 
 ### Celery tasks (internal, not public APIs)
 
 - Beat: `dispatch_due_full_scans` / `dispatch_due_incremental_scans`
-  (discovery scheduling, `DISCOVERY_*` env knobs),
-  `dispatch_due_scrape_jobs` (lease + route scrape work),
+  (discovery scheduling, `DISCOVERY_*` env knobs; both are checked at the
+  incremental interval, so a new installation starts its first full scans one
+  interval after the scheduler starts; a scan cut off by a restart is resumed at
+  the first check that finds the portal due and no new page for an hour),
+  `dispatch_due_scrape_jobs` (lease + route scrape work; after each scrape
+  `dispatch_next_scrape_job` releases the portal's next job at its request rate),
   `drain_stalled_outboxes` (outbox safety net).
 - Pipeline: `run_portal_full_discovery` / `run_portal_incremental_discovery`
   → `scrape_listing` → `normalize_listing` → `deduplicate_version` →
@@ -242,8 +250,7 @@ document generation) are listed in
   `extract_profile` — turns a parsed resume into a `ProfileData` version via
   one LLM completion call; autoretries on transient gateway failures.
 
-Queue topology and consumers are documented in
-[`docs/operations.md`](docs/operations.md) and guarded by
+Queue topology and consumers are guarded by
 `apps/api/tests/test_celery_queue_topology.py`.
 
 ### Package entry points
@@ -285,16 +292,12 @@ Per-suite targets exist (`make test-api`, `make test-web`,
 `make test-<package>`); see [`tests/README.md`](tests/README.md).
 Conventions: unit tests never call real LLMs
 (`DeterministicFakeCompletionClient`), Docker only for integration tests.
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) builds the core
-images (`postgres`, `minio`, `api`, `web`) and runs `make lint`, `make test`,
-and `make test-integration` on every push/PR; it skips the heavy
-`ollama`/`litellm`/`qdrant`/`mlflow` images, which no gate needs.
+There is no CI yet (CI/CD is planned): run `make lint`, `make test`, and
+`make test-integration` locally before merging.
 
 ## Operational runbook
 
-Day-to-day operations — local URLs, worker/queue topology, the `future`
-Compose profile, backups, and deployment model — live in
-[`docs/operations.md`](docs/operations.md). The short version:
+The short version of day-to-day operations:
 
 - `make dev-up` / `make dev-down` / `make dev-logs`; shells via
   `make api-shell` / `make web-shell`.
@@ -302,8 +305,8 @@ Compose profile, backups, and deployment model — live in
   `enhancement`, and `deduplication`; a dedicated `scraper-worker` consumes
   `scraping`; `scheduler` runs Celery beat.
 - Logs are plain-text files under `LOG_DIR/<component>/<domain>/<date>.log`
-  (bind-mounted to `./logs` in dev). See ADR
-  [`0002-structured-plain-text-logging.md`](docs/decisions/0002-structured-plain-text-logging.md).
+  (bind-mounted to `./logs` in dev). See
+  [`packages/shared/README.md`](packages/shared/README.md).
 - Every schema change ships as an Alembic migration; `make db-migrate`
   applies, `make db-revision msg="..."` creates.
 - `make prod-up` / `make prod-down` rehearse the production overlay.
@@ -331,10 +334,8 @@ Compose profile, backups, and deployment model — live in
 
 ## Documentation
 
-- [`docs/documentation-structure.md`](docs/documentation-structure.md) — doc index, ownership, and update rules
-- [`docs/system-architecture.md`](docs/system-architecture.md), [`docs/database-schema.md`](docs/database-schema.md), [`docs/operations.md`](docs/operations.md), [`docs/security-requirements.md`](docs/security-requirements.md)
-- [`docs/components/`](docs/components/) — deep-dives for ingestion, normalization, deduplication
-- [`docs/future-plans.md`](docs/future-plans.md) — the roadmap (planned areas, phases, deferred options)
+- [`docs/matching.md`](docs/matching.md) — matching behavior, filter semantics, privacy and egress
+- [`docs/specs/`](docs/specs/) — feature specs (user auth, job matching)
 - Package/app READMEs — canonical usage docs for each module
 
 ## AI implementation rules

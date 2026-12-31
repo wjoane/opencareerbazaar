@@ -35,7 +35,7 @@ from app.models.matching import (
     MatchScoreSource,
     ProfileMatchFilter,
 )
-from app.services.matching import MatchTrainingService
+from app.services.matching import MatchTrainingService, training_service
 from jobfitengine_deduplication import MatchReason
 from jobfitengine_matching import LoggedModel, TrainingResult
 
@@ -159,8 +159,9 @@ class _ConstantPipeline:
 class _FakeTrainer:
     """Return a canned :class:`TrainingResult`; the first two examples are holdout."""
 
-    def __init__(self, holdout_mae: float) -> None:
+    def __init__(self, holdout_mae: float, holdout_r2: float = 0.5) -> None:
         self._mae = holdout_mae
+        self._r2 = holdout_r2
         self.calls = 0
 
     def train(self, profile, examples) -> TrainingResult:
@@ -169,7 +170,7 @@ class _FakeTrainer:
         return TrainingResult(
             pipeline=_ConstantPipeline(_LABEL),
             holdout_mae=self._mae,
-            holdout_r2=0.0,
+            holdout_r2=self._r2,
             n_train=len(examples) - len(holdout),
             n_holdout=len(holdout),
             holdout=holdout,
@@ -205,6 +206,71 @@ def test_first_train_activates(session):
         assert model.mlflow_run_id and model.mlflow_model_uri
         assert model.label_count == _MIN_LABELS
         assert model.holdout_mae == Decimal("0.1")
+
+
+def test_models_bucket_is_created_before_the_run_is_logged(session, monkeypatch):
+    profile_id = _seed_profile(session)
+    calls: list[str] = []
+
+    class _S3:
+        def create_bucket(self, *, Bucket: str) -> None:
+            calls.append(Bucket)
+
+    def _log(*args, **kwargs) -> LoggedModel:
+        calls.append("logged")
+        return _fake_log_result(*args, **kwargs)
+
+    monkeypatch.setattr(training_service, "build_s3_client", _S3)
+    monkeypatch.setattr(training_service, "log_training_result", _log)
+
+    with session() as s:
+        _service(s, log_result=None).train_profile(profile_id)
+
+    assert calls == [settings.s3_bucket_models, "logged"]
+
+
+@pytest.mark.parametrize("holdout_r2", [0.013, float("nan")])
+def test_first_model_below_minimum_quality_is_not_activated(session, holdout_r2):
+    """A model that barely beats the average must not replace LLM scoring."""
+    profile_id = _seed_profile(session)
+    trainer = _FakeTrainer(holdout_mae=0.1, holdout_r2=holdout_r2)
+
+    with session() as s:
+        _service(s, trainer=trainer).train_profile(profile_id)
+
+    with session() as s:
+        model = s.scalars(select(MatchModel)).one()
+        assert model.status == MatchModelStatus.REJECTED
+        assert model.activated_at is None
+        assert model.mlflow_run_id is not None
+
+
+@pytest.mark.parametrize(("changed_labels", "due"), [(0, False), (1, False), (2, True)])
+def test_rejected_first_train_retries_after_enough_changed_labels(
+    session, monkeypatch, changed_labels, due
+):
+    """Feedback on scored jobs changes labels without changing their number."""
+    monkeypatch.setattr(settings, "matching_drift_min_labels", 2)
+    profile_id = _seed_profile(session)
+    tried_at = _utcnow() - timedelta(days=1)
+    with session() as s:
+        s.add(
+            MatchModel(
+                profile_id=profile_id,
+                status=MatchModelStatus.REJECTED,
+                feature_extractor="tfidf_structured_v1",
+                label_count=_MIN_LABELS,
+                trained_at=tried_at,
+                created_at=tried_at,
+            )
+        )
+        for index, score in enumerate(s.scalars(select(MatchScore))):
+            changed = index < changed_labels
+            score.label_updated_at = _utcnow() if changed else tried_at - timedelta(hours=1)
+        s.commit()
+
+    with session() as s:
+        assert _service(s).due_first_train_profile_ids() == ([profile_id] if due else [])
 
 
 def test_feedback_labels_counted(session):

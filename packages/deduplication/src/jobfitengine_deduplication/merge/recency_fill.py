@@ -15,7 +15,7 @@ from ..contracts import (
 )
 from ..enums import MatchReason
 
-_log = get_logger("deduplication", "general")
+_log = get_logger("deduplication")
 
 
 _SCALAR_FIELDS = (

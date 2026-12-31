@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useLogout } from "@/features/auth/hooks";
 import type { MeResponse } from "@/features/auth/api";
 import { Button } from "@/components/ui/button";
@@ -11,7 +13,13 @@ export function HeaderUserMenu({ user }: { user: MeResponse }) {
 
   return (
     <div className="flex items-center gap-3">
-      <span className="text-sm text-muted-foreground">{displayText}</span>
+      <Link
+        href="/account"
+        title="Account settings"
+        className="text-sm text-muted-foreground hover:text-foreground"
+      >
+        {displayText}
+      </Link>
       <Button
         variant="ghost"
         size="sm"

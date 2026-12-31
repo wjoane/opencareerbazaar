@@ -14,6 +14,7 @@ from app.schemas.documents import (
     ProfileUpdateRequest,
 )
 from app.services.documents import (
+    ExtractionEnqueueError,
     NoParsedResumeError,
     ProfileFinalizedError,
     ProfileNotFinalizableError,
@@ -77,6 +78,14 @@ def update_profile(
     return ProfileResponse.from_pair(profile, version)
 
 
+@router.delete("/{profile_id}", status_code=204)
+def delete_profile(
+    profile_id: uuid.UUID, service: ProfileService = Depends(get_profile_service)
+) -> None:
+    if not service.soft_delete(profile_id):
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+
 @router.post("/{profile_id}/extract", status_code=202)
 def reextract_profile(
     profile_id: uuid.UUID, service: ProfileService = Depends(get_profile_service)
@@ -92,6 +101,10 @@ def reextract_profile(
     except NoParsedResumeError as err:
         raise HTTPException(
             status_code=409, detail="Profile has no successfully parsed resume"
+        ) from err
+    except ExtractionEnqueueError as err:
+        raise HTTPException(
+            status_code=503, detail="Extraction queue unavailable"
         ) from err
     return {"status": "extraction_enqueued"}
 

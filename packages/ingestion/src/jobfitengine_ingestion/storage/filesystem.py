@@ -5,7 +5,7 @@ Writes one JSON envelope per snapshot under:
     {root}/{portal_id}/{yyyy}/{mm}/{dd}/{external_id}/{snapshot_id}.json
 
 The layout mirrors the production MinIO/S3 layout documented in
-``docs/components/ingestion/README.md`` so a future swap is a one-class
+``packages/ingestion/README.md`` so a future swap is a one-class
 change.
 """
 

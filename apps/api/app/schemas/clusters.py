@@ -61,6 +61,8 @@ class LanguageFilter(BaseModel):
 
 
 class ClusterFilters(BaseModel):
+    q: str | None = Field(default=None, max_length=200)
+    portal_ids: list[str] | None = None
     employment_type: list[EmploymentType] | None = None
     seniority: list[Seniority] | None = None
     remote_policy: list[RemotePolicy] | None = None
@@ -118,6 +120,10 @@ class ClusterSourcePortalSummary(BaseModel):
     portal_id: str
     portal_name: str
     portal_icon_filename: str | None = None
+
+
+class ClusterPortalsResponse(BaseModel):
+    portals: list[ClusterSourcePortalSummary]
 
 
 class ClusterSummary(BaseModel):

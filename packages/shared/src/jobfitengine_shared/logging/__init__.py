@@ -25,6 +25,7 @@ from .file_sink import FileLogSink
 from .formatter import LineFormatter
 from .levels import LogLevel
 from .logger import Logger, get_logger
+from .portal_scope import portal_log_scope
 from .record import LogRecord
 from .sink import LogSink
 
@@ -44,4 +45,5 @@ __all__ = [
     "get_correlation_id",
     "clear_correlation_id",
     "correlation_context",
+    "portal_log_scope",
 ]

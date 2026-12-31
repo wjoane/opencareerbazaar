@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
-from typing import Sequence
+from pathlib import Path
+from typing import Any, Sequence
 
 from jobfitengine_ingestion import PortalConfig, PortalConfigDocument
 from jobfitengine_shared.logging import Logger, configure
@@ -80,6 +82,19 @@ def select_enabled_portals(
         )
         return None
     return selected
+
+
+def write_summary(out_root: Path, summary: dict[str, Any], log: Logger) -> None:
+    """Store the run summary as ``_summary.json`` and print it for the operator.
+
+    The log facade writes to files only, so the terminal would otherwise stay empty.
+    """
+    out_root.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(summary, indent=2, sort_keys=True)
+    path = out_root / "_summary.json"
+    path.write_text(text)
+    log.info("summary written", path=str(path))
+    print(f"{text}\nSummary written to {path}")
 
 
 def configure_logging(args: argparse.Namespace) -> None:

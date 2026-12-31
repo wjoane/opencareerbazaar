@@ -18,6 +18,7 @@ vi.mock("@/features/profile/api", async (importOriginal) => {
 import {
   getProfile,
   listProfiles,
+  patchProfile,
   uploadResume,
   type ProfileData,
 } from "@/features/profile/api";
@@ -79,6 +80,12 @@ describe("<ProfilePage> parse-failure visibility", () => {
     await waitFor(() =>
       expect(screen.getByText(/password-protected/i)).toBeInTheDocument(),
     );
+
+    vi.mocked(patchProfile).mockResolvedValue(undefined as never);
+    await userEvent.click(screen.getByRole("button", { name: /save profile/i }));
+    await waitFor(() =>
+      expect(screen.queryByText(/password-protected/i)).not.toBeInTheDocument(),
+    );
   });
 
   it("does not show a parse-failure message when the upload parses successfully", async () => {
@@ -103,7 +110,7 @@ describe("<ProfilePage> parse-failure visibility", () => {
     await uploadFile();
 
     await waitFor(() =>
-      expect(screen.getByText(/profile extracted/i)).toBeInTheDocument(),
+      expect(screen.getByText(/your profile is ready/i)).toBeInTheDocument(),
     );
     expect(
       screen.queryByText(/could not be parsed|password-protected|corrupted|no readable text/i),

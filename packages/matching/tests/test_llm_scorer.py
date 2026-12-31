@@ -9,6 +9,8 @@ loader test.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
 
@@ -44,26 +46,26 @@ def test_happy_path_returns_assessment_and_provenance() -> None:
     assert result.assessment.subscores.salary_fit == 0.9
     assert result.assessment.rationale.startswith("Strong Python overlap")
     assert result.prompt_key == "matching/score_fit"
-    assert result.prompt_version == 1
+    assert result.prompt_version == 2
 
 
 def test_fenced_json_is_parsed() -> None:
     response = (
         "```json\n"
-        '{"subscores": {"skills": 0.5}, "rationale": "Partial match."}\n'
+        '{"subscores": {"skills": 0.5, "experience": 0.4}, "rationale": "Partial match."}\n'
         "```"
     )
 
     result = _score(response)
 
     assert result.assessment.subscores.skills == 0.5
-    assert result.assessment.subscores.experience is None
+    assert result.assessment.subscores.experience == 0.4
 
 
 def test_leading_prose_before_json_is_parsed() -> None:
     response = (
         "Here is my assessment of the candidate:\n"
-        '{"subscores": {"skills": 0.3}, "rationale": "Weak overlap."}'
+        '{"subscores": {"skills": 0.3, "experience": 0.2}, "rationale": "Weak overlap."}'
     )
 
     result = _score(response)
@@ -73,7 +75,7 @@ def test_leading_prose_before_json_is_parsed() -> None:
 
 def test_null_dimensions_preserved_as_none() -> None:
     response = (
-        '{"subscores": {"skills": 0.9, "salary_fit": null}, '
+        '{"subscores": {"skills": 0.9, "experience": 0.7, "salary_fit": null}, '
         '"rationale": "Salary not stated in the posting."}'
     )
 
@@ -81,11 +83,23 @@ def test_null_dimensions_preserved_as_none() -> None:
 
     assert result.assessment.subscores.skills == 0.9
     assert result.assessment.subscores.salary_fit is None
-    assert result.assessment.subscores.experience is None
+    assert result.assessment.subscores.education is None
+
+
+@pytest.mark.parametrize("missing", ["skills", "experience"])
+def test_missing_core_judgement_raises_parse_error(missing: str) -> None:
+    """Without both, an unrelated job could rank on location or language alone."""
+    subscores: dict[str, float | None] = {
+        "skills": 0.2, "experience": 0.2, "location_remote": 1.0, missing: None,
+    }
+    response = json.dumps({"subscores": subscores, "rationale": "Not stated."})
+
+    with pytest.raises(MatchScoringParseError, match="skills and experience"):
+        _score(response)
 
 
 def test_out_of_range_subscore_raises_parse_error() -> None:
-    response = '{"subscores": {"skills": 1.5}, "rationale": "Overshoot."}'
+    response = '{"subscores": {"skills": 1.5, "experience": 0.5}, "rationale": "Overshoot."}'
 
     with pytest.raises(MatchScoringParseError):
         _score(response)
@@ -99,7 +113,7 @@ def test_non_json_response_raises_parse_error() -> None:
 
 
 def test_missing_required_key_raises_parse_error() -> None:
-    response = '{"subscores": {"skills": 0.5}}'
+    response = '{"subscores": {"skills": 0.5, "experience": 0.5}}'
 
     with pytest.raises(MatchScoringParseError):
         _score(response)
@@ -108,7 +122,7 @@ def test_missing_required_key_raises_parse_error() -> None:
 def test_rationale_over_cap_raises_parse_error() -> None:
     rationale = "x" * 2001
     response = (
-        '{"subscores": {"skills": 0.5}, "rationale": "' + rationale + '"}'
+        '{"subscores": {"skills": 0.5, "experience": 0.5}, "rationale": "' + rationale + '"}'
     )
 
     with pytest.raises(MatchScoringParseError):

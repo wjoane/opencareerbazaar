@@ -23,7 +23,6 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -35,11 +34,16 @@ from sqlalchemy import Table, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import get_session_factory
-from app.scripts._demo_utils import add_common_args, configure_logging, scope_label as _scope_label
+from app.scripts._demo_utils import (
+    add_common_args,
+    configure_logging,
+    scope_label as _scope_label,
+    write_summary,
+)
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.service import DeduplicationService
 from jobfitengine_deduplication import DedupJobStatus
-from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.logging import get_logger, portal_log_scope
 
 log = get_logger("deduplication", "general")
 
@@ -179,13 +183,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     for version_id, portal_slug in targets:
         with factory() as s:
             try:
-                DeduplicationService(s).deduplicate_version(version_id)
+                with portal_log_scope(portal_slug):
+                    DeduplicationService(s).deduplicate_version(version_id)
                 s.commit()
                 success += 1
             except Exception as exc:  # noqa: BLE001 - boundary
-                log.error(
+                get_logger("deduplication", portal_slug).error(
                     "dedup failed",
-                    portal=portal_slug,
                     version=str(version_id),
                     exc=exc,
                 )
@@ -200,10 +204,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
 
     out_root = Path(args.out) if args.out else _default_output_root()
-    out_root.mkdir(parents=True, exist_ok=True)
-    summary_path = out_root / "_summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True))
-    log.info("summary written", path=str(summary_path))
+    write_summary(out_root, summary, log)
 
     return 1 if failed else 0
 

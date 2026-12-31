@@ -31,7 +31,8 @@ from app.services.ingestion import (
     build_scheduler_service,
     build_scrape_worker,
 )
-from app.workers.celery_app import celery_app
+from app.workers.celery_app import celery_app, full_scan_check_minutes
+from app.workers.normalization_tasks import normalize_listing
 
 logger = get_logger("ingestion", "general")
 
@@ -78,13 +79,18 @@ def _portal_id_for_job(scrape_job_id: str) -> str | None:
     bind=False,
 )
 def dispatch_due_full_scans() -> dict[str, Any]:
-    """Scheduler tick: enqueue full discovery tasks for portals that are due."""
+    """Scheduler tick: enqueue full discovery tasks for portals that are due.
+
+    A scan that has not started by the next tick expires, because that tick finds
+    the portal still due and enqueues it again.
+    """
     portals = _load_enabled_portals()
     if portals is None:
         return {"due": 0, "dispatched": [], "reason": "config_missing"}
     due_ids = build_scheduler_service().find_due_portal_ids(portals, "full")
     dispatched = [
-        {"portal_id": pid, "task_id": run_portal_full_discovery.delay(pid).id}
+        {"portal_id": pid, "task_id": run_portal_full_discovery.apply_async(
+            args=(pid,), expires=full_scan_check_minutes * 60).id}
         for pid in due_ids
     ]
     logger.info("dispatch_due_full_scans", due=len(due_ids), dispatched=len(dispatched))
@@ -96,13 +102,17 @@ def dispatch_due_full_scans() -> dict[str, Any]:
     bind=False,
 )
 def dispatch_due_incremental_scans() -> dict[str, Any]:
-    """Scheduler tick: enqueue incremental discovery tasks for portals that are due."""
+    """Scheduler tick: enqueue incremental discovery tasks for portals that are due.
+
+    Unstarted scans expire by the next tick, as in :func:`dispatch_due_full_scans`.
+    """
     portals = _load_enabled_portals()
     if portals is None:
         return {"due": 0, "dispatched": [], "reason": "config_missing"}
     due_ids = build_scheduler_service().find_due_portal_ids(portals, "incremental")
     dispatched = [
-        {"portal_id": pid, "task_id": run_portal_incremental_discovery.delay(pid).id}
+        {"portal_id": pid, "task_id": run_portal_incremental_discovery.apply_async(
+            args=(pid,), expires=settings.discovery_incremental_interval_minutes * 60).id}
         for pid in due_ids
     ]
     logger.info("dispatch_due_incremental_scans", due=len(due_ids), dispatched=len(dispatched))
@@ -151,13 +161,39 @@ def run_portal_incremental_discovery(portal_id: str) -> dict[str, Any]:
 )
 def scrape_listing(scrape_job_id: str) -> dict[str, Any]:
     """Consumer: process one leased scrape_jobs row."""
-    worker = build_scrape_worker()
+    worker = build_scrape_worker(enqueue_normalization=normalize_listing.delay)
     portal_id = _portal_id_for_job(scrape_job_id)
     if portal_id is None:
         logger.warn("job skipped (portal not found)", scrape_job_id=scrape_job_id)
         return {"scrape_job_id": scrape_job_id, "skipped": True}
-    worker.run_one(uuid.UUID(scrape_job_id), _find_portal(portal_id))
+    portal = _find_portal(portal_id)
+    worker.run_one(uuid.UUID(scrape_job_id), portal)
+    dispatcher = build_dispatch_service(send=_send_scrape)
+    dispatch_next_scrape_job.apply_async(
+        args=(portal_id,), countdown=dispatcher.seconds_until_next_release(portal)
+    )
     return {"scrape_job_id": scrape_job_id}
+
+
+def _send_scrape(scrape_job_id: uuid.UUID) -> None:
+    scrape_listing.delay(str(scrape_job_id))
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.workers.ingestion_tasks.dispatch_next_scrape_job",
+    bind=False,
+)
+def dispatch_next_scrape_job(portal_id: str) -> dict[str, Any]:
+    """Follow a finished scrape with the portal's next one.
+
+    Sent once the portal's cooldown has passed, so a queue drains at the
+    configured rate instead of one job per beat tick. The tick only has to start
+    idle portals.
+    """
+    dispatched = build_dispatch_service(send=_send_scrape).dispatch_portal(
+        _find_portal(portal_id)
+    )
+    return {"dispatched": dispatched}
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -169,6 +205,6 @@ def dispatch_due_scrape_jobs() -> dict[str, Any]:
     if not os.path.exists(settings.portals_config_path):
         return {"dispatched": 0, "reason": "config_missing"}
     doc = load_portal_config(settings.portals_config_path)
-    svc = build_dispatch_service(send=lambda jid: scrape_listing.delay(str(jid)))
+    svc = build_dispatch_service(send=_send_scrape)
     count = svc.dispatch(doc.enabled_portals())
     return {"dispatched": count}

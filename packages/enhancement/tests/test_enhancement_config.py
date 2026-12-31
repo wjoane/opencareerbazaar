@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from jobfitengine_enhancement import EnhancementConfig, load_enhancement_config
-from jobfitengine_normalization import ConfigValidationError
+from jobfitengine_normalization import ENHANCEMENT_FIELD_COERCERS, ConfigValidationError
 
 
 def test_enhancement_config_parses_field_list():
@@ -41,13 +41,13 @@ def test_enhancement_config_rejects_unknown_scaffold():
         )
 
 
-def test_enhancement_config_rejects_coercible_field_without_prompt():
-    # `skills` is coercible (in ENHANCEMENT_FIELD_COERCERS) but has no
-    # `normalization/skills` prompt for the composer, so it must be rejected
-    # at config-load time rather than blowing up at runtime.
+def test_enhancement_config_rejects_coercible_field_without_prompt(monkeypatch):
+    # A coercible field without a `normalization/<field>` prompt for the composer
+    # must be rejected at config-load time rather than blowing up at runtime.
+    monkeypatch.setitem(ENHANCEMENT_FIELD_COERCERS, "no_prompt_yet", str)
     with pytest.raises(ValueError, match="no 'normalization/<field>' prompt"):
         EnhancementConfig.model_validate(
-            {"prompt_key": "enhancement/default", "fields": ["skills"]}
+            {"prompt_key": "enhancement/default", "fields": ["no_prompt_yet"]}
         )
 
 

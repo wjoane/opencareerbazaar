@@ -97,7 +97,8 @@ def test_skills_exclude_guards_null_skills_on_postgresql() -> None:
     )
 
     assert "skills IS NULL" in sql
-    assert "job_clusters.skills && ARRAY['django']" in sql
+    assert "lower(CAST(job_clusters.skills AS TEXT))" in sql
+    assert "&& ARRAY['django']" in sql
 
 
 def test_skills_overlap_rejected_at_validation() -> None:

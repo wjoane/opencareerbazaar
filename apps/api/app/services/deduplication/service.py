@@ -70,7 +70,7 @@ class DeduplicationService:
         """
         outbox = self._lock_outbox(version_id)
         if outbox.status == DedupJobStatus.DONE:
-            self._logger_for("general").debug("dedup skipped (already done)", version_id=str(version_id))
+            get_logger("deduplication").debug("dedup skipped (already done)", version_id=str(version_id))
             return None
 
         outbox.status = DedupJobStatus.IN_PROGRESS

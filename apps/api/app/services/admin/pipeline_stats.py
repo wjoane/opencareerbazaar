@@ -125,13 +125,13 @@ class PipelineStatsService:
             pages=[PageStat(**entry) for entry in (run.page_stats or [])],
         )
 
-    def _counts(self, query: Select[tuple[str, int]]) -> dict[str, int]:
+    def _counts(self, query: Select[str, int]) -> dict[str, int]:
         return {str(status): count for status, count in self._session.execute(query)}
 
     @staticmethod
     def _listing_query(
         portal_uid: uuid.UUID | None, run_uid: uuid.UUID | None
-    ) -> Select[tuple[str, int]]:
+    ) -> Select[str, int]:
         query = select(SourceListingRef.status, func.count()).group_by(
             SourceListingRef.status
         )
@@ -150,7 +150,7 @@ class PipelineStatsService:
     @staticmethod
     def _run_query(
         portal_uid: uuid.UUID | None, run_uid: uuid.UUID | None
-    ) -> Select[tuple[str, int]]:
+    ) -> Select[str, int]:
         query = select(IngestionRun.status, func.count()).group_by(IngestionRun.status)
         if portal_uid is not None:
             query = query.where(IngestionRun.portal_uid == portal_uid)
@@ -161,7 +161,7 @@ class PipelineStatsService:
     @staticmethod
     def _scrape_query(
         portal_uid: uuid.UUID | None, run_uid: uuid.UUID | None
-    ) -> Select[tuple[str, int]]:
+    ) -> Select[str, int]:
         query = select(ScrapeJob.status, func.count()).group_by(ScrapeJob.status)
         if portal_uid is not None:
             query = query.where(ScrapeJob.portal_uid == portal_uid)
@@ -172,7 +172,7 @@ class PipelineStatsService:
     @staticmethod
     def _normalizer_query(
         portal_uid: uuid.UUID | None, run_uid: uuid.UUID | None
-    ) -> Select[tuple[str, int]]:
+    ) -> Select[str, int]:
         query = select(NormalizerJob.status, func.count()).group_by(
             NormalizerJob.status
         )
@@ -188,7 +188,7 @@ class PipelineStatsService:
     @staticmethod
     def _dedup_query(
         portal_uid: uuid.UUID | None, run_uid: uuid.UUID | None
-    ) -> Select[tuple[str, int]]:
+    ) -> Select[str, int]:
         query = select(DedupJob.status, func.count()).group_by(DedupJob.status)
         if portal_uid is not None or run_uid is not None:
             query = query.join(JobVersion, DedupJob.job_version_id == JobVersion.id)
@@ -206,7 +206,7 @@ class PipelineStatsService:
     @staticmethod
     def _enhancer_query(
         portal_uid: uuid.UUID | None, run_uid: uuid.UUID | None
-    ) -> Select[tuple[str, int]]:
+    ) -> Select[str, int]:
         query = select(EnhancerJob.status, func.count()).group_by(EnhancerJob.status)
         if portal_uid is not None:
             query = query.where(

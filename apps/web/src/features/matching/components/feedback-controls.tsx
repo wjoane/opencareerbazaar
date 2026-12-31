@@ -9,7 +9,8 @@ import { useMatchFeedback } from "../hooks";
 
 /**
  * 👍 / 👎 / dismiss controls for one match. Toggling the active 👍/👎 clears the
- * feedback (sends `null`); dismiss removes the row from the default list. The
+ * feedback (sends `null`); dismiss removes the row from the default list, and a
+ * dismissed row, listed on request, only offers to restore it. The
  * underlying mutation applies the change optimistically and rolls back on error,
  * so on failure the surfaced error text is transient and the buttons revert.
  */
@@ -29,6 +30,20 @@ export function FeedbackControls({
 
   const toggle = (value: MatchFeedbackValue) =>
     send(feedback === value ? null : value);
+
+  if (feedback === "dismissed") {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={mutation.isPending}
+        onClick={() => send(null)}
+      >
+        Restore
+      </Button>
+    );
+  }
 
   return (
     <div className="flex items-center gap-1">

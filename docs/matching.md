@@ -58,15 +58,22 @@ stateDiagram-v2
 - **`extracting` → `ready` / `extraction_failed`** — the extraction worker writes
   a `profile_versions` row and flips the profile to `ready`, or to
   `extraction_failed` on error.
+- **Enqueue failure** — if the broker is unreachable the resume is already
+  stored, so the upload is not rolled back: the profile is marked
+  `extraction_failed` and the request returns **503**. That is the only status
+  the re-extract endpoint and the UI's retry action work from, so the profile
+  is never stranded in `extracting`.
 - **`ready`** — the editable working state. `PATCH /api/v1/profiles/{id}` saves a
   manual edit as a new version (`source=manual_edit`) and keeps the profile
-  `ready`; `POST /api/v1/profiles/{id}/extract` re-runs extraction.
+  `ready`. Work experience dates must be `YYYY-MM` or `YYYY`, otherwise it returns
+  **422**. `POST /api/v1/profiles/{id}/extract` re-runs extraction.
 - **`ready` → `finalized`** — `POST /api/v1/profiles/{id}/finalize` freezes the
   profile and stamps `finalized_at`. Only a `ready` profile can be finalized; any
   other status (including an already-finalized profile) returns **409**.
-- **`finalized` is immutable** — `PATCH` and `POST /extract` on a finalized
-  profile return **409** (`ProfileFinalizedError`). Immutability is enforced in
-  the service layer, not just the UI.
+- **`finalized` is immutable** — `PATCH`, `POST /extract` and a resume upload
+  into a finalized profile return **409** (`ProfileFinalizedError`). Immutability
+  is enforced in the service layer, not just the UI. The result of an extraction
+  that is still running when the profile is finalized or deleted is discarded.
 
 ### Duplicating to iterate
 
@@ -81,6 +88,17 @@ Because finalized profiles are immutable, iteration happens by duplicating:
 - The original profile is untouched and stays finalized. Duplicate works on any
   profile that has at least one version; the primary use is iterating on a
   finalized one.
+
+### Deleting
+
+`DELETE /api/v1/profiles/{id}` → **204**, in any status, from **Delete profile**
+on `/profile`. The profile, its matches and every resume no other profile uses
+disappear from the application. Duplicates share their source's resumes, so a
+shared resume stays until its last profile is deleted.
+
+This is a **soft delete**: the rows, the parsed text and the original file in the
+documents bucket are kept, only marked with `deleted_at`. Erasing them for good
+is not implemented.
 
 ## Match filter
 
@@ -124,6 +142,8 @@ same fields:
 | `country_iso2` | `list[str]` | OR within the list |
 | `skills` / `skills_exclude` | `list[str]` | must not overlap (else **422**) |
 | `languages` | `list[LanguageFilter]` | see [language filter](#language-filter) |
+| `q` | `str` | keywords; each word must occur in the title or description |
+| `portal_ids` | `list[str]` | jobs found on at least one of these portals |
 | `include_unknown` | `list[IncludeUnknownField]` | opt in to matching rows with unknown/NULL values, per field |
 
 `PUT` stores `model_dump(mode="json", exclude_none=True)`, so the persisted JSONB
@@ -207,6 +227,10 @@ dialog:
   `MATCHING_LLM_MODEL`, to a local model such as `ollama/qwen3:4b` for fully local
   serving.
 
+Extraction is not redacted: turning an uploaded resume into a profile sends its
+**full text**, contact details included, through the same model gateway. The
+upload card discloses this before a file is chosen.
+
 The redaction guarantee is enforced in code by the scoring worker as of M27 (it
 calls `redact_profile` before every LLM call); the disclosure copy is present in
 the finalize UI as of M26.
@@ -222,8 +246,8 @@ Celery worker.
 
 ### Six dimensions and default weights
 
-An LLM judge (the `matching/score_fit` prompt, v1) returns one optional subscore
-in `[0, 1]` per dimension. The overall score is a weighted average of the
+An LLM judge (the `matching/score_fit` prompt, v2) returns one subscore in
+`[0, 1]` per dimension. The overall score is a weighted average of the
 applicable subscores. Weights are configurable; the defaults live in
 `config.py` and **need not sum to 1** — they are renormalized at compute time
 (see below), so the table below happens to sum to 1.00 only by convention.
@@ -237,9 +261,20 @@ applicable subscores. Weights are configurable; the defaults live in
 | `education` | `MATCHING_WEIGHT_EDUCATION` | 0.10 |
 | `salary_fit` | `MATCHING_WEIGHT_SALARY_FIT` | 0.10 |
 
-A subscore is `None` **only** when the job posting does not state that dimension
-(the prompt forbids nulling for candidate-side absence). A `None` dimension is
-dropped from the overall score — never treated as a zero.
+`skills` and `experience` measure whether the job is work the candidate actually
+does, judged from the title and description as well as the structured fields. The
+prompt asks for a number on both in every case and caps them at 0.2 for a
+different occupation; a reply without either subscore is rejected as invalid, so a
+job can never rank on location or language alone. An empty structured field means
+the posting was not parsed for it, not that the job requires nothing.
+
+The other subscores are `None` **only** when the job posting does not state that
+dimension (the prompt forbids nulling for candidate-side absence). A `None`
+dimension is dropped from the overall score — never treated as a zero.
+
+Scores written by prompt v1 (`match_scores.prompt_version = 1`) overrate unrelated
+jobs and are not updated automatically. They are also training labels, so reset
+affected profiles with the re-bootstrap SQL in the operator runbook below.
 
 ### Null-drop and renormalization
 
@@ -291,7 +326,8 @@ outbox (one row per `(profile_id, cluster_id)`, `UNIQUE` on the pair):
 - **Filter-save backfill** — saving a match filter on a **finalized** profile
   enqueues the newest matching clusters, **newest-first**, capped at
   `MATCHING_PROFILE_SCORING_CAP` (default 500). This is a bounded one-shot so a
-  fresh finalize does not stampede the queue.
+  fresh finalize does not stampede the queue. The outbox rows are written while
+  the filter is saved, so the jobs count as pending even if no worker runs.
 - **Continuous dispatch tick** — a Celery beat task runs every
   `MATCHING_DISPATCH_INTERVAL_SECONDS` (default 300s), advancing a watermark over
   `enhancer_jobs.completed_at` (`match_dispatch_state`, a singleton) and enqueuing
@@ -301,7 +337,8 @@ outbox (one row per `(profile_id, cluster_id)`, `UNIQUE` on the pair):
 Enqueue follows the **persist-then-publish** outbox pattern: the
 `match_scoring_jobs` row is committed first, then the `score_match` task is
 published. The shared outbox drainer (M15) redrives stalled matching rows as a
-safety net, so a lost broker message is retried rather than dropped.
+safety net, so a lost broker message is retried rather than dropped. When the
+broker is down, saving a filter still succeeds and the drainer publishes the rows.
 
 The `score_match` worker (`apps/api/app/workers/matching_tasks.py`, queue
 `matching`) redacts the profile (see [Privacy](#privacy-and-data-egress)), calls
@@ -538,7 +575,8 @@ The continuous dispatch tick (M27) also runs the first-train check: every
 finalized, non-deleted profile with a stored filter, **no active model**, no
 candidate inside the guard window, and at least
 `MATCHING_MIN_TRAINING_LABELS` (default 100) `match_scores` rows gets a
-`train_match_model` task enqueued (queue `matching`). Retrains after the first
+`train_match_model` task enqueued (queue `matching`). After a rejected model it waits
+for enough new labels (see [Quality gate](#quality-gate)). Retrains after the first
 model are **drift-driven** and land in M30.
 
 ### Labels and training
@@ -560,7 +598,13 @@ row.
 
 ### Quality gate
 
-A candidate never silently replaces a better incumbent. When the profile
+No model with a holdout R² below `MATCHING_MIN_HOLDOUT_R2` (default 0.2) is
+activated, not even a profile's first one: an R² near 0 means the model gives
+every job about the same score, and the LLM scores better. The first-train trigger
+tries again once at least `MATCHING_DRIFT_MIN_LABELS` (default 25) labels are new or
+changed since the rejected attempt; feedback on an already scored job counts.
+
+A candidate also never silently replaces a better incumbent. When the profile
 already has an active model, the incumbent's pipeline is loaded from MLflow
 and evaluated **on the candidate's own holdout**; the candidate wins iff
 
@@ -588,7 +632,8 @@ instead of the LLM:
   quantized to 3 decimals, same as the LLM path.
 - **Fallback:** if the predictor cannot be loaded (MLflow or MinIO down), the
   worker logs a warning and scores with the **LLM path** instead — a registry
-  outage must not poison the scoring queue.
+  outage must not poison the scoring queue. The worker gives MLflow two retries
+  (`MLFLOW_HTTP_REQUEST_MAX_RETRIES` in `docker-compose.yml`), about 6 seconds.
 - Feedback rows are still never overwritten, on either path.
 
 #### Model-row subscores caveat
@@ -623,6 +668,7 @@ is the only implementation today. To add an embeddings extractor later:
 | `MATCHING_MIN_TRAINING_LABELS` | `100` | Labels needed before the first train is triggered (also the floor inside the task). |
 | `MATCHING_FEEDBACK_SAMPLE_WEIGHT` | `5.0` | Ridge `sample_weight` for feedback-bearing labels. |
 | `MATCHING_RETRAIN_MAE_TOLERANCE` | `0.0` | Quality-gate slack added to the incumbent's MAE. |
+| `MATCHING_MIN_HOLDOUT_R2` | `0.2` | Holdout R² below which no model is activated. |
 | `MATCHING_MODEL_CACHE_SIZE` | `8` | Loaded predictors kept per worker process (LRU). |
 | `MLFLOW_TRACKING_URI` | `http://mlflow:5000` | Tracking server used for logging runs and resolving `runs:/…` artifacts. |
 | `MLFLOW_POSTGRES_DB` / `_USER` / `_PASSWORD` | — | MLflow's tracking database (created by the postgres init script). |
@@ -640,7 +686,9 @@ The `mlflow` compose service is first-class as of M29-T1: it starts with
 (`MLFLOW_POSTGRES_DB` / `MLFLOW_POSTGRES_USER` / `MLFLOW_POSTGRES_PASSWORD`,
 mirrored in `.env-example`), and writes artifacts to the MinIO models bucket
 (`MLFLOW_ARTIFACT_ROOT`). The database is created by
-`infra/postgres/init/02-mlflow.sh`.
+`infra/postgres/init/02-mlflow.sh`. The bucket is created by the worker right
+before it logs a training run; `S3_BUCKET_MODELS` must name the same bucket as
+`MLFLOW_ARTIFACT_ROOT`.
 
 **Caveat — existing deployments.** Postgres runs `/docker-entrypoint-initdb.d`
 scripts **only when the data volume is empty**, so any deployment that predates
@@ -676,7 +724,9 @@ Then confirm the run appears in the MLflow UI (<http://localhost:5000>) and the
 artifact landed under the models bucket in MinIO
 (<http://localhost:9001>, path `mlflow/<experiment_id>/<run_id>/artifacts/`).
 A failure at `log_text` with an S3 error means the `AWS_*` /
-`MLFLOW_S3_ENDPOINT_URL` mapping is wrong or the bucket is missing.
+`MLFLOW_S3_ENDPOINT_URL` mapping is wrong or the bucket is missing. On a new
+installation the bucket does not exist until the first training run, so create it
+in the MinIO console before running this smoke test.
 
 ## Loop hardening (M30)
 
@@ -831,9 +881,10 @@ finalize ─► save filter ─► backfill ─► LLM labels ─► first train
    dispatch tick's [first-train trigger](#first-train-trigger) enqueues
    `train_match_model`.
 5. **Quality gate** — training fits a per-profile ridge model, logs it to MLflow,
-   and (when an incumbent exists) only activates the candidate if its holdout MAE
+   and only activates the candidate if its holdout R² reaches
+   `MATCHING_MIN_HOLDOUT_R2` and (when an incumbent exists) its holdout MAE
    is no worse than the incumbent's plus `MATCHING_RETRAIN_MAE_TOLERANCE`. The
-   first ever model has no incumbent and activates outright.
+   first ever model has no incumbent and only has to pass the R² minimum.
 6. **Model takeover** — with an active model, `score_match` scores with the
    [`MatchPredictor`](#model-takeover-in-score_match) instead of the LLM
    (`source=model`, fit-feature subscores). Feedback rows are never overwritten,
@@ -870,10 +921,11 @@ it. This table mirrors spec §12; all values are present in `.env-example`.
 | `MATCHING_MIN_TRAINING_LABELS` | `100` | M29 | First-train trigger |
 | `MATCHING_FEEDBACK_SAMPLE_WEIGHT` | `5.0` | M29 | Feedback label weight in training |
 | `MATCHING_RETRAIN_MAE_TOLERANCE` | `0.0` | M29 | Quality-gate slack |
+| `MATCHING_MIN_HOLDOUT_R2` | `0.2` | M31 | Minimum quality of any active model |
 | `MATCHING_MODEL_CACHE_SIZE` | `8` | M29 | Per-process predictor LRU size |
 | `MLFLOW_POSTGRES_USER` / `_PASSWORD` / `_DB` | `mlflow` / `mlflow` / `mlflow` | M29 | MLflow tracking DB (init script) |
 | `MATCHING_DRIFT_DELTA` | `0.15` | M30 | Label-vs-prediction divergence threshold |
-| `MATCHING_DRIFT_MIN_LABELS` | `25` | M30 | Divergent labels needed to retrain |
+| `MATCHING_DRIFT_MIN_LABELS` | `25` | M30 | Labels needed to retrain: divergent ones, or new ones after a rejected first model |
 | `MATCHING_MAINTENANCE_INTERVAL_SECONDS` | `3600` | M30 | Maintenance beat (drift + trickle) |
 | `MATCHING_TRICKLE_DAILY_BUDGET` | `10` | M30 | LLM re-labels per profile per day |
 
@@ -955,6 +1007,7 @@ row's columns and the log:
 |---|---|---|
 | **Label floor** (`< MATCHING_MIN_TRAINING_LABELS`) | `trained_at IS NULL`, `mlflow_run_id IS NULL`, `label_count < 100` | `match model training rejected: not enough labels` |
 | **Trainer / registry exception** | `trained_at IS NULL`, `mlflow_run_id IS NULL` (train or MLflow log threw) | `match model training failed, candidate rejected` (+ `error_type`) |
+| **Below the minimum quality** | `trained_at` set, `holdout_r2 < MATCHING_MIN_HOLDOUT_R2` | `match model candidate below minimum quality` (+ `holdout_r2`, `required`) |
 | **Lost the quality gate** | `trained_at` set, `mlflow_run_id` / `holdout_mae` set | `match model candidate lost quality gate` (+ `candidate_mae`, `incumbent_mae`) |
 
 **Diagnose.**

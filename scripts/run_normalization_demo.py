@@ -87,11 +87,12 @@ def main() -> int:
     overall_ok = True
 
     for portal in selected_portals:
+        portal_log = get_logger("normalization", portal)
         artifacts = list(_iter_artifacts(in_dir, portal))
         if args.limit:
             artifacts = artifacts[: args.limit]
         if not artifacts:
-            log.warn("no artifacts found", portal=portal, path=str(in_dir / portal))
+            portal_log.warn("no artifacts found", portal=portal, path=str(in_dir / portal))
             continue
 
         counts = {"processed": 0, "completed": 0, "partial": 0, "failed": 0}
@@ -102,7 +103,7 @@ def main() -> int:
             try:
                 envelope = json.loads(src.read_text(encoding="utf-8"))
             except json.JSONDecodeError as exc:
-                log.error("invalid JSON", portal=portal, path=str(src), exc=exc)
+                portal_log.error("invalid JSON", portal=portal, path=str(src), exc=exc)
                 counts["failed"] += 1
                 continue
             nv = pipeline.run(envelope=envelope, config=configs[portal])
@@ -125,7 +126,7 @@ def main() -> int:
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(nv.model_dump_json(indent=2), encoding="utf-8")
 
-        log.info(
+        portal_log.info(
             "portal processed",
             portal=portal,
             processed=counts["processed"],

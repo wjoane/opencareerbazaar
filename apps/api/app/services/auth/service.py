@@ -175,6 +175,41 @@ class AuthService:
         self.limiter.reset(client_ip, email_lower)
         return user, raw_token
 
+    def change_password(
+        self,
+        user: User,
+        *,
+        current_password: str,
+        new_password: str,
+        client_ip: str,
+        raw_token: str,
+    ) -> None:
+        """Replace the user's password and end all their other sessions.
+
+        Args:
+            user: The signed-in user.
+            current_password: Plaintext password to confirm the user's identity.
+            new_password: Plaintext replacement.
+            client_ip: Client IP address, for rate limiting.
+            raw_token: Token of the session to keep.
+
+        Raises:
+            RateLimited: If the (client_ip, email) pair is rate-limited.
+            InvalidCredentials: If the current password is wrong.
+        """
+        if not self.limiter.allow(client_ip, user.email):
+            raise RateLimited("too many attempts")
+        if not self.hasher.verify(user.password_hash, current_password):
+            raise InvalidCredentials("invalid password")
+
+        user.password_hash = self.hasher.hash(new_password)
+        self.session.query(UserSession).filter(
+            UserSession.user_id == user.id,
+            UserSession.token_hash != self._hash_token(raw_token),
+        ).delete()
+        self.session.commit()
+        self.limiter.reset(client_ip, user.email)
+
     def logout(self, raw_token: str) -> None:
         """Log out a user by deleting their session.
 

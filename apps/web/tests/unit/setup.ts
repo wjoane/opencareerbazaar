@@ -16,6 +16,12 @@ if (typeof window !== "undefined" && !window.matchMedia) {
     }) as unknown as MediaQueryList;
 }
 
+if (typeof window !== "undefined") {
+  // jsdom lacks these; Radix Select calls both when it opens.
+  window.Element.prototype.hasPointerCapture ??= () => false;
+  window.Element.prototype.scrollIntoView ??= () => {};
+}
+
 afterEach(() => {
   cleanup();
 });

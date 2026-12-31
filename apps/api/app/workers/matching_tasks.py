@@ -334,8 +334,20 @@ def _process(
     profile_id, cluster_id = job.profile_id, job.cluster_id
     try:
         profile = s.get(doc_models.UserProfile, profile_id)
-        if profile is None or profile.deleted_at is not None:
+        if profile is None:
             raise _TargetMissing(f"profile {profile_id} not found for scoring job")
+        if (
+            profile.deleted_at is not None
+            or profile.status != doc_models.ProfileStatus.FINALIZED
+        ):
+            _mark_skipped(job)
+            s.commit()
+            log.info(
+                "match scoring skipped: profile deleted or not finalized",
+                profile_id=str(profile_id), cluster_id=str(cluster_id),
+                deleted=profile.deleted_at is not None, status=profile.status.value,
+            )
+            return
         cluster = s.get(JobCluster, cluster_id)
         if cluster is None:
             raise _TargetMissing(f"cluster {cluster_id} not found for scoring job")
@@ -346,16 +358,6 @@ def _process(
         ).first()
         if filter_row is None:
             raise _TargetMissing(f"match filter for profile {profile_id} not found")
-
-        if profile.status != doc_models.ProfileStatus.FINALIZED:
-            _mark_skipped(job)
-            s.commit()
-            log.info(
-                "match scoring skipped: profile not finalized",
-                profile_id=str(profile_id), cluster_id=str(cluster_id),
-                status=profile.status.value,
-            )
-            return
 
         existing = s.scalars(
             select(matching_models.MatchScore).where(
@@ -443,7 +445,8 @@ def score_match(job_id: str) -> None:
     score_match_callable(job_id)
 
 
-def _enqueue_score(job_id: uuid.UUID) -> Any:
+def enqueue_score_match(job_id: uuid.UUID) -> Any:
+    """Publish the scoring task for one committed ``match_scoring_jobs`` row."""
     return score_match.delay(str(job_id))
 
 
@@ -548,33 +551,6 @@ def _enqueue_rescore(score_id: uuid.UUID) -> Any:
     return rescore_match_llm.delay(str(score_id))
 
 
-def backfill_profile_matches_callable(
-    profile_id: str,
-    *,
-    session_factory: Callable[[], Session] | None = None,
-    enqueue_score: Callable[[uuid.UUID], Any] | None = None,
-) -> list[uuid.UUID]:
-    """Score the newest unscored clusters matching a finalized profile's filter.
-
-    Delegates to :class:`MatchScoringDispatchService`; the Celery enqueue is
-    injected (defaulting to ``score_match.delay``) so tests can drive it without
-    a broker.
-    """
-    session_factory = session_factory or get_session_factory()
-    enqueue = enqueue_score or _enqueue_score
-    profile_uid = uuid.UUID(profile_id)
-    with session_factory() as s:
-        service = MatchScoringDispatchService(s, enqueue_score=enqueue)
-        return service.backfill_profile(profile_uid)
-
-
-@celery_app.task(  # type: ignore[untyped-decorator]
-    name="app.workers.matching_tasks.backfill_profile_matches",
-)
-def backfill_profile_matches(profile_id: str) -> None:
-    backfill_profile_matches_callable(profile_id)
-
-
 def dispatch_match_scoring_callable(
     *,
     session_factory: Callable[[], Session] | None = None,
@@ -592,7 +568,7 @@ def dispatch_match_scoring_callable(
     without a broker.
     """
     session_factory = session_factory or get_session_factory()
-    enqueue = enqueue_score or _enqueue_score
+    enqueue = enqueue_score or enqueue_score_match
     enqueue_training = enqueue_train or _enqueue_train
     with session_factory() as s:
         service = MatchScoringDispatchService(s, enqueue_score=enqueue)

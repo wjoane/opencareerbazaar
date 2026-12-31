@@ -1,6 +1,12 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import { ApiError } from "@/lib/api-client";
 import type { ClusterFilters } from "@/features/jobs/api";
@@ -18,8 +24,13 @@ import {
 const matchFilterQueryKey = (profileId: string) =>
   ["match-filter", profileId] as const;
 
-const matchesQueryKey = (profileId: string, includeDismissed: boolean) =>
-  ["matches", profileId, includeDismissed] as const;
+const matchesQueryKey = (
+  profileId: string,
+  includeDismissed: boolean,
+  page: number,
+) => ["matches", profileId, includeDismissed, page] as const;
+
+export const MATCHES_PAGE_SIZE = 100;
 
 const matchStatsQueryKey = (profileId: string) =>
   ["match-stats", profileId] as const;
@@ -88,12 +99,19 @@ export function useMatchFilter(profileId: string, enabled = true) {
   });
 }
 
+/** A changed filter changes which jobs are pending and which matches are listed. */
+function invalidateMatches(queryClient: QueryClient, profileId: string) {
+  void queryClient.invalidateQueries({ queryKey: matchStatsQueryKey(profileId) });
+  void queryClient.invalidateQueries({ queryKey: ["matches", profileId] });
+}
+
 export function usePutMatchFilter(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (filters: ClusterFilters) => putMatchFilter(profileId, filters),
     onSuccess: (response) => {
       queryClient.setQueryData(matchFilterQueryKey(profileId), response);
+      invalidateMatches(queryClient, profileId);
     },
   });
 }
@@ -104,24 +122,52 @@ export function useDeleteMatchFilter(profileId: string) {
     mutationFn: () => deleteMatchFilter(profileId),
     onSuccess: () => {
       queryClient.setQueryData(matchFilterQueryKey(profileId), null);
+      invalidateMatches(queryClient, profileId);
     },
   });
 }
 
-/** Lists a profile's scored matches. Dismissed rows are excluded by default. */
-export function useMatches(profileId: string, includeDismissed = false) {
+/** Lists one page (counted from 1) of a profile's scored matches. */
+export function useMatches(
+  profileId: string,
+  includeDismissed: boolean,
+  page: number,
+) {
   return useQuery({
-    queryKey: matchesQueryKey(profileId, includeDismissed),
-    queryFn: () => listMatches(profileId, { includeDismissed }),
+    queryKey: matchesQueryKey(profileId, includeDismissed, page),
+    queryFn: () =>
+      listMatches(profileId, {
+        includeDismissed,
+        limit: MATCHES_PAGE_SIZE,
+        offset: (page - 1) * MATCHES_PAGE_SIZE,
+      }),
   });
 }
 
-/** Loads the "N scored · M pending" counts for the matches stats banner. */
+const STATS_POLL_MS = 5_000;
+
+/**
+ * Loads the scored and pending counts, polling while jobs are pending. Reloads
+ * the match lists whenever the scored count has changed.
+ */
 export function useMatchStats(profileId: string) {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: matchStatsQueryKey(profileId),
     queryFn: () => getMatchStats(profileId),
+    refetchInterval: ({ state }) => (state.data?.pending ? STATS_POLL_MS : false),
   });
+
+  const scored = query.data?.scored;
+  const lastScored = useRef(scored);
+  useEffect(() => {
+    if (lastScored.current !== undefined && lastScored.current !== scored) {
+      void queryClient.invalidateQueries({ queryKey: ["matches", profileId] });
+    }
+    lastScored.current = scored;
+  }, [profileId, queryClient, scored]);
+
+  return query;
 }
 
 interface FeedbackVariables {
@@ -178,6 +224,17 @@ export function useMatchFeedback(profileId: string) {
             : item,
         );
         queryClient.setQueryData(key, { ...list, items });
+      }
+      // Rows enter and leave lists that are not on screen: reload those when shown.
+      void queryClient.invalidateQueries({
+        queryKey: ["matches", profileId],
+        refetchType: "none",
+      });
+      // A dismissed row leaves room for the next page's first match.
+      if (response.feedback === "dismissed") {
+        void queryClient.invalidateQueries({
+          queryKey: ["matches", profileId, false],
+        });
       }
       void queryClient.invalidateQueries({
         queryKey: matchStatsQueryKey(profileId),

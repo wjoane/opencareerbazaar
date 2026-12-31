@@ -131,6 +131,8 @@ export function validateFilters(f: ClusterFilters): FilterErrors {
 
 export function parseSearchParams(sp: URLSearchParams): FilterState {
   const f: ClusterFilters = {};
+  f.q = sp.get("q")?.trim() || undefined;
+  f.portal_ids = csv(sp.get("portal"));
   f.employment_type = filterEnum(EMPLOYMENT_TYPES, csv(sp.get("employment_type")));
   f.seniority = filterEnum(SENIORITIES, csv(sp.get("seniority")));
   f.remote_policy = filterEnum(REMOTE_POLICIES, csv(sp.get("remote_policy")));
@@ -174,6 +176,8 @@ export function toSearchParams(state: FilterState): URLSearchParams {
   const sp = new URLSearchParams();
   const f = normalizeFilters(state.filters);
   const setList = (key: string, val?: string[]) => val && val.length && sp.set(key, val.join(","));
+  if (f.q) sp.set("q", f.q);
+  setList("portal", f.portal_ids);
   setList("employment_type", f.employment_type);
   setList("seniority", f.seniority);
   setList("remote_policy", f.remote_policy);

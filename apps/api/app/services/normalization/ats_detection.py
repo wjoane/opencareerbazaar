@@ -2,7 +2,7 @@
 
 Decides whether a scraped aggregator listing should be skipped because its
 employer is ingested via a templated ATS board. Flush-only — the caller owns
-the transaction. See docs/superpowers/specs/2026-06-21-ats-portal-discovery-design.md.
+the transaction.
 """
 from __future__ import annotations
 

@@ -1,4 +1,5 @@
 from app.services.documents.service import (
+    ExtractionEnqueueError,
     NoParsedResumeError,
     ProfileFinalizedError,
     ProfileNotFinalizableError,
@@ -11,6 +12,7 @@ from app.services.documents.service import (
 )
 
 __all__ = [
+    "ExtractionEnqueueError",
     "NoParsedResumeError",
     "ProfileFinalizedError",
     "ProfileNotFinalizableError",

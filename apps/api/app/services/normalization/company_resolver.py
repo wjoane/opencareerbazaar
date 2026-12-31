@@ -1,7 +1,6 @@
 """Company resolution.
 
-Forward-only, non-destructive company deduplication. See
-docs/superpowers/specs/2026-06-21-company-dedup-design.md. The one-time
+Forward-only, non-destructive company deduplication. The one-time
 ``match_key``/``domain`` backfill lives self-contained in migration
 ``0007_company_match_keys`` so it replays independent of this module.
 """

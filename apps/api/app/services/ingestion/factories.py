@@ -99,7 +99,11 @@ def build_raw_artifact_store() -> S3ArtifactStore:
                            prefix=settings.ingestion_artifact_prefix)
 
 
-def build_scrape_worker(*, http_timeout_seconds: float = 30.0) -> ScrapeWorkerService:
+def build_scrape_worker(
+    *,
+    enqueue_normalization: Callable[[str], object],
+    http_timeout_seconds: float = 30.0,
+) -> ScrapeWorkerService:
     s3 = build_s3_client()
     ensure_bucket(s3, settings.s3_bucket_raw, log)
     return ScrapeWorkerService(
@@ -111,6 +115,7 @@ def build_scrape_worker(*, http_timeout_seconds: float = 30.0) -> ScrapeWorkerSe
         backoff_base=settings.scrape_retry_backoff_base_seconds,
         backoff_cap=settings.scrape_retry_backoff_cap_seconds,
         lease_seconds=settings.scrape_lease_seconds,
+        enqueue_normalization=enqueue_normalization,
     )
 
 

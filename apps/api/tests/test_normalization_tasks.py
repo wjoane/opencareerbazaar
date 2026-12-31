@@ -433,3 +433,22 @@ def test_normalize_creates_dedup_job_and_skips_enqueue(
         # M21: normalization hands off straight to dedup.
         assert s.scalars(select(cluster_models.DedupJob)).one() is not None
         assert s.scalars(select(enh_models.EnhancerJob)).all() == []
+
+
+def test_every_line_of_a_listing_is_logged_under_its_portal(
+    session, artifact_store, log_records
+) -> None:
+    storage_key = _put_raw(artifact_store)
+    norm_job_id, _ = _seed(session, storage_key=storage_key)
+
+    normalize_listing_callable(
+        normalizer_job_id=str(norm_job_id),
+        session_factory=session,
+        artifact_store=artifact_store,
+        config_path=CONFIG_PATH,
+        enqueue_dedup_task=False,
+    )
+
+    lines = [r for r in log_records if r.component == "normalization"]
+    assert {"field extraction attempt", "job version persisted"} <= {r.message for r in lines}
+    assert {r.domain for r in lines} == {"lever-palantir"}

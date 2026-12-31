@@ -18,7 +18,8 @@ lifecycle:
    ``JobDoc`` projections.
 4. **MLflow.** The run is always logged — rejected candidates keep their
    ``mlflow_run_id`` / metrics for later analysis.
-5. **Quality gate.** The incumbent ``ACTIVE`` model (when one exists) is
+5. **Quality gate.** A candidate below ``matching_min_holdout_r2`` is
+   ``REJECTED`` outright. The incumbent ``ACTIVE`` model (when one exists) is
    loaded and evaluated on the candidate's own holdout; the candidate wins iff
    ``candidate_mae <= incumbent_mae + matching_retrain_mae_tolerance``. The
    loser is ``REJECTED``.
@@ -35,8 +36,9 @@ ungated model.
 
 ``due_first_train_profile_ids`` is the first-train trigger read by the
 dispatch tick (M27-T6): finalized profiles with a stored filter, no active
-model, no candidate inside the guard window, and at least
-``matching_min_training_labels`` scores. Retrains are drift-driven (M30).
+model, no candidate inside the guard window, at least
+``matching_min_training_labels`` scores, and more scores than the last trained
+candidate that was rejected had (the same labels would only fail again). Retrains are drift-driven (M30).
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Callable, Protocol, Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
@@ -61,6 +63,7 @@ from app.models.matching import (
 )
 from app.schemas.clusters import ClusterFilters
 from app.services.matching.docs import build_job_doc, build_profile_doc
+from app.services.object_storage import build_s3_client, ensure_bucket
 from jobfitengine_documents import ProfileData
 from jobfitengine_matching import (
     EXTRACTOR_NAME,
@@ -115,6 +118,7 @@ def _default_log_result(
     label_count: int,
     feedback_label_count: int,
 ) -> LoggedModel:
+    ensure_bucket(build_s3_client(), settings.s3_bucket_models, log)
     return log_training_result(
         result,
         extractor_name=extractor_name,
@@ -170,7 +174,11 @@ class MatchTrainingService:
         return candidate
 
     def due_first_train_profile_ids(self) -> list[uuid.UUID]:
-        """Profiles whose first model training should be enqueued now."""
+        """Profiles whose first model training should be enqueued now.
+
+        After a rejected model, training is tried again once as many labels are
+        new or changed as a retrain needs (``matching_drift_min_labels``).
+        """
         guard_cutoff = _utcnow() - CANDIDATE_GUARD_WINDOW
         has_active_model = (
             select(MatchModel.id)
@@ -194,6 +202,24 @@ class MatchTrainingService:
             .where(MatchScore.profile_id == doc_models.UserProfile.id)
             .scalar_subquery()
         )
+        last_rejected_at = (
+            select(func.max(MatchModel.trained_at))
+            .where(
+                MatchModel.profile_id == doc_models.UserProfile.id,
+                MatchModel.status == MatchModelStatus.REJECTED,
+            )
+            .correlate(doc_models.UserProfile)
+            .scalar_subquery()
+        )
+        labels_since_rejection = (
+            select(func.count(MatchScore.id))
+            .where(
+                MatchScore.profile_id == doc_models.UserProfile.id,
+                MatchScore.label_updated_at > last_rejected_at,
+            )
+            .correlate(doc_models.UserProfile)
+            .scalar_subquery()
+        )
         stmt = (
             select(doc_models.UserProfile.id)
             .join(
@@ -206,6 +232,10 @@ class MatchTrainingService:
                 ~has_active_model,
                 ~has_young_candidate,
                 label_count >= settings.matching_min_training_labels,
+                or_(
+                    last_rejected_at.is_(None),
+                    labels_since_rejection >= settings.matching_drift_min_labels,
+                ),
             )
         )
         return list(self._s.scalars(stmt).all())
@@ -273,6 +303,18 @@ class MatchTrainingService:
         self._s.commit()
 
     def _gate_and_activate(self, candidate: MatchModel, result: TrainingResult) -> None:
+        # ``not >=`` also rejects the NaN R² of a one-example holdout.
+        if not result.holdout_r2 >= settings.matching_min_holdout_r2:
+            self._reject(candidate)
+            log.info(
+                "match model candidate below minimum quality",
+                profile_id=str(candidate.profile_id),
+                model_id=str(candidate.id),
+                holdout_r2=result.holdout_r2,
+                required=settings.matching_min_holdout_r2,
+            )
+            return
+
         incumbent = self._s.scalars(
             select(MatchModel).where(
                 MatchModel.profile_id == candidate.profile_id,

@@ -8,6 +8,7 @@ vi.mock("@/features/admin/api", async (importOriginal) => {
 });
 
 import { fetchMatchingOverview, type MatchOverview } from "@/features/admin/api";
+import { ApiError } from "@/lib/api-client";
 import { MatchingOverview } from "./matching-overview";
 
 const OVERVIEW: MatchOverview = {
@@ -25,6 +26,7 @@ const OVERVIEW: MatchOverview = {
         trained_at: "2026-07-01T00:00:00Z",
         label_count: 42,
       },
+      last_training: { status: "active", at: "2026-07-01T00:00:00Z", holdout_r2: "0.8" },
       pending_drift_count: 30,
       last_trickle_run_at: "2026-07-10T00:00:00Z",
     },
@@ -34,6 +36,7 @@ const OVERVIEW: MatchOverview = {
       label_counts: { llm: 0, model: 0, feedback: 0 },
       outbox_depth: { queued: 0, in_progress: 0, failed: 0 },
       active_model: null,
+      last_training: { status: "rejected", at: "2026-07-02T00:00:00Z", holdout_r2: null },
       pending_drift_count: 0,
       last_trickle_run_at: null,
     },
@@ -65,6 +68,16 @@ describe("<MatchingOverview>", () => {
     expect(screen.getByText("30 / 25")).toBeInTheDocument();
     expect(screen.getByText("0 / 25")).toBeInTheDocument();
     expect(screen.getByText("none")).toBeInTheDocument();
+    expect(screen.getByText(/^succeeded/)).toBeInTheDocument();
+    expect(screen.getByText(/^failed/)).toBeInTheDocument();
+  });
+
+  it("tells a non-admin that access is denied", async () => {
+    vi.mocked(fetchMatchingOverview).mockRejectedValue(new ApiError(403, "403 Forbidden"));
+    renderOverview();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/access denied/i);
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
   it("shows an error state when the overview request fails", async () => {

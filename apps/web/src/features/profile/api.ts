@@ -117,6 +117,10 @@ export function duplicateProfile(id: string): Promise<ProfileResponse> {
   return apiFetch(`/api/v1/profiles/${id}/duplicate`, { method: "POST" });
 }
 
+export function deleteProfile(id: string): Promise<void> {
+  return apiFetch(`/api/v1/profiles/${id}`, { method: "DELETE" });
+}
+
 export const EMPTY_PROFILE_DATA: ProfileData = {
   contact: null,
   summary: null,

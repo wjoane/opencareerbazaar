@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { login } from "@/features/auth/api";
+import { useSetCurrentUser } from "@/features/auth/hooks";
 import { ApiError } from "@/lib/api-client";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ export function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeRedirectPath(searchParams.get("next"));
+  const setCurrentUser = useSetCurrentUser();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,7 +26,8 @@ export function SignInForm() {
     mutationFn: async () => {
       return login({ email, password });
     },
-    onSuccess: () => {
+    onSuccess: (user) => {
+      setCurrentUser(user);
       router.push(nextPath);
     },
     onError: (err) => {

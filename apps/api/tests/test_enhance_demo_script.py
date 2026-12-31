@@ -193,3 +193,21 @@ def test_retry_failed_includes_failed_rows(_patched_factory, monkeypatch, tmp_pa
 
     assert rc == 0
     assert len(seen) == 1
+
+
+def test_failed_job_is_retried_once_before_it_counts_as_failed(
+    _patched_factory, monkeypatch, tmp_path
+):
+    factory = _patched_factory
+    _seed_enhancer_job(factory)
+    outcomes = iter([EnhancerJobStatus.FAILED, EnhancerJobStatus.COMPLETED])
+    monkeypatch.setattr(
+        enhance_demo, "enhance_cluster_callable",
+        lambda **kwargs: _stub_callable_setting(factory, next(outcomes))(**kwargs),
+    )
+
+    rc = enhance_demo.main(["--out", str(tmp_path)])
+
+    assert rc == 0
+    summary = json.loads((tmp_path / "_summary.json").read_text())
+    assert (summary["processed"], summary["completed"], summary["failed"]) == (1, 1, 0)

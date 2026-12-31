@@ -1,0 +1,18 @@
+key: normalization/skills
+version: 1
+description: >-
+  JSON array of the technical skills, tools, frameworks, programming languages and
+  technologies the job requires or prefers, each as its short common name, e.g.
+  ["Python", "PostgreSQL"]. No soft skills, spoken languages or job titles.
+input_vars:
+  - extracted.description_plain
+refusal_output: "cannot_determine"
+template: |
+  Based on the following job description, list the technical skills, tools, frameworks,
+  programming languages and technologies the job requires or prefers.
+  Output only a JSON array of short common names, e.g. ["Python", "PostgreSQL"].
+  Output 'cannot_determine' if none are mentioned.
+  Do not include soft skills, spoken languages, job titles or years of experience.
+
+  Job description:
+  {extracted.description_plain}

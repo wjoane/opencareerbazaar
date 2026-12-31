@@ -13,6 +13,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
+from app.models.matching import MatchModelStatus
+
 
 class PipelineSummaryResponse(BaseModel):
     """Per-stage ``{status: count}`` maps, optionally portal/run scoped.
@@ -100,6 +102,17 @@ class MatchActiveModelSummary(BaseModel):
     label_count: int
 
 
+class MatchLastTrainingSummary(BaseModel):
+    """The profile's most recent training, whatever its outcome.
+
+    ``rejected`` without a holdout score means the training itself failed.
+    """
+
+    status: MatchModelStatus
+    at: datetime
+    holdout_r2: Decimal | None
+
+
 class MatchProfileOverview(BaseModel):
     """One row of the matching-loop health view: everything for one profile."""
 
@@ -108,6 +121,7 @@ class MatchProfileOverview(BaseModel):
     label_counts: MatchLabelCounts
     outbox_depth: MatchOutboxDepth
     active_model: MatchActiveModelSummary | None
+    last_training: MatchLastTrainingSummary | None
     pending_drift_count: int
     last_trickle_run_at: datetime | None
 

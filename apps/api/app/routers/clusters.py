@@ -9,6 +9,7 @@ from app.core.auth import get_current_user
 from app.db.session import get_session
 from app.schemas.clusters import (
     ClusterDetailResponse,
+    ClusterPortalsResponse,
     ClusterSearchRequest,
     ClusterSearchResponse,
 )
@@ -23,6 +24,13 @@ def search_clusters(
     session: Session = Depends(get_session),
 ) -> ClusterSearchResponse:
     return ClusterQueryService(session).search(body)
+
+
+@router.get("/portals", response_model=ClusterPortalsResponse)
+def list_cluster_portals(
+    session: Session = Depends(get_session),
+) -> ClusterPortalsResponse:
+    return ClusterQueryService(session).portals()
 
 
 @router.get("/{cluster_id}", response_model=ClusterDetailResponse)

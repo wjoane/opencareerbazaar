@@ -5,6 +5,7 @@ const PROTECTED_ROUTES = [
   "/profile",
   "/matches",
   "/admin",
+  "/account",
 ];
 
 const SESSION_COOKIE_NAME = "jfe_session";
@@ -37,5 +38,6 @@ export const config = {
     "/profile/:path*",
     "/matches/:path*",
     "/admin/:path*",
+    "/account/:path*",
   ],
 };

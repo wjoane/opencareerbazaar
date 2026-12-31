@@ -90,19 +90,21 @@ def record_snapshot(
 def link_latest_and_normalizer(
     session: Session, listing: SourceListingRef, *, portal_uid: uuid.UUID,
     snapshot_uid: uuid.UUID, content_hash: str, now: datetime,
-) -> bool:
-    """Update the listing's latest pointer + enqueue a normalizer job on change.
+) -> uuid.UUID | None:
+    """Update the listing's latest pointer + record a normalizer job on change.
 
-    Returns True when a normalizer job was enqueued.
+    Returns the id of the recorded job, which the caller publishes after commit,
+    or ``None`` when the content is unchanged.
     """
     if listing.latest_content_hash == content_hash:
-        return False
+        return None
     listing.latest_content_hash = content_hash
     listing.latest_snapshot_uid = snapshot_uid
+    job_uid = uuid.uuid4()
     session.add(
         NormalizerJob(
-            portal_uid=portal_uid, source_listing_ref_uid=listing.id,
+            id=job_uid, portal_uid=portal_uid, source_listing_ref_uid=listing.id,
             raw_snapshot_uid=snapshot_uid, status="queued", created_at=now,
         )
     )
-    return True
+    return job_uid

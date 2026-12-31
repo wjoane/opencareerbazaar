@@ -29,7 +29,7 @@ from jobfitengine_ingestion import (
     select_part,
 )
 
-from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.logging import get_logger, portal_log_scope
 
 from app.models import IngestionRun, ScrapeJob, SourceListingRef
 from app.models.canonical import Company
@@ -66,6 +66,11 @@ class DiscoveryRunService:
         self._max_attempts = max_attempts
 
     def run_for_portal(self, portal: PortalConfig, *, mode: str) -> DiscoverySummary:
+        """Discover one portal, resuming a run of the same mode that was cut off.
+
+        A resumed run counts as started now, so the scheduler sees it as alive and
+        does not find the portal due again right after it completes.
+        """
         now = self._clock()
         with self._sf() as session:
             portal_row = P.upsert_portal(session, portal, now=now)
@@ -82,6 +87,8 @@ class DiscoveryRunService:
             if dangling is not None:
                 run_id, portal_uid = dangling.id, portal_row.id
                 resume_state = dangling.resume_state
+                dangling.started_at = now
+                session.commit()
             else:
                 run = IngestionRun(portal_uid=portal_row.id, mode=mode, status="running",
                                    started_at=now)
@@ -94,10 +101,9 @@ class DiscoveryRunService:
         log.info("discovery run started", portal_id=portal.id, mode=mode, run_id=str(run_id))
 
         try:
-            if portal.ats is not None:
-                self._discover_ats(portal, portal_uid, run_id, mode, resume_state=resume_state)
-            else:
-                self._discover_one(portal, portal_uid, run_id, mode, resume_state=resume_state)
+            discover = self._discover_ats if portal.ats is not None else self._discover_one
+            with portal_log_scope(portal.id):
+                discover(portal, portal_uid, run_id, mode, resume_state=resume_state)
             with self._sf() as session:
                 run_row = session.get(IngestionRun, run_id)
                 assert run_row is not None

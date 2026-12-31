@@ -20,9 +20,22 @@ const getCurrentPath = (): string => {
   return "";
 };
 
+interface ApiFetchOptions {
+  /**
+   * Whether a 401 sends the browser to sign-in instead of throwing.
+   *
+   * Defaults to true: for feature calls a 401 means the session expired mid-use.
+   * Calls that probe the session (`me`) must opt out — their 401 is the normal
+   * signed-out answer, and redirecting on it would eject anonymous visitors
+   * from public pages that read the current user.
+   */
+  redirectOn401?: boolean;
+}
+
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
+  { redirectOn401 = true }: ApiFetchOptions = {},
 ): Promise<T> {
   const baseUrl = getBaseUrl();
   const isFormData = init.body instanceof FormData;
@@ -40,6 +53,7 @@ export async function apiFetch<T>(
   if (!response.ok) {
     // 401 in browser: redirect to sign-in (but not from /auth/* pages)
     if (
+      redirectOn401 &&
       response.status === 401 &&
       typeof window !== "undefined" &&
       !window.location.pathname.startsWith("/auth/")

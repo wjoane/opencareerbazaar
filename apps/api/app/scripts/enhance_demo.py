@@ -17,7 +17,8 @@ Typical container invocation:
 Exit codes:
 
 * ``0`` on success (``completed`` and ``skipped`` both count)
-* ``1`` when at least one selected job ends in ``failed``
+* ``1`` when at least one selected job ends in ``failed``, also after the one
+  retry that bridges a short provider outage
 * ``2`` when the queue has zero matching pending jobs (the prerequisite
   ``make dedup-demo`` did not produce work)
 """
@@ -25,18 +26,20 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
+import uuid
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import get_session_factory
 from app.models import enhancement as enh_models
 from app.models.enhancement import EnhancerJobStatus
-from app.scripts._demo_utils import add_common_args, configure_logging
+from app.scripts._demo_utils import add_common_args, configure_logging, write_summary
 from app.workers.enhancement_tasks import ENHANCER_VERSION, enhance_cluster_callable
 from jobfitengine_shared.logging import get_logger
 
@@ -71,6 +74,26 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _enhance(
+    factory: sessionmaker[Session], cluster_id: uuid.UUID, config_path: str | None
+) -> str:
+    """Run one job and return the status it ended in.
+
+    The callable marks its row failed before raising, so an exception is only
+    logged: one bad cluster must not abort the whole demo.
+    """
+    try:
+        enhance_cluster_callable(cluster_id=str(cluster_id), config_path=config_path)
+    except Exception as exc:  # noqa: BLE001 - boundary
+        log.error("enhance_cluster_callable raised", cluster_id=str(cluster_id), exc=exc)
+    with factory() as s:
+        return s.scalars(
+            select(enh_models.EnhancerJob.status).where(
+                enh_models.EnhancerJob.cluster_id == cluster_id
+            )
+        ).one()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     configure_logging(args)
@@ -100,54 +123,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     log.info("found queued enhancer_jobs", count=len(targets))
-    completed = 0
-    skipped = 0
-    failed = 0
-    processed = 0
-    for cluster_id in targets:
-        processed += 1
-        try:
-            enhance_cluster_callable(
-                cluster_id=str(cluster_id),
-                config_path=args.config,
-            )
-        except Exception as exc:
-            # The callable already marked the row failed inside its own
-            # transaction. We swallow here so one bad cluster doesn't abort
-            # the whole demo; the final status check below categorizes it.
-            log.error(
-                "enhance_cluster_callable raised",
-                cluster_id=str(cluster_id),
-                exc=exc,
-            )
-        with factory() as s:
-            status = s.scalars(
-                select(enh_models.EnhancerJob.status).where(
-                    enh_models.EnhancerJob.cluster_id == cluster_id
-                )
-            ).one()
-        if status == EnhancerJobStatus.COMPLETED:
-            completed += 1
-        elif status == EnhancerJobStatus.SKIPPED:
-            skipped += 1
-        elif status == EnhancerJobStatus.FAILED:
-            failed += 1
-            log.error("enhancer_job ended in failed", cluster_id=str(cluster_id))
+    statuses = {
+        cluster_id: _enhance(factory, cluster_id, args.config) for cluster_id in targets
+    }
+    for cluster_id, status in statuses.items():
+        if status == EnhancerJobStatus.FAILED:
+            log.info("retrying failed enhancer_job", cluster_id=str(cluster_id))
+            statuses[cluster_id] = _enhance(factory, cluster_id, args.config)
+    counts = Counter(statuses.values())
+    failed = counts[EnhancerJobStatus.FAILED]
 
     out_root = Path(args.out) if args.out else _default_output_root()
-    out_root.mkdir(parents=True, exist_ok=True)
     summary = {
         "generated_at": datetime.now(tz=timezone.utc).isoformat(),
         "enhancer_version": ENHANCER_VERSION,
         "selected_jobs": len(targets),
-        "processed": processed,
-        "completed": completed,
-        "skipped": skipped,
+        "processed": len(statuses),
+        "completed": counts[EnhancerJobStatus.COMPLETED],
+        "skipped": counts[EnhancerJobStatus.SKIPPED],
         "failed": failed,
     }
-    summary_path = out_root / "_summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True))
-    log.info("summary written", path=str(summary_path))
+    write_summary(out_root, summary, log)
 
     return 1 if failed else 0
 

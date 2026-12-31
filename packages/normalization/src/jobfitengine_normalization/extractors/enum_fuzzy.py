@@ -23,7 +23,7 @@ from jobfitengine_shared.logging import get_logger
 
 from ..config import EnumFieldMapping
 
-_log = get_logger("normalization", "general")
+_log = get_logger("normalization")
 
 _MATCHER = FuzzyStringMatcher()
 

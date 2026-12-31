@@ -12,7 +12,8 @@ import { useDeleteMatchFilter, useMatchFilter, usePutMatchFilter } from "../hook
 /**
  * Editor for a finalized profile's persisted match filter. Loads the saved
  * filter, lets the user edit a local draft with the shared browse filter
- * controls, and saves (PUT) or clears (DELETE) it.
+ * controls, and saves (PUT) or clears (DELETE) it. Scoring starts with the first
+ * save, so an untouched, empty filter can be saved too.
  */
 export function MatchFilterEditor({ profileId }: { profileId: string }) {
   const filterQuery = useMatchFilter(profileId);
@@ -43,7 +44,9 @@ export function MatchFilterEditor({ profileId }: { profileId: string }) {
         <h3 className="font-semibold">Match filter</h3>
         <p className="text-sm text-muted-foreground">
           Only jobs matching this filter are scored against this profile.
-          {saved === null ? " No filter saved yet — all jobs are considered." : ""}
+          {saved === null
+            ? " No jobs are scored until you save a filter. Save it empty to consider all jobs."
+            : ""}
         </p>
       </div>
       <div className="space-y-6">
@@ -55,7 +58,7 @@ export function MatchFilterEditor({ profileId }: { profileId: string }) {
       </div>
       <div className="flex items-center gap-2">
         <Button
-          disabled={!isValid || busy || draft === null}
+          disabled={!isValid || busy || (saved !== null && draft === null)}
           onClick={() =>
             saveMutation.mutate(filters, { onSuccess: () => setDraft(null) })
           }

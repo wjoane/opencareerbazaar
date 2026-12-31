@@ -7,10 +7,12 @@ hour (incremental) and day (full) in the dev compose stack.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from app.core.config import settings
 from app.workers import ingestion_tasks
+from app.workers.celery_app import full_scan_check_minutes
 from app.workers.ingestion_tasks import (
     dispatch_due_full_scans,
     dispatch_due_incremental_scans,
@@ -119,20 +121,24 @@ def test_dispatch_full_calls_full_discovery_for_due_portals(
         def find_due_portal_ids(self, _portals, _mode):
             return ["portal-a", "portal-b"]
 
-    mock_delay = MagicMock()
-    mock_delay.return_value.id = "task-1"
+    mock_send = MagicMock()
+    mock_send.return_value.id = "task-1"
 
     monkeypatch.setattr(ingestion_tasks, "load_portal_config", lambda _p: _StubDoc())
     monkeypatch.setattr(ingestion_tasks, "build_scheduler_service", lambda: _StubService())
-    monkeypatch.setattr(ingestion_tasks.run_portal_full_discovery, "delay", mock_delay)
+    monkeypatch.setattr(ingestion_tasks.run_portal_full_discovery, "apply_async", mock_send)
 
     result = dispatch_due_full_scans()
 
     assert result["due"] == 2
     assert len(result["dispatched"]) == 2
-    assert mock_delay.call_count == 2
-    mock_delay.assert_any_call("portal-a")
-    mock_delay.assert_any_call("portal-b")
+    assert mock_send.call_count == 2
+    mock_send.assert_any_call(
+        args=("portal-a",), expires=full_scan_check_minutes * 60
+    )
+    mock_send.assert_any_call(
+        args=("portal-b",), expires=full_scan_check_minutes * 60
+    )
 
 
 def test_dispatch_incremental_calls_incremental_discovery_for_due_portals(
@@ -151,18 +157,20 @@ def test_dispatch_incremental_calls_incremental_discovery_for_due_portals(
         def find_due_portal_ids(self, _portals, _mode):
             return ["portal-a"]
 
-    mock_delay = MagicMock()
-    mock_delay.return_value.id = "task-1"
+    mock_send = MagicMock()
+    mock_send.return_value.id = "task-1"
 
     monkeypatch.setattr(ingestion_tasks, "load_portal_config", lambda _p: _StubDoc())
     monkeypatch.setattr(ingestion_tasks, "build_scheduler_service", lambda: _StubService())
-    monkeypatch.setattr(ingestion_tasks.run_portal_incremental_discovery, "delay", mock_delay)
+    monkeypatch.setattr(ingestion_tasks.run_portal_incremental_discovery, "apply_async", mock_send)
 
     result = dispatch_due_incremental_scans()
 
     assert result["due"] == 1
     assert len(result["dispatched"]) == 1
-    mock_delay.assert_called_once_with("portal-a")
+    mock_send.assert_called_once_with(
+        args=("portal-a",), expires=settings.discovery_incremental_interval_minutes * 60
+    )
 
 
 def test_run_full_discovery_logs_under_portal_domain(monkeypatch, log_records) -> None:
@@ -207,3 +215,22 @@ def test_dispatch_due_portal_scans_removed() -> None:
         "dispatch_due_portal_scans was removed in M18 and must not be re-added. "
         "Use dispatch_due_full_scans or dispatch_due_incremental_scans instead."
     )
+
+
+def test_finished_scrape_releases_the_next_one_when_the_portal_is_free(monkeypatch) -> None:
+    from app.workers import ingestion_tasks as t
+
+    dispatcher = SimpleNamespace(seconds_until_next_release=lambda _portal: 3.0)
+    followed: list[tuple[tuple[str, ...], float]] = []
+    monkeypatch.setattr(t, "build_scrape_worker", lambda **_: SimpleNamespace(run_one=lambda *_: None))
+    monkeypatch.setattr(t, "_portal_id_for_job", lambda _id: "p")
+    monkeypatch.setattr(t, "_find_portal", lambda _pid: SimpleNamespace(id="p"))
+    monkeypatch.setattr(t, "build_dispatch_service", lambda **_: dispatcher)
+    monkeypatch.setattr(
+        t.dispatch_next_scrape_job, "apply_async",
+        lambda *, args, countdown: followed.append((args, countdown)),
+    )
+
+    t.scrape_listing("00000000-0000-0000-0000-000000000001")
+
+    assert followed == [(("p",), 3.0)]

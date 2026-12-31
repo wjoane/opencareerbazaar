@@ -41,13 +41,14 @@ from app.models import cluster as cluster_models, enhancement as enh_models
 from app.models.canonical import Job
 from app.workers.celery_app import celery_app
 from jobfitengine_enhancement import (
+    RANGE_FIELDS,
     EnhancementConfig,
     EnhancementPipeline,
     EnhancementResult,
     load_enhancement_config,
 )
 from jobfitengine_llm_gateway import LiteLLMCompletionClient
-from jobfitengine_normalization import ConfigValidationError
+from jobfitengine_normalization import ConfigValidationError, NormalizedLanguage
 from jobfitengine_shared.logging import get_logger
 
 ENHANCER_VERSION = "0.2.0"
@@ -110,7 +111,7 @@ def _get_cluster_portal_id(s: Session, cluster_uid: uuid.UUID) -> str:
 def _run_enhancement(
     *, cluster: cluster_models.JobCluster, config: EnhancementConfig
 ) -> EnhancementResult:
-    cluster_fields = {f: getattr(cluster, f) for f in config.fields}
+    cluster_fields = {f: getattr(cluster, f) for f in {*config.fields, *RANGE_FIELDS}}
     content = {f: getattr(cluster, f) or "" for f in _CONTENT_FIELDS}
     with _build_completion_client() as client:
         pipeline = EnhancementPipeline(
@@ -122,11 +123,25 @@ def _run_enhancement(
         )
 
 
+def _to_language_rows(
+    languages: list[NormalizedLanguage],
+) -> list[cluster_models.JobClusterLanguage]:
+    return [
+        cluster_models.JobClusterLanguage(
+            language_iso639_1=lang.language_iso639_1,
+            level=lang.level,
+            requirement=lang.requirement,
+            raw_text=lang.raw_text,
+        )
+        for lang in languages
+    ]
+
+
 def _apply_result(
     cluster: cluster_models.JobCluster, result: EnhancementResult, enhancer_version: str
 ) -> None:
     for field, value in result.updated.items():
-        setattr(cluster, field, value)
+        setattr(cluster, field, _to_language_rows(value) if field == "languages" else value)
     if result.meta or result.errors:
         meta = dict(cluster.enhancement_metadata or {})
         meta.update(result.meta)

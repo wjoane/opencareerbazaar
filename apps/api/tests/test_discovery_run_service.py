@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -326,7 +326,8 @@ def test_resume_reuses_dangling_running_row_and_skips_processed_pages(tmp_path):
     with sf() as s:
         portal_row = P.upsert_portal(s, portal, now=when)
         dangling = IngestionRun(
-            portal_uid=portal_row.id, mode="full", status="running", started_at=when,
+            portal_uid=portal_row.id, mode="full", status="running",
+            started_at=when - timedelta(days=2),
             listings_discovered=1, listings_enqueued=1,
             resume_state={"start_url_index": 0, "page_index": 1,
                           "next_url": "https://api.lever.co/v0/postings/lever?mode=json&page=2"},
@@ -351,6 +352,8 @@ def test_resume_reuses_dangling_running_row_and_skips_processed_pages(tmp_path):
         run = s.scalar(select(IngestionRun))
         assert run.status == "completed"
         assert run.resume_state is None
+        # Otherwise the scheduler would find the portal due again at once.
+        assert run.started_at == when.replace(tzinfo=None)
 
 
 def test_kill_between_pages_leaves_prior_page_committed_and_resumable(tmp_path, monkeypatch):

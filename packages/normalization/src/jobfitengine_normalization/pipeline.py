@@ -29,7 +29,7 @@ from .extractors.literal import LiteralExtractor
 from .extractors.llm import LLMExtractor
 from .extractors.regex import RegexExtractor
 from .fingerprint import compute_fingerprint, compute_loose_fingerprint
-from .normalizers.coerce import CANONICAL_FIELD_COERCERS
+from .normalizers.coerce import CANONICAL_FIELD_COERCERS, to_skill_list
 from .normalizers.date import normalize_date
 from .normalizers.language import parse_actiris_languages_html
 from .normalizers.location import normalize_locations
@@ -44,9 +44,9 @@ from .validators.format_check import is_iso_currency, is_valid_url
 from .valueutils import is_blank as _is_blank, shorten as _shorten
 from jobfitengine_llm_gateway import CompletionClient
 from jobfitengine_shared.enums import ContractTerm, EmploymentType, RemotePolicy
-from jobfitengine_shared.logging import get_logger
+from jobfitengine_shared.logging import get_logger, portal_log_scope
 
-log = get_logger("normalization", "general")
+log = get_logger("normalization")
 
 
 _URL_FIELDS = frozenset({"company_logo", "apply_url"})
@@ -90,6 +90,13 @@ class NormalizationPipeline:
         }
 
     def run(
+        self, *, envelope: dict[str, Any], config: FieldMappingConfig,
+    ) -> NormalizedJobVersion:
+        """Normalize one listing; all its log lines go to the listing's portal."""
+        with portal_log_scope(envelope["portal_id"]):
+            return self._normalize(envelope=envelope, config=config)
+
+    def _normalize(
         self, *, envelope: dict[str, Any], config: FieldMappingConfig,
     ) -> NormalizedJobVersion:
         raw = envelope.get("raw") or {}
@@ -360,6 +367,8 @@ class NormalizationPipeline:
         }
         for field, coerce in CANONICAL_FIELD_COERCERS.items():
             assembled[field] = coerce(extracted.get(field))
+        if assembled["skills"] is None:
+            assembled["skills"] = to_skill_list(assembled["skills_raw"])
         return assembled
 
 

@@ -9,6 +9,8 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { getCluster } from "../api";
 import { ApiError } from "@/lib/api-client";
+import { labelOf } from "../filter-chips";
+import { EDUCATION_OPTIONS } from "../filter-options";
 import { PortalLink } from "./portal-link";
 import { Button } from "@/components/ui/button";
 import { formatSalary, relativeTime, absoluteDate } from "@/lib/format";
@@ -37,11 +39,15 @@ export function ClusterDetail({ id, withBack = false }: { id: string; withBack?:
     ? data.languages.map((l) => l.language_iso639_1.toUpperCase()).join(", ")
     : null;
   const postedAbsolute = absoluteDate(data.posted_at);
+  const educationMin =
+    data.education_min && data.education_min !== "none"
+      ? labelOf(EDUCATION_OPTIONS, data.education_min)
+      : null;
 
   return (
     <article className="mx-auto max-w-3xl px-4 sm:px-6 py-8 space-y-6">
       {withBack && (
-        <Link href="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
+        <Link href="/jobs" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
           <ChevronLeft className="h-4 w-4 mr-1" /> Back to results
         </Link>
       )}
@@ -51,7 +57,7 @@ export function ClusterDetail({ id, withBack = false }: { id: string; withBack?:
           {data.employment_type && <Badge variant="secondary">{data.employment_type.replace("_","-")}</Badge>}
           {data.remote_policy && <Badge variant="secondary">{data.remote_policy}</Badge>}
           {data.seniority && <Badge variant="secondary">{data.seniority}</Badge>}
-          {data.education_min && <Badge variant="secondary">{data.education_min}+</Badge>}
+          {educationMin && <Badge variant="secondary">{educationMin}+</Badge>}
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
           {[salary, primaryLoc?.city, country?.name, languagesSummary].filter(Boolean).join(" · ")}
@@ -113,7 +119,7 @@ export function ClusterDetail({ id, withBack = false }: { id: string; withBack?:
         </section>
       )}
 
-      {(data.experience_min_years || data.experience_max_years || data.education_min) && (
+      {(data.experience_min_years || data.experience_max_years || educationMin) && (
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-2">Requirements</h2>
           <ul className="text-sm space-y-1">
@@ -124,7 +130,7 @@ export function ClusterDetail({ id, withBack = false }: { id: string; withBack?:
                 {data.experience_max_years ? `–${data.experience_max_years}` : "+"} years
               </li>
             )}
-            {data.education_min && <li>Education minimum: {data.education_min}</li>}
+            {educationMin && <li>Education minimum: {educationMin}</li>}
           </ul>
         </section>
       )}
@@ -156,7 +162,7 @@ function NotFoundView() {
   return (
     <div className="p-8 text-center">
       <p className="text-muted-foreground">We couldn&apos;t find this job.</p>
-      <Link href="/" className="text-primary underline">Go back to results</Link>
+      <Link href="/jobs" className="text-primary underline">Go back to results</Link>
     </div>
   );
 }

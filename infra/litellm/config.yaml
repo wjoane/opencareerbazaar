@@ -1,3 +1,10 @@
+# Every deployment in this pool must be a model the provider currently serves.
+# `order` is a strict priority: the router filters to the lowest-order healthy
+# deployment and only falls further down the list once the ones above it are
+# cooled down. A retired model id therefore stays invisible until the pool
+# degrades onto it, and LiteLLM re-raises NotFoundError without retrying or
+# falling back — so one dead entry fails whole requests. Verify ids against the
+# provider's model list before adding them.
 model_list:
   - model_name: free-llm-pool
     litellm_params:
@@ -45,28 +52,19 @@ model_list:
 
   - model_name: free-llm-pool
     litellm_params:
-      model: gemini/gemma-3-27b-it
-      api_key: os.environ/GEMINI_API_KEY
-      supports_system_message: false
-      order: 8
-
-  - model_name: free-llm-pool
-    litellm_params:
       model: gemini/gemini-2.5-flash
       api_key: os.environ/GEMINI_API_KEY
-      order: 9
-
-  - model_name: free-llm-pool
-    litellm_params:
-      model: gemini/gemini-2.0-flash
-      api_key: os.environ/GEMINI_API_KEY
-      order: 10
+      order: 8
 
   - model_name: free-llm-pool
     litellm_params:
       model: gemini/gemini-2.5-flash-lite
       api_key: os.environ/GEMINI_API_KEY
-      order: 11
+      order: 9
+
+# Masks the provider keys in LiteLLM's logs; see log_redaction.py.
+litellm_settings:
+  callbacks: log_redaction.callback
 
 router_settings:
   routing_strategy: simple-shuffle

@@ -78,3 +78,9 @@ def test_stack_trace_sanitizes_exception_secrets():
 def test_timestamp_format_regex():
     line = LineFormatter().format(_record(timestamp=datetime.now()))
     assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3} ", line)
+
+
+def test_line_breaks_in_values_stay_on_one_line():
+    line = LineFormatter().format(_record(context={"before": "a\r\nb\rc"}))
+    assert line.endswith('[before="a\\r\\nb\\rc"]')
+    assert len(line.splitlines()) == 1

@@ -8,7 +8,7 @@ import unicodedata
 from jobfitengine_shared.logging import get_logger
 from jobfitengine_shared.text import collapse_blank_lines, collapse_inline_whitespace
 
-_log = get_logger("normalization", "general")
+_log = get_logger("normalization")
 
 # ZWSP (U+200B), ZWNJ (U+200C), ZWJ (U+200D), BOM (U+FEFF), soft hyphen (U+00AD).
 _INVISIBLE_RE = re.compile("[​‌‍﻿­]")

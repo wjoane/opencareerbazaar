@@ -81,6 +81,7 @@ Structured plain-text file logging. One line per event at
 ```python
 from jobfitengine_shared.logging import get_logger
 log = get_logger("ingestion", "workew")   # domain = portal id, or "general"
+log = get_logger("normalization")         # portal of the current portal_log_scope, else "general"
 log.info("scan complete", jobs=42)
 log.error("scrape failed", exc=err)        # one-line error="..."; traceback only at TRACE verbosity
 ```
@@ -88,8 +89,12 @@ log.error("scrape failed", exc=err)        # one-line error="..."; traceback onl
 - Levels: `trace/debug/info/warn/error/fatal`.
 - Config (env): `LOG_LEVEL` global; `LOG_<COMPONENT>_LEVEL` per component
   (`LOG_INGESTION_LEVEL`, `LOG_NORMALIZATION_LEVEL`, `LOG_DEDUPLICATION_LEVEL`,
+  `LOG_ENHANCEMENT_LEVEL`, `LOG_DOCUMENTS_LEVEL`, `LOG_MATCHING_LEVEL`,
   `LOG_API_LEVEL`); `LOG_DIR` root. Or
   `configure(level=..., component_levels=..., log_dir=...)`.
+- Shared helpers that run for one portal but do not know which use
+  `get_logger(component)` without a domain. The caller that knows the portal
+  wraps the work in `with portal_log_scope(portal_id):`.
 - Targets are pluggable via the `LogSink` interface; only `FileLogSink` ships today.
 - Correlation id: set via the API middleware / Celery hook, rendered in its own bracket.
 - Secrets are redacted by key name (including compound keys like ``s3_secret_access_key``); exception message text is additionally scanned for ``key=value`` and ``Bearer <token>`` patterns.

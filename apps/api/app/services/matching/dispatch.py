@@ -106,8 +106,7 @@ class MatchScoringDispatchService:
         job_ids = self._insert_jobs(profile_id, cluster_ids)
         self._s.commit()
 
-        for job_id in job_ids:
-            self._enqueue(job_id)
+        self._publish(job_ids)
 
         log.info(
             "match backfill enqueued",
@@ -153,8 +152,7 @@ class MatchScoringDispatchService:
             state.enhancer_watermark = max_completed
         self._s.commit()
 
-        for job_id in job_ids:
-            self._enqueue(job_id)
+        self._publish(job_ids)
 
         log.info(
             "match dispatch tick",
@@ -162,6 +160,19 @@ class MatchScoringDispatchService:
             enqueued=len(job_ids),
         )
         return job_ids
+
+    def _publish(self, job_ids: list[uuid.UUID]) -> None:
+        """Publish the committed rows; the outbox drainer sends what a broker outage left."""
+        for published, job_id in enumerate(job_ids):
+            try:
+                self._enqueue(job_id)
+            except Exception as exc:  # noqa: BLE001
+                log.warn(
+                    "match scoring publish failed, rows left to the outbox drainer",
+                    unpublished=len(job_ids) - published,
+                    exc=exc,
+                )
+                return
 
     def _enhanced_since(
         self, watermark: datetime | None

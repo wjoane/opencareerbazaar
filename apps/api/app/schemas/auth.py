@@ -30,6 +30,13 @@ class LoginRequest(BaseModel):
     password: str = Field(max_length=128)
 
 
+class ChangePasswordRequest(BaseModel):
+    """POST /auth/change-password request; the new password follows the registration rule."""
+
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
 class MeResponse(BaseModel):
     """GET /auth/me response; also returned on register/login.
 

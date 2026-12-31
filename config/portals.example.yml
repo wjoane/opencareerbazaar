@@ -82,11 +82,17 @@ portals:
     - timezone_overlap_hours
     - relocation_offered
     - visa_sponsorship
+    - salary_min
+    - salary_max
+    - salary_currency
+    - salary_period
     - salary_equity
     - salary_commission
     - experience_min_years
     - experience_max_years
     - education_min
+    - skills
+    - languages
     - language_of_listing
     - job_department
     - employment_type
@@ -952,7 +958,14 @@ portals:
         literal: weworkremotely.com
   normalization:
     fields:
+      company_name:
+      - strategy: regex
+        path: raw.title
+        pattern: '^([^:]+):\s'
       title:
+      - strategy: regex
+        path: raw.title
+        pattern: '^[^:]+:\s+(.+)$'
       - strategy: jsonpath
         path: raw.title
       description_html:

@@ -19,6 +19,7 @@ from app.models.canonical import Job, Company
 from app.models.ingestion import IngestionPortal, SourceListingRef
 from jobfitengine_deduplication import MatchReason
 from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
+from jobfitengine_shared.enums import CefrLevel, LanguageRequirement
 
 
 def _config_path() -> Path:
@@ -130,6 +131,33 @@ def test_fills_gap_and_completes(session, monkeypatch):
         assert enh.status == "completed"
 
 
+def test_stated_languages_are_saved_as_rows_and_not_asked_again(session, monkeypatch):
+    import app.workers.enhancement_tasks as et
+
+    client = DeterministicFakeCompletionClient(
+        default_response=json.dumps(
+            {"languages": [
+                {"language": "en", "level": "C1", "requirement": "required"},
+                {"language": "German", "level": None, "requirement": "preferred"},
+            ]}
+        )
+    )
+    monkeypatch.setattr(et, "_build_completion_client", lambda: client)
+    cluster_id = _seed_cluster(session, portal_id="lever-palantir")
+
+    for _ in range(2):
+        et.enhance_cluster_callable(
+            cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+        )
+
+    with session() as s:
+        rows = s.get(cluster_models.JobCluster, cluster_id).languages
+        assert {(r.language_iso639_1, r.level, r.requirement) for r in rows} == {
+            ("en", CefrLevel.C1, LanguageRequirement.REQUIRED),
+            ("de", None, LanguageRequirement.PREFERRED),
+        }
+
+
 def test_prefilled_field_is_not_overwritten(session, monkeypatch):
     import app.workers.enhancement_tasks as et
     from jobfitengine_shared.enums import Seniority
@@ -149,6 +177,41 @@ def test_prefilled_field_is_not_overwritten(session, monkeypatch):
     with session() as s:
         c = s.get(cluster_models.JobCluster, cluster_id)
         assert c.seniority == Seniority.SENIOR  # merge output wins over the LLM
+
+
+def test_stored_bound_outside_the_configured_fields_still_limits_a_range(
+    session, monkeypatch, tmp_path
+):
+    import app.workers.enhancement_tasks as et
+
+    monkeypatch.setattr(
+        et, "_build_completion_client",
+        lambda: DeterministicFakeCompletionClient(
+            default_response=json.dumps({"salary_min": 60000, "seniority": "senior"})
+        ),
+    )
+    cluster_id = _seed_cluster(session)
+    with session() as s:
+        s.get(cluster_models.JobCluster, cluster_id).salary_max = 50000
+        s.commit()
+    cfg = tmp_path / "portals.yml"
+    cfg.write_text(
+        "portals:\n"
+        "  - id: test-portal\n"
+        "    enhancement:\n"
+        "      prompt_key: enhancement/default\n"
+        "      fields: [salary_min, seniority]\n"
+    )
+
+    et.enhance_cluster_callable(
+        cluster_id=str(cluster_id), session_factory=session, config_path=cfg,
+    )
+
+    with session() as s:
+        cluster = s.get(cluster_models.JobCluster, cluster_id)
+        assert cluster.salary_min is None
+        assert cluster.salary_max == 50000
+        assert cluster.seniority is not None
 
 
 def test_no_enhancement_config_skips(session, monkeypatch, tmp_path):

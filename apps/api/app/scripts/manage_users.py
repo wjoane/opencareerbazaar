@@ -27,7 +27,7 @@ from jobfitengine_shared.logging import correlation_context, get_logger
 from sqlalchemy.orm import Session
 
 from app.db import get_session_factory
-from app.models.auth import UserRole
+from app.models.auth import UserRole, UserSession
 from app.models.documents import User
 from app.services.auth.passwords import PasswordHasher
 
@@ -127,7 +127,10 @@ def _demote_user(session: Session, email: str) -> int:
 
 
 def _reset_password(session: Session, email: str) -> int:
-    """Reset a user's password and print the temporary password. Returns 0 on success, 1 on error."""
+    """Reset a user's password, end all their sessions and print the temporary password.
+
+    Returns 0 on success, 1 on error.
+    """
     user = _find_user_or_fail(session, email, action="reset-password")
     if not user:
         return 1
@@ -136,11 +139,13 @@ def _reset_password(session: Session, email: str) -> int:
     temp_password = secrets.token_urlsafe(9)  # ~12 chars
     hasher = PasswordHasher()
     user.password_hash = hasher.hash(temp_password)
+    revoked = session.query(UserSession).filter_by(user_id=user.id).delete()
     session.commit()
 
     print(f"Temporary password for {user.email}: {temp_password}")
     print("(This password is displayed once; store it safely.)")
-    log.info("password reset", user_id=str(user.id))
+    print(f"Signed out of {revoked} existing session(s).")
+    log.info("password reset", user_id=str(user.id), sessions_revoked=revoked)
     return 0
 
 

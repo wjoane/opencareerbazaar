@@ -18,7 +18,7 @@ from jobfitengine_shared.logging import get_logger
 from ..config import FieldStrategy
 from .base import ExtractionResult, ExtractorContext, _resolve_path
 
-log = get_logger("normalization", "general")
+log = get_logger("normalization")
 
 
 def _is_blank(value: Any) -> bool:

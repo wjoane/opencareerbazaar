@@ -35,13 +35,13 @@ celery_app.conf.task_routes = {
     "app.workers.ingestion_tasks.run_portal_full_discovery": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.run_portal_incremental_discovery": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.dispatch_due_scrape_jobs": {"queue": "ingestion"},
+    "app.workers.ingestion_tasks.dispatch_next_scrape_job": {"queue": "ingestion"},
     "app.workers.ingestion_tasks.scrape_listing": {"queue": "scraping"},
     "app.workers.normalization_tasks.normalize_listing": {"queue": "normalization"},
     "app.workers.enhancement_tasks.enhance_cluster": {"queue": "enhancement"},
     "app.workers.dedup_tasks.deduplicate_version": {"queue": "deduplication"},
     "app.workers.documents_tasks.extract_profile": {"queue": "documents"},
     "app.workers.matching_tasks.score_match": {"queue": "matching"},
-    "app.workers.matching_tasks.backfill_profile_matches": {"queue": "matching"},
     "app.workers.matching_tasks.dispatch_match_scoring": {"queue": "matching"},
     "app.workers.matching_tasks.matching_maintenance": {"queue": "matching"},
     "app.workers.matching_tasks.train_match_model": {"queue": "matching"},
@@ -50,11 +50,20 @@ celery_app.conf.task_routes = {
     "app.workers.outbox_tasks.drain_stalled_outboxes": {"queue": "ingestion"},
 }
 
+# Beat counts an interval from its own start, so ticking full scans only once per
+# full interval would leave a new installation without jobs for a whole day (and
+# without incremental scans, which need a completed full run). Tick at the shorter
+# interval instead; the scheduler service decides which portals are due.
+full_scan_check_minutes = min(
+    settings.discovery_full_interval_minutes,
+    settings.discovery_incremental_interval_minutes,
+)
+
 # Celery beat schedules.
 celery_app.conf.beat_schedule = {
     "ingestion-dispatch-due-full-scans": {
         "task": "app.workers.ingestion_tasks.dispatch_due_full_scans",
-        "schedule": settings.discovery_full_interval_minutes * 60,
+        "schedule": full_scan_check_minutes * 60,
     },
     "ingestion-dispatch-due-incremental-scans": {
         "task": "app.workers.ingestion_tasks.dispatch_due_incremental_scans",

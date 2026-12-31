@@ -125,6 +125,24 @@ def test_put_then_get_roundtrip(client, db: Session) -> None:
     assert got.json()["filters"]["seniority"] == ["senior"]
 
 
+def test_put_on_finalized_profile_makes_jobs_pending_right_away(
+    client, db: Session, monkeypatch
+) -> None:
+    """The user sees waiting work even while no worker is running."""
+    published: list[uuid.UUID] = []
+    monkeypatch.setattr("app.routers.matching.enqueue_score_match", published.append)
+    profile_id, token = _owned_profile(db, "pending@example.com")
+    db.get(UserProfile, uuid.UUID(profile_id)).status = ProfileStatus.FINALIZED
+    _cluster(db, "Backend Engineer")
+    db.commit()
+    client.cookies.set("jfe_session", token)
+
+    assert client.put(f"{BASE}/{profile_id}/match-filter", json={}).status_code == 200
+
+    assert len(published) == 1
+    assert client.get(f"{BASE}/{profile_id}/matches/stats").json()["pending"] == 1
+
+
 def test_second_put_replaces_no_duplicate(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "replace@example.com")
     client.cookies.set("jfe_session", token)

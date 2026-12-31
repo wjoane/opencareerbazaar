@@ -105,7 +105,7 @@ the registry: `json_api`, `html`, `playwright`.
 | Field                | Type | Default | Notes                                                    |
 |----------------------|------|---------|----------------------------------------------------------|
 | `requests_per_minute`| int  | `60`    | Enforced by `PolicyHttpClient` (see `crawler_policy.py`): a monotonic-clock throttle paces consecutive outbound requests for the portal, including Playwright `page.goto` / `click_next` pre-navigation. Combined with `respect_robots_txt`, this is what makes the crawler portal-citizen-safe. |
-| `concurrency`        | int  | `1`     | Reserved for future per-portal worker fan-out; today the pipeline scrapes serially per portal, so only `1` is meaningful. Set both fields explicitly so config remains forward-compatible. |
+| `concurrency`        | int  | `1`     | How many of the portal's remote scrape jobs may be in progress at once. A batch of several jobs reserves a cooldown of one request spacing per job, so `requests_per_minute` still sets the average rate. All shipped portals use `1`. |
 
 ### `ats` *(optional)*
 
@@ -665,7 +665,7 @@ on `NormalizedJobVersion`.
 | `category`           | string                              | Cleaned, free-form.                                                                                                                    |
 | `job_team`           | string                              | Cleaned, free-form.                                                                                                                    |
 | `job_department`     | string                              | Cleaned, free-form.                                                                                                                    |
-| `skills_raw`         | string                              | Pre-canonicalisation skills text; cleaned. (Tokenisation is deferred.)                                                                |
+| `skills_raw`         | string                              | Pre-canonicalisation skills text; cleaned. See [Skills](#skills).                                                                     |
 | `salary_ashby`       | dict                                | Ashby `compensation` block — the pipeline calls `normalize_salary_from_ashby_compensation` which fills in `salary_*` columns + tiers.  |
 | `salary_min_raw`     | string                              | Free-text salary lower bound (regex extractor output). Combined with `salary_max_raw` / portal-specific currency + period hints.       |
 | `salary_max_raw`     | string                              | Free-text salary upper bound. Optional; if absent the min is reported alone.                                                           |
@@ -801,6 +801,13 @@ fields:
 If `raw.apply_url` is missing/null, the heuristic extractor scans the
 HTML description for the first `https?://…` URL and uses that. Both
 strategies are recorded in `extraction_metadata.apply_url.strategy`.
+
+## Skills
+
+`skills_raw` keeps the skill text exactly as the portal shows it. When a portal
+maps no `skills` list, `skills` is derived from that text by splitting it at
+commas, semicolons and a final "and". When neither exists, the `enhancement`
+block below can fill `skills` from the job description.
 
 ## `enhancement` block
 
@@ -1015,7 +1022,5 @@ The normalization pipeline consumes this envelope verbatim and emits a
 
 - [`packages/ingestion/README.md`](../packages/ingestion/README.md) — ingestion package internals and driver/spec tables.
 - [`packages/normalization/README.md`](../packages/normalization/README.md) — normalization package boundary.
-- [`docs/components/ingestion/README.md`](../docs/components/ingestion/README.md) — ingestion component role, boundaries, deferred items.
-- [`docs/components/normalization/README.md`](../docs/components/normalization/README.md) — normalization component role, schema, deferred items.
 - [`scripts/run_ingestion_demo.py`](../scripts/run_ingestion_demo.py) — live CLI driver for the ingestion side of this config.
 - [`scripts/run_normalization_demo.py`](../scripts/run_normalization_demo.py) — live CLI driver for the normalization side of this config.

@@ -24,7 +24,6 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -37,6 +36,7 @@ from app.scripts._demo_utils import (
     add_job_processing_args,
     configure_logging,
     scope_label as _scope_label,
+    write_summary,
 )
 
 from app.db import get_session_factory
@@ -120,7 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             # transaction. We swallow here so one bad listing doesn't
             # abort the whole demo; the final status check below
             # categorizes the outcome.
-            log.error(
+            get_logger("normalization", portal_slug).error(
                 "normalize_listing_callable raised",
                 normalizer_job_id=str(job_id),
                 exc=exc,
@@ -135,14 +135,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             completed += 1
         elif status == "failed":
             failed += 1
-            log.error(
-                "normalizer_job ended in failed",
-                normalizer_job=str(job_id),
-                portal=portal_slug,
+            get_logger("normalization", portal_slug).error(
+                "normalizer_job ended in failed", normalizer_job=str(job_id)
             )
 
     out_root = Path(args.out) if args.out else _default_output_root()
-    out_root.mkdir(parents=True, exist_ok=True)
     summary = {
         "generated_at": datetime.now(tz=timezone.utc).isoformat(),
         "normalizer_version": NORMALIZER_VERSION,
@@ -152,9 +149,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "failed": failed,
         "portal_histogram": dict(portal_histogram),
     }
-    summary_path = out_root / "_summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True))
-    log.info("summary written", path=str(summary_path))
+    write_summary(out_root, summary, log)
 
     return 1 if failed else 0
 

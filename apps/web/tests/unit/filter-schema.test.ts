@@ -14,6 +14,12 @@ describe("filter-schema URL codec", () => {
     expect(toSearchParams(s).toString()).toContain("employment_type=full_time%2Ccontract");
   });
 
+  it("round-trips keywords and portals", () => {
+    const s = parseSearchParams(new URLSearchParams("q=+python+kafka+&portal=remotive,lever"));
+    expect(s.filters).toEqual({ q: "python kafka", portal_ids: ["remotive", "lever"] });
+    expect(toSearchParams(s).toString()).toBe("q=python+kafka&portal=remotive%2Clever");
+  });
+
   it("round-trips skills and skills_exclude", () => {
     const s = parseSearchParams(new URLSearchParams("skills=python,fastapi&skills_exclude=django"));
     expect(s.filters.skills).toEqual(["python", "fastapi"]);

@@ -23,10 +23,11 @@ from app.services.matching import (
     MatchFilterService,
     MatchQueryService,
     MatchScoreNotFoundError,
+    MatchScoringDispatchService,
     ProfileNotFoundError,
     SubscoresUnavailableError,
 )
-from app.workers.matching_tasks import backfill_profile_matches
+from app.workers.matching_tasks import enqueue_score_match
 from jobfitengine_matching import NoScorableDimensionsError
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -40,12 +41,9 @@ def get_match_filter_service(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ) -> MatchFilterService:
+    dispatch = MatchScoringDispatchService(session, enqueue_score=enqueue_score_match)
     return MatchFilterService(
-        session,
-        user_id=user.id,
-        enqueue_backfill=lambda profile_id: backfill_profile_matches.delay(
-            str(profile_id)
-        ),
+        session, user_id=user.id, enqueue_backfill=dispatch.backfill_profile
     )
 
 

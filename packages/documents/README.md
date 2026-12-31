@@ -5,8 +5,7 @@ Status: Implemented (M23).
 Resume parsing and structured candidate-profile extraction: turn an
 uploaded PDF/DOCX resume into plain text, then into a validated
 `ProfileData` record via one LLM completion call. Cover letter generation,
-resume drafting, and ATS audits are future work under this same package
-(see `docs/future-plans.md`).
+resume drafting, and ATS audits are future work under this same package.
 
 ## Public API
 
@@ -35,8 +34,7 @@ resume drafting, and ATS audits are future work under this same package
   no attempt is made to reconstruct columns, tables as tables, or headers —
   the downstream LLM call recovers structure from the raw text. Scanned or
   image-only PDFs have no extractable text and are rejected with
-  `no_extractable_text` rather than run through OCR (deferred; see
-  `docs/future-plans.md`).
+  `no_extractable_text` rather than run through OCR (deferred).
 - **Stable reason codes.** Parse failures raise `ResumeParseError` with one
   of three reason strings, stored on the `resumes` row and shown to the
   user as-is — no free-text parser errors leak into the UI.

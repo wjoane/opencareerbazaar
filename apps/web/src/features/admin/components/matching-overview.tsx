@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
 import { fetchMatchingOverview } from "../api";
+import { LoadError } from "./load-error";
 import { MatchingTable } from "./matching-table";
 
 const POLL_MS = 10_000;
@@ -26,15 +26,11 @@ export function MatchingOverview() {
       </div>
 
       {overview.isError ? (
-        <div
-          role="alert"
-          className="rounded border border-destructive/60 bg-destructive/10 p-4 text-sm"
-        >
-          Couldn&apos;t load matching data.{" "}
-          <Button variant="link" onClick={() => overview.refetch()}>
-            Retry
-          </Button>
-        </div>
+        <LoadError
+          error={overview.error}
+          subject="matching"
+          onRetry={() => void overview.refetch()}
+        />
       ) : null}
 
       {overview.data && (

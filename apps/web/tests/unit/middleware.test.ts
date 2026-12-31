@@ -39,8 +39,8 @@ describe("middleware", () => {
     expect(location.searchParams.get("next")).toBe("/jobs/abc-123");
   });
 
-  it("does not gate public routes", () => {
-    const response = middleware(makeRequest("/about"));
+  it.each(["/", "/about", "/auth/sign-in"])("does not gate public route %s", (path) => {
+    const response = middleware(makeRequest(path));
 
     expect(response.headers.get("location")).toBeNull();
   });

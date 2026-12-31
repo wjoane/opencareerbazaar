@@ -169,3 +169,56 @@ def test_password_hasher_singleton_is_shared_with_get_current_user() -> None:
     """
     assert get_hasher() is get_hasher()
     assert get_limiter() is get_limiter()
+
+
+def test_change_password_ends_other_sessions_and_keeps_this_one(client: TestClient) -> None:
+    email = _unique_email()
+    new_password = "another-long-password-2"
+    client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
+    other = TestClient(app)
+    other.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert other.get("/api/v1/auth/me").status_code == 200
+
+    changed = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD, "new_password": new_password},
+    )
+
+    assert changed.status_code == 204, changed.text
+    assert client.get("/api/v1/auth/me").status_code == 200
+    assert other.get("/api/v1/auth/me").status_code == 401
+    fresh = TestClient(app)
+    old_login = fresh.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert old_login.status_code == 401
+    new_login = fresh.post(
+        "/api/v1/auth/login", json={"email": email, "password": new_password}
+    )
+    assert new_login.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("current", "new", "status"),
+    [("wrong-password-123", "another-long-password-2", 403), (PASSWORD, "short", 422)],
+)
+def test_change_password_rejections_leave_the_password(
+    client: TestClient, current: str, new: str, status: int
+) -> None:
+    email = _unique_email()
+    client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
+
+    response = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": current, "new_password": new},
+    )
+
+    assert response.status_code == status
+    login = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert login.status_code == 200
+
+
+def test_change_password_requires_a_session(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD, "new_password": "another-long-password-2"},
+    )
+    assert response.status_code == 401

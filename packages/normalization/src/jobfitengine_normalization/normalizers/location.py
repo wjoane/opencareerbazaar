@@ -18,7 +18,7 @@ from jobfitengine_shared.logging import get_logger
 
 from ..contracts import NormalizedLocation
 
-_log = get_logger("normalization", "general")
+_log = get_logger("normalization")
 
 _US_STATES = {
     "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS",

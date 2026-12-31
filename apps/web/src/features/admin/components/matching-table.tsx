@@ -1,4 +1,4 @@
-import type { MatchProfileOverview } from "../api";
+import type { MatchLastTraining, MatchProfileOverview } from "../api";
 
 function formatWhen(value: string | null): string {
   if (!value) return "—";
@@ -9,6 +9,25 @@ function formatMetric(value: string | null): string {
   if (value === null) return "—";
   const parsed = Number(value);
   return Number.isNaN(parsed) ? value : parsed.toFixed(3);
+}
+
+/** Outcome of the latest training; a rejection without a score is a failed run. */
+function LastTraining({ training }: { training: MatchLastTraining | null }) {
+  if (!training) return <span className="text-muted-foreground">—</span>;
+  const { status, holdout_r2 } = training;
+  const outcome =
+    status === "rejected"
+      ? holdout_r2 === null
+        ? "failed"
+        : `rejected (R² ${formatMetric(holdout_r2)})`
+      : status === "candidate"
+        ? "running"
+        : "succeeded";
+  return (
+    <span className={status === "rejected" ? "text-destructive" : undefined}>
+      {outcome} · {formatWhen(training.at)}
+    </span>
+  );
 }
 
 /**
@@ -41,6 +60,7 @@ export function MatchingTable({
             <th className="px-3 py-2 font-medium">Active model</th>
             <th className="px-3 py-2 text-right font-medium">Holdout MAE / R²</th>
             <th className="px-3 py-2 text-right font-medium">Model labels</th>
+            <th className="px-3 py-2 font-medium">Last training</th>
             <th className="px-3 py-2 text-right font-medium">Pending drift</th>
             <th className="px-3 py-2 font-medium">Last trickle</th>
           </tr>
@@ -73,6 +93,9 @@ export function MatchingTable({
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">
                   {row.active_model ? row.active_model.label_count : "—"}
+                </td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <LastTraining training={row.last_training} />
                 </td>
                 <td
                   className={`px-3 py-2 text-right tabular-nums ${drifted ? "font-semibold text-destructive" : ""}`}

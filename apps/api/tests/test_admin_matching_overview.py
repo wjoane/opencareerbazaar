@@ -150,6 +150,16 @@ def seed(db: Session) -> Seed:
             holdout_r2=Decimal("0.8"),
             trained_at=_BASE,
             activated_at=_BASE,
+            created_at=_BASE,
+        )
+    )
+    db.add(
+        MatchModel(
+            profile_id=p1.id,
+            status=MatchModelStatus.REJECTED,
+            feature_extractor="tfidf_structured_v1",
+            created_at=_AFTER,
+            updated_at=_AFTER,
         )
     )
     db.add(MatchTrickleState(profile_id=p1.id, last_run_at=_TRICKLE_AT))
@@ -191,6 +201,11 @@ def test_overview_aggregates_every_metric_for_a_full_profile(db: Session, seed: 
     assert row.pending_drift_count == 2
     assert _as_utc(row.last_trickle_run_at) == _TRICKLE_AT
 
+    assert row.last_training is not None
+    assert row.last_training.status is MatchModelStatus.REJECTED
+    assert _as_utc(row.last_training.at) == _AFTER
+    assert row.last_training.holdout_r2 is None
+
     assert row.active_model is not None
     assert row.active_model.extractor == "tfidf_structured_v1"
     assert row.active_model.holdout_mae == Decimal("0.05")
@@ -204,6 +219,7 @@ def test_overview_reads_zero_for_an_empty_profile(db: Session, seed: Seed) -> No
     row = next(r for r in result.profiles if r.profile_id == seed.p2)
 
     assert row.active_model is None
+    assert row.last_training is None
     assert row.pending_drift_count == 0
     assert row.last_trickle_run_at is None
     assert row.label_counts.llm == 0

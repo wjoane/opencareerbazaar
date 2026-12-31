@@ -2,7 +2,7 @@
 
 The MVP only knows how to parse the Actiris CEFR block (the one portal
 that exposes structured per-skill levels). Other portals leave
-``job_languages`` empty; the LLM-enrichment iteration can backfill them.
+``job_languages`` empty; enhancement fills the merged cluster's languages.
 """
 
 from __future__ import annotations

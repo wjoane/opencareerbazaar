@@ -8,7 +8,9 @@ This folder contains local infrastructure configuration for the development and 
 - Redis for queues and cache.
 - Qdrant for vector search.
 - MinIO for S3-compatible object storage.
-- LiteLLM as the model gateway.
+- LiteLLM as the model gateway. `litellm/log_redaction.py` masks every configured
+  `*_API_KEY` and `*_MASTER_KEY` value in its log, because Gemini keys travel in the
+  request URL and LiteLLM's own masking misses the newer key format.
 - Ollama for local model serving.
 - MLflow for experiment tracking (M29). Tracking store: a dedicated Postgres
   database created by `postgres/init/02-mlflow.sh`; artifacts: the MinIO models

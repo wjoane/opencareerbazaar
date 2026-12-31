@@ -49,6 +49,15 @@ log = get_logger("enhancement", "general")
 
 _ENHANCEMENT_STRATEGY = "llm_enhancement"
 
+_RANGES = (
+    ("salary_min", "salary_max"),
+    ("experience_min_years", "experience_max_years"),
+)
+"""Field pairs the database requires to be ordered."""
+
+RANGE_FIELDS = tuple(field for pair in _RANGES for field in pair)
+"""Fields the caller must always pass, even when the config does not fill them."""
+
 
 @dataclass(frozen=True, slots=True)
 class EnhancementResult:
@@ -61,6 +70,22 @@ def _error(reason: str, field: str = "_enhancement") -> ExtractionError:
     return ExtractionError(
         field=field, reason=reason, strategies_attempted=[_ENHANCEMENT_STRATEGY]
     )
+
+
+def _inverted_range_fields(
+    cluster_fields: Mapping[str, Any], updated: Mapping[str, Any]
+) -> list[str]:
+    """Return the updated fields that would leave a range with its minimum on top."""
+    values = {**cluster_fields, **updated}
+    return [
+        field
+        for low, high in _RANGES
+        if values.get(low) is not None
+        and values.get(high) is not None
+        and values[low] > values[high]
+        for field in (low, high)
+        if field in updated
+    ]
 
 
 class EnhancementPipeline:
@@ -99,7 +124,7 @@ class EnhancementPipeline:
         model = composed.model or self._model
 
         log.debug("enhancement prompt", prompt_key=config.prompt_key, model=model,
-                  prompt=composed.prompt)
+                  prompt_chars=len(composed.prompt))
 
         started = perf_counter()
         try:
@@ -125,10 +150,13 @@ class EnhancementPipeline:
                      prompt_key=config.prompt_key, model=model, latency_ms=elapsed_ms)
             return EnhancementResult(errors=[_error("response was not a JSON object")])
 
-        return self._fill(gaps, parsed, config, model, elapsed_ms, composed)
+        return self._fill(
+            cluster_fields, gaps, parsed, config, model, elapsed_ms, composed
+        )
 
     def _fill(
         self,
+        cluster_fields: Mapping[str, Any],
         gaps: list[str],
         parsed: dict[str, Any],
         config: EnhancementConfig,
@@ -164,9 +192,13 @@ class EnhancementPipeline:
                 "processed_at": datetime.now(tz=timezone.utc).isoformat(),
             }
 
+        for fld in _inverted_range_fields(cluster_fields, updated):
+            del updated[fld], meta[fld]
+            errors.append(_error("enhancement range has its minimum above its maximum", fld))
+
         log.info("enhancement complete", prompt_key=config.prompt_key, model=model,
                  latency_ms=elapsed_ms, gaps=len(gaps), filled=len(updated))
         return EnhancementResult(updated=updated, meta=meta, errors=errors)
 
 
-__all__ = ["EnhancementPipeline", "EnhancementResult"]
+__all__ = ["RANGE_FIELDS", "EnhancementPipeline", "EnhancementResult"]

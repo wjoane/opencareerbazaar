@@ -25,7 +25,6 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import uuid
 from datetime import datetime, timezone
@@ -52,6 +51,7 @@ from app.scripts._demo_utils import (
     add_portal_filter_args,
     configure_logging,
     select_enabled_portals,
+    write_summary,
 )
 from app.services.ingestion.discovery_run import DiscoveryRunService
 from app.services.ingestion.factories import build_raw_artifact_store, build_spool_store
@@ -170,7 +170,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             get_logger("ingestion", portal.id).error("portal aborted", error=result.get("error"))
 
     out_root = Path(args.out) if args.out else _default_output_root()
-    out_root.mkdir(parents=True, exist_ok=True)
     total_completed = sum(r.get("completed", 0) for r in runs)
     summary_doc = {
         "generated_at": datetime.now(tz=timezone.utc).isoformat(),
@@ -180,9 +179,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "total_completed": total_completed,
         "runs": runs,
     }
-    summary_path = out_root / "_summary.json"
-    summary_path.write_text(json.dumps(summary_doc, indent=2, sort_keys=True))
-    log.info("summary written", path=str(summary_path))
+    write_summary(out_root, summary_doc, log)
 
     if total_completed == 0:
         log.error("every selected portal completed zero listings; treating as failure")

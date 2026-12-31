@@ -30,6 +30,21 @@ def test_drops_null_dimensions_and_renormalizes() -> None:
     assert result == Decimal("0.833")
 
 
+def test_unrelated_job_ranks_below_related_job() -> None:
+    """Perfect secondary dimensions must not lift a job in another occupation."""
+    unrelated = MatchSubscores(
+        skills=0.2, experience=0.2, languages=1.0, location_remote=1.0
+    )
+    related = MatchSubscores(
+        skills=0.8, experience=0.8, languages=0.5, location_remote=0.5
+    )
+
+    unrelated_score = compute_overall(unrelated, _DEFAULT_WEIGHTS)
+
+    assert unrelated_score == Decimal("0.500")
+    assert unrelated_score < compute_overall(related, _DEFAULT_WEIGHTS)
+
+
 def test_full_set_of_equal_scores_returns_that_score() -> None:
     subscores = MatchSubscores(
         skills=0.4,

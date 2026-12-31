@@ -1,3 +1,4 @@
+import pytest
 from decimal import Decimal
 
 from jobfitengine_shared.enums import EducationLevel, Seniority, WfaPolicy
@@ -131,3 +132,68 @@ def test_enhancement_coercers_canonicalize_and_reject():
     assert ENHANCEMENT_FIELD_COERCERS["remote_policy"]("cannot_determine") is None
     assert ENHANCEMENT_FIELD_COERCERS["salary_equity"]("yes") is True
     assert ENHANCEMENT_FIELD_COERCERS["category"]("  Sales  ") == "Sales"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Customer Support, English, and Case Management",
+         ["Customer Support", "English", "Case Management"]),
+        ("Python, Go and Rust", ["Python", "Go", "Rust"]),
+        ("Facebook Paid Ads and Google Ads", ["Facebook Paid Ads", "Google Ads"]),
+        ("Research and Development, Sales", ["Research and Development", "Sales"]),
+        ("Data Engineering", ["Data Engineering"]),
+        (["Python", " python ", "Docker"], ["Python", "Docker"]),
+        ("  ", None),
+        (None, None),
+    ],
+)
+def test_to_skill_list(raw, expected):
+    from jobfitengine_normalization.normalizers.coerce import to_skill_list
+
+    assert to_skill_list(raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "raw", "expected"),
+    [
+        ("salary_currency", " eur ", "EUR"),
+        ("salary_currency", "$", None),
+        ("salary_currency", "XYZ", None),
+        ("salary_min", "90k", None),
+        ("salary_min", 0, None),
+        ("salary_max", 10**12, None),
+    ],
+)
+def test_salary_enhancement_coercers(field, raw, expected):
+    from jobfitengine_normalization.normalizers.coerce import ENHANCEMENT_FIELD_COERCERS
+
+    assert ENHANCEMENT_FIELD_COERCERS[field](raw) == expected
+
+
+def test_to_language_list_keeps_known_languages_once():
+    from jobfitengine_normalization.normalizers.coerce import to_language_list
+    from jobfitengine_shared.enums import CefrLevel, LanguageRequirement
+
+    result = to_language_list(
+        [
+            {"language": "English", "level": "B2", "requirement": "preferred"},
+            {"language": "en", "level": "c2"},
+            {"language": "fr", "level": "excellent"},
+            {"language": "Klingonese"},
+            {"level": "b2"},
+            "German",
+        ]
+    )
+
+    assert [(r.language_iso639_1, r.level, r.requirement) for r in result] == [
+        ("en", CefrLevel.B2, LanguageRequirement.PREFERRED),
+        ("fr", None, LanguageRequirement.REQUIRED),
+    ]
+
+
+@pytest.mark.parametrize("raw", [None, "English", [], [{"language": None}]])
+def test_to_language_list_rejects_unusable_values(raw):
+    from jobfitengine_normalization.normalizers.coerce import to_language_list
+
+    assert to_language_list(raw) is None

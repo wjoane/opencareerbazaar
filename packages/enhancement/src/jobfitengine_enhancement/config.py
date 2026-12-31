@@ -27,7 +27,7 @@ def _has_prompt(key: str) -> bool:
 
 
 # Coercible job_versions-only intermediates that never reach the merged
-# cluster record (the merge emits normalized ``skills`` instead), so they
+# cluster record (normalization turns ``skills_raw`` into ``skills``), so they
 # cannot be enhanced post-dedup.
 _NON_CLUSTER_FIELDS = frozenset({"skills_raw"})
 

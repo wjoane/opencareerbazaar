@@ -30,6 +30,3 @@ python -m pytest
 This package is **SQLAlchemy-free**. The SQLAlchemy-bound matchers,
 `TieredMatcher` orchestrator, and `DeduplicationService` live in
 `apps/api/app/services/deduplication/`.
-
-See `docs/components/deduplication/README.md` for the component-wide
-overview.

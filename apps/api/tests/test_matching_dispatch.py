@@ -1,4 +1,4 @@
-"""MatchScoringDispatchService.backfill_profile + backfill task (M27-T5)."""
+"""MatchScoringDispatchService.backfill_profile (M27-T5)."""
 
 from __future__ import annotations
 
@@ -7,13 +7,10 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
-
-from _support import configure_sqlite_savepoints
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.base import Base
 from app.models.cluster import JobCluster
 from app.models.documents import ProfileStatus, User, UserProfile
 from app.models.enhancement import EnhancerJob, EnhancerJobStatus
@@ -22,7 +19,6 @@ from app.models.matching import (
     MatchScore,
     MatchScoreSource,
     MatchScoringJob,
-    MatchScoringJobStatus,
     ProfileMatchFilter,
 )
 from app.schemas.clusters import ClusterFilters
@@ -184,6 +180,28 @@ def test_existing_queued_pair_not_reenqueued(db: Session, user: User) -> None:
     assert job_ids == []
     assert enqueued == []
     assert len(db.scalars(select(MatchScoringJob)).all()) == 1
+
+
+def test_broker_outage_leaves_the_rows_queued(db: Session, user: User) -> None:
+    profile = _profile(db, user)
+    _filter(db, profile, ClusterFilters())
+    _cluster(db, title="A")
+    _cluster(db, title="B")
+    db.commit()
+    attempts: list[uuid.UUID] = []
+
+    def broker_down(job_id: uuid.UUID) -> None:
+        attempts.append(job_id)
+        raise ConnectionError("broker down")
+
+    job_ids = MatchScoringDispatchService(db, enqueue_score=broker_down).backfill_profile(
+        profile.id
+    )
+
+    assert len(attempts) == 1  # no further connection attempt per row
+    outbox = db.scalars(select(MatchScoringJob)).all()
+    assert {row.id for row in outbox} == set(job_ids)
+    assert {row.status for row in outbox} == {"queued"}
 
 
 def test_no_filter_is_noop(db: Session, user: User) -> None:
@@ -458,53 +476,3 @@ def test_tick_no_candidates_leaves_watermark(db: Session, user: User) -> None:
 
     assert job_ids == []
     assert _naive(db.get(MatchDispatchState, 1).enhancer_watermark) == _naive(base)
-
-
-@pytest.fixture()
-def session_factory(tmp_path):
-    eng = configure_sqlite_savepoints(create_engine(f"sqlite:///{tmp_path}/db.sqlite"))
-    Base.metadata.create_all(eng)
-    local = sessionmaker(eng)
-    yield local
-    eng.dispose()
-
-
-def test_backfill_task_inserts_and_enqueues(session_factory) -> None:
-    import app.workers.matching_tasks as mt
-
-    with session_factory() as s:
-        user = User(
-            email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH
-        )
-        s.add(user)
-        s.flush()
-        profile = UserProfile(
-            user_id=user.id, name="Main", status=ProfileStatus.FINALIZED
-        )
-        s.add(profile)
-        s.flush()
-        s.add(ProfileMatchFilter(profile_id=profile.id, filters={}))
-        cluster = JobCluster(
-            match_reason=MatchReason.SINGLETON,
-            merge_strategy="recency_fill",
-            fingerprint_loose="fp_" + uuid.uuid4().hex[:8],
-            title="Backend Engineer",
-            description_markdown="# Job",
-        )
-        s.add(cluster)
-        s.commit()
-        profile_id = profile.id
-
-    enqueued: list[uuid.UUID] = []
-    job_ids = mt.backfill_profile_matches_callable(
-        str(profile_id),
-        session_factory=session_factory,
-        enqueue_score=enqueued.append,
-    )
-
-    assert len(job_ids) == 1
-    assert enqueued == job_ids
-    with session_factory() as s:
-        row = s.scalars(select(MatchScoringJob)).one()
-        assert row.id == job_ids[0]
-        assert row.status == MatchScoringJobStatus.QUEUED

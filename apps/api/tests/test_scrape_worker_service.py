@@ -74,12 +74,44 @@ def _seed_remote_job(sf, when, status="in_progress", locked_by="dispatcher"):
         return job.id, ref.id
 
 
-def _worker(sf, store, spool, http, when):
+def _worker(sf, store, spool, http, when, enqueue_normalization=None):
     return ScrapeWorkerService(
         session_factory=sf, http=http, store=store, spool=spool,
         clock=lambda: when, policy_factory=lambda portal, h: h, worker_id="w1",
         max_attempts=5, backoff_base=60, backoff_cap=3600, lease_seconds=600,
+        enqueue_normalization=enqueue_normalization,
     )
+
+
+def _run_remote_job(tmp_path, enqueue_normalization):
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    job_id, _ = _seed_remote_job(sf, when)
+    http = FakeHttpClient()
+    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
+                       {"id": "a", "text": "Engineer"})
+    _worker(
+        sf, FilesystemArtifactStore(tmp_path / "raw"),
+        FilesystemSpoolStore(tmp_path / "spool"), http, when, enqueue_normalization,
+    ).run_one(job_id, _portal(tmp_path))
+    return sf, job_id
+
+
+def test_normalization_is_published_once_the_row_is_committed(tmp_path):
+    published = []
+    sf, _ = _run_remote_job(tmp_path, published.append)
+    with sf() as s:
+        assert published == [str(s.scalars(select(NormalizerJob)).one().id)]
+
+
+def test_failed_publish_keeps_the_scrape_and_the_queued_row(tmp_path):
+    def broker_down(_job_id):
+        raise ConnectionError("broker down")
+
+    sf, job_id = _run_remote_job(tmp_path, broker_down)
+    with sf() as s:
+        assert s.get(ScrapeJob, job_id).status == "completed"
+        assert s.scalars(select(NormalizerJob)).one().status == "queued"
 
 
 def test_remote_job_completes_and_enqueues_normalizer(tmp_path):

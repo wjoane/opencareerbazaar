@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { fetchPipelineSummary, fetchPortals, fetchRunPages, fetchRuns } from "../api";
+import { LoadError } from "./load-error";
 import { PagesPanel } from "./pages-panel";
 import { RunsTable } from "./runs-table";
 import { StatusDonut } from "./status-donut";
@@ -99,12 +100,11 @@ export function PipelineDashboard() {
       </div>
 
       {firstError ? (
-        <div role="alert" className="rounded border border-destructive/60 bg-destructive/10 p-4 text-sm">
-          Couldn&apos;t load pipeline data.{" "}
-          <Button variant="link" onClick={() => summary.refetch()}>
-            Retry
-          </Button>
-        </div>
+        <LoadError
+          error={firstError}
+          subject="pipeline"
+          onRetry={() => void summary.refetch()}
+        />
       ) : null}
 
       {summary.data && (

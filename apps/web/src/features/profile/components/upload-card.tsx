@@ -37,12 +37,20 @@ export function UploadCard({ onUpload, uploading }: UploadCardProps) {
         PDF or DOCX, up to {MAX_MB} MB. We extract a structured profile you can
         review and edit before it is used for anything else.
       </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        To extract it, the full text of your resume — including your name and
+        contact details — is sent to external LLM providers via the free-LLM
+        pool.
+      </p>
       <input
         ref={inputRef}
         type="file"
         accept={ACCEPTED}
         className="hidden"
-        onChange={(event) => handleFile(event.target.files?.[0])}
+        onChange={(event) => {
+          handleFile(event.target.files?.[0]);
+          event.target.value = "";
+        }}
       />
       <Button
         className="mt-4"

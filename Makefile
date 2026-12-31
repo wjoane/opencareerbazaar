@@ -96,6 +96,8 @@ env:
 _dev_env: env
 
 _dev_cmd = $(COMPOSE_DEV)
+# Keeps test logs out of the real log folder and test tasks out of the live queue.
+_test_exec = $(_dev_cmd) exec -e LOG_DIR=/tmp/test-logs -e CELERY_BROKER_URL=memory://
 _prod_cmd = $(COMPOSE_PROD)
 
 prod-up: _dev_env
@@ -157,7 +159,7 @@ clean:
 test: test-api test-web test-packages
 
 test-api:
-	$(_dev_cmd) exec api pytest
+	$(_test_exec) api pytest
 
 test-web:
 	$(_dev_cmd) exec web npm test
@@ -165,34 +167,34 @@ test-web:
 test-packages: test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-matching
 
 test-shared:
-	$(_dev_cmd) exec -w /packages/shared api python -m pytest
+	$(_test_exec) -w /packages/shared api python -m pytest
 
 test-llm-gateway:
-	$(_dev_cmd) exec -w /packages/llm_gateway api python -m pytest
+	$(_test_exec) -w /packages/llm_gateway api python -m pytest
 
 test-ai:
-	$(_dev_cmd) exec -w /packages/ai api python -m pytest
+	$(_test_exec) -w /packages/ai api python -m pytest
 
 test-ingestion:
-	$(_dev_cmd) exec -w /packages/ingestion api python -m pytest
+	$(_test_exec) -w /packages/ingestion api python -m pytest
 
 test-normalization:
-	$(_dev_cmd) exec -w /packages/normalization api python -m pytest
+	$(_test_exec) -w /packages/normalization api python -m pytest
 
 test-enhancement:
-	$(_dev_cmd) exec -w /packages/enhancement api python -m pytest
+	$(_test_exec) -w /packages/enhancement api python -m pytest
 
 test-documents:
-	$(_dev_cmd) exec -w /packages/documents api python -m pytest
+	$(_test_exec) -w /packages/documents api python -m pytest
 
 test-matching:
-	$(_dev_cmd) exec -w /packages/matching api python -m pytest
+	$(_test_exec) -w /packages/matching api python -m pytest
 
 test-deduplication:
-	$(_dev_cmd) exec -w /packages/deduplication api python -m pytest
+	$(_test_exec) -w /packages/deduplication api python -m pytest
 
 test-integration:
-	$(_dev_cmd) exec \
+	$(_test_exec) \
 		-e INGESTION_INTEGRATION_TEST=1 \
 		-e NORMALIZATION_INTEGRATION_TEST=1 \
 		-e DOCUMENTS_INTEGRATION_TEST=1 \

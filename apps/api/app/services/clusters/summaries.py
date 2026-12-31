@@ -10,6 +10,7 @@ being forked per service.
 from __future__ import annotations
 
 import uuid
+from typing import cast
 
 from sqlalchemy.orm import Session
 
@@ -52,7 +53,7 @@ def load_source_portals(
         .where(Job.cluster_id.in_(cluster_ids))
     ).all()
     for cluster_id, portal_id, portal_name, icon_filename in join_rows:
-        bucket = portals_by_cluster.setdefault(cluster_id, [])
+        bucket = portals_by_cluster[cast(uuid.UUID, cluster_id)]
         if len(bucket) < _MAX_SOURCE_PORTALS and not any(
             p.portal_id == portal_id for p in bucket
         ):

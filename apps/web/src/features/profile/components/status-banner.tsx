@@ -5,7 +5,7 @@ const MESSAGES: Record<ProfileStatus, string> = {
   extracting: "Extracting your profile from the resume… this page updates automatically.",
   extraction_failed:
     "Extraction failed. You can retry, or fill the profile in manually below.",
-  ready: "Profile extracted. Review the data below and correct anything that is off.",
+  ready: "Your profile is ready. Review the data below and correct anything that is off.",
   finalized:
     "This profile is finalized and read-only. Duplicate it to keep iterating.",
 };

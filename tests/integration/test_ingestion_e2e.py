@@ -318,7 +318,7 @@ def test_celery_task_callable_runs_end_to_end(
 
     import app.workers.ingestion_tasks as tasks
     monkeypatch.setattr(tasks, "build_discovery_service", lambda: discovery_svc)
-    monkeypatch.setattr(tasks, "build_scrape_worker", lambda: worker_svc)
+    monkeypatch.setattr(tasks, "build_scrape_worker", lambda **_: worker_svc)
 
     portal_unlimited = portal.model_copy(
         update={"rate_limit": RateLimit(requests_per_minute=60, concurrency=10)}

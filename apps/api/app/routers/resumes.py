@@ -12,6 +12,8 @@ from app.db.session import get_session
 from app.models.documents import User
 from app.schemas.documents import ProfileResponse, ResumeResponse, UploadResumeResponse
 from app.services.documents import (
+    ExtractionEnqueueError,
+    ProfileFinalizedError,
     ProfileNotFoundError,
     ResumeService,
     ResumeValidationError,
@@ -71,9 +73,17 @@ async def upload_resume(
         ) from err
     except ProfileNotFoundError as err:
         raise HTTPException(status_code=404, detail="Profile not found") from err
+    except ProfileFinalizedError as err:
+        raise HTTPException(
+            status_code=409, detail="Profile is finalized and immutable"
+        ) from err
     except StorageUnavailableError as err:
         raise HTTPException(
             status_code=503, detail="Document storage unavailable"
+        ) from err
+    except ExtractionEnqueueError as err:
+        raise HTTPException(
+            status_code=503, detail="Extraction queue unavailable"
         ) from err
     return UploadResumeResponse(
         resume=ResumeResponse.from_model(resume),

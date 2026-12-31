@@ -33,6 +33,7 @@ from app.models.matching import (
 from app.schemas.admin import (
     MatchActiveModelSummary,
     MatchLabelCounts,
+    MatchLastTrainingSummary,
     MatchOutboxDepth,
     MatchOverviewResponse,
     MatchProfileOverview,
@@ -59,6 +60,7 @@ class MatchAdminOverviewService:
         label_counts = self._label_counts_by_profile(profile_ids)
         outbox_depth = self._outbox_depth_by_profile(profile_ids)
         active_models = self._active_models_by_profile(profile_ids)
+        last_trainings = self._last_trainings_by_profile(profile_ids)
         trickle_runs = self._trickle_runs_by_profile(profile_ids)
         rows = [
             MatchProfileOverview(
@@ -67,6 +69,7 @@ class MatchAdminOverviewService:
                 label_counts=label_counts.get(profile.id, MatchLabelCounts()),
                 outbox_depth=outbox_depth.get(profile.id, MatchOutboxDepth()),
                 active_model=active_models.get(profile.id),
+                last_training=last_trainings.get(profile.id),
                 pending_drift_count=self._maintenance.pending_drift_count(profile.id),
                 last_trickle_run_at=trickle_runs.get(profile.id),
             )
@@ -146,6 +149,23 @@ class MatchAdminOverviewService:
                 holdout_r2=model.holdout_r2,
                 trained_at=model.trained_at,
                 label_count=model.label_count,
+            )
+            for model in models
+        }
+
+    def _last_trainings_by_profile(
+        self, profile_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, MatchLastTrainingSummary]:
+        if not profile_ids:
+            return {}
+        models = self._s.scalars(
+            select(MatchModel)
+            .where(MatchModel.profile_id.in_(profile_ids))
+            .order_by(MatchModel.created_at)
+        ).all()
+        return {
+            model.profile_id: MatchLastTrainingSummary(
+                status=model.status, at=model.updated_at, holdout_r2=model.holdout_r2
             )
             for model in models
         }

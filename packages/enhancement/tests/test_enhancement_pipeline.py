@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -9,7 +10,7 @@ from jobfitengine_enhancement import (
     EnhancementPipeline,
     EnhancementResult,
 )
-from jobfitengine_shared.enums import RemotePolicy, Seniority
+from jobfitengine_shared.enums import RemotePolicy, SalaryPeriod, Seniority
 from jobfitengine_llm_gateway import CompletionError, DeterministicFakeCompletionClient
 
 CONTENT = {"title": "Senior Engineer", "description_plain": "Lead the backend team."}
@@ -195,9 +196,9 @@ def test_non_json_response_returns_empty_with_error():
     assert result.errors and result.errors[0].field == "_enhancement"
 
 
-def test_logs_prompt_and_response_at_debug_level(monkeypatch):
-    # Debug mode surfaces the full prompt and the raw LLM response for
-    # troubleshooting. The facade logs through loguru, not stdlib logging, so
+def test_logs_prompt_length_and_response_at_debug_level(monkeypatch):
+    # Debug mode surfaces the raw LLM response but only the length of the prompt,
+    # which would otherwise put up to 20,000 characters on one line. The facade logs through loguru, not stdlib logging, so
     # capture the module logger directly — caplog would see nothing.
     import jobfitengine_enhancement.pipeline as pipeline_module
 
@@ -212,11 +213,10 @@ def test_logs_prompt_and_response_at_debug_level(monkeypatch):
     )
 
     debug = [context for level, _m, context in recorder.records if level == "debug"]
-    prompts = [c["prompt"] for c in debug if "prompt" in c]
+    lengths = [c["prompt_chars"] for c in debug if "prompt_chars" in c]
     responses = [c["response"] for c in debug if "response" in c]
-    assert prompts, "the full prompt should be logged at debug level"
-    assert "Senior Engineer" in prompts[0]  # job title carried in the prompt
-    assert "Lead the backend team." in prompts[0]  # job description
+    assert lengths == [client.calls[0][1]]
+    assert "Lead the backend team." not in str(debug)  # job description
     assert responses == [response]  # the raw llm response, verbatim
 
 
@@ -243,3 +243,53 @@ def test_non_debug_logs_never_contain_prompt_or_response(monkeypatch):
     assert "Lead the backend team." not in blob  # description text
     assert "Senior Engineer" not in blob  # title text
     assert "senior" not in blob  # the extracted value
+
+
+def test_fills_missing_skills_from_a_json_array():
+    client = DeterministicFakeCompletionClient(
+        default_response=json.dumps({"skills": ["Python", "PostgreSQL"]})
+    )
+    result = _pipeline(client).run(
+        cluster_fields={"skills": None}, content=CONTENT, config=_config(["skills"])
+    )
+    assert result.updated == {"skills": ["Python", "PostgreSQL"]}
+    assert result.errors == []
+
+
+def _fill(response: dict, cluster_fields: dict) -> EnhancementResult:
+    client = DeterministicFakeCompletionClient(default_response=json.dumps(response))
+    return _pipeline(client).run(
+        cluster_fields=cluster_fields, content=CONTENT, config=_config(list(cluster_fields))
+    )
+
+
+def test_fills_a_stated_salary():
+    result = _fill(
+        {"salary_min": 90000, "salary_max": "120000", "salary_currency": "usd",
+         "salary_period": "yearly"},
+        dict.fromkeys(["salary_min", "salary_max", "salary_currency", "salary_period"]),
+    )
+    assert result.updated == {
+        "salary_min": Decimal("90000"),
+        "salary_max": Decimal("120000"),
+        "salary_currency": "USD",
+        "salary_period": SalaryPeriod.YEARLY,
+    }
+
+
+def test_inverted_range_is_dropped_so_other_fields_are_still_saved():
+    """The database rejects min > max, which would lose every filled field."""
+    result = _fill(
+        {"salary_min": 120, "salary_max": 90, "seniority": "senior"},
+        dict.fromkeys(["salary_min", "salary_max", "seniority"]),
+    )
+    assert result.updated == {"seniority": Seniority.SENIOR}
+    assert {e.field for e in result.errors} == {"salary_min", "salary_max"}
+
+
+def test_value_inverting_a_range_with_a_stored_bound_is_dropped():
+    result = _fill(
+        {"experience_max_years": 3},
+        {"experience_min_years": Decimal(5), "experience_max_years": None},
+    )
+    assert result.updated == {}

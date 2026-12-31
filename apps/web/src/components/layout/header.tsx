@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Container } from "./container";
 import { Menu } from "lucide-react";
 import { useCurrentUser } from "@/features/auth/hooks";
@@ -14,14 +15,27 @@ const NAV = [
   { href: "/faq", label: "FAQ" },
 ];
 
+/** Navigation link that marks itself when its section is on screen. */
+function NavLink({ href, label, className }: { href: string; label: string; className: string }) {
+  const pathname = usePathname();
+  const active = pathname === href || pathname?.startsWith(`${href}/`);
+  return (
+    <Link href={href} aria-current={active ? "page" : undefined} className={className}>
+      {label}
+    </Link>
+  );
+}
+
 export function Header() {
   const { data: user, isPending } = useCurrentUser();
 
   const navWithAuth = user
     ? [
+        { href: "/jobs", label: "Jobs" },
         { href: "/profile", label: "Profile" },
         { href: "/matches", label: "Matches" },
         ...NAV,
+        ...(user.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
       ]
     : NAV;
 
@@ -33,15 +47,12 @@ export function Header() {
         </Link>
         <nav className="hidden md:flex items-center gap-6 text-sm">
           {navWithAuth.map((n) => (
-            <Link key={n.href} href={n.href} className="text-muted-foreground hover:text-foreground">
-              {n.label}
-            </Link>
+            <NavLink
+              key={n.href}
+              {...n}
+              className="text-muted-foreground hover:text-foreground aria-[current]:font-medium aria-[current]:text-foreground"
+            />
           ))}
-          {user?.role === "admin" && (
-            <Link href="/admin" className="text-muted-foreground hover:text-foreground">
-              Admin
-            </Link>
-          )}
         </nav>
         <div className="hidden md:flex items-center gap-2">
           {!user && !isPending && (
@@ -62,19 +73,12 @@ export function Header() {
               <Menu className="h-5 w-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="right">
+          <SheetContent side="right" aria-describedby={undefined}>
+            <SheetTitle className="sr-only">Menu</SheetTitle>
             <nav className="flex flex-col gap-3 mt-6 text-base">
               {navWithAuth.map((n) => (
-                <Link key={n.href} href={n.href}>
-                  {n.label}
-                </Link>
+                <NavLink key={n.href} {...n} className="aria-[current]:font-semibold" />
               ))}
-              {user?.role === "admin" && (
-                <>
-                  <hr className="my-2" />
-                  <Link href="/admin">Admin</Link>
-                </>
-              )}
               {!user && !isPending && (
                 <>
                   <hr className="my-2" />
