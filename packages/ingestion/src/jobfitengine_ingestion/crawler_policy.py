@@ -12,8 +12,8 @@ The policy is wrapped around an :class:`HttpClient` and presented to
 discovery + scraper drivers as another :class:`HttpClient` — so the
 existing call sites do not need to be aware of pacing or robots.txt.
 
-robots.txt is fetched once per ``scheme://netloc`` and parsed with
-``urllib.robotparser``. Missing or 4xx/5xx robots responses fail open
+robots.txt is fetched once per ``scheme://netloc`` and matched per RFC 9309
+(see :mod:`jobfitengine_ingestion.robots`). Missing or 4xx/5xx robots responses fail open
 with a logged warning; failing closed would make the crawler brittle
 against transient outages on the target site.
 """
@@ -23,12 +23,12 @@ from __future__ import annotations
 from jobfitengine_shared.logging import get_logger
 import os
 import time
-import urllib.robotparser
 from typing import Callable, Mapping
 from urllib.parse import urlsplit
 
 from jobfitengine_ingestion.config import PortalConfig
 from jobfitengine_ingestion.http import HttpClient, HttpResponse
+from jobfitengine_ingestion.robots import RobotsRules
 
 
 class RobotsDisallowed(RuntimeError):
@@ -76,8 +76,8 @@ class PolicyHttpClient:
         if respect_robots is None:
             respect_robots = _env_bool("CRAWLER_RESPECT_ROBOTS_TXT", default=True)
         self._respect_robots = respect_robots
-        # Maps "scheme://netloc" -> parser (or None when robots was missing).
-        self._robots_cache: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+        # Maps "scheme://netloc" -> rules (or None when robots was missing).
+        self._robots_cache: dict[str, RobotsRules | None] = {}
 
     def get(
         self,
@@ -144,12 +144,12 @@ class PolicyHttpClient:
         host = f"{parts.scheme}://{parts.netloc}"
         if host not in self._robots_cache:
             self._robots_cache[host] = self._load_robots(host)
-        parser = self._robots_cache[host]
-        if parser is None:
+        rules = self._robots_cache[host]
+        if rules is None:
             return True  # robots.txt missing/errored -> fail open.
-        return parser.can_fetch(self._user_agent, url)
+        return rules.can_fetch(self._user_agent, url)
 
-    def _load_robots(self, host: str) -> urllib.robotparser.RobotFileParser | None:
+    def _load_robots(self, host: str) -> RobotsRules | None:
         robots_url = host + "/robots.txt"
         try:
             # Direct call into the wrapped client: do NOT route through
@@ -161,10 +161,4 @@ class PolicyHttpClient:
             return None
         if response.status_code >= 400:
             return None
-        parser = urllib.robotparser.RobotFileParser()
-        try:
-            parser.parse(response.text.splitlines())
-        except Exception as exc:  # pragma: no cover - defensive
-            self._logger.warn("robots.txt parse failed", host=host, exc=exc)
-            return None
-        return parser
+        return RobotsRules(response.text)

@@ -13,12 +13,13 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.parse import urljoin
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from jobfitengine_ingestion import (
     DiscoveredListing,
+    DiscoveryFetchError,
     DiscoveryService,
     HttpClient,
     HttpResponse,
@@ -126,9 +127,12 @@ class DiscoveryRunService:
     def _discover_one(
         self, portal: PortalConfig, portal_uid: uuid.UUID, run_id: uuid.UUID, mode: str,
         id_namespace: str | None = None, resume_state: dict[str, Any] | None = None,
-        *, ats_slug_index: int | None = None,
+        *, ats_slug: str | None = None, ats_slug_index: int | None = None,
     ) -> tuple[int, int]:
         """Run discovery + enqueue for one concrete (non-template) portal.
+
+        ``ats_slug`` names the company board being walked. It is stored on every
+        job so later stages know which company the listing belongs to.
 
         ``id_namespace`` (an ATS slug) prefixes the stored ref/spool identity so
         per-board-colliding ids stay unique under one portal; feed-part
@@ -166,7 +170,8 @@ class DiscoveryRunService:
             )
             enqueued = self._enqueue(
                 portal, portal_uid, run_id, new_listings, discovery.fetch_cache,
-                id_namespace=id_namespace, resume_state=page_resume, open_refs=open_refs,
+                id_namespace=id_namespace, ats_slug=ats_slug,
+                resume_state=page_resume, open_refs=open_refs,
                 page=page,
             )
             totals["discovered"] += len(new_listings)
@@ -196,11 +201,12 @@ class DiscoveryRunService:
         currently in progress also receives the rest of ``resume_state`` (its
         own HTTP/browser cursor) so a kill mid-page within one company resumes
         that company's own walk, not just the company boundary.
+
+        A board that cannot be reached does not stop the other companies.
         """
         assert portal.ats is not None  # caller guards; satisfies the type checker
         log = get_logger("ingestion", portal.id)
         system = portal.ats.system
-        namespaced = system in _NAMESPACED_ATS_SYSTEMS
         total_discovered = total_enqueued = 0
         slugs = self._ats_slugs(system)
         resume_slug_index = resume_state.get("ats_slug_index", 0) if resume_state else 0
@@ -208,18 +214,41 @@ class DiscoveryRunService:
             if index < resume_slug_index:
                 continue
             concrete = materialize_ats_portal(portal, slug)
-            id_namespace = slug if namespaced else None
-            inner_resume = resume_state if index == resume_slug_index else None
-            discovered, enqueued = self._discover_one(
-                concrete, portal_uid, run_id, mode, id_namespace=id_namespace,
-                resume_state=inner_resume, ats_slug_index=index,
-            )
+            try:
+                discovered, enqueued = self._discover_one(
+                    concrete, portal_uid, run_id, mode,
+                    id_namespace=slug if system in _NAMESPACED_ATS_SYSTEMS else None,
+                    resume_state=resume_state if index == resume_slug_index else None,
+                    ats_slug=slug, ats_slug_index=index,
+                )
+            except DiscoveryFetchError as exc:
+                log.warn("ats board unreachable", ats_slug=slug, exc=exc)
+                discovered = enqueued = 0
             total_discovered += discovered
             total_enqueued += enqueued
+            self._record_board_state(system, slug, mode=mode, has_listings=discovered > 0)
             log.info("ats company discovered", portal_id=portal.id, ats_slug=slug,
                      discovered=discovered, enqueued=enqueued)
             self._advance_ats_slug_cursor(run_id, index + 1)
         return total_discovered, total_enqueued
+
+    def _record_board_state(
+        self, system: str, slug: str, *, mode: str, has_listings: bool
+    ) -> None:
+        """Mark a board verified when it returned jobs, unverified when it is empty.
+
+        An incremental run reports only new listings, so finding none says nothing
+        about the board and leaves the mark unchanged.
+        """
+        if not has_listings and mode != "full":
+            return
+        with self._sf() as session:
+            session.execute(
+                update(Company)
+                .where(Company.ats_portal == system, Company.ats_slug == slug)
+                .values(ats_verified_at=self._clock() if has_listings else None)
+            )
+            session.commit()
 
     def _advance_ats_slug_cursor(self, run_id: uuid.UUID, next_slug_index: int) -> None:
         with self._sf() as session:
@@ -240,7 +269,8 @@ class DiscoveryRunService:
     def _enqueue(  # pylint: disable=too-many-locals,too-many-arguments
         self, portal: PortalConfig, portal_uid: uuid.UUID, run_id: uuid.UUID,
         listings: list[DiscoveredListing], feed_cache: dict[str, HttpResponse],
-        id_namespace: str | None = None, *, resume_state: dict[str, Any] | None = None,
+        id_namespace: str | None = None, *, ats_slug: str | None = None,
+        resume_state: dict[str, Any] | None = None,
         open_refs: set[uuid.UUID], page: dict[str, Any] | None = None,
     ) -> int:
         """Insert one queued ScrapeJob per listing that has no open job.
@@ -289,6 +319,7 @@ class DiscoveryRunService:
                         portal_uid=portal_uid, source_listing_ref_uid=ref.id, run_uid=run_id,
                         driver=portal.scraping.driver, status="queued", kind=kind,
                         input_ref=input_ref, source_page_url=source_page_url,
+                        ats_slug=ats_slug,
                         scheduled_at=now, available_at=now, max_attempts=self._max_attempts,
                     ))
                     session.flush()

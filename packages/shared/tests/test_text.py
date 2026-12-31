@@ -8,6 +8,7 @@ from jobfitengine_shared.text import (
     collapse_whitespace,
     normalize_company_name,
     normalize_for_match,
+    repair_mojibake,
     strip_accents,
 )
 
@@ -130,3 +131,12 @@ def test_normalize_company_name_is_idempotent():
 )
 def test_normalize_company_name_golden(raw: str, expected: str) -> None:
     assert normalize_company_name(raw) == expected
+
+
+@pytest.mark.parametrize("text", ["café", "we’re", "plain", "Ünïcode £5"])
+def test_repair_mojibake_keeps_correct_text(text):
+    assert repair_mojibake(text) == text
+
+
+def test_repair_mojibake_decodes_utf8_read_as_latin1():
+    assert repair_mojibake("caf\xc3\xa9 \xe2\x80\x93 bar") == "café – bar"

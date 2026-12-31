@@ -51,33 +51,46 @@ class AtsDetectionService:
             return _CONTINUE  # ATS boards are authoritative; never self-skip
 
         fields = extract_detection_fields(envelope=envelope, config=config)
-        on_ats = self._lookup_on_ats(fields.company_name, active_ats_systems)
-        if on_ats is not None:
-            return AtsDetectionResult(
-                skipped=True, reason="company already on ATS", company_id=on_ats.id,
-                ats_system=on_ats.ats_portal, ats_slug=on_ats.ats_slug,
-            )
-
         hit = self._find_ats(fields, canonical_url, active_ats_systems)
-        if hit is None:
-            return _CONTINUE  # continue path creates no company (persist does)
+        if hit is not None:
+            return self._detect_from_link(hit, fields.company_name)
 
-        company = CompanyResolver(self._s).resolve(name=fields.company_name or hit.slug)
+        on_ats = self._lookup_on_ats(fields.company_name, active_ats_systems)
+        if on_ats is None:
+            return _CONTINUE  # continue path creates no company (persist does)
+        return AtsDetectionResult(
+            skipped=True, reason="company already on ATS", company_id=on_ats.id,
+            ats_system=on_ats.ats_portal, ats_slug=on_ats.ats_slug,
+        )
+
+    def _detect_from_link(
+        self, hit: AtsHit, company_name: str | None
+    ) -> AtsDetectionResult:
+        """Register the linked board, and skip only if that board supplies the job.
+
+        A company holds one board and is never re-bound. When it already holds a
+        different one, the linked board is not scraped, so skipping would lose
+        the job. The same holds for a board that has returned no jobs: it may be
+        closed or empty. Copies kept this way are merged by deduplication.
+        """
+        company = CompanyResolver(self._s).resolve(name=company_name or hit.slug)
         if company.ats_portal is None:
             company.ats_portal = hit.system_id
             company.ats_slug = hit.slug
             self._s.flush()
-        # Report the company's *stored* assignment: a company already bound to a
-        # different ATS is not re-bound above, so the result tracks the row.
+        if (company.ats_portal, company.ats_slug) != (hit.system_id, hit.slug):
+            return _CONTINUE
+        if company.ats_verified_at is None:
+            return _CONTINUE
         return AtsDetectionResult(
             skipped=True, reason="ATS link detected", company_id=company.id,
-            ats_system=company.ats_portal, ats_slug=company.ats_slug,
+            ats_system=hit.system_id, ats_slug=hit.slug,
         )
 
     def _lookup_on_ats(
         self, name: str | None, active: set[str]
     ) -> canonical.Company | None:
-        """Existing company already bound to an *active* ATS, by match_key.
+        """Existing company with a verified board on an *active* ATS, by match_key.
 
         Forward-only dedup never merges rows, so several companies can share a
         ``match_key`` — and that key can span *genuinely distinct employers*,
@@ -102,7 +115,10 @@ class AtsDetectionService:
             .where(canonical.Company.match_key == match_key)
             .order_by(canonical.Company.id)
         ).scalars().all()
-        bound = [c for c in rows if c.ats_portal in active]
+        bound = [
+            c for c in rows
+            if c.ats_portal in active and c.ats_verified_at is not None
+        ]
         if not bound:
             return None
         if len({c.domain for c in rows if c.domain is not None}) > 1:

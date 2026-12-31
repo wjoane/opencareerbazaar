@@ -1,6 +1,7 @@
 key: normalization/salary_equity
-version: 1
-description: Classify whether the job includes equity as part of compensation.
+version: 2
+description: >-
+  Whether the pay includes equity such as stock options or RSUs. true only when the text says so, false only when the text rules it out, null when the text does not mention equity.
 input_vars:
   - extracted.description_plain
 allowed_outputs:

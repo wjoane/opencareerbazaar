@@ -21,6 +21,9 @@ _FR_MONTHS = {
     "septembre": "September", "octobre": "October",
     "novembre": "November", "décembre": "December", "decembre": "December",
 }
+_DOTTED_DAY_FIRST_RE = re.compile(r"\d{1,2}\.\d{1,2}\.\d{4}\b")
+"""``31.12.2026``: the dotted form is always written day first."""
+
 _FR_PREFIX_RE = re.compile(r"^\s*(?:cr[ée]{1,2}\s+le|publi[ée]\s+le)\s+", re.IGNORECASE)
 
 
@@ -50,7 +53,10 @@ def _normalize_string_date(value: str, *, locale_hint: str | None = None) -> dat
         normalized_value = _french_to_english(normalized_value)
 
     try:
-        parsed: datetime = _dateutil.parse(normalized_value, fuzzy=True)
+        parsed: datetime = _dateutil.parse(
+            normalized_value, fuzzy=True,
+            dayfirst=_DOTTED_DAY_FIRST_RE.match(normalized_value) is not None,
+        )
     except (ValueError, OverflowError, TypeError):
         return None
     return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)

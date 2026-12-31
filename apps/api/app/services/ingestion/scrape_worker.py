@@ -12,16 +12,19 @@ import random
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Callable
+from typing import Any, Callable
+from urllib.parse import urljoin
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
 from jobfitengine_ingestion import (
+    build_request_headers,
     default_registry,
     DriverRegistry,
     HttpClient,
     map_part,
+    materialize_ats_portal,
     PartSelectionError,
     PolicyHttpClient,
     PortalConfig,
@@ -144,6 +147,8 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             job.started_at = job.started_at or now
             job.attempts += 1
             attempts = job.attempts
+            if job.ats_slug is not None:
+                portal = materialize_ats_portal(portal, job.ats_slug)
             kind, input_ref, ref_id = job.kind, job.input_ref, job.source_listing_ref_uid
             listing = session.get(SourceListingRef, ref_id)
             assert listing is not None
@@ -182,7 +187,8 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             except SpoolPartNotFound:
                 raise PermanentScrapeError(f"spool part not found: {input_ref}")
             try:
-                return map_part(portal, sjob, raw, clock=self._clock)
+                detail = self._fetch_detail(sjob, portal)
+                return map_part(portal, sjob, raw, clock=self._clock, detail=detail)
             except (PartSelectionError, json.JSONDecodeError, ValueError, TypeError) as exc:
                 raise PermanentScrapeError(f"mapping error: {exc}") from exc
         # When the portal uses detail_url_template, the json_api driver re-derives
@@ -212,6 +218,19 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
         finally:
             driver.close()
         return result
+
+    def _fetch_detail(self, sjob: ScrapeListingJob, portal: PortalConfig) -> Any:
+        """Fetch the listing's enrichment document, or ``None`` when not configured."""
+        template = portal.scraping.enrich_url_template
+        if template is None:
+            return None
+        url = urljoin(portal.base_url + "/", template.format(external_id=sjob.external_id))
+        response = self._policy_factory(portal, self._http).get(
+            url, headers=build_request_headers(portal)
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"HTTP {response.status_code} from {url}")
+        return response.json()
 
     def _finalize_success(self, job_id: uuid.UUID, ref_id: uuid.UUID, kind: str, input_ref: str, scrape: RawScrapeResult, portal_id: str) -> None:
         now = self._clock()

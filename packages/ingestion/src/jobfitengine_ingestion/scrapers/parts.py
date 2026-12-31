@@ -46,11 +46,18 @@ def map_part(
     part_bytes: bytes,
     *,
     clock: Callable[[], datetime] = _now_utc,
+    detail: Any = None,
 ) -> RawScrapeResult:
-    """Map an already-isolated per-listing part into a RawScrapeResult."""
+    """Map an already-isolated per-listing part into a RawScrapeResult.
+
+    ``detail`` is the parsed ``enrich_url_template`` response, if configured.
+    """
     driver = portal.scraping.driver
     if driver == "json_api":
-        raw, paths, partial = apply_field_map(json.loads(part_bytes), portal.scraping.fields)
+        item = json.loads(part_bytes)
+        if detail is not None:
+            item = {**item, "detail": detail}
+        raw, paths, partial = apply_field_map(item, portal.scraping.fields)
     elif driver == "rss_feed":
         from bs4 import BeautifulSoup, Tag
 

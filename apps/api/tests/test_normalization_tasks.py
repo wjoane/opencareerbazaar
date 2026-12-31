@@ -211,10 +211,10 @@ def test_callable_rolls_back_and_records_failure_when_persist_fails(
 
     from app.services.normalization import service as svc_mod
 
-    def _boom(self, *, nv, normalizer_job_uid, raw_snapshot_uid):
+    def _boom(self, *, nv, normalizer_job_uid, raw_snapshot_uid, company):
         # Force a flush so a company row is pending in the transaction;
         # then raise to simulate a DBAPI error mid-persist.
-        self._upsert_company(nv)
+        self._upsert_company(nv, company)
         self._s.flush()
         raise RuntimeError("simulated DBAPI failure")
 
@@ -452,3 +452,48 @@ def test_every_line_of_a_listing_is_logged_under_its_portal(
     lines = [r for r in log_records if r.component == "normalization"]
     assert {"field extraction attempt", "job version persisted"} <= {r.message for r in lines}
     assert {r.domain for r in lines} == {"lever-palantir"}
+
+
+def test_ats_job_belongs_to_the_company_registered_for_its_board(
+    session, artifact_store, tmp_path
+) -> None:
+    """The board returns only its slug; the job still joins the known company."""
+    config = tmp_path / "portals.yml"
+    config.write_text("""
+version: 1
+portals:
+  - id: lever-palantir
+    name: Lever
+    base_url: https://api.lever.co
+    default_driver: json_api
+    ats: { system: lever }
+    discovery: { start_urls: ["/v0/postings/{site}"], external_id_path: id, listing_url_path: url }
+    scraping: { driver: json_api, detail_url_template: "/{external_id}", fields: { title: text } }
+    normalization:
+      fields:
+        title: [{ strategy: jsonpath, path: raw.title }]
+        company_name: [{ strategy: jsonpath, path: raw.company }]
+""", encoding="utf-8")
+    norm_job_id, snap_id = _seed(session, storage_key=_put_raw(artifact_store))
+    with session() as s:
+        snap = s.get(ing.RawListingSnapshot, snap_id)
+        scrape_job = ing.ScrapeJob(
+            portal_uid=snap.portal_uid, source_listing_ref_uid=snap.source_listing_ref_uid,
+            driver="json_api", status="completed", input_ref="x", ats_slug="pltr-board")
+        owner = canonical.Company(
+            name_canonical="palantir technologies", display_name="Palantir Technologies",
+            match_key="palantir technologies", ats_portal="lever", ats_slug="pltr-board")
+        s.add_all([scrape_job, owner])
+        s.flush()
+        snap.scrape_job_uid = scrape_job.id
+        owner_id = owner.id
+        s.commit()
+
+    normalize_listing_callable(
+        normalizer_job_id=str(norm_job_id), session_factory=session,
+        artifact_store=artifact_store, config_path=config, enqueue_dedup_task=False,
+    )
+
+    with session() as s:
+        assert s.scalar(select(canonical.Job.company_id)) == owner_id
+        assert s.scalars(select(canonical.Company)).one().display_name == "Palantir Technologies"

@@ -33,7 +33,7 @@ from bs4 import BeautifulSoup, Tag
 from jobfitengine_ingestion.config import PortalConfig
 from jobfitengine_ingestion.contracts import RawScrapeResult, ScrapeListingJob
 from jobfitengine_ingestion.scrapers.base import BaseScraperDriver
-from jobfitengine_shared.mapping import extract
+from jobfitengine_shared.mapping import extract, join_values
 
 logger = get_logger("ingestion")
 
@@ -101,21 +101,26 @@ def _apply_html_field_map(
             raise TypeError(
                 f"Field-map value for {key!r} must be a dict for the html driver"
             )
-        if "literal" in spec:
-            raw[key] = spec["literal"]
-            paths[key] = "<literal>"
-            continue
-        if "selector" in spec:
-            value, trace = _extract_css(soup, spec)
-        elif "json_ld" in spec:
-            value, trace = _extract_jsonld(ld_blobs, spec["json_ld"])
-        else:
-            raise ValueError(f"Unsupported html field-map spec for {key!r}: {spec!r}")
-        raw[key] = value
-        paths[key] = trace
-        if value is None:
+        raw[key], paths[key] = _resolve_html_spec(soup, ld_blobs, spec)
+        if raw[key] is None and "literal" not in spec:
             partial = True
     return raw, paths, partial
+
+
+def _resolve_html_spec(
+    soup: Tag, ld_blobs: list[dict[str, Any]], spec: dict[str, Any]
+) -> tuple[Any, str]:
+    """Evaluate one html field spec; return ``(value, trace)``."""
+    if "literal" in spec:
+        return spec["literal"], "<literal>"
+    if "selector" in spec:
+        return _extract_css(soup, spec)
+    if "json_ld" in spec:
+        return _extract_jsonld(ld_blobs, spec["json_ld"])
+    if "join" in spec:
+        values = (_resolve_html_spec(soup, ld_blobs, part)[0] for part in spec["join"])
+        return join_values(values, spec.get("separator", "")), "<join>"
+    raise ValueError(f"Unsupported html field-map spec: {spec!r}")
 
 
 def _extract_css(soup: Tag, spec: dict[str, Any]) -> tuple[Any, str]:

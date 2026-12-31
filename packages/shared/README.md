@@ -18,6 +18,8 @@ reimplementing string normalization or fuzzy matching.
   multi-line cleaners that preserve newlines; used by the HTML/text
   extractors.
 
+- `repair_mojibake(text)` — repair UTF-8 text that was decoded as Windows-1252.
+
 Importing this module does NOT pull in rapidfuzz.
 
 ### `jobfitengine_shared.urls` (stdlib only)
@@ -35,8 +37,10 @@ Moved here from `jobfitengine_ingestion` in M14.
 
 - `extract(value, path)` — read a value at a restricted JSON path
   (`a.b[0].c`); returns `None` for missing paths rather than raising.
-- `apply_field_map(source, field_map)` — apply a `{key: path | {"literal": v}}`
+- `apply_field_map(source, field_map)` — apply a
+  `{key: path | {"literal": v} | {"join": [...], "separator": s, "each": path}}`
   map against `source`, returning `(raw, paths, partial)`.
+- `join_values(values, separator)` — join usable values, or `None` if none.
 - `FieldSpec = str | dict[str, Any]`.
 
 Moved here from `jobfitengine_ingestion` in M14.

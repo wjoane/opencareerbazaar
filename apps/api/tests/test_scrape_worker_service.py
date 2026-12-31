@@ -538,3 +538,84 @@ def test_classify_error(error: str, expected_gone: bool, expected_permanent: boo
     gone, permanent = _classify_error(error)
     assert gone == expected_gone
     assert permanent == expected_permanent
+
+
+_ATS_YAML = """
+version: 1
+portals:
+  - id: lever-test
+    name: Lever
+    base_url: https://api.lever.co
+    default_driver: json_api
+    ats: { system: lever }
+    discovery: { start_urls: ["/v0/postings/{site}"], items_path: "$", external_id_path: "id", listing_url_path: "hostedUrl" }
+    scraping:
+      driver: json_api
+      input: remote
+      detail_url_template: "/v0/postings/{site}/{external_id}"
+      fields: { title: "text", company: { literal: "{site}" } }
+"""
+
+
+def test_ats_job_is_mapped_with_the_board_it_came_from(tmp_path):
+    """Without the board's slug every ATS job was stored for a company "{site}"."""
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    job_id, _ = _seed_remote_job(sf, when)
+    with sf() as s:
+        s.get(ScrapeJob, job_id).ats_slug = "acme"
+        s.commit()
+    config = tmp_path / "p.yml"
+    config.write_text(_ATS_YAML, encoding="utf-8")
+    http = FakeHttpClient()
+    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
+                       {"id": "a", "text": "Engineer"})
+    store = FilesystemArtifactStore(tmp_path / "raw")
+    _worker(sf, store, FilesystemSpoolStore(tmp_path / "spool"), http, when).run_one(
+        job_id, load_portal_config(config, env={}).portals[0])
+    with sf() as s:
+        key = s.scalar(select(RawListingSnapshot.storage_key))
+    assert store.get(key).raw["company"] == "acme"
+
+
+_ENRICHED_YAML = """
+version: 1
+portals:
+  - id: lever-test
+    name: Feed with short ads
+    base_url: https://api.example.com
+    default_driver: json_api
+    discovery: { start_urls: ["/jobs"], items_path: "$", external_id_path: "id", listing_url_path: "url" }
+    scraping:
+      driver: json_api
+      input: feed_split
+      detail_select: { items_path: "$", id_path: "id" }
+      enrich_url_template: "/ad?id={external_id}"
+      fields: { title: "title", description: "detail.text" }
+"""
+
+
+@pytest.mark.parametrize(("status", "job_status"), [(200, "completed"), (503, "queued")])
+def test_feed_job_is_completed_from_its_detail_endpoint(tmp_path, status, job_status):
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    job_id, _ = _seed_remote_job(sf, when)
+    spool = FilesystemSpoolStore(tmp_path / "spool")
+    spool.put_part("p/a.part", b'{"id": "a", "title": "Engineer"}', content_type="text/plain")
+    with sf() as s:
+        job = s.get(ScrapeJob, job_id)
+        job.kind, job.input_ref = "spool", "p/a.part"
+        s.commit()
+    config = tmp_path / "p.yml"
+    config.write_text(_ENRICHED_YAML, encoding="utf-8")
+    url = "https://api.example.com/ad?id=a"
+    http = FakeHttpClient()
+    http.register(url, HttpResponse(status, url, {}, b'{"text": "The full ad"}'))
+    store = FilesystemArtifactStore(tmp_path / "raw")
+    _worker(sf, store, spool, http, when).run_one(
+        job_id, load_portal_config(config, env={}).portals[0])
+    with sf() as s:
+        assert s.get(ScrapeJob, job_id).status == job_status
+        key = s.scalar(select(RawListingSnapshot.storage_key))
+    if status == 200:
+        assert store.get(key).raw == {"title": "Engineer", "description": "The full ad"}

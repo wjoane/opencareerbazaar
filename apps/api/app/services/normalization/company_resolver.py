@@ -64,6 +64,16 @@ class CompanyResolver:
             return match
         return self._create(name=name, match_key=match_key, domain=domain)
 
+    def by_ats_board(self, system: str, slug: str) -> canonical.Company | None:
+        """Return the company registered for one ATS board."""
+        rows = self._s.execute(
+            select(canonical.Company).where(
+                canonical.Company.ats_portal == system,
+                canonical.Company.ats_slug == slug,
+            )
+        ).scalars().all()
+        return self._pick_survivor(rows)
+
     def _by_domain(self, domain: str | None) -> canonical.Company | None:
         # ``domain`` is already ``company_domain``-filtered by ``resolve`` (and
         # the stored ``domain`` column is too), so a denylisted host is never

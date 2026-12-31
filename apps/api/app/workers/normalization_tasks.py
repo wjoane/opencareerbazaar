@@ -40,12 +40,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_session_factory
-from app.models import ingestion as ing
+from app.models import Company, JobVersion, ingestion as ing
 from app.services.normalization import NormalizationService, build_raw_artifact_store
 from app.services.normalization.ats_detection import (
     AtsDetectionResult,
     AtsDetectionService,
 )
+from app.services.normalization.company_resolver import CompanyResolver
 from app.workers.celery_app import celery_app
 from app.workers.dedup_tasks import deduplicate_version
 from jobfitengine_ingestion import RawArtifactStore, load_portal_config
@@ -71,6 +72,7 @@ def _run_normalization_pipeline(
     envelope: dict[str, Any],
     config: FieldMappingConfig,
     normalizer_version: str,
+    company_name: str | None = None,
 ) -> NormalizedJobVersion:
     """Build the normalization pipeline with an injected completion client and run it.
 
@@ -91,15 +93,17 @@ def _run_normalization_pipeline(
             completion_client=completion_client,
             completion_model=settings.default_chat_model,
         )
-        return pipeline.run(envelope=envelope, config=config)
+        return pipeline.run(
+            envelope=envelope, config=config, company_name=company_name
+        )
 
 
-_AtsRuntime = tuple[frozenset[str], frozenset[str]]
+_AtsRuntime = tuple[dict[str, str], frozenset[str]]
 _ats_runtime_cache: dict[str, tuple[tuple[float, int], _AtsRuntime]] = {}
 
 
-def _ats_runtime(config_path: str, stamp: tuple[float, int]) -> _AtsRuntime:
-    """``(ats_portal_ids, active_ats_systems)`` for a portals config.
+def _ats_runtime(path: Path) -> _AtsRuntime:
+    """``(ats_systems_by_portal, active_ats_systems)`` for a portals config.
 
     Parsing + validating the whole portals document on every listing task is
     wasteful, so the derived ATS facts are cached per process keyed by path and
@@ -107,7 +111,7 @@ def _ats_runtime(config_path: str, stamp: tuple[float, int]) -> _AtsRuntime:
     against an edit made within one ``mtime`` tick on a coarse-resolution
     filesystem.
 
-    ``ats_portal_ids`` is drawn from *all* portals (a listing from an ATS-board
+    ``ats_systems_by_portal`` is drawn from *all* portals (a listing from an ATS-board
     portal must never self-skip, even if that portal is currently disabled),
     whereas ``active_ats_systems`` is drawn from *enabled* portals only (an
     aggregator listing is skipped only for a system we are actively ingesting).
@@ -116,12 +120,14 @@ def _ats_runtime(config_path: str, stamp: tuple[float, int]) -> _AtsRuntime:
     (process-per-worker) pool, and benign even under a thread pool because the
     recompute is pure and idempotent — a race just recomputes the same value.
     """
+    config_path, stat = os.fspath(path), path.stat()
+    stamp = (stat.st_mtime, stat.st_size)
     cached = _ats_runtime_cache.get(config_path)
     if cached is not None and cached[0] == stamp:
         return cached[1]
     doc = load_portal_config(config_path)
     runtime: _AtsRuntime = (
-        frozenset(p.id for p in doc.portals if p.ats is not None),
+        {p.id: p.ats.system for p in doc.portals if p.ats is not None},
         frozenset(p.ats.system for p in doc.enabled_portals() if p.ats is not None),
     )
     _ats_runtime_cache[config_path] = (stamp, runtime)
@@ -130,20 +136,45 @@ def _ats_runtime(config_path: str, stamp: tuple[float, int]) -> _AtsRuntime:
 
 def _ats_detection_for(
     session: Session, *, portal_id: str, configs: dict[str, FieldMappingConfig],
-    envelope: dict[str, Any], config_path: str | Path,
+    envelope: dict[str, Any], runtime: _AtsRuntime,
 ) -> AtsDetectionResult:
     """Compute the pre-normalization ATS skip decision for a scraped listing."""
-    cp = os.fspath(config_path)
-    st = os.stat(cp)
-    ats_portal_ids, active_ats = _ats_runtime(cp, (st.st_mtime, st.st_size))
+    ats_systems, active_ats = runtime
     with portal_log_scope(portal_id):
         return AtsDetectionService(session).detect(
-            is_ats_portal=portal_id in ats_portal_ids,
+            is_ats_portal=portal_id in ats_systems,
             active_ats_systems=set(active_ats),
             envelope=envelope,
             config=configs[portal_id],
             canonical_url=envelope.get("canonical_url", ""),
         )
+
+
+def _board_company(
+    session: Session, *, snapshot: ing.RawListingSnapshot, ats_system: str | None,
+) -> Company | None:
+    """The company whose ATS board this snapshot was scraped from, if any."""
+    if ats_system is None or snapshot.scrape_job_uid is None:
+        return None
+    slug = session.scalar(
+        select(ing.ScrapeJob.ats_slug).where(ing.ScrapeJob.id == snapshot.scrape_job_uid)
+    )
+    return CompanyResolver(session).by_ats_board(ats_system, slug) if slug else None
+
+
+def _normalize_and_persist(  # noqa: PLR0913
+    session: Session, *, envelope: dict[str, Any], config: FieldMappingConfig,
+    normalizer_version: str, norm_job: ing.NormalizerJob, company: Company | None,
+) -> JobVersion | None:
+    """Normalize one listing and store it under ``company`` when its owner is known."""
+    nv = _run_normalization_pipeline(
+        envelope=envelope, config=config, normalizer_version=normalizer_version,
+        company_name=company.display_name if company else None,
+    )
+    return NormalizationService(session).persist(
+        nv=nv, normalizer_job_uid=norm_job.id,
+        raw_snapshot_uid=norm_job.raw_snapshot_uid, company=company,
+    )
 
 
 def normalize_listing_callable(  # noqa: PLR0913
@@ -196,9 +227,10 @@ def normalize_listing_callable(  # noqa: PLR0913
             raw_result = artifact_store.get(snapshot.storage_key)
             envelope = raw_result.model_dump(mode="json")
 
+            runtime = _ats_runtime(config_path)
             detection = _ats_detection_for(
                 s, portal_id=portal.portal_id, configs=configs,
-                envelope=envelope, config_path=config_path,
+                envelope=envelope, runtime=runtime,
             )
             if detection.skipped:
                 norm_job.status = "skipped"
@@ -211,16 +243,12 @@ def normalize_listing_callable(  # noqa: PLR0913
                 )
                 return
 
-            nv = _run_normalization_pipeline(
-                envelope=envelope,
-                config=configs[portal.portal_id],
-                normalizer_version=normalizer_version,
-            )
-
-            version = NormalizationService(s).persist(
-                nv=nv,
-                normalizer_job_uid=norm_job.id,
-                raw_snapshot_uid=snapshot.id,
+            version = _normalize_and_persist(
+                s, envelope=envelope, config=configs[portal.portal_id],
+                normalizer_version=normalizer_version, norm_job=norm_job,
+                company=_board_company(
+                    s, snapshot=snapshot, ats_system=runtime[0].get(portal.portal_id),
+                ),
             )
             norm_job.status = "completed"
             norm_job.completed_at = datetime.now(tz=timezone.utc)

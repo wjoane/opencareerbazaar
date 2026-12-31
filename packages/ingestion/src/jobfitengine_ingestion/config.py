@@ -159,6 +159,7 @@ class RssItemsConfig(_Strict):
     items_selector: str = "item"
     link_selector: str = "link"
     link_value: str = "text"  # "text" | "attr:<name>"
+    link_template: str | None = None  # "/job/{link}" for feeds that carry only an id
     external_id_selector: str | None = None  # default = link_selector
     external_id_value: str = "text"
     external_id_pattern: str | None = None
@@ -201,8 +202,8 @@ class DiscoveryStage(_Strict):
     * Full runs never stop early on a previously-seen external id, ignore
       ``pagination.max_pages`` and ``max_listings``, and paginate until a
       page contributes no new listings.
-    * Incremental runs stop as soon as a previously-seen external id is
-      encountered, and honor ``pagination.max_pages`` and ``max_listings``.
+    * Incremental runs leave a start URL as soon as a previously-seen
+      external id is encountered, and honor ``pagination.max_pages`` and ``max_listings``.
 
     A stage runs in exactly one mode:
 
@@ -310,6 +311,10 @@ class ScrapingConfig(_Strict):
     input: Literal["remote", "feed_split"] = "remote"
     detail_url_template: str | None = None
     detail_select: DetailSelect | None = None
+    enrich_url_template: str | None = None
+    """JSON endpoint fetched once per listing of a json_api ``feed_split`` portal.
+    Its response is available to ``fields`` under ``detail``. For feeds that
+    leave out the full ad text."""
     feed: FeedSelect | None = None
     fields: dict[str, Any]
     # Playwright-specific knobs. Ignored by other drivers.
@@ -323,6 +328,12 @@ class ScrapingConfig(_Strict):
         if self.detail_url_template is None and self.detail_select is None:
             raise ValueError(
                 "scraping must define detail_url_template or detail_select"
+            )
+        if self.enrich_url_template is not None and (
+            self.input != "feed_split" or self.driver != "json_api"
+        ):
+            raise ValueError(
+                "scraping.enrich_url_template requires input=feed_split and driver=json_api"
             )
         if self.input == "feed_split":
             if self.driver == "json_api" and self.detail_select is None:

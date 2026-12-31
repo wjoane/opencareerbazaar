@@ -113,3 +113,12 @@ def test_company_ats_fields_roundtrip(db):
         )
     ).scalar_one()
     assert row.display_name == "Deel"
+
+
+def test_by_ats_board_matches_the_exact_board(db):
+    board = _company(db, "DuckDuckGo", name_canonical="duckduckgo", match_key="duckduckgo")
+    board.ats_portal, board.ats_slug = "ashby", "duck-duck-go"
+    db.flush()
+    resolver = CompanyResolver(db)
+    assert resolver.by_ats_board("ashby", "duck-duck-go") is board
+    assert resolver.by_ats_board("lever", "duck-duck-go") is None

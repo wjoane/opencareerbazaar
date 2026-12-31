@@ -1,6 +1,7 @@
 key: normalization/visa_sponsorship
-version: 1
-description: Classify whether the job offers visa sponsorship.
+version: 2
+description: >-
+  Whether the employer sponsors visas. not_offered only when the text rules sponsorship out or requires an existing work permit, null when the text mentions neither.
 input_vars:
   - extracted.description_plain
 allowed_outputs:

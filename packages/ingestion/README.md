@@ -45,6 +45,7 @@ src/jobfitengine_ingestion/
   config.py              # portals.yml schemas + loader (env-var refs)
   contracts.py           # DiscoveredListing, ScrapeListingJob, RawScrapeResult, RawSnapshot
   hashing.py             # canonical-JSON SHA-256 hashing
+  robots.py              # robots.txt rules (RFC 9309: wildcards, longest match)
   http.py                # HttpClient protocol + httpx adapter + FakeHttpClient
   pipeline.py            # IngestionPipeline (discovery -> scrape -> store)
   discovery/
@@ -164,7 +165,8 @@ nor `moto` is a test-time dependency.
 (`rate_limit.requests_per_minute`) and `CRAWLER_RESPECT_ROBOTS_TXT`
 (env-var default `true`). The `IngestionPipeline` wraps the injected
 `HttpClient` with this policy for every portal run — both discovery
-and scrape fetches.
+and scrape fetches. `robots.py` follows RFC 9309, including `*` and `$` in rules;
+the longest matching rule wins. Switch off a portal that its site disallows.
 
 ## Test strategy
 

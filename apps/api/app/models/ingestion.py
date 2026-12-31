@@ -264,6 +264,7 @@ class ScrapeJob(Base):
     )
     locked_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     source_page_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    ats_slug: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     __table_args__ = (
         UniqueConstraint(

@@ -38,6 +38,13 @@ removed from the `__init__` façades after the M8 dead-code sweep. Tests
 import them directly from their concrete submodule
 (`validators.format_check`, `validators.range_check`, `normalizers.boolean`).
 
+`NormalizationPipeline.run(envelope, config, company_name=None)`: a given
+`company_name` replaces the extracted one. The worker passes the registered
+company for jobs of a company's own ATS board.
+
+`normalize_locations` returns one row per place. Semicolons separate places, and
+text without a recognizable place gives one row with only the text.
+
 ## LLM extractor and canonical-field coercion
 
 The `llm` strategy (`extractors/llm.py`) renders a **versioned prompt** from

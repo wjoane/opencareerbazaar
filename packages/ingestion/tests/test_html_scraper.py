@@ -1,10 +1,12 @@
 # pylint: disable=duplicate-code  # YAML portal fixtures intentionally repeat across tests
 from datetime import datetime, timezone
 
+from bs4 import BeautifulSoup
+
 from jobfitengine_ingestion.config import load_portal_config
 from jobfitengine_ingestion.contracts import ScrapeListingJob
 from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
-from jobfitengine_ingestion.scrapers.html import HtmlScraperDriver
+from jobfitengine_ingestion.scrapers.html import HtmlScraperDriver, _apply_html_field_map
 
 _PORTAL_YAML = """
 version: 1
@@ -133,3 +135,15 @@ def test_html_scraper_rejects_path_string_specs(tmp_path) -> None:
 
     with pytest.raises(TypeError):
         driver.scrape(job, portal)
+
+
+def test_join_combines_several_selectors_and_lists() -> None:
+    soup = BeautifulSoup("<p>Oslo</p><p>Norway</p><i>1</i>", "lxml")
+    raw, paths, partial = _apply_html_field_map(soup, [], {
+        "place": {"join": [{"selector": "p", "multiple": True}, {"selector": "b"},
+                           {"literal": "x"}], "separator": ", "},
+        "nothing": {"join": [{"selector": "b"}]},
+    })
+    assert raw == {"place": "Oslo, Norway, x", "nothing": None}
+    assert paths["place"] == "<join>"
+    assert partial is True

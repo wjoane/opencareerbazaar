@@ -15,6 +15,7 @@ Missing paths return ``None`` rather than raising; callers decide whether
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Any
 
 _TOKEN_RE = re.compile(r"([^.\[\]]+)|\[(-?\d+)\]")
@@ -57,36 +58,73 @@ def extract(value: Any, path: str) -> Any:
 FieldSpec = str | dict[str, Any]
 
 
+def join_values(values: Iterable[Any], separator: str) -> str | None:
+    """Join the usable values into one string, or ``None`` when there are none.
+
+    Lists are flattened. ``None`` and blank strings are skipped, and booleans
+    are written as in JSON.
+    """
+
+    parts: list[str] = []
+    for value in values:
+        for item in value if isinstance(value, list) else [value]:
+            if item is None:
+                continue
+            text = str(item).lower() if isinstance(item, bool) else str(item)
+            if text.strip():
+                parts.append(text)
+    return separator.join(parts) or None
+
+
+def _resolve(source: Any, spec: FieldSpec) -> Any:
+    """Evaluate one field spec against ``source``."""
+
+    if isinstance(spec, str):
+        return extract(source, spec)
+    if "literal" in spec:
+        return spec["literal"]
+    if "join" not in spec:
+        raise ValueError(f"Unsupported field-map dict: {spec!r}")
+    items = extract(source, spec["each"]) if "each" in spec else [source]
+    if not isinstance(items, list):
+        return None
+    return join_values(
+        (_resolve(item, part) for item in items for part in spec["join"]),
+        spec.get("separator", ""),
+    )
+
+
 def apply_field_map(
     source: Any,
     field_map: dict[str, FieldSpec],
 ) -> tuple[dict[str, Any], dict[str, str], bool]:
     """Apply ``field_map`` against ``source``.
 
-    Each value in ``field_map`` is either a path string or a dict of the form
-    ``{"literal": <value>}``. Returns:
+    Each value in ``field_map`` is one of:
+
+    * a path string;
+    * ``{"literal": <value>}``;
+    * ``{"join": [<spec>, ...], "separator": ""}``, which joins several specs
+      into one string. With ``"each": <path>`` the specs are evaluated for every
+      item of the list at that path.
+
+    Returns:
 
       (raw, paths, partial)
 
-    where ``paths`` records the path used per output key (for source_trace)
-    and ``partial`` is True when any path-typed lookup resolved to ``None``.
+    where ``paths`` records the source per output key (for source_trace)
+    and ``partial`` is True when any lookup resolved to ``None``.
     """
 
     raw: dict[str, Any] = {}
     paths: dict[str, str] = {}
-    partial = False
     for key, spec in field_map.items():
-        if isinstance(spec, dict):
-            if "literal" in spec:
-                raw[key] = spec["literal"]
-                paths[key] = "<literal>"
-                continue
-            raise ValueError(f"Unsupported field-map dict for {key!r}: {spec!r}")
-        if not isinstance(spec, str):
+        if not isinstance(spec, (str, dict)):
             raise TypeError(f"Field-map value for {key!r} must be str or dict, got {type(spec)!r}")
-        value = extract(source, spec)
-        raw[key] = value
-        paths[key] = spec
-        if value is None:
-            partial = True
+        raw[key] = _resolve(source, spec)
+        if isinstance(spec, str):
+            paths[key] = spec
+        else:
+            paths[key] = "<literal>" if "literal" in spec else "<join>"
+    partial = any(raw[key] is None and paths[key] != "<literal>" for key in raw)
     return raw, paths, partial

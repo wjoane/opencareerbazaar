@@ -58,14 +58,18 @@ class NormalizationService:
         nv: NormalizedJobVersion,
         normalizer_job_uid: uuid.UUID,
         raw_snapshot_uid: uuid.UUID,
+        company: canonical.Company | None = None,
     ) -> canonical.JobVersion | None:
         """Upsert one normalized job version. Returns the new row or None if no-op.
+
+        ``company`` is the known owner of the listing (the company registered for
+        an ATS board). Without it the owner is resolved from the listing itself.
 
         Flushes pending changes but does not commit. The caller owns
         the transaction lifecycle.
         """
 
-        company = self._upsert_company(nv)
+        company = self._upsert_company(nv, company)
         portal = self._s.execute(
             select(ing.IngestionPortal).where(ing.IngestionPortal.portal_id == nv.portal_id)
         ).scalar_one()
@@ -181,8 +185,10 @@ class NormalizationService:
                  normalization_status=nv.normalization_status.value)
         return version
 
-    def _upsert_company(self, nv: NormalizedJobVersion) -> canonical.Company:
-        company = CompanyResolver(self._s).resolve(
+    def _upsert_company(
+        self, nv: NormalizedJobVersion, known: canonical.Company | None = None
+    ) -> canonical.Company:
+        company = known or CompanyResolver(self._s).resolve(
             name=nv.company.name,
             website_url=nv.company.website_url,
             hq_country=nv.company.hq_country_iso2,

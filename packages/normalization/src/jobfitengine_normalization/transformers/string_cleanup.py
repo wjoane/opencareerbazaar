@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 from jobfitengine_shared.logging import get_logger
-from jobfitengine_shared.text import collapse_blank_lines, collapse_inline_whitespace
+from jobfitengine_shared.text import collapse_blank_lines, collapse_inline_whitespace, repair_mojibake
 
 _log = get_logger("normalization")
 
@@ -17,7 +17,7 @@ _INVISIBLE_RE = re.compile("[​‌‍﻿­]")
 def clean_string(value: str | None) -> str | None:
     if value is None:
         return None
-    text = unicodedata.normalize("NFC", value)
+    text = unicodedata.normalize("NFC", repair_mojibake(value))
     text = _INVISIBLE_RE.sub("", text)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = collapse_inline_whitespace(text)

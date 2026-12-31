@@ -241,3 +241,20 @@ def test_rss_scraper_raises_when_id_not_in_feed(tmp_path) -> None:
     )
     with pytest.raises(RuntimeError, match="could not find"):
         driver.scrape(_job("does-not-exist"), portal)
+
+
+def test_link_template_builds_the_page_url_for_feeds_with_only_an_id(tmp_path) -> None:
+    yaml_text = _PORTAL_YAML.replace(
+        'link_selector: "link"', 'link_selector: "guid"\n        link_template: "/job/{link}"', 1).replace(
+        'external_id_selector: "link"', 'external_id_selector: "guid"').replace(
+        'external_id_pattern: "-(?P<id>\\\\\\\\d+)$"\n', "")
+    assert "link_template" in yaml_text
+    config = tmp_path / "p.yml"
+    config.write_text(yaml_text, encoding="utf-8")
+    portal = load_portal_config(config, env={}).portals[0]
+    url = "https://feed.example.com/rss"
+    body = "<rss><channel><item><title>A</title><guid>77</guid></item></channel></rss>"
+    http = FakeHttpClient()
+    http.register(url, HttpResponse(200, url, {}, body.encode()))
+    [listing] = DiscoveryService(http).run_full(portal).listings
+    assert listing.listing_url == "https://feed.example.com/job/77"

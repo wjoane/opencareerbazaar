@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -10,6 +12,7 @@ from app.services.normalization.ats_detection import AtsDetectionService
 from jobfitengine_normalization import FieldMappingConfig, FieldStrategy
 
 _ACTIVE = {"ashby"}
+_VERIFIED = datetime(2026, 5, 30, tzinfo=timezone.utc)
 
 
 def _config(**fields):
@@ -38,20 +41,39 @@ def test_ats_portal_never_skips(db: Session):
     assert res.skipped is False
 
 
-def test_apply_url_hit_registers_company_and_skips(db: Session):
+def _verified_board(db: Session, slug: str) -> canonical.Company:
+    company = canonical.Company(
+        name_canonical=slug.lower(), display_name=slug, match_key=slug.lower(),
+        ats_portal="ashby", ats_slug=slug, ats_verified_at=_VERIFIED)
+    db.add(company)
+    db.flush()
+    return company
+
+
+def test_link_to_a_new_board_registers_company_and_keeps_the_job(db: Session):
+    """Nobody has seen jobs on the board yet, so skipping could lose this one."""
     res = _detect(db,
                   envelope=_envelope(company="Deel",
                                      apply="https://jobs.ashbyhq.com/Deel/abc"),
                   config=_config(company_name="raw.company", apply_url="raw.apply"))
-    assert res.skipped is True
-    assert (res.ats_system, res.ats_slug) == ("ashby", "Deel")
-    company = db.get(canonical.Company, res.company_id)
+    assert res.skipped is False
+    company = db.scalars(select(canonical.Company)).one()
     assert (company.ats_portal, company.ats_slug) == ("ashby", "Deel")
+    assert company.ats_verified_at is None
+
+
+def test_company_with_an_unverified_board_is_not_skipped_by_name(db: Session):
+    _verified_board(db, "Deel").ats_verified_at = None
+    db.flush()
+    res = _detect(db, envelope=_envelope(company="Deel"),
+                  config=_config(company_name="raw.company"))
+    assert res.skipped is False
 
 
 def test_company_already_on_ats_skips_without_link(db: Session):
     db.add(canonical.Company(name_canonical="deel", display_name="Deel",
-                             match_key="deel", ats_portal="ashby", ats_slug="Deel"))
+                             match_key="deel", ats_portal="ashby", ats_slug="Deel",
+                          ats_verified_at=_VERIFIED))
     db.flush()
     res = _detect(db, envelope=_envelope(company="Deel"),
                   config=_config(company_name="raw.company"))
@@ -64,7 +86,8 @@ def test_already_on_ats_prefers_bound_duplicate_over_unbound(db: Session):
         canonical.Company(name_canonical="deel a", display_name="Deel A",
                           match_key="deel", ats_portal=None),
         canonical.Company(name_canonical="deel b", display_name="Deel B",
-                          match_key="deel", ats_portal="ashby", ats_slug="Deel"),
+                          match_key="deel", ats_portal="ashby", ats_slug="Deel",
+                          ats_verified_at=_VERIFIED),
     ])
     db.flush()
     res = _detect(db, envelope=_envelope(company="Deel"),
@@ -79,9 +102,11 @@ def test_already_on_ats_breaks_ties_by_id(db: Session):
     high = uuid.UUID("ffffffff-ffff-ffff-ffff-ffffffffffff")
     db.add_all([
         canonical.Company(id=high, name_canonical="deel high", display_name="Deel High",
-                          match_key="deel", ats_portal="ashby", ats_slug="DeelHigh"),
+                          match_key="deel", ats_portal="ashby", ats_slug="DeelHigh",
+                          ats_verified_at=_VERIFIED),
         canonical.Company(id=low, name_canonical="deel low", display_name="Deel Low",
-                          match_key="deel", ats_portal="ashby", ats_slug="DeelLow"),
+                          match_key="deel", ats_portal="ashby", ats_slug="DeelLow",
+                          ats_verified_at=_VERIFIED),
     ])
     db.flush()
     res = _detect(db, envelope=_envelope(company="Deel"),
@@ -99,7 +124,8 @@ def test_same_name_distinct_domains_does_not_skip(db: Session):
     db.add_all([
         canonical.Company(name_canonical="acme corp", display_name="Acme Corp",
                           match_key="acme", domain="acme.com",
-                          ats_portal="ashby", ats_slug="Acme"),
+                          ats_portal="ashby", ats_slug="Acme",
+                          ats_verified_at=_VERIFIED),
         canonical.Company(name_canonical="acme labs", display_name="Acme Labs",
                           match_key="acme", domain="acme-labs.io", ats_portal=None),
     ])
@@ -115,7 +141,8 @@ def test_same_name_compatible_domains_still_skips(db: Session):
     db.add_all([
         canonical.Company(name_canonical="deel a", display_name="Deel A",
                           match_key="deel", domain=None,
-                          ats_portal="ashby", ats_slug="Deel"),
+                          ats_portal="ashby", ats_slug="Deel",
+                          ats_verified_at=_VERIFIED),
         canonical.Company(name_canonical="deel b", display_name="Deel B",
                           match_key="deel", domain="deel.com", ats_portal=None),
     ])
@@ -128,30 +155,53 @@ def test_same_name_compatible_domains_still_skips(db: Session):
 def test_company_on_inactive_ats_does_not_skip_via_lookup(db: Session):
     """A stored company bound to an *inactive* ATS is not 'already on ATS'."""
     db.add(canonical.Company(name_canonical="deel", display_name="Deel",
-                             match_key="deel", ats_portal="lever", ats_slug="Deel"))
+                             match_key="deel", ats_portal="lever", ats_slug="Deel",
+                          ats_verified_at=_VERIFIED))
     db.flush()
     res = _detect(db, envelope=_envelope(company="Deel"),
                   config=_config(company_name="raw.company"))
     assert res.skipped is False
 
 
-def test_already_bound_company_reports_stored_ats_not_detected_hit(db: Session):
-    """When a link is detected but the company is bound to a different ATS,
-    the result tracks the stored row rather than re-binding to the hit."""
-    db.add(canonical.Company(name_canonical="deel", display_name="Deel",
-                             match_key="deel", ats_portal="lever", ats_slug="DeelOnLever"))
+@pytest.mark.parametrize(
+    ("stored_system", "stored_slug", "active"),
+    [
+        ("lever", "DeelOnLever", {"ashby", "lever"}),
+        ("lever", "DeelOnLever", {"ashby"}),
+        ("ashby", "DeelLabs", {"ashby"}),
+    ],
+    ids=["other-active-ats", "other-inactive-ats", "other-board-same-ats"],
+)
+def test_link_to_unregistered_board_does_not_skip(
+    db: Session, stored_system: str, stored_slug: str, active: set[str]
+):
+    """The linked board is never scraped when the company is bound to another
+    one, so skipping would lose the job. The stored binding stays unchanged."""
+    company = canonical.Company(name_canonical="deel", display_name="Deel",
+                                match_key="deel", ats_portal=stored_system,
+                                ats_slug=stored_slug)
+    db.add(company)
     db.flush()
+    res = _detect(db, active=active,
+                  envelope=_envelope(company="Deel",
+                                     apply="https://jobs.ashbyhq.com/Deel/abc"),
+                  config=_config(company_name="raw.company", apply_url="raw.apply"))
+    assert res.skipped is False
+    assert (company.ats_portal, company.ats_slug) == (stored_system, stored_slug)
+
+
+def test_link_to_registered_board_skips(db: Session):
+    company = _verified_board(db, "Deel")
     res = _detect(db,
                   envelope=_envelope(company="Deel",
                                      apply="https://jobs.ashbyhq.com/Deel/abc"),
                   config=_config(company_name="raw.company", apply_url="raw.apply"))
     assert res.skipped is True and res.reason == "ATS link detected"
-    assert (res.ats_system, res.ats_slug) == ("lever", "DeelOnLever")
-    company = db.get(canonical.Company, res.company_id)
-    assert (company.ats_portal, company.ats_slug) == ("lever", "DeelOnLever")
+    assert res.company_id == company.id
 
 
 def test_canonical_url_hit_skips(db: Session):
+    _verified_board(db, "Globex")
     res = _detect(db, canonical_url="https://jobs.ashbyhq.com/Globex/77",
                   envelope=_envelope(canonical_url="https://jobs.ashbyhq.com/Globex/77",
                                      company="Globex"),
@@ -161,6 +211,7 @@ def test_canonical_url_hit_skips(db: Session):
 
 
 def test_description_scan_hit_skips(db: Session):
+    _verified_board(db, "Acme")
     body = "<p>Apply <a href='https://jobs.ashbyhq.com/Acme/9'>here</a></p>"
     res = _detect(db,
                   envelope=_envelope(company="Acme", body=body),

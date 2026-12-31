@@ -36,7 +36,7 @@ portals:                  # required; at least one portal
     discovery: { ... }      # required (ingestion)
     scraping: { ... }       # required (ingestion)
     normalization: { ... }  # optional (normalization)
-    enhancement: { ... }    # deprecated per portal since M21; see document-level block
+    enhancement: { ... }    # optional (AI gap filling)
 ```
 
 Portal IDs must be unique. Each portal is independent — discovery,
@@ -143,7 +143,14 @@ board, so the two can never drift:
 
 A company only gets a template run once it is registered with that system,
 which happens automatically when the `AtsDetectionService` matches one of these
-posting hosts on a job scraped from *any* portal. An enabled `ats` template
+posting hosts on a job scraped from *any* portal. The scraped copy is kept until
+the board is **verified**: `companies.ats_verified_at` is set when a scan of the
+board returns listings, and cleared when a full scan finds none or cannot reach
+it. Once verified, further copies are skipped, because the job arrives from the
+company's own board. An unreachable board is logged and does not stop the scan
+of the other companies. A company holds one board: a job that links to a
+different board than the registered one is not skipped, and that second board is
+not registered. An enabled `ats` template
 with no registered companies is a clean no-op (the run completes having
 discovered zero listings).
 
@@ -155,8 +162,10 @@ distinct under the single ATS portal. Ashby/Lever ids and SmartRecruiters
 posting UUIDs are globally unique and are stored unprefixed.
 
 The materialized portal clears `ats` (so it is never re-expanded) and its
-`company` field is conventionally `{ literal: "{site}" }` — the slug becomes
-the raw company name and is canonicalized downstream by the company resolver.
+`company` field is conventionally `{ literal: "{site}" }`. The slug is only a
+placeholder for the raw record: every scrape job stores its board in
+`scrape_jobs.ats_slug`, and normalization attributes the job to the company
+registered with that board.
 
 ## `discovery`
 
@@ -217,6 +226,8 @@ discovery:
     external_id_value: text
     external_id_pattern: "-(?P<id>\\d+)$"   # optional; regex with named group `id`
     posted_at_selector: "pubDate"        # optional; parsed as RFC 2822 / ISO-8601
+    link_template: "/job/{link}"         # optional; builds the page URL when the
+                                         # link element only holds an id
 
   # --- common ---
   pagination: { ... }                    # see below
@@ -282,8 +293,11 @@ Pagination halts whenever any of these fire:
 4. The page contributed zero new listings (after canonical-URL +
    `external_id` dedup) — always enforced, not configurable.
 5. Incremental runs only: a previously-seen `external_id` appears on
-   the page.
+   the page. This ends the current `start_url`; the next one is still read.
 6. (`click_button` only) the target element is missing or `disabled`.
+
+When no `start_url` can be loaded, the run is stored as `failed` instead of
+`completed` with zero listings.
 
 #### `browser`
 
@@ -343,6 +357,20 @@ interpret them differently:
 | `html`       | GETs the URL and runs the field map over BS4-parsed HTML.                     |
 | `playwright` | Renders the URL and runs the field map over the resulting HTML.               |
 
+### `enrich_url_template` *(json_api with `feed_split` only)*
+
+For sources whose list has most fields but not the full text. Each listing's
+detail URL (`{external_id}` substituted) is fetched as JSON and is available to
+`fields` under `detail`, for example `description_html: detail.text`. This costs
+one request per listing. An HTTP error fails the scrape job, so it is retried.
+
+```yaml
+scraping:
+  driver: json_api
+  input: feed_split
+  enrich_url_template: "/v2/joblisting?jobId={external_id}"
+```
+
 ### `feed` *(rss_feed only)*
 
 The `rss_feed` driver fetches `detail_url_template` (the feed URL),
@@ -389,7 +417,7 @@ scraping:
 
 ### `fields`
 
-Each entry maps an output field name to one of four spec shapes. The
+Each entry maps an output field name to one of five spec shapes. The
 result is the `raw` dict in the stored JSON envelope.
 
 | Spec form                                                          | Used by                          |
@@ -398,6 +426,7 @@ result is the `raw` dict in the stored JSON envelope.
 | `{ literal: <value> }`                                             | `json_api`, `html`, `playwright` |
 | `{ selector: "<css>", value: text \| html \| attr:<name> }`        | `html`, `playwright`             |
 | `{ json_ld: { type: <schema_type>, path: "<json path>" } }`        | `html`, `playwright`             |
+| `{ join: [<spec>, ...], separator: "", each: "<json path>" }`      | all; `each` only `json_api`      |
 
 #### Restricted JSON path syntax
 
@@ -445,6 +474,23 @@ full_schema:
 
 Lists embedded in a single `<script>` are flattened; non-dict entries
 and JSON parse failures are skipped silently.
+
+#### `{join}`
+
+Joins several specs into one string. Missing and blank parts are left out, and
+the result is `null` when nothing is left. With `each`, the specs are read from
+every item of that list. Joins can be nested:
+
+```yaml
+location:
+  join: [city, state, country]
+  separator: ", "
+description_html:
+  join:
+    - description
+    - each: lists
+      join: [text, content]
+```
 
 ### Playwright-only scraping knobs
 
@@ -811,23 +857,20 @@ block below can fill `skills` from the job description.
 
 ## `enhancement` block
 
-Since M21 the `enhancement:` block is **document-level** (a sibling of
-`portals:`, not of `normalization:`). It configures the terminal LLM step of
-the pipeline: after deduplication (re)merges a cluster snapshot, one
-completion call fills every field the block lists that the merge left NULL.
-Clusters span portals, so there is exactly one block per document; per-portal
-`enhancement:` blocks are deprecated — they still parse but are ignored.
+The `enhancement:` block belongs to a portal, next to its `normalization:`
+block. It configures the last step of the pipeline: after deduplication
+(re)merges a cluster, one completion call fills every listed field that is still
+NULL.
 
 ```yaml
-version: 1
-enhancement:
-  prompt_key: enhancement/default     # scaffold prompt (see below)
-  timeout_seconds: 30.0               # optional per-call timeout override
-  fields:                             # canonical cluster fields the call may fill
-    - seniority
-    - remote_policy
 portals:
-  - id: ...
+  - id: <slug>
+    enhancement:
+      prompt_key: enhancement/default     # scaffold prompt (see below)
+      timeout_seconds: 30.0               # optional per-call timeout override
+      fields:                             # canonical cluster fields the call may fill
+        - seniority
+        - remote_policy
 ```
 
 | Key | Required | Meaning |
@@ -849,8 +892,8 @@ empty, so re-runs are cheap.
 
 The block is validated by
 `jobfitengine_enhancement.EnhancementConfig` (Pydantic v2, `extra: forbid`)
-and loaded via `jobfitengine_enhancement.load_enhancement_config`. A document
-without the block disables enhancement (cluster jobs are marked `skipped`).
+and loaded via `jobfitengine_enhancement.load_enhancement_config`. A portal
+without the block disables enhancement for its jobs (they are marked `skipped`).
 
 ## Ingestion worked examples
 

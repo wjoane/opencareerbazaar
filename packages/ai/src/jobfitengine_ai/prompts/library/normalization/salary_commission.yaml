@@ -1,6 +1,7 @@
 key: normalization/salary_commission
-version: 1
-description: Classify whether the job includes a commission or variable pay component.
+version: 2
+description: >-
+  Whether the pay includes commission, a bonus or other variable pay. true only when the text says so, false only when the text rules it out, null when the text does not mention variable pay.
 input_vars:
   - extracted.description_plain
 allowed_outputs:

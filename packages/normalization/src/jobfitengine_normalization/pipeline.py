@@ -91,13 +91,22 @@ class NormalizationPipeline:
 
     def run(
         self, *, envelope: dict[str, Any], config: FieldMappingConfig,
+        company_name: str | None = None,
     ) -> NormalizedJobVersion:
-        """Normalize one listing; all its log lines go to the listing's portal."""
+        """Normalize one listing; all its log lines go to the listing's portal.
+
+        ``company_name`` is the name already registered for the listing's company
+        and replaces the extracted one. ATS boards often return only a URL slug,
+        which would give the job a different fingerprint than its aggregator copy.
+        """
         with portal_log_scope(envelope["portal_id"]):
-            return self._normalize(envelope=envelope, config=config)
+            return self._normalize(
+                envelope=envelope, config=config, company_name=company_name
+            )
 
     def _normalize(
         self, *, envelope: dict[str, Any], config: FieldMappingConfig,
+        company_name: str | None,
     ) -> NormalizedJobVersion:
         raw = envelope.get("raw") or {}
         extracted: dict[str, Any] = {}
@@ -141,7 +150,9 @@ class NormalizationPipeline:
 
         meta["_meta"] = {"normalizer_version": self._version}
 
-        assembled = self._assemble(envelope=envelope, extracted=extracted)
+        assembled = self._assemble(
+            envelope=envelope, extracted=extracted, company_name=company_name
+        )
         self._validate(meta=meta, assembled=assembled, errors=errors,
                        extracted=extracted, config=config)
         partial = bool(errors)
@@ -286,9 +297,12 @@ class NormalizationPipeline:
 
     def _assemble(
         self, *, envelope: dict[str, Any], extracted: dict[str, Any],
+        company_name: str | None,
     ) -> dict[str, Any]:
         """Apply transformers + normalizers, return the dict consumed by the contract."""
-        raw_company_name = extracted.get("company_name") or extracted.get("company")
+        raw_company_name = (
+            company_name or extracted.get("company_name") or extracted.get("company")
+        )
         raw_locations = extracted.get("primary_location")
         country_hint = "BE" if envelope.get("portal_id") == "actiris-brussels" else None
 

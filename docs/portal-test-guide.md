@@ -45,10 +45,10 @@ sample for the quality checks, and run a scan for a few minutes to see it grow.
 
 ### Never trust these two signs
 
-- **A run with status `completed` can still be broken.** If the website answers
-  with an error, the scan stops and is still saved as `completed`, with 0 or too
-  few jobs. Always look at the numbers.
-- **"Jobs came in" is not a pass.** Remotive gave us 10 jobs without any error,
+- **A run with status `completed` can still be broken.** A scan whose first pages
+  all fail is saved as `failed`, but an error on a later page only ends the scan
+  early. Always look at the numbers.
+- **"Jobs came in" is not a pass.** Remotive gives us 9 jobs without any error,
   while its site advertises over 130,000. Always compare with the site total.
 
 ---
@@ -199,79 +199,76 @@ source ~/portal-test.sh && echo ready
 
 > **Be a polite visitor.** The scans open real websites and send job ads to the
 > AI provider. Do not raise the speed limits, and check the site's terms of use
-> before a long scan. `robots.txt` rules with a `*` in the address are currently
-> ignored by our crawler (gap 10 in section 9), so look at the file yourself.
+> before a long scan. The crawler follows `robots.txt`, but not the written terms.
 
 ---
 
 ## 3. The portals
 
-"Pages" says whether we go on to page 2, 3 and so on. "First look" is what
-happened when each start address was opened once or a few times on
-**31 December 2026**. It is a starting point, not a test result.
+"Pages" says whether we go on to page 2, 3 and so on. "Last result" is what the
+scans found on **31 December 2026**. Compare your own result with it.
 
 ### 3.1 Job boards that are switched on (test first)
 
-| Portal | Pages | What we ask for | First look |
+| Portal | Pages | What we ask for | Last result |
 |---|---|---|---|
-| `workew` | yes | everything | ✅ 20 new jobs per page; site total **729** |
-| `jobbnorge` | yes | everything | ✅ 5 new per page; the site also accepts 100 per page |
-| `arbetsformedlingen` | yes | only "developer" | ✅ 5 new per page; **1,066** for "developer", **45,537** without the word |
-| `realworkfromanywhere` | yes | everything | ⚠️ 257 jobs, but page 2 is the same as page 1, so it stops there |
-| `france-travail` | yes | only "developpeur" | ❌ page 1 has 10 jobs, later pages only **1** (see gap 3) |
-| `weworkremotely` | no | main feed only | ⚠️ about 100 of **1,260** jobs in all its feeds |
-| `remotive` | no | everything | ❌ 10 jobs; the site advertises over **130,000** |
-| `jobicy` | no | newest 20 | ⚠️ 20 jobs; it gives 100 when asked, and says there are more |
-| `workingnomads` | no | everything | ⚠️ 35 jobs; site total unknown |
-| `remoteok` | no | everything | ⚠️ 100 entries; site total unknown |
-| `eu-remote-jobs` | yes | everything | ❌ refused (error 401) |
-| `bundesagentur` | yes | only "entwickler" | ❌ refused (error 403) |
-| `reed` | yes | only "software-developer" | ❌ refused (error 403) |
-| `themuse` | yes | everything | ❌ page not found (error 404) |
+| `workew` | yes | everything | ✅ 723 jobs, equal to the site total |
+| `jobbnorge` | yes | everything | ✅ 1,566 jobs, 100 per page, full text |
+| `arbetsformedlingen` | yes | the whole Data/IT field | ⚠️ newest 2,100 of about 3,000; the site gives no more per search |
+| `realworkfromanywhere` | no | everything | ✅ 257 jobs on one page |
+| `weworkremotely` | no | 10 category feeds | ✅ 1,233 jobs |
+| `jobicy` | no | newest 100 | ⚠️ 100 jobs, the most it gives per request |
+| `workingnomads` | no | everything | ⚠️ about 35 jobs; site total unknown |
+| `remoteok` | no | everything | ⚠️ about 100 jobs. Salary is not stored: the site gives no currency or period |
 
 ### 3.2 Portals of one single company (switched on)
 
 These only ever show the jobs of the company itself. Decide whether we want them.
 
-| Portal | Pages | Company | First look |
+| Portal | Pages | Company | Last result |
 |---|---|---|---|
-| `personio` | no | Personio | ✅ 69 jobs; our settings read no job description |
+| `personio` | no | Personio | ✅ 67 jobs, with description |
 | `teamtailor` | no | Teamtailor | ✅ 11 jobs |
-| `icims` | yes | iCIMS | ❌ no answer (time-out, twice) |
 
 ### 3.3 Company-based portals (switched on, test after 3.1)
 
 A new installation has **no companies**, so these find **nothing** until job
-boards have registered some. The first look used one known company each.
+boards have registered some.
 
-| Portal | Pages | First look | Company to use if none is registered |
+| Portal | Pages | Last result | Company to use if none is registered |
 |---|---|---|---|
-| `greenhouse` | no | ✅ 243 jobs, equal to the site total | `gitlab` |
-| `ashby` | no | ✅ 175 jobs | `ramp` |
-| `lever` | no | ✅ 315 jobs | `palantir` |
-| `recruitee` | no | ✅ 20 jobs | `bunq` |
-| `workable` | no | ✅ 7 jobs | `huggingface` |
-| `smartrecruiters` | yes | ❔ 0 jobs for `Visa`; try another company | choose one with more than 100 jobs, to test page 2 |
+| `greenhouse` | no | ✅ works | `gitlab` |
+| `ashby` | no | ✅ works | `airwallex` |
+| `lever` | no | ✅ works | `palantir` |
+| `recruitee` | no | ✅ works | `bunq` |
+| `workable` | no | ✅ works | `huggingface` |
 
 ### 3.4 Portals that are switched off
 
-Ten of these have no clean-up or AI settings, so check 3 onwards will fail until
-those are written. First do checks 1 and 2, and find out why each was switched
-off.
+We do not work around a site that refuses crawlers. Such a portal stays off until
+the site offers an address we may use. Several have no clean-up or AI settings, so
+checks 3 onwards fail until those are written.
 
-| Portal | Pages | First look |
-|---|---|---|
-| `hackernews-whoishiring` | yes | ✅ 20 new per page, total 539; tied to **one** monthly thread, so it gets out of date. Has clean-up and AI settings |
-| `infojobs` | yes | ✅ 5 new per page for "developer" |
-| `remotify-europe` | no | ✅ 18 jobs without a browser |
-| `vdab` | no | ❔ 0 without a browser; needs the browser-based scan |
-| `careerjet` | no | ❌ page opens, but no jobs recognized |
-| `craigslist-jobs` | no | ❌ refused (error 403) |
-| `jooble` | no | ❌ refused (error 403) |
-| `tecnoempleo` | no | ❌ page not found (error 404) |
-| `adzuna` | no | ❌ error 401: the address still contains `ADZUNA_APP_ID` instead of a real key |
-| `eures` | no | ❌ error 401 |
-| `job-market-finland` | no | ❌ error 405: the site does not accept this type of request |
+| Portal | Why it is off |
+|---|---|
+| `remotive` | works, but its feed has only about 4 new jobs a week, and its terms forbid showing its jobs to collect sign-ups |
+| `smartrecruiters` | `robots.txt` disallows the whole site |
+| `france-travail` | `robots.txt` disallows searches; the official API needs an account |
+| `bundesagentur` | refused (error 403) |
+| `reed` | refused (error 403); the official API needs a key |
+| `themuse` | the address no longer exists (error 404) |
+| `eu-remote-jobs` | refused (error 401 or 403) |
+| `icims` | no answer (time-out) |
+| `hackernews-whoishiring` | works, but is tied to **one** monthly thread. Put the new thread's number in the settings to use it |
+| `infojobs` | a browser check protects the site |
+| `remotify-europe` | its links lead to country pages, not to jobs |
+| `vdab` | needs the browser-based scan; not verified |
+| `careerjet` | no jobs recognized |
+| `craigslist-jobs`, `jooble` | refused (error 403) |
+| `tecnoempleo` | page not found (error 404) |
+| `adzuna` | needs a real API key |
+| `eures` | error 401 |
+| `job-market-finland` | the site does not accept this type of request (error 405) |
 
 ---
 
@@ -311,7 +308,7 @@ this order:** the sample must come before the full scan.
   ptsql "select ats_portal, ats_slug, display_name from companies where ats_portal is not null"
   ```
 
-  If all 10 were skipped (this happens with Workew), there is nothing to judge
+  If all 10 were skipped, there is nothing to judge
   in checks 4 and 5. Raise the sample: change `10` to `40` in `pt_config` in
   `~/portal-test.sh`, then `source` it, start again with an empty database
   (section 7, then SET-03), and repeat the portal.
@@ -350,9 +347,9 @@ this order:** the sample must come before the full scan.
     full;
   - in the three ads, whatever the text says is filled in, and **nothing is
     invented**.
-- **Known limit:** the AI is not asked for **skills, salary amounts, spoken
-  languages, location or company**. If these stay empty although the ad has them,
-  that is a fail: write "not requested from AI".
+- The AI is only asked for the fields listed under `enhancement` in
+  `config/portals.yml`. If another field stays empty although the ad has it, that
+  is a fail: write "not requested from AI".
 - A short or missing description gives the AI nothing to read. Then fix check 4
   first.
 
@@ -422,7 +419,7 @@ this order:** the sample must come before the full scan.
 
 - [ ] **CROSS-03: Job boards register companies**
   - **Do:** ⌨️ `ptsql "select ats_portal, count(*) from companies where ats_portal is not null group by 1"`
-  - **Expect:** Companies for several of the six portals in section 3.3.
+  - **Expect:** Companies for several of the five portals in section 3.3.
 
 - [ ] **CROSS-04: Company-based portals use every registered company**
   - **Do:** If a portal has no company yet, add the one from section 3.3: ⌨️
@@ -434,6 +431,53 @@ this order:** the sample must come before the full scan.
     Then do the seven checks for that portal.
   - **Expect:** `pages` in check 6 is at least the number of registered
     companies.
+
+- [ ] **CROSS-05: A job board leads to a company's other jobs**
+  - **Before:** Start with an empty test database (section 7, then SET-03), so
+    no company was added by hand.
+  - **Do:** ⌨️ `pt_sample workew`, then ⌨️ `pt_process workew`. Then take the
+    sample of the company-based portals: ⌨️
+
+    ```bash
+    for p in ashby greenhouse lever; do pt_sample $p; done
+    ptsql "select c.ats_portal, c.ats_slug, c.ats_verified_at is not null verified, count(s.id) jobs_found from companies c left join scrape_jobs s on s.ats_slug = c.ats_slug and s.portal_uid = (select id from ingestion_portals where portal_id = c.ats_portal) where c.ats_portal is not null group by 1, 2, 3 order by 1, 2"
+    ```
+
+  - **Expect:**
+    - In the `pt_process` table, the clean-up step shows only `completed`: a job
+      is kept as long as we have not seen that its company's board works.
+    - Afterwards most companies are `verified`, with up to 10 jobs each.
+  - **Fail:** Every company has 0. A single company with 0 stays unverified: its
+    board may be empty or gone, and its Workew job is still kept.
+
+- [ ] **CROSS-06: Copies are skipped, but no job is lost**
+  - **Why:** Once a company's board works, its jobs come from there and the copy
+    on Workew is not needed. We remember one board per company, so a job that
+    links to another board must be kept.
+  - **Do:** Continue after CROSS-05. Clean up the Workew jobs again: ⌨️
+
+    ```bash
+    pt_again() { ptsql "update normalizer_jobs n set status = 'queued' from ingestion_portals p where p.id = n.portal_uid and p.portal_id = 'workew'"; pt_process workew; }
+    pt_again
+    ```
+
+  - **Expect:** The clean-up step now shows `skipped` for every job whose company
+    is verified in CROSS-05.
+  - **Do:** Choose the `ats_slug` of a verified company from CROSS-05 and put it
+    in place of `everlane`. This pretends that the company is registered with
+    another board: ⌨️
+
+    ```bash
+    SLUG=everlane
+    ptsql "update companies set ats_slug = 'pt-other-board' where ats_slug = '$SLUG'"
+    pt_again
+    ```
+
+  - **Expect:** `UPDATE 1`, and one or more jobs are `completed` again instead of
+    `skipped`.
+  - **Fail:** The number of `skipped` jobs does not go down: the job is lost.
+  - **Afterwards:** Put the real board back: ⌨️
+    `ptsql "update companies set ats_slug = '$SLUG' where ats_slug = 'pt-other-board'"`
 
 ---
 
@@ -534,22 +578,12 @@ check fails. *Broken* = check 2 fails, or check 6 stops too early.
 
 ---
 
-## 9. Gaps already suspected
+## 9. Known limits
 
-Found while preparing this guide, by reading the settings and opening each site.
-The tests confirm them or rule them out.
-
-| # | Suspected gap | Portals | Check |
-|---|---|---|---|
-| 1 | The site refuses us, is not found or does not answer. | `eu-remote-jobs`, `bundesagentur`, `reed`, `themuse`, `icims` | 2 |
-| 2 | Only a small part of the site is requested: one feed, the newest few, or one keyword. | `remotive`, `weworkremotely`, `jobicy`, `arbetsformedlingen`, `bundesagentur`, `france-travail`, `reed` | 1, 6 |
-| 3 | Wrong page numbers: page 2 asks for jobs 10 to 10 instead of 10 to 19, so 9 of every 10 jobs are missed. | `france-travail` | 6 |
-| 4 | Page 2 repeats page 1. Either 257 is everything, or the page setting is wrong. | `realworkfromanywhere` | 6 |
-| 5 | Very small pages (5 jobs). It works, but needs 20 times more requests than pages of 100. | `jobbnorge`, `arbetsformedlingen`, `bundesagentur`, `icims` | 6 |
-| 6 | No companies on a new installation, so nothing is collected. | the six in section 3.3 | CROSS-03 |
-| 7 | The settings read no job description, so the AI has only the title. | `personio`, `bundesagentur` | 4, 5 |
-| 8 | Only a one-line summary (for example 50 characters) is stored as the description, and no posting date. Seen in a 3-job try-out. | `jobbnorge` | 4, 5 |
-| 9 | A scan that gets an error from the site is saved as `completed`. | all | 2, 6 |
-| 10 | `robots.txt` rules with a `*` are ignored. | all; seen with `remotive` | – |
-| 11 | Skills, salary amounts and spoken languages are not requested from the AI. Skills found in the ad are saved as raw text, but not turned into the skills list. | all | 5 |
-| 12 | `config/portals-yml-reference.md` says AI settings per portal are ignored and one shared block is used. The code and `portals.yml` do the opposite. | documentation | – |
+| # | Limit | Portals |
+|---|---|---|
+| 1 | The site refuses us, or its rules do not allow crawling. The portals are off (section 3.4). | `smartrecruiters`, `france-travail`, `bundesagentur`, `reed`, `eu-remote-jobs` and others |
+| 2 | The source gives only part of its jobs. | `jobicy`, `arbetsformedlingen` |
+| 3 | No companies on a new installation, so nothing is collected. | the five in section 3.3 |
+| 4 | An error on a later page ends a scan early, and it is still saved as `completed`. | all |
+| 5 | The free AI provider refuses requests when there are too many (error 429). A job is tried again a few times and is then marked `failed`; `pt_process` retries it. | all |

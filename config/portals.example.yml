@@ -208,7 +208,20 @@ portals:
       title: title
       company:
         literal: '{site}'
-      location: location
+      location:
+        join:
+        - join:
+          - address.postalAddress.addressLocality
+          - address.postalAddress.addressRegion
+          - address.postalAddress.addressCountry
+          separator: ', '
+        - location
+        - each: secondaryLocations
+          join:
+          - location
+          separator: '; '
+        separator: '; '
+      workplace_type: workplaceType
       department: department
       team: team
       employment_type: employmentType
@@ -241,6 +254,13 @@ portals:
       primary_location:
       - strategy: jsonpath
         path: raw.location
+      remote_policy:
+      - strategy: enum_mapping
+        path: raw.workplace_type
+        mapping:
+          Remote: remote
+          Hybrid: hybrid
+          OnSite: onsite
       salary_ashby:
       - strategy: jsonpath
         path: raw.compensation
@@ -292,8 +312,16 @@ portals:
       location: categories.location
       team: categories.team
       commitment: categories.commitment
-      description_html: description
-      description_plain: descriptionPlain
+      description_html:
+        join:
+        - description
+        - each: lists
+          join:
+          - literal: <h3>
+          - text
+          - literal: </h3>
+          - content
+        - additional
       apply_url: applyUrl
       hosted_url: hostedUrl
       posted_at: createdAt
@@ -309,8 +337,8 @@ portals:
       - strategy: jsonpath
         path: raw.description_html
       description_plain:
-      - strategy: jsonpath
-        path: raw.description_plain
+      - strategy: html_to_text
+        path: raw.description_html
       apply_url:
       - strategy: jsonpath
         path: raw.apply_url
@@ -329,6 +357,8 @@ portals:
           Contract: contract
           Intern: internship
           Internship: internship
+          Contractor: contract
+          Fixed-Term: temporary
       job_team:
       - strategy: jsonpath
         path: raw.team
@@ -481,7 +511,7 @@ portals:
     items_path: offers
     external_id_path: slug
     listing_url_path: careers_url
-    posted_at_path: created_at
+    posted_at_path: published_at
   scraping:
     driver: json_api
     input: feed_split
@@ -493,11 +523,27 @@ portals:
       title: title
       company:
         literal: '{site}'
-      location: location
-      description_html: description
+      location:
+        join:
+        - city
+        - state_name
+        - country
+        separator: ', '
+      description_html:
+        join:
+        - description
+        - requirements
       apply_url: careers_url
       department: department
-      posted_at: created_at
+      posted_at: published_at
+      work_mode:
+        join:
+        - remote
+        - hybrid
+        - on_site
+        separator: /
+      employment_type: employment_type_code
+      valid_through: close_at
   normalization:
     fields:
       title:
@@ -524,6 +570,38 @@ portals:
       job_department:
       - strategy: jsonpath
         path: raw.department
+      valid_through:
+      - strategy: jsonpath
+        path: raw.valid_through
+      remote_policy:
+      - strategy: enum_mapping
+        path: raw.work_mode
+        mapping:
+          true/false/false: remote
+          false/true/false: hybrid
+          true/true/false: hybrid
+          false/true/true: hybrid
+          false/false/true: onsite
+      employment_type:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          fulltime_permanent: full_time
+          fulltime_fixed_term: full_time
+          fulltime: full_time
+          parttime_permanent: part_time
+          parttime_fixed_term: part_time
+          parttime: part_time
+          internship: internship
+          freelance: freelance
+      contract_term:
+      - strategy: enum_mapping
+        path: raw.employment_type
+        mapping:
+          fulltime_permanent: permanent
+          parttime_permanent: permanent
+          fulltime_fixed_term: fixed_term
+          parttime_fixed_term: fixed_term
 - id: workable
   name: Workable
   enabled: false
@@ -554,14 +632,22 @@ portals:
       title: title
       company:
         literal: '{site}'
-      city: city
-      country: country
       department: department
       employment_type: employment_type
       description_html: description
       apply_url: application_url
       hosted_url: url
       posted_at: published_on
+      location:
+        join:
+        - city
+        - state
+        - country
+        separator: ', '
+      telecommuting:
+        join:
+        - telecommuting
+      seniority: experience
   normalization:
     fields:
       title:
@@ -584,7 +670,7 @@ portals:
         path: raw.posted_at
       primary_location:
       - strategy: jsonpath
-        path: raw.city
+        path: raw.location
       job_department:
       - strategy: jsonpath
         path: raw.department
@@ -597,6 +683,23 @@ portals:
           contract: contract
           temporary: temporary
           internship: internship
+          Full-time: full_time
+          Part-time: part_time
+      remote_policy:
+      - strategy: enum_mapping
+        path: raw.telecommuting
+        mapping:
+          'true': remote
+      seniority:
+      - strategy: enum_mapping
+        path: raw.seniority
+        mapping:
+          Internship: intern
+          Entry level: junior
+          Associate: junior
+          Mid-Senior level: mid
+          Director: director
+          Executive: executive
 - id: realworkfromanywhere
   name: Real Work From Anywhere
   enabled: true
@@ -906,7 +1009,16 @@ portals:
     concurrency: 1
   discovery:
     start_urls:
-    - /remote-jobs.rss
+    - /categories/remote-full-stack-programming-jobs.rss
+    - /categories/remote-back-end-programming-jobs.rss
+    - /categories/remote-front-end-programming-jobs.rss
+    - /categories/remote-devops-sysadmin-jobs.rss
+    - /categories/remote-design-jobs.rss
+    - /categories/remote-product-jobs.rss
+    - /categories/remote-sales-and-marketing-jobs.rss
+    - /categories/remote-management-and-finance-jobs.rss
+    - /categories/remote-customer-support-jobs.rss
+    - /categories/all-other-remote-jobs.rss
     rss_items:
       items_selector: item
       link_selector: link
@@ -961,11 +1073,11 @@ portals:
       company_name:
       - strategy: regex
         path: raw.title
-        pattern: '^([^:]+):\s'
+        pattern: ^([^:]+):\s
       title:
       - strategy: regex
         path: raw.title
-        pattern: '^[^:]+:\s+(.+)$'
+        pattern: ^[^:]+:\s+(.+)$
       - strategy: jsonpath
         path: raw.title
       description_html:

@@ -273,8 +273,7 @@ the contract (`packages/<name>/README.md`). Prompts live in
   (`OUTBOX_*`); discovery scheduling (`DISCOVERY_*`); resume upload
   (`S3_BUCKET_DOCUMENTS`, `RESUME_MAX_SIZE_MB`).
 - Portal content config: `config/portals.yml` — per-portal discovery,
-  scraping, and normalization blocks plus one document-level `enhancement:`
-  block (per-portal enhancement blocks are deprecated since M21). Reference:
+  scraping, normalization, and enhancement blocks. Reference:
   [`config/portals-yml-reference.md`](config/portals-yml-reference.md).
 - Compose: `docker-compose.yml` (base) + `docker-compose.dev.yml` (hot
   reload, bind mounts) + `docker-compose.prod.yml` (deployment rehearsal;

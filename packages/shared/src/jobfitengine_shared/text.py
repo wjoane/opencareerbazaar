@@ -30,6 +30,19 @@ def collapse_whitespace(value: str) -> str:
     return _WS_RE.sub(" ", value).strip()
 
 
+def repair_mojibake(value: str) -> str:
+    """Undo UTF-8 text that was decoded as Latin-1 (``weâ\x80\x99re`` -> ``we’re``).
+
+    Correct text is returned unchanged: it either contains characters outside
+    Latin-1 or is not valid UTF-8 when encoded back.
+    """
+
+    try:
+        return value.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return value
+
+
 def strip_accents(value: str) -> str:
     """Remove combining marks via NFKD decomposition (``Señor`` -> ``Senor``)."""
 

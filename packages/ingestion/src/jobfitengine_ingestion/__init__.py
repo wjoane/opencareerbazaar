@@ -16,7 +16,8 @@ from jobfitengine_ingestion.contracts import (
     SourceTrace,
 )
 from jobfitengine_ingestion.crawler_policy import PolicyHttpClient, RobotsDisallowed
-from jobfitengine_ingestion.discovery.service import DiscoveryService
+from jobfitengine_ingestion.discovery.service import DiscoveryFetchError, DiscoveryService
+from jobfitengine_ingestion.request_headers import build_request_headers
 from jobfitengine_ingestion.http import FakeHttpClient, HttpClient, HttpResponse, HttpxClient
 from jobfitengine_ingestion.pipeline import (
     IngestionPipeline,
@@ -52,6 +53,8 @@ __all__ = [
     "AtsTemplateConfig",
     "DiscoveredListing",
     "HttpEnvelope",
+    "build_request_headers",
+    "DiscoveryFetchError",
     "DiscoveryService",
     "DriverRegistry",
     "FakeHttpClient",

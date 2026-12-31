@@ -95,3 +95,25 @@ def test_pipeline_knows_html_to_text_strategy() -> None:
     pipeline = NormalizationPipeline(normalizer_version="0.1.0")
     assert "html_to_text" in pipeline._strategies
     assert pipeline._strategies["html_to_text"].name == "html_to_text"
+
+
+def _plain(html: str) -> str:
+    return HtmlToTextExtractor().extract(
+        FieldStrategy(strategy="html_to_text", path="raw.body"), _ctx({"body": html})
+    ).raw_value
+
+
+def test_decodes_markup_that_was_escaped_as_a_whole() -> None:
+    assert _plain("&lt;p class=&quot;a&quot;&gt;Hi &amp;amp; bye&lt;/p&gt;") == "Hi & bye"
+
+
+def test_escaped_script_is_still_removed() -> None:
+    assert _plain("&lt;p&gt;Hi&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;") == "Hi"
+
+
+def test_escaped_tag_inside_real_markup_stays_text() -> None:
+    assert _plain("<p>Know the &lt;div&gt; tag</p>") == "Know the <div> tag"
+
+
+def test_repairs_text_decoded_with_the_wrong_charset() -> None:
+    assert _plain("<p>we\xe2\x80\x99re caf\xc3\xa9</p>") == "we\u2019re caf\u00e9"

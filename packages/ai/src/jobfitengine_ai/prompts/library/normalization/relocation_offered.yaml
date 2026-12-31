@@ -1,6 +1,7 @@
 key: normalization/relocation_offered
-version: 1
-description: Classify whether the job explicitly offers relocation assistance.
+version: 2
+description: >-
+  Whether the employer offers relocation help. true only when the text offers it, false only when the text rules it out, null when the text does not mention relocation.
 input_vars:
   - extracted.description_plain
 allowed_outputs:

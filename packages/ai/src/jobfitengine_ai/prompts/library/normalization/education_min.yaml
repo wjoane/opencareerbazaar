@@ -1,6 +1,7 @@
 key: normalization/education_min
-version: 1
-description: Classify the minimum education level required from a job description.
+version: 2
+description: >-
+  Lowest education level the text requires. none only when the text says no degree is needed, null when the text does not mention education.
 input_vars:
   - extracted.description_plain
 allowed_outputs:
@@ -14,7 +15,8 @@ allowed_outputs:
 refusal_output: "cannot_determine"
 template: |
   Based on the following job description, classify the minimum education level required.
-  'none' means no formal education is mentioned or required. 'high_school' means a
+  'none' means the listing says no formal education is needed. Answer
+  'cannot_determine' if education is not mentioned. 'high_school' means a
   secondary school diploma or equivalent. 'associate' means a two-year college degree.
   'bachelor' means a four-year undergraduate degree (BSc, BA, etc.). 'master' means
   a postgraduate degree (MSc, MA, MBA, etc.). 'phd' means a doctoral degree.

@@ -71,6 +71,9 @@ class Company(Base):
     domain: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     ats_portal: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ats_slug: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    ats_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     website_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     hq_country_iso2: Mapped[str | None] = mapped_column(String(2), nullable=True)

@@ -1,14 +1,14 @@
 key: normalization/salary_currency
-version: 1
+version: 2
 description: >-
-  ISO 4217 code of the stated pay, e.g. USD or EUR; null when no pay is stated.
+  ISO 4217 code of the range used for salary_min and salary_max, e.g. USD or EUR; null when no pay is stated.
 input_vars:
   - extracted.description_plain
 refusal_output: "cannot_determine"
 template: |
   From the following job description, extract this value: the ISO 4217 currency code of the pay, e.g. USD or EUR.
   Use only pay stated for this job; never estimate it, and ignore bonuses, budgets,
-  revenue and funding figures.
+  revenue and funding figures. When there are several ranges, use the first one.
   Output only the value. Output 'cannot_determine' if no pay is stated.
 
   Job description:

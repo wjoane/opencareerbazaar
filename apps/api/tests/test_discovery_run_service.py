@@ -11,6 +11,7 @@ from _support import configure_sqlite_savepoints
 
 from jobfitengine_ingestion import (
     DiscoveredListing,
+    DiscoveryFetchError,
     FakeHttpClient,
     FilesystemSpoolStore,
     HttpResponse,
@@ -531,6 +532,91 @@ def test_ats_discovery_expands_per_registered_company(tmp_path):
         jobs = s.scalars(select(ScrapeJob)).all()
         assert len(jobs) == 2
         assert len({j.portal_uid for j in jobs}) == 1  # one ashby IngestionPortal
+
+
+def _run_acme_board(tmp_path, *, mode, jobs, verified_at, seen=()):
+    """Discover one registered board and return the company's verified mark."""
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    portal = _portal(tmp_path, _ATS_FEED_YAML)
+    with sf() as s:
+        s.add(canonical.Company(name_canonical="acme", display_name="Acme", match_key="acme",
+                                ats_portal="ashby", ats_slug="acme",
+                                ats_verified_at=verified_at))
+        portal_row = P.upsert_portal(s, portal, now=when)
+        s.flush()
+        for external_id in seen:
+            s.add(SourceListingRef(portal_uid=portal_row.id, external_id=external_id,
+                                   canonical_url=f"https://x/{external_id}",
+                                   listing_url=f"https://x/{external_id}"))
+        s.commit()
+    http = FakeHttpClient()
+    http.register_json("https://api.ashbyhq.com/posting-api/job-board/acme", {"jobs": jobs})
+    _service(sf, FilesystemSpoolStore(tmp_path / "spool"), http, when).run_for_portal(
+        portal, mode=mode)
+    with sf() as s:
+        slugs = set(s.scalars(select(ScrapeJob.ats_slug)))
+        return s.scalar(select(canonical.Company.ats_verified_at)), slugs
+
+
+_ACME_JOBS = [{"id": "a1", "url": "https://x/a1", "title": "A1"}]
+_EARLIER = datetime(2026, 5, 1)
+
+
+@pytest.mark.parametrize("mode", ["full", "incremental"])
+def test_board_with_jobs_becomes_verified_and_jobs_carry_its_slug(tmp_path, mode):
+    verified_at, slugs = _run_acme_board(tmp_path, mode=mode, jobs=_ACME_JOBS, verified_at=None)
+    assert verified_at is not None
+    assert slugs == {"acme"}
+
+
+def test_empty_board_loses_its_verified_mark(tmp_path):
+    verified_at, _ = _run_acme_board(tmp_path, mode="full", jobs=[], verified_at=_EARLIER)
+    assert verified_at is None
+
+
+def test_unreachable_board_is_unverified_and_does_not_stop_the_others(tmp_path):
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    with sf() as s:
+        s.add_all([
+            canonical.Company(name_canonical=slug, display_name=slug, match_key=slug,
+                              ats_portal="ashby", ats_slug=slug, ats_verified_at=_EARLIER)
+            for slug in ("closed", "globex")
+        ])
+        s.commit()
+    http = FakeHttpClient()
+    board = "https://api.ashbyhq.com/posting-api/job-board/"
+    http.register(board + "closed", HttpResponse(404, board + "closed", {}, b""))
+    http.register_json(board + "globex", {"jobs": _ACME_JOBS})
+    summary = _service(sf, FilesystemSpoolStore(tmp_path / "spool"), http, when).run_for_portal(
+        _portal(tmp_path, _ATS_FEED_YAML), mode="full")
+    assert summary.enqueued == 1
+    with sf() as s:
+        marks = dict(s.execute(
+            select(canonical.Company.ats_slug, canonical.Company.ats_verified_at)).all())
+        assert marks["closed"] is None and marks["globex"] is not None
+        assert s.scalar(select(IngestionRun.status)) == "completed"
+
+
+def test_run_fails_when_the_site_refuses_the_first_page(tmp_path):
+    sf = _sf()
+    when = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    url = "https://api.lever.co/v0/postings/lever?mode=json"
+    http = FakeHttpClient()
+    http.register(url, HttpResponse(403, url, {}, b"denied"))
+    with pytest.raises(DiscoveryFetchError):
+        _service(sf, FilesystemSpoolStore(tmp_path / "spool"), http, when).run_for_portal(
+            _portal(tmp_path, _REMOTE_YAML), mode="full")
+    with sf() as s:
+        run = s.scalar(select(IngestionRun))
+        assert run.status == "failed" and "HTTP 403" in run.error
+
+
+def test_incremental_run_without_new_jobs_keeps_the_verified_mark(tmp_path):
+    verified_at, _ = _run_acme_board(
+        tmp_path, mode="incremental", jobs=_ACME_JOBS, verified_at=_EARLIER, seen=("a1",))
+    assert verified_at == _EARLIER
 
 
 def test_ats_discovery_with_no_companies_is_empty_completed_run(tmp_path):

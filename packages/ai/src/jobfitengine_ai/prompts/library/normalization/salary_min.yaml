@@ -1,14 +1,14 @@
 key: normalization/salary_min
-version: 1
+version: 2
 description: >-
-  Lowest base pay stated for this job, as a plain number without separators or currency (90000, not 90k); null when no pay is stated. Never estimate.
+  Lowest base pay stated for this job, as a plain number without separators or currency (90000, not 90k); null when no pay is stated. When pay is stated in several currencies or for several places, use only the first stated range. Never estimate.
 input_vars:
   - extracted.description_plain
 refusal_output: "cannot_determine"
 template: |
   From the following job description, extract this value: the lowest base pay, as a plain number without separators or currency (90000, not 90k).
   Use only pay stated for this job; never estimate it, and ignore bonuses, budgets,
-  revenue and funding figures.
+  revenue and funding figures. When there are several ranges, use the first one.
   Output only the value. Output 'cannot_determine' if no pay is stated.
 
   Job description:

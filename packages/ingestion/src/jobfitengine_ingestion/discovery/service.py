@@ -45,6 +45,10 @@ class DiscoveryRun:
 OnPageCallback = Callable[[list[DiscoveredListing], dict[str, Any]], None]
 
 
+class DiscoveryFetchError(RuntimeError):
+    """Raised when a source answered none of a run's start URLs successfully."""
+
+
 def _pagination_strategy(stage: DiscoveryStage) -> Any | None:
     if stage.pagination is None:
         return None
@@ -65,6 +69,17 @@ def _max_pages(stage: DiscoveryStage, mode: str) -> int | None:
     return stage.pagination.max_pages
 
 
+def _listing_cap_reached(
+    stage: DiscoveryStage, mode: str, listings: list[DiscoveredListing]
+) -> bool:
+    """Whether an incremental run has emitted its configured maximum."""
+    return (
+        mode == "incremental"
+        and stage.max_listings is not None
+        and len(listings) >= stage.max_listings
+    )
+
+
 @dataclass
 class _RunState:
     """Per-run mutable state threaded through the per-start_url page walk."""
@@ -75,6 +90,17 @@ class _RunState:
     listings: list[DiscoveredListing] = field(default_factory=list)
     fetched_urls: list[str] = field(default_factory=list)
     emitted_external_ids: set[str] = field(default_factory=set)
+    pages_loaded: int = 0
+    first_fetch_error: str | None = None
+
+    def raise_if_unreachable(self) -> None:
+        """Fail a run that loaded no page, so it is not mistaken for an empty source."""
+        if self.pages_loaded == 0 and self.first_fetch_error is not None:
+            raise DiscoveryFetchError(self.first_fetch_error)
+
+    def record_fetch_error(self, response: HttpResponse, url: str) -> None:
+        if self.first_fetch_error is None:
+            self.first_fetch_error = f"HTTP {response.status_code} from {url}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,6 +222,8 @@ class DiscoveryService:
             ):
                 break
 
+        if resume_state is None:
+            state.raise_if_unreachable()
         log.info("discovery run complete", portal_id=portal.id, mode=mode,
                  listings=len(state.listings), pages=len(state.fetched_urls))
         return DiscoveryRun(
@@ -232,7 +260,9 @@ class DiscoveryService:
             if response.status_code >= 400:
                 log.warn("page fetch failed", portal_id=portal.id,
                          url=current_url, status_code=response.status_code)
+                state.record_fetch_error(response, current_url)
                 return False
+            state.pages_loaded += 1
 
             new_count, stop = self._absorb_listings(
                 items_seq=self._iter_listings(portal, stage, response, current_url, state.run_id),
@@ -265,7 +295,7 @@ class DiscoveryService:
                 })
 
             if stop:
-                return True
+                return _listing_cap_reached(stage, state.mode, state.listings)
             if next_url is None:
                 return False
             current_url = next_url
@@ -328,6 +358,8 @@ class DiscoveryService:
         finally:
             browser.close()
 
+        if resume_state is None:
+            state.raise_if_unreachable()
         log.info("discovery run complete (browser)", portal_id=portal.id,
                  mode=mode, listings=len(state.listings))
         return DiscoveryRun(
@@ -381,7 +413,9 @@ class DiscoveryService:
             if walk.max_pages is not None and page_index >= walk.max_pages:
                 return False
             if response.status_code >= 400:
+                state.record_fetch_error(response, response.final_url)
                 return False
+            state.pages_loaded += 1
             new_count, stop = self._absorb_listings(
                 items_seq=self._iter_html_listings(
                     portal, stage, response, response.final_url, state.run_id
@@ -400,7 +434,7 @@ class DiscoveryService:
                     "page": {"index": page_index, "url": response.final_url},
                 })
             if stop:
-                return True
+                return _listing_cap_reached(stage, state.mode, state.listings)
             if stage.pagination is None or new_count == 0:
                 return False
 
@@ -478,7 +512,12 @@ class DiscoveryService:
         mode: str,
         seen: set[str] | None,
     ) -> tuple[int, bool]:
-        """Apply dedup + seen/max-listings stops; return (new_count, stop)."""
+        """Apply dedup + seen/max-listings stops; return ``(new_count, stop)``.
+
+        ``stop`` ends the current start URL. Whether it also ends the run is
+        decided by :func:`_listing_cap_reached`: a seen listing says nothing
+        about the other start URLs, which may be separate feeds.
+        """
 
         new_count = 0
         stop = False
@@ -491,11 +530,7 @@ class DiscoveryService:
             emitted.add(listing.external_id)
             listings.append(listing)
             new_count += 1
-            if (
-                mode == "incremental"
-                and stage.max_listings is not None
-                and len(listings) >= stage.max_listings
-            ):
+            if _listing_cap_reached(stage, mode, listings):
                 stop = True
                 break
         return new_count, stop
@@ -635,6 +670,8 @@ class DiscoveryService:
             raw_link = read_element_value(link_el, cfg.link_value)
             if not raw_link:
                 continue
+            if cfg.link_template is not None:
+                raw_link = cfg.link_template.format(link=raw_link.strip())
             resolved = urljoin(source_page_url, raw_link)
             canonical = canonicalize_url(
                 resolved,

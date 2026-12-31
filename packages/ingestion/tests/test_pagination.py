@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.discovery.service import DiscoveryService
+from jobfitengine_ingestion.discovery.service import DiscoveryFetchError, DiscoveryService
 from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
 
 
@@ -259,3 +261,40 @@ def test_incremental_stop_when_seen_halts_pagination(tmp_path) -> None:
     result = service.run_incremental(portal, seen_external_ids={"seen-id"})
     assert [listing.external_id for listing in result.listings] == ["new1"]
     assert "https://board.example.com/page/2" not in result.fetched_urls
+
+
+def _two_feeds(tmp_path):
+    return _portal(tmp_path, _HTML_PORTAL_YAML.replace('start_urls: ["/"]', 'start_urls: ["/a", "/b"]'))
+
+
+def test_seen_listing_ends_only_its_own_start_url(tmp_path) -> None:
+    """Each start URL can be a separate feed with its own new listings."""
+    http = FakeHttpClient()
+    for feed, slug in (("a", "old"), ("b", "new")):
+        url = f"https://board.example.com/{feed}"
+        http.register(url, _html_response(url, _card(slug)))
+    http.register("https://board.example.com/page/2",
+                  _html_response("https://board.example.com/page/2", ""))
+    run = DiscoveryService(http).run_incremental(
+        _two_feeds(tmp_path), seen_external_ids={"old"})
+    assert [listing.external_id for listing in run.listings] == ["new"]
+
+
+def test_run_fails_when_no_start_url_answers(tmp_path) -> None:
+    http = FakeHttpClient()
+    for feed in ("a", "b"):
+        url = f"https://board.example.com/{feed}"
+        http.register(url, _html_response(url, "denied", status=403))
+    with pytest.raises(DiscoveryFetchError, match="HTTP 403 from https://board.example.com/a"):
+        DiscoveryService(http).run_full(_two_feeds(tmp_path))
+
+
+def test_run_continues_when_one_start_url_answers(tmp_path) -> None:
+    http = FakeHttpClient()
+    http.register("https://board.example.com/a",
+                  _html_response("https://board.example.com/a", "denied", status=403))
+    http.register("https://board.example.com/b",
+                  _html_response("https://board.example.com/b", _card("x")))
+    http.register("https://board.example.com/page/2",
+                  _html_response("https://board.example.com/page/2", ""))
+    assert len(DiscoveryService(http).run_full(_two_feeds(tmp_path)).listings) == 1

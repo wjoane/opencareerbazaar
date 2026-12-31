@@ -37,7 +37,7 @@ Markers used:
 
 | Word | Plain meaning |
 |---|---|
-| **Portal** | A job website the system collects jobs from (for example Remotive). |
+| **Portal** | A job website the system collects jobs from (for example Working Nomads). |
 | **Pipeline** | The chain of background steps that turns raw job ads into clean, searchable jobs: *collect → clean up → merge duplicates → fill gaps with AI*. |
 | **Cluster** | One job after duplicates are merged. If the same job is posted on 3 sites, you see it once with "3 sources". |
 | **Profile** | Your CV turned into structured data (experience, education, skills). |
@@ -193,11 +193,12 @@ AI calls. For a controlled test, keep only two.
 - [ ] **PREP-09 — Switch two portals back on**
   - **Do:**
     1. Open `config/portals.yml` in a text editor.
-    2. Search for `- id: remotive`. Two lines below it, change
+    2. Search for `- id: workingnomads`. Two lines below it, change
        `  enabled: false` to `  enabled: true`.
-    3. Do the same for `- id: weworkremotely`. If you know two other portals
-       work better, use those instead, and replace `remotive` and
-       `weworkremotely` everywhere in this guide.
+    3. Do the same for `- id: jobicy`. If you know two other portals
+       work better, use those instead, and replace `workingnomads` and
+       `jobicy` everywhere in this guide. Choose small portals: every job
+       can cost one AI call, and `weworkremotely` for example has over 1,200.
     4. Save.
   - **Expect:** ⌨️ `grep -c "^  enabled: true" config/portals.yml` prints `2`.
 
@@ -289,7 +290,7 @@ settings make the whole loop testable in one session.
 - [ ] **FRESH-07 — Create the database tables**
   - **Do:** ⌨️ `make db-migrate`
   - **Expect:** Many `Running upgrade ...` lines. The last one mentions
-    `0019_matching_drift`. No error. Workers may have logged errors about
+    `0020_ats_board_tracking`. No error. Workers may have logged errors about
     missing tables before this step; that is expected.
 
 - [ ] **FRESH-08 — No users exist yet**
@@ -587,23 +588,23 @@ The two portals enabled in PREP-09 are collected in two different ways:
 Keep the **admin dashboard** open in the private window
 (<http://localhost:3000/admin>). It refreshes itself every 10 seconds.
 
-### 5.1 Path A — step by step (portal `remotive`)
+### 5.1 Path A — step by step (portal `workingnomads`)
 
 - [ ] **PIPE-01 — Collect**
-  - **Do:** ⌨️ `make ingest-demo-portal portal=remotive`
+  - **Do:** ⌨️ `make ingest-demo-portal portal=workingnomads`
   - **Expect:** ⏳ 1–10 minutes. It ends without an error and prints a summary
     that includes scraped counts.
   - **Then check:** ⌨️ `jfesql "select status, count(*) from scrape_jobs group by status;"`
     shows mostly `completed`.
 
 - [ ] **PIPE-02 — Clean up (normalize)**
-  - **Do:** ⌨️ `make normalize-demo-portal portal=remotive`
+  - **Do:** ⌨️ `make normalize-demo-portal portal=workingnomads`
   - **Expect:** It ends without an error.
   - **Then check:** ⌨️ `jfesql "select status, count(*) from normalizer_jobs group by status;"`
     is mostly `completed`. A few `failed` rows are possible; note how many.
 
 - [ ] **PIPE-03 — Merge duplicates**
-  - **Do:** ⌨️ `make dedup-demo-portal portal=remotive`
+  - **Do:** ⌨️ `make dedup-demo-portal portal=workingnomads`
   - **Expect:** It ends without an error.
   - **Then check:** ⌨️ `jfesql "select count(*) from job_clusters;"` is
     greater than 0.
@@ -630,29 +631,31 @@ Keep the **admin dashboard** open in the private window
 > some rows itself (the "safety net" picks up anything waiting longer than 5
 > minutes). That is fine. The end result must be the same.
 
-### 5.2 Path B — fully automatic (portal `weworkremotely`)
+### 5.2 Path B — fully automatic (portal `jobicy`)
 
 - [ ] **PIPE-07 — Start one automatic collection**
   - **Do:** ⌨️
 
     ```bash
-    dc exec api python -c "from app.workers.ingestion_tasks import run_portal_incremental_discovery as t; print(t.delay('weworkremotely').id)"
+    dc exec api python -c "from app.workers.ingestion_tasks import run_portal_incremental_discovery as t; print(t.delay('jobicy').id)"
     ```
 
   - **Expect:** It prints one long ID (a task number) and returns immediately.
 
 - [ ] **PIPE-08 — Watch it flow through the dashboard**
-  - **Do:** 🖥️ Watch the admin dashboard for 5–30 minutes. Do not reload; it
-    refreshes itself.
+  - **Do:** 🖥️ Watch the admin dashboard for 10–40 minutes. The portal gives at most
+    100 jobs, with up to one AI call each. Do not reload; it refreshes itself.
   - **Expect:**
     - **Discovery · runs** shows a new run.
     - **Scraping** counts move from queued to completed.
     - Then **Normalization**, **Deduplication** and **Enhancement** fill up.
     - Eventually almost everything for this portal is completed (or skipped).
+      The free AI provider can refuse requests when there are many (error 429);
+      see TROUBLE-02 for `failed` enhancement rows.
 
 - [ ] **PIPE-09 — Portal and run drill-down**
   - **Do:** 🖥️ Use the **Portal filter** dropdown and choose
-    `weworkremotely`, then the **Run filter** dropdown and choose its run.
+    `jobicy`, then the **Run filter** dropdown and choose its run.
   - **Expect:**
     - The donuts now only count that portal or run.
     - The **Runs** table lists runs with Started, Mode, Status, Pages,
@@ -664,12 +667,12 @@ Keep the **admin dashboard** open in the private window
 - [ ] **PIPE-10 — Per-portal log files**
   - **Do:** ⌨️ `ls logs/ingestion/` and then `ls logs/`
   - **Expect:**
-    - `logs/ingestion/` has one folder per portal (`remotive`,
-      `weworkremotely`).
+    - `logs/ingestion/` has one folder per portal (`workingnomads`,
+      `jobicy`).
     - `logs/` has folders `api`, `ingestion`, `normalization`,
       `deduplication`, `enhancement`.
     - Show the newest log lines with
-      ⌨️ `tail -n 20 "logs/ingestion/weworkremotely/$(ls -t logs/ingestion/weworkremotely | head -1)"`.
+      ⌨️ `tail -n 20 "logs/ingestion/jobicy/$(ls -t logs/ingestion/jobicy | head -1)"`.
       Each line is plain text (not JSON) with a timestamp and a level such as
       `INFO`.
 
@@ -1321,7 +1324,7 @@ scores, and the maintenance job runs every **5 minutes**.
 
 - [ ] **LOOP-08 — New jobs are scored automatically**
   - **Do:**
-    1. ⌨️ Run PIPE-07 again (a new automatic collection for weworkremotely).
+    1. ⌨️ Run PIPE-07 again (a new automatic collection for jobicy).
     2. ⏳ Wait until enhancement has finished on the dashboard, plus a few
        minutes.
     3. 🖥️ Reload /matches.
@@ -1650,7 +1653,7 @@ file.
 
     ```bash
     for a in ingestion normalization deduplication; do
-      echo "== $a"; tail -n 5 logs/$a/weworkremotely/$D.log
+      echo "== $a"; tail -n 5 logs/$a/jobicy/$D.log
     done
     ```
 
@@ -1686,7 +1689,7 @@ file.
 
 - [ ] **LOG-07 — Follow one task through the logs**
   - **Do:** Copy an 8-character code in square brackets, such as `[99f36592]`,
-    from a line in `logs/normalization/weworkremotely/`. Then run
+    from a line in `logs/normalization/jobicy/`. Then run
     ⌨️ `grep -rhF "[99f36592]" logs/ | sort` with your code.
   - **Expect:** All lines of that one task, in order of time, and all about the
     same job.

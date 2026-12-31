@@ -1,14 +1,14 @@
 key: normalization/salary_max
-version: 1
+version: 2
 description: >-
-  Highest base pay stated for this job, as a plain number without separators or currency; equal to salary_min when one amount is stated, null when no pay is stated. Never estimate.
+  Highest base pay of the same range as salary_min, in the same currency, as a plain number without separators or currency; equal to salary_min when one amount is stated, null when no pay is stated. Never estimate.
 input_vars:
   - extracted.description_plain
 refusal_output: "cannot_determine"
 template: |
   From the following job description, extract this value: the highest base pay, as a plain number without separators or currency; the single amount when only one is stated.
   Use only pay stated for this job; never estimate it, and ignore bonuses, budgets,
-  revenue and funding figures.
+  revenue and funding figures. When there are several ranges, use the first one.
   Output only the value. Output 'cannot_determine' if no pay is stated.
 
   Job description:

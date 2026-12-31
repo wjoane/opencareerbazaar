@@ -57,3 +57,38 @@ def test_apply_field_map_rejects_bad_spec() -> None:
         apply_field_map({}, {"a": {"unsupported": 1}})
     with pytest.raises(TypeError):
         apply_field_map({}, {"a": 123})  # type: ignore[dict-item]
+
+
+def test_join_skips_missing_parts() -> None:
+    raw, paths, partial = apply_field_map(
+        {"city": "Paris", "region": None, "country": "France"},
+        {"location": {"join": ["city", "region", "country"], "separator": ", "}},
+    )
+    assert raw == {"location": "Paris, France"}
+    assert paths == {"location": "<join>"}
+    assert partial is False
+
+
+def test_join_over_each_item_of_a_list() -> None:
+    raw, _, _ = apply_field_map(
+        {"intro": "<p>Hi</p>", "lists": [{"text": "A", "content": "1"}, {"text": "B", "content": "2"}]},
+        {"body": {"join": [
+            "intro",
+            {"each": "lists", "join": [{"literal": "<h3>"}, "text", {"literal": "</h3>"}, "content"]},
+        ]}},
+    )
+    assert raw["body"] == "<p>Hi</p><h3>A</h3>1<h3>B</h3>2"
+
+
+def test_join_writes_booleans_as_json_and_without_values_is_missing() -> None:
+    raw, _, partial = apply_field_map(
+        {"remote": False, "hybrid": True},
+        {"mode": {"join": ["remote", "hybrid"], "separator": "/"}, "none": {"join": ["x"]}},
+    )
+    assert raw == {"mode": "false/true", "none": None}
+    assert partial is True
+
+
+def test_unknown_spec_is_rejected() -> None:
+    with pytest.raises(ValueError, match="Unsupported field-map dict"):
+        apply_field_map({}, {"a": {"glue": ["b"]}})
