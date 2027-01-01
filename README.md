@@ -32,7 +32,10 @@ flowchart TD
     WEB --> R
 
     PG -. planned .-> VDB[(Qdrant - planned retrieval)]
-    PG -. planned .-> LF[LLM Labeling] -.-> MT[Model Training] -.-> BS[Batch Scoring] -.-> PG
+    PG --> M[Matching: LLM scoring, then a trained model per profile]
+    M --> PG
+    M --> LLM
+    M --> MLF[MLflow: training runs and models]
 ```
 
 The pipeline stages hand work to each other through Postgres outbox tables
@@ -144,7 +147,7 @@ public APIs only.
 | `apps/web` | Frontend engineer |
 | `packages/ai`, `packages/llm_gateway` | AI engineer |
 | `packages/ingestion` / `normalization` / `deduplication` / `enhancement` / `documents` | Data/backend engineer |
-| `packages/matching` | ML / AI-product engineer (planned) |
+| `packages/matching` | ML / AI-product engineer |
 | `infra` | Platform engineer |
 | `docs` | Shared ownership |
 
@@ -153,7 +156,7 @@ public APIs only.
 ```bash
 cp .env-example .env   # then set OPENROUTER_API_KEY/GEMINI_API_KEY or a local model
 make dev-up            # build + start the development stack
-make db-migrate        # apply Alembic migrations (0001-0012)
+make db-migrate        # apply Alembic migrations
 make test              # backend + frontend + package tests, all in Docker
 ```
 
@@ -263,14 +266,13 @@ the contract (`packages/<name>/README.md`). Prompts live in
 
 ## Configuration
 
-- `cp .env-example .env`; never commit `.env`. Variables that no code reads
-  yet are labeled "future work" inline.
+- `cp .env-example .env`; never commit `.env`.
 - Key groups: Postgres/Redis/MinIO connections; LLM gateway
   (`LITELLM_BASE_URL`, `DEFAULT_CHAT_MODEL`, provider keys); crawling
   (`PORTALS_CONFIG_PATH`, robots toggle — user agent and rate limits are
   per-portal in `portals.yml`); fuzzy matching (`FUZZY_*`); logging
   (`LOG_LEVEL`, `LOG_<COMPONENT>_LEVEL` for
-  `ingestion|normalization|deduplication|enhancement|documents|api`,
+  `ingestion|normalization|deduplication|enhancement|documents|matching|api`,
   `LOG_DIR`); scrape spool/dispatch (`SCRAPE_*`); outbox drain
   (`OUTBOX_*`); discovery scheduling (`DISCOVERY_*`); resume upload
   (`S3_BUCKET_DOCUMENTS`, `RESUME_MAX_SIZE_MB`).
@@ -278,14 +280,15 @@ the contract (`packages/<name>/README.md`). Prompts live in
   scraping, normalization, and enhancement blocks. Reference:
   [`config/portals-yml-reference.md`](config/portals-yml-reference.md).
 - Compose: `docker-compose.yml` (base) + `docker-compose.dev.yml` (hot
-  reload, bind mounts) + `docker-compose.prod.yml` (deployment rehearsal;
-  not a hardened production setup).
+  reload, bind mounts) + `docker-compose.server.yml` (servers: published
+  images behind Caddy) or `docker-compose.ci.yml` (checks on GitHub).
 
 ## Testing
 
 ```bash
 make test              # test-api + test-web + test-packages (all in Docker)
 make test-integration  # opt-in Docker integration tests (sets *_INTEGRATION_TEST=1)
+make format            # ruff format + prettier over the whole repository
 make lint              # ruff + mypy + pylint + vulture (api & packages), web lint + knip
 ```
 
@@ -293,7 +296,8 @@ Per-suite targets exist (`make test-api`, `make test-web`,
 `make test-<package>`); see [`tests/README.md`](tests/README.md).
 Conventions: unit tests never call real LLMs
 (`DeterministicFakeCompletionClient`), Docker only for integration tests.
-There is no CI yet (CI/CD is planned): run `make lint`, `make test`, and
+GitHub runs the same targets on every pull request ([`ci.yml`](.github/workflows/ci.yml)). Before
+opening one, run `make format`, `make lint`, `make test`, and
 `make test-integration` locally before merging.
 
 ## Operational runbook
@@ -310,7 +314,6 @@ The short version of day-to-day operations:
   [`packages/shared/README.md`](packages/shared/README.md).
 - Every schema change ships as an Alembic migration; `make db-migrate`
   applies, `make db-revision msg="..."` creates.
-- `make prod-up` / `make prod-down` rehearse the production overlay.
 
 ## Troubleshooting
 
@@ -340,6 +343,13 @@ The short version of day-to-day operations:
 - [`docs/roadmap.md`](docs/roadmap.md) — planned work and long-term vision
 - [`docs/specs/`](docs/specs/) — feature specs (user auth, job matching)
 - Package/app READMEs — canonical usage docs for each module
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to take part and [SECURITY.md](SECURITY.md) to
+report a security problem. OpenCareerBazaar is published under the
+[GNU Affero General Public License, version 3](LICENSE): if you change it and let others
+use it over a network, you must offer them your source code.
 
 ## AI implementation rules
 

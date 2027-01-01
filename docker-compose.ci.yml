@@ -1,0 +1,13 @@
+# Overrides for the checks on GitHub (.github/workflows/ci.yml). They run on the
+# code inside the images and publish no ports. Only the example configuration is
+# mounted, because tests read it from /config.
+services:
+  api:
+    build:
+      target: development
+    volumes:
+      - ./config/portals.example.yml:/config/portals.example.yml:ro
+
+  web:
+    build:
+      target: development

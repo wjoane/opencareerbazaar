@@ -161,8 +161,8 @@ score's identity. The consequence:
 - **Narrowing** the filter hides rows from the matches view but keeps their
   scores; re-widening surfaces them again without re-scoring.
 
-Scoring and backfill on filter save ship in M27; the matches view is **planned
-(M28)**. The filter model and its endpoints shipped in M26.
+Scoring and backfill on filter save ship in M27; the matches view
+shipped in M28. The filter model and its endpoints shipped in M26.
 
 ### Stored-filter validation
 

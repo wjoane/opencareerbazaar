@@ -1,22 +1,26 @@
+import json
+from typing import Annotated
 from urllib.parse import quote
 
 from pydantic import Field, computed_field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: str = "development"
-    project_name: str = "opencareerbazaar"
-    cors_allowed_origins: list[str] = ["http://localhost:3000"]
+    cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
-    def _parse_cors_origins(cls, v: object) -> list[str]:
-        if isinstance(v, str):
-            return [o.strip() for o in v.split(",") if o.strip()]
-        return v  # type: ignore[return-value]
+    def _parse_cors_origins(cls, v: object) -> object:
+        """Accept a comma-separated list as well as a JSON list."""
+        if not isinstance(v, str):
+            return v
+        if v.lstrip().startswith("["):
+            return json.loads(v)
+        return [o.strip() for o in v.split(",") if o.strip()]
 
     # Logging
     log_level: str = "INFO"
