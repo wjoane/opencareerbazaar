@@ -23,7 +23,7 @@ use modest request rates.
 
 ## Make a change
 
-1. Create a branch from `master`.
+1. Create a branch from `main`.
 2. Keep the change small and about one thing. Do not change unrelated code.
 3. Follow the conventions in [AGENTS.md](AGENTS.md). They apply to people and AI agents.
 4. Update the tests and the documentation in the same change.

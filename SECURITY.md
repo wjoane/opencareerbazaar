@@ -22,7 +22,7 @@ report, keep you informed, and credit you when the fix is published if you wish.
 
 ## Supported versions
 
-There are no releases yet. Only the latest state of `master` receives security fixes.
+There are no releases yet. Only the latest state of `main` receives security fixes.
 
 ## If you run your own installation
 

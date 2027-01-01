@@ -8,7 +8,7 @@ from T4 on, see [§12](#12-tasks)
 
 The repository has never been pushed, no check runs automatically, and the
 application has never been deployed. A lost laptop would lose the project, and a
-broken change reaches `master` unless someone remembers to run `make lint`,
+broken change reaches `main` unless someone remembers to run `make lint`,
 `make test` and `make test-integration`.
 
 M35 publishes the code on GitHub, checks and formats every pull request, and
@@ -20,7 +20,7 @@ deploys every merge to a test server. **Production is deferred**
 - The code is public on GitHub under an open-source license.
 - Every pull request is formatted, linted and tested automatically. Formatting
   changes are committed to the branch by a bot.
-- A pull request can merge into `master` only when all checks pass.
+- A pull request can merge into `main` only when all checks pass.
 - Every merge builds the Docker images and deploys them to the test server.
 - A failed deployment puts back the previous version and its data without help.
 
@@ -44,7 +44,7 @@ were approved with the plan.
 | # | Decision | Choice |
 |---|---|---|
 | 1 | Repository | Public, `wjoane/opencareerbazaar`: personal account, GitHub Free |
-| 2 | First push | Only `master`. Older branches, including `production`, stay local |
+| 2 | First push | Only `main`. Older branches, including `production`, stay local |
 | 3 | License | AGPL, version 3 only (`AGPL-3.0-only`), in place before the first push |
 | 4 | Formatting | One commit formats the whole repository, then the bot is switched on |
 | 5 | Test server | A new rented VPS with Docker Compose |
@@ -73,7 +73,7 @@ flowchart TD
     B --> T[Tests] --> OK
     B --> I[Integration tests] --> OK
     OK -->|no| X[Merge blocked]
-    OK -->|yes| M[Squash merge to master]
+    OK -->|yes| M[Squash merge to main]
     M --> IMG[Build images, push to GHCR]
     IMG --> DT[Deploy to test]
     DT -->|success| LIVE[New version runs on test]
@@ -102,14 +102,14 @@ New files:
    `pyproject.toml` and in `apps/web/package.json`.
 2. Check that the licenses of all Python and npm dependencies are compatible with
    AGPL-3.0.
-3. Scan the history of `master` with gitleaks.
+3. Scan the history of `main` with gitleaks.
 
 Results on 1 January 2027:
 
 - **Licenses:** every installed Python and npm dependency is compatible.
 - **Secrets:** gitleaks reports 13 findings, all false: prompt names (`prompt_key`) and
   test values. Repeat the scan right before the push.
-- **Addresses:** all commits on `master` use `git@wjoane.me`.
+- **Addresses:** all commits on `main` use `git@wjoane.me`.
 
 Two things need no action, but must be known:
 
@@ -117,21 +117,21 @@ Two things need no action, but must be known:
 - Some default passwords from `.env-example` are in the history. **No server may
   use them.**
 
-Only `master` is pushed: `git push -u origin master`. Never use `--mirror` or
+Only `main` is pushed: `git push -u origin main`. Never use `--mirror` or
 `--all`: the other branches stay local.
 
 All commits use `git@wjoane.me`. In the GitHub
 account, this must also be the address for web-based commits, because GitHub
 writes the squash merges. Check before the push that no other personal address
-appears: `git log master --format='%ae%n%ce' | sort -u`.
+appears: `git log main --format='%ae%n%ce' | sort -u`.
 
-### 6.2 Rules for `master`
+### 6.2 Rules for `main`
 
 A repository ruleset, available for public repositories on GitHub Free:
 
 - Changes only through a pull request, with 0 required approvals.
 - Required checks: `format`, `lint`, `test`, `test-integration`.
-- The branch must be up to date with `master`.
+- The branch must be up to date with `main`.
 - Only squash merges. Force pushes and deletion are blocked.
 - The bypass list is empty, so the rules also apply to the owner.
 
@@ -149,11 +149,11 @@ scanning with push protection is on.
 
 The environment also has the variables `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`
 (the server's SSH fingerprint, so that the connection cannot be redirected). It
-accepts only workflows started from `master`.
+accepts only workflows started from `main`.
 
 ## 7. Checks on pull requests (`ci.yml`)
 
-The workflow runs for each pull request against `master`. A newer commit cancels
+The workflow runs for each pull request against `main`. A newer commit cancels
 the older run. The deleted workflow is the starting point:
 `git show 9d1aaec^:.github/workflows/ci.yml`.
 
@@ -202,14 +202,14 @@ On 31 December 2026, 262 of 432 Python files did not match `ruff format`, and
 2. Extend `make format` to `packages/`, `tests/` and `scripts/`.
 3. Format everything in one commit that contains nothing else.
 4. Add that commit to `.git-blame-ignore-revs` in the next commit. Use the commit ID on
-   `master`, so do this while merging.
+   `main`, so do this while merging.
 
-This must reach `master` unsquashed, before the rules exist, because a squash merge
+This must reach `main` unsquashed, before the rules exist, because a squash merge
 would change the commit ID.
 
 ## 8. Images
 
-A merge to `master` builds and pushes three images:
+A merge to `main` builds and pushes three images:
 
 | Image | Used by |
 |---|---|
@@ -339,7 +339,7 @@ The `deploy` user's SSH key can only run `/usr/local/bin/ocb-deploy`. It belongs
 root and is not changed by deployments. It:
 
 1. accepts exactly one argument, a full commit ID, and refuses anything else;
-2. checks that the commit is part of `master` in the public repository;
+2. checks that the commit is part of `main` in the public repository;
 3. fetches that version into `releases/<commit>/`;
 4. starts `infra/deploy/deploy.sh` of that version.
 
@@ -402,7 +402,7 @@ and on test a request for the password.
 
 ### 10.4 Workflow
 
-`deploy.yml` starts after each push to `master`, builds the images and
+`deploy.yml` starts after each push to `main`, builds the images and
 deploys them to the test server. A running deployment is never cancelled. If several merges
 wait, only the newest is deployed.
 
@@ -418,7 +418,7 @@ names, results and the commit ID. Command output, container logs and errors go t
 |---|---|
 | A fork's pull request reads secrets | Only `pull_request` is used, never `pull_request_target`; outside runs need approval |
 | A changed third-party action runs our jobs | All actions are pinned to a commit ID; the workflow token is read-only unless a job needs more |
-| A stolen deploy key gives a shell | The key can only start `ocb-deploy`, with a commit from `master` |
+| A stolen deploy key gives a shell | The key can only start `ocb-deploy`, with a commit from `main` |
 | Build code takes over a server | Checks run on GitHub's machines. No self-hosted runner, which is unsafe for public repositories |
 | Known default passwords are used | Step 3 refuses the values from `.env-example` |
 | Resume data on the test server | Only fictional resumes on test, as in the [manual test guide](../manual-test-guide.md) |
@@ -432,7 +432,7 @@ Let's Encrypt; GitHub Actions to the servers over SSH.
 |---|---|---|
 | T1 | License, `CONTRIBUTING.md`, `SECURITY.md`; correct the outdated docs and unused settings listed in the [roadmap](../roadmap.md) | Agent |
 | T2 | Pin formatters and dependencies, extend `make format`, format everything (§7.2) | Agent |
-| T3 | Secret scan, create the GitHub repository, push `master` (§6.1) | Owner, with prepared commands |
+| T3 | Secret scan, create the GitHub repository, push `main` (§6.1) | Owner, with prepared commands |
 | T4 | `ci.yml`, format bot, ruleset (§6.2, §7) | Agent; owner adds key and settings |
 | T5 | Images, `docker-compose.server.yml`, Caddy (§8, §9.2); more free providers in the AI router (§9.4) | Agent; owner creates the provider accounts |
 | T6 | `ocb-deploy`, `deploy.sh` and their tests (§10) | Agent |
@@ -440,8 +440,8 @@ Let's Encrypt; GitHub Actions to the servers over SSH.
 | T8 | Deploy workflow, runbook, final checks | Agent; owner adds environment secrets |
 
 Order: T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8. T1 and T2 are made on
-`feature/M35-ci-cd` and merged into `master` locally before the first push, while the
-rules do not exist yet. The formatting commit is added to `master` as its own commit,
+`feature/M35-ci-cd` and merged into `main` locally before the first push, while the
+rules do not exist yet. The formatting commit is added to `main` as its own commit,
 not squashed with other changes. T4 to T8 each go through a pull request. T7 can start at any time.
 
 Also update: `README.md` ("There is no CI yet"), `infra/README.md`, `.env-example`,
@@ -455,7 +455,7 @@ M35 is done when each of these has been shown once:
 |---|---|
 | 1 | A badly formatted pull request gets one bot commit, and all checks run on that commit |
 | 2 | A pull request with a failing test cannot be merged, also not by the owner |
-| 3 | A direct push to `master` is refused |
+| 3 | A direct push to `main` is refused |
 | 4 | A pull request from a fork runs without secrets, and the format check only reports |
 | 5 | A merge appears on `test.opencareerbazaar.org` without manual steps |
 | 6 | The site asks for the password; ports other than 22, 80 and 443 are closed |
