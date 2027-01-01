@@ -1,6 +1,6 @@
 import pytest
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     FilesystemSpoolStore,
     S3SpoolStore,
     SpoolPartNotFound,

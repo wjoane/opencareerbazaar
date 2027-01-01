@@ -37,7 +37,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     FakeHttpClient,
     S3ArtifactStore,
     boto3_client_from_env,
@@ -49,7 +49,7 @@ from app.db import session as db_session
 from app.models import canonical, cluster as cluster_models, enhancement, ingestion as ing
 from app.scripts import dedup_demo, enhance_demo, ingest_demo, normalize_demo
 from app.workers import normalization_tasks
-from jobfitengine_normalization.enums import NormalizationStatus
+from opencareerbazaar_normalization.enums import NormalizationStatus
 
 pytestmark = pytest.mark.usefixtures("integration_env_or_skip")
 
@@ -153,7 +153,7 @@ def session_factory(test_engine):
 
 @pytest.fixture()
 def s3_store():
-    bucket = os.environ.get("S3_BUCKET_RAW", "jobfitengine-raw")
+    bucket = os.environ.get("S3_BUCKET_RAW", "opencareerbazaar-raw")
     prefix = "ingestion-demo-flow-e2e"
     client = boto3_client_from_env(
         endpoint_url=os.environ.get("S3_ENDPOINT_URL"),

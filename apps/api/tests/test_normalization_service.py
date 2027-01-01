@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from app.db.base import Base
 from app.models import canonical, ingestion as ing
 from app.services.normalization.service import NormalizationService
-from jobfitengine_normalization import (
+from opencareerbazaar_normalization import (
     NormalizationStatus,
     NormalizedCompany,
     NormalizedJobVersion,

@@ -1,6 +1,6 @@
 """Deterministic holdout-split helpers shared by the ML test modules.
 
-Mirrors :func:`jobfitengine_matching.training._holdout_bucket` so tests can
+Mirrors :func:`opencareerbazaar_matching.training._holdout_bucket` so tests can
 force specific ``cluster_id``s onto the train or holdout side without depending
 on the trainer's private function.
 """

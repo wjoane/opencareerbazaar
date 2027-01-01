@@ -50,7 +50,7 @@ def set_session_cookie(response: Response, token: str) -> None:
     """
     max_age = settings.session_ttl_days * 86400
     response.set_cookie(
-        key="jfe_session",
+        key="ocb_session",
         value=token,
         max_age=max_age,
         httponly=True,
@@ -66,7 +66,7 @@ def clear_session_cookie(response: Response) -> None:
     Args:
         response: FastAPI Response object to clear cookie from.
     """
-    response.delete_cookie(key="jfe_session", path="/", secure=_cookie_secure())
+    response.delete_cookie(key="ocb_session", path="/", secure=_cookie_secure())
 
 
 def get_current_user(
@@ -75,7 +75,7 @@ def get_current_user(
 ) -> User:
     """Dependency to extract and validate the current user from session cookie.
 
-    Reads the jfe_session cookie, resolves it via AuthService, and returns the
+    Reads the ocb_session cookie, resolves it via AuthService, and returns the
     user. Raises 401 Unauthorized if the cookie is missing or invalid.
 
     Args:
@@ -88,7 +88,7 @@ def get_current_user(
     Raises:
         HTTPException: 401 if cookie missing or invalid.
     """
-    token = request.cookies.get("jfe_session")
+    token = request.cookies.get("ocb_session")
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
 

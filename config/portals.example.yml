@@ -6,7 +6,7 @@ portals:
   base_url: https://api.lever.co
   default_driver: json_api
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 30
     concurrency: 1
@@ -104,7 +104,7 @@ portals:
   base_url: https://api.ashbyhq.com
   default_driver: json_api
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 30
     concurrency: 1
@@ -186,7 +186,7 @@ portals:
   base_url: https://api.ashbyhq.com
   default_driver: json_api
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 120
     concurrency: 1
@@ -287,7 +287,7 @@ portals:
   base_url: https://api.lever.co
   default_driver: json_api
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 120
     concurrency: 1
@@ -370,7 +370,7 @@ portals:
   base_url: https://boards-api.greenhouse.io
   default_driver: json_api
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 120
     concurrency: 1
@@ -429,7 +429,7 @@ portals:
   base_url: https://api.smartrecruiters.com
   default_driver: json_api
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 120
     concurrency: 1
@@ -501,7 +501,7 @@ portals:
   base_url: https://{site}.recruitee.com
   default_driver: json_api
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 120
     concurrency: 1
@@ -610,7 +610,7 @@ portals:
   base_url: https://apply.workable.com
   default_driver: json_api
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 120
     concurrency: 1
@@ -706,7 +706,7 @@ portals:
   base_url: https://www.realworkfromanywhere.com
   default_driver: html
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 30
     concurrency: 1
@@ -806,7 +806,7 @@ portals:
   base_url: https://workew.com
   default_driver: html
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 30
     concurrency: 1
@@ -906,7 +906,7 @@ portals:
   base_url: https://www.actiris.brussels
   default_driver: html
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 30
     concurrency: 1
@@ -1003,7 +1003,7 @@ portals:
   base_url: https://weworkremotely.com
   default_driver: rss_feed
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 30
     concurrency: 1
@@ -1119,7 +1119,7 @@ portals:
   base_url: https://remotive.com
   default_driver: rss_feed
   request:
-    user_agent: jobfitengine-ingestion/0.1 (+https://jobfitengine.com)
+    user_agent: opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)
   rate_limit:
     requests_per_minute: 30
     concurrency: 1

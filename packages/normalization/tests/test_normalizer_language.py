@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from jobfitengine_shared.enums import CefrLevel, LanguageRequirement
-from jobfitengine_normalization.normalizers.language import (
+from opencareerbazaar_shared.enums import CefrLevel, LanguageRequirement
+from opencareerbazaar_normalization.normalizers.language import (
     _LANG_MAP,
     _requirement_from_hint,
     parse_actiris_languages_html,

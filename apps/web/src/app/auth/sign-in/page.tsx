@@ -14,7 +14,7 @@ export default function Page() {
             <div className="mb-8 text-center">
               <h1 className="text-2xl font-bold">Sign in</h1>
               <p className="text-muted-foreground mt-2">
-                Enter your credentials to access jobfitengine
+                Enter your credentials to access OpenCareerBazaar
               </p>
             </div>
             <SignInForm />

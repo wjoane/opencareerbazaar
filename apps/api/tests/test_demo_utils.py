@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 from app.scripts._demo_utils import write_summary
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 
 def test_write_summary_stores_and_prints_the_counts(tmp_path, capsys) -> None:

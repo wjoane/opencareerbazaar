@@ -26,8 +26,8 @@ from app.services.deduplication.matchers import TieredMatcher
 from app.services.deduplication.service import DeduplicationService
 from app.workers.celery_app import celery_app
 from app.workers.enhancement_tasks import enhance_cluster
-from jobfitengine_deduplication import DedupJobStatus
-from jobfitengine_shared.logging import get_logger, portal_log_scope
+from opencareerbazaar_deduplication import DedupJobStatus
+from opencareerbazaar_shared.logging import get_logger, portal_log_scope
 
 def _mark_outbox_failed(
     factory: Callable[..., Any],

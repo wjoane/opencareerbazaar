@@ -2,12 +2,12 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from jobfitengine_ingestion.contracts import (
+from opencareerbazaar_ingestion.contracts import (
     HttpEnvelope,
     RawScrapeResult,
     SourceTrace,
 )
-from jobfitengine_ingestion.storage.filesystem import FilesystemArtifactStore
+from opencareerbazaar_ingestion.storage.filesystem import FilesystemArtifactStore
 
 
 def _result(external_id: str = "abc123") -> RawScrapeResult:

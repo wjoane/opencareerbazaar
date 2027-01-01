@@ -20,12 +20,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.crawler_policy import PolicyHttpClient
-from jobfitengine_ingestion.discovery.service import DiscoveryService
-from jobfitengine_ingestion.http import FakeHttpClient
-from jobfitengine_ingestion.playwright_runtime import install_auth_scope_route
-from jobfitengine_ingestion.scrapers.playwright_driver import PlaywrightScraperDriver
+from opencareerbazaar_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.crawler_policy import PolicyHttpClient
+from opencareerbazaar_ingestion.discovery.service import DiscoveryService
+from opencareerbazaar_ingestion.http import FakeHttpClient
+from opencareerbazaar_ingestion.playwright_runtime import install_auth_scope_route
+from opencareerbazaar_ingestion.scrapers.playwright_driver import PlaywrightScraperDriver
 
 _AUTH_BROWSER_PORTAL_YAML = """
 version: 1
@@ -324,7 +324,7 @@ def test_listing_browser_click_next_invokes_policy_before_click() -> None:
     Playwright; we only need the policy hook ordering to fire.
     """
 
-    from jobfitengine_ingestion.discovery.listing_browser import (
+    from opencareerbazaar_ingestion.discovery.listing_browser import (
         PlaywrightListingPageBrowser,
     )
 

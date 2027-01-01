@@ -1,9 +1,9 @@
 import pytest
 
-from jobfitengine_llm_gateway.clients.base import CompletionClient
-from jobfitengine_llm_gateway.clients.fake import DeterministicFakeCompletionClient
-from jobfitengine_llm_gateway.contracts import CompletionRequest
-from jobfitengine_llm_gateway.errors import CompletionError
+from opencareerbazaar_llm_gateway.clients.base import CompletionClient
+from opencareerbazaar_llm_gateway.clients.fake import DeterministicFakeCompletionClient
+from opencareerbazaar_llm_gateway.contracts import CompletionRequest
+from opencareerbazaar_llm_gateway.errors import CompletionError
 
 
 def test_fake_satisfies_protocol():

@@ -1,13 +1,13 @@
 import logging
 
-from jobfitengine_ai.prompts.model import PromptTemplate
-from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
-from jobfitengine_llm_gateway.errors import CompletionError
+from opencareerbazaar_ai.prompts.model import PromptTemplate
+from opencareerbazaar_llm_gateway import DeterministicFakeCompletionClient
+from opencareerbazaar_llm_gateway.errors import CompletionError
 
-import jobfitengine_normalization.extractors.llm as _llm_mod
-from jobfitengine_normalization.config import FieldStrategy
-from jobfitengine_normalization.extractors.base import ExtractorContext
-from jobfitengine_normalization.extractors.llm import LLMExtractor
+import opencareerbazaar_normalization.extractors.llm as _llm_mod
+from opencareerbazaar_normalization.config import FieldStrategy
+from opencareerbazaar_normalization.extractors.base import ExtractorContext
+from opencareerbazaar_normalization.extractors.llm import LLMExtractor
 
 
 def _ctx(description: str | None) -> ExtractorContext:

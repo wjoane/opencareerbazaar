@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from jobfitengine_normalization.extractors.base import ExtractorContext, _resolve_path
+from opencareerbazaar_normalization.extractors.base import ExtractorContext, _resolve_path
 
 
 def test_extractor_context_extracted_defaults_to_empty_dict() -> None:
@@ -61,8 +61,8 @@ def test_resolve_path_extracted_traverses_through_non_dict_returns_none() -> Non
 
 
 def test_regex_reads_from_extracted_field() -> None:
-    from jobfitengine_normalization.config import FieldStrategy
-    from jobfitengine_normalization.extractors.regex import RegexExtractor
+    from opencareerbazaar_normalization.config import FieldStrategy
+    from opencareerbazaar_normalization.extractors.regex import RegexExtractor
 
     ctx = ExtractorContext(
         raw={}, envelope={"raw": {}},

@@ -14,7 +14,7 @@ from typing import Any, Callable, Iterable, Sequence
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from jobfitengine_shared.logging import Logger, get_logger
+from opencareerbazaar_shared.logging import Logger, get_logger
 
 from app.models import IngestionPortal, ScrapeJob
 

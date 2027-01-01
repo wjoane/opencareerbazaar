@@ -1,11 +1,11 @@
-# jobfitengine-shared
+# opencareerbazaar-shared
 
 Cross-package utilities. Depend on this package instead of
 reimplementing string normalization or fuzzy matching.
 
 ## Modules
 
-### `jobfitengine_shared.text` (stdlib only)
+### `opencareerbazaar_shared.text` (stdlib only)
 
 - `normalize_for_match(value, *, case_sensitive=False, fold_accents=True,
   collapse_ws=True)` — the single string-identity normalizer. Use it
@@ -22,7 +22,7 @@ reimplementing string normalization or fuzzy matching.
 
 Importing this module does NOT pull in rapidfuzz.
 
-### `jobfitengine_shared.urls` (stdlib only)
+### `opencareerbazaar_shared.urls` (stdlib only)
 
 - `canonicalize_url(listing_url, *, source_page_url=None, base_url="")` —
   stable canonical form of a URL for deduplication (resolve relative, drop
@@ -31,9 +31,9 @@ Importing this module does NOT pull in rapidfuzz.
 - `resolve_url(listing_url, *, source_page_url, base_url)` — resolve a
   possibly-relative URL against the page or base URL.
 
-Moved here from `jobfitengine_ingestion` in M14.
+Moved here from `opencareerbazaar_ingestion` in M14.
 
-### `jobfitengine_shared.mapping` (stdlib only)
+### `opencareerbazaar_shared.mapping` (stdlib only)
 
 - `extract(value, path)` — read a value at a restricted JSON path
   (`a.b[0].c`); returns `None` for missing paths rather than raising.
@@ -43,9 +43,9 @@ Moved here from `jobfitengine_ingestion` in M14.
 - `join_values(values, separator)` — join usable values, or `None` if none.
 - `FieldSpec = str | dict[str, Any]`.
 
-Moved here from `jobfitengine_ingestion` in M14.
+Moved here from `opencareerbazaar_ingestion` in M14.
 
-### `jobfitengine_shared.enums` (stdlib only)
+### `opencareerbazaar_shared.enums` (stdlib only)
 
 Canonical job-domain `StrEnum` vocabulary — `JobStatus`, `EmploymentType`,
 `ContractTerm`, `Seniority`, `RemotePolicy`, `WfaPolicy`, `VisaSponsorship`,
@@ -60,11 +60,11 @@ lowest to highest (`A1 … C2, NATIVE`). Single source of truth for ranking
 `CefrLevel` values, shared by the cluster language filter and the
 `packages/matching` fit-features so both rank proficiency identically.
 
-Moved here from `jobfitengine_normalization` in M14. (The pipeline-state enums
+Moved here from `opencareerbazaar_normalization` in M14. (The pipeline-state enums
 `NormalizationStatus`, `ExtractionStrategy`, `ValidationStatus` stay in
-`jobfitengine_normalization.enums`.)
+`opencareerbazaar_normalization.enums`.)
 
-### `jobfitengine_shared.fuzzy` (rapidfuzz)
+### `opencareerbazaar_shared.fuzzy` (rapidfuzz)
 
 - `FuzzyStringMatcher(config)` with:
   - `similarity(left, right) -> int` — a 0-100 score (no decision).
@@ -77,13 +77,13 @@ Moved here from `jobfitengine_normalization` in M14. (The pipeline-state enums
 - Defaults: `DEFAULT_SIMILARITY_THRESHOLD=90`, `DEFAULT_MAX_EDIT_DISTANCE=1`,
   `DEFAULT_MIN_LENGTH=5`.
 
-### `jobfitengine_shared.logging` (loguru)
+### `opencareerbazaar_shared.logging` (loguru)
 
 Structured plain-text file logging. One line per event at
 `<LOG_DIR>/<component>/<domain>/<YYYY-MM-DD>.log`.
 
 ```python
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 log = get_logger("ingestion", "workew")   # domain = portal id, or "general"
 log = get_logger("normalization")         # portal of the current portal_log_scope, else "general"
 log.info("scan complete", jobs=42)

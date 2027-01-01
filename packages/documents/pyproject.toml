@@ -1,5 +1,5 @@
 [project]
-name = "jobfitengine-documents"
+name = "opencareerbazaar-documents"
 version = "0.1.0"
 description = "Resume parsing and structured candidate-profile extraction"
 requires-python = ">=3.12"
@@ -7,9 +7,9 @@ dependencies = [
   "pydantic>=2.8.0",
   "pypdf>=4.2.0",
   "python-docx>=1.1.0",
-  "jobfitengine-shared",
-  "jobfitengine-ai",
-  "jobfitengine-llm-gateway",
+  "opencareerbazaar-shared",
+  "opencareerbazaar-ai",
+  "opencareerbazaar-llm-gateway",
 ]
 
 [project.optional-dependencies]
@@ -65,4 +65,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["jobfitengine_documents*"]
+include = ["opencareerbazaar_documents*"]

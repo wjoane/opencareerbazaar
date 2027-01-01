@@ -1,4 +1,4 @@
-from jobfitengine_shared.urls import canonicalize_url, resolve_url
+from opencareerbazaar_shared.urls import canonicalize_url, resolve_url
 
 
 def test_resolve_relative_against_source_page() -> None:

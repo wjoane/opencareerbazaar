@@ -7,8 +7,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from jobfitengine_deduplication import MatchReason
-from jobfitengine_shared.enums import (
+from opencareerbazaar_deduplication import MatchReason
+from opencareerbazaar_shared.enums import (
     CefrLevel,
     ContractTerm,
     EducationLevel,

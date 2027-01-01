@@ -1,5 +1,5 @@
 from app.core.logging_setup import setup_logging
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 
 def test_setup_logging_writes_to_configured_dir(tmp_path, monkeypatch):

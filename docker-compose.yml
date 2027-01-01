@@ -1,11 +1,11 @@
-name: jobfitengine
+name: opencareerbazaar
 
 services:
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: jobfitengine-backend:latest
+    image: opencareerbazaar-backend:latest
     env_file: .env
     depends_on:
       - postgres
@@ -13,13 +13,13 @@ services:
       - minio
       - litellm
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   worker:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: jobfitengine-backend:latest
+    image: opencareerbazaar-backend:latest
     env_file: .env
     environment:
       # MLflow's default of 7 retries blocks scoring for 4 minutes before the LLM fallback.
@@ -34,13 +34,13 @@ services:
       - redis
       - postgres
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   scraper-worker:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: jobfitengine-backend:latest
+    image: opencareerbazaar-backend:latest
     env_file: .env
     command: celery -A app.workers.celery_app worker --loglevel info --queues scraping --concurrency 4
     depends_on:
@@ -48,33 +48,33 @@ services:
       - redis
       - minio
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   scheduler:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: jobfitengine-backend:latest
+    image: opencareerbazaar-backend:latest
     env_file: .env
     command: celery -A app.workers.celery_app beat --loglevel info
     depends_on:
       - redis
       - postgres
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    image: jobfitengine-frontend:latest
+    image: opencareerbazaar-frontend:latest
     env_file: .env
     environment:
       API_BASE_URL: http://api:8000
     depends_on:
       - api
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   postgres:
     image: postgres:18-alpine
@@ -86,14 +86,14 @@ services:
       - postgres_data:/var/lib/postgresql/18/docker
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   redis:
     image: redis:8.6.2-alpine
     volumes:
       - redis_data:/data
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   qdrant:
     image: qdrant/qdrant:latest
@@ -101,7 +101,7 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   minio:
     image: minio/minio:latest
@@ -110,7 +110,7 @@ services:
     volumes:
       - minio_data:/data
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   litellm:
     image: ghcr.io/berriai/litellm:main-latest
@@ -125,19 +125,19 @@ services:
     depends_on:
       - postgres
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   ollama:
     image: ollama/ollama:latest
     volumes:
       - ollama_data:/root/.ollama
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
   mlflow:
     build:
       context: infra/mlflow
-    image: jobfitengine-mlflow:latest
+    image: opencareerbazaar-mlflow:latest
     env_file: .env
     environment:
       MLFLOW_S3_ENDPOINT_URL: ${S3_ENDPOINT_URL}
@@ -150,10 +150,10 @@ services:
       - postgres
       - minio
     networks:
-      - jobfitengine
+      - opencareerbazaar
 
 networks:
-  jobfitengine:
+  opencareerbazaar:
     driver: bridge
 
 volumes:

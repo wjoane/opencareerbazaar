@@ -1,8 +1,8 @@
-from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
+from opencareerbazaar_llm_gateway import DeterministicFakeCompletionClient
 
-from jobfitengine_normalization.config import FieldMappingConfig
-from jobfitengine_shared.enums import WfaPolicy
-from jobfitengine_normalization.pipeline import NormalizationPipeline
+from opencareerbazaar_normalization.config import FieldMappingConfig
+from opencareerbazaar_shared.enums import WfaPolicy
+from opencareerbazaar_normalization.pipeline import NormalizationPipeline
 
 
 def _cfg() -> FieldMappingConfig:

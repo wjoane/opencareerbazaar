@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from jobfitengine_llm_gateway.clients.litellm import LiteLLMCompletionClient
-from jobfitengine_llm_gateway.errors import CompletionError
+from opencareerbazaar_llm_gateway.clients.litellm import LiteLLMCompletionClient
+from opencareerbazaar_llm_gateway.errors import CompletionError
 
 
 def _client(handler) -> LiteLLMCompletionClient:

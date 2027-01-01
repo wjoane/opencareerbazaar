@@ -123,7 +123,7 @@ def _score_all(session_factory: sessionmaker[Session], monkeypatch) -> dict[uuid
     """
     import app.workers.matching_tasks as mt
     from app.models.matching import MatchScoringJob
-    from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
+    from opencareerbazaar_llm_gateway import DeterministicFakeCompletionClient
 
     monkeypatch.setattr(
         mt,
@@ -143,7 +143,7 @@ def _score_all(session_factory: sessionmaker[Session], monkeypatch) -> dict[uuid
 
 
 def _post_feedback(client: TestClient, token: str, profile_id, cluster_id, feedback):
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     return client.post(
         f"{_BASE}/{profile_id}/matches/{cluster_id}/feedback",
         json={"feedback": feedback},
@@ -161,7 +161,7 @@ def test_feedback_invariants_end_to_end(client, session_factory, monkeypatch) ->
         MatchScoringJobStatus,
     )
     from app.services.matching.weights import build_match_weights
-    from jobfitengine_matching import MatchSubscores, compute_overall
+    from opencareerbazaar_matching import MatchSubscores, compute_overall
 
     ids = _seed(session_factory)
     token = ids["token"]
@@ -205,7 +205,7 @@ def test_feedback_invariants_end_to_end(client, session_factory, monkeypatch) ->
     dismiss_resp = _post_feedback(client, token, profile_id, ids["dismiss"], "dismissed")
     assert dismiss_resp.status_code == 200, dismiss_resp.text
 
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     listed = client.get(f"{_BASE}/{profile_id}/matches").json()
     listed_ids = {item["id"] for item in listed["items"]}
     assert str(ids["dismiss"]) not in listed_ids

@@ -41,7 +41,7 @@ from app.models import enhancement as enh_models
 from app.models.enhancement import EnhancerJobStatus
 from app.scripts._demo_utils import add_common_args, configure_logging, write_summary
 from app.workers.enhancement_tasks import ENHANCER_VERSION, enhance_cluster_callable
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("enhancement", "general")
 

@@ -19,13 +19,13 @@ import socket
 import uuid
 from typing import Callable
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     FilesystemSpoolStore,
     HttpxClient,
     S3ArtifactStore,
     S3SpoolStore,
 )
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 from app.core.config import settings
 from app.db import get_session_factory

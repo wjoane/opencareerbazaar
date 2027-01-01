@@ -62,9 +62,9 @@ from app.services.matching.model_cache import PredictorCache
 from app.services.matching.training_service import MatchTrainingService
 from app.services.matching.weights import build_match_weights
 from app.workers.celery_app import celery_app
-from jobfitengine_documents import ProfileData
-from jobfitengine_llm_gateway import LiteLLMCompletionClient
-from jobfitengine_matching import (
+from opencareerbazaar_documents import ProfileData
+from opencareerbazaar_llm_gateway import LiteLLMCompletionClient
+from opencareerbazaar_matching import (
     LlmMatchScore,
     LlmMatchScorer,
     MatchPrediction,
@@ -74,7 +74,7 @@ from jobfitengine_matching import (
     compute_overall,
     redact_profile,
 )
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("matching", "general")
 

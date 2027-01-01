@@ -1,5 +1,5 @@
-from jobfitengine_deduplication.ats_registry import ATS_REGISTRY
-from jobfitengine_deduplication.company_identity import (
+from opencareerbazaar_deduplication.ats_registry import ATS_REGISTRY
+from opencareerbazaar_deduplication.company_identity import (
     ATS_DOMAIN_DENYLIST,
     company_domain,
     extract_domain,

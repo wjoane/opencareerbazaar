@@ -1,9 +1,9 @@
 from datetime import datetime
 
-from jobfitengine_shared.logging.file_sink import FileLogSink
-from jobfitengine_shared.logging.formatter import LineFormatter
-from jobfitengine_shared.logging.levels import LogLevel
-from jobfitengine_shared.logging.record import LogRecord
+from opencareerbazaar_shared.logging.file_sink import FileLogSink
+from opencareerbazaar_shared.logging.formatter import LineFormatter
+from opencareerbazaar_shared.logging.levels import LogLevel
+from opencareerbazaar_shared.logging.record import LogRecord
 
 TS = datetime(2026, 5, 30, 14, 25, 43, 83_000)
 

@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from jobfitengine_matching import (
+from opencareerbazaar_matching import (
     MatchSubscores,
     MatchWeights,
     NoScorableDimensionsError,

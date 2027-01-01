@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import numpy as np
 
-from jobfitengine_matching import JobDoc, MatchPipeline, MatchPredictor, ProfileDoc
+from opencareerbazaar_matching import JobDoc, MatchPipeline, MatchPredictor, ProfileDoc
 
 
 class _FakeExtractor:

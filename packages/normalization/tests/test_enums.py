@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_normalization import enums
+from opencareerbazaar_normalization import enums
 
 PIPELINE_ENUMS = [
     enums.NormalizationStatus,
@@ -36,6 +36,6 @@ def test_no_unspecified_sentinel(enum_cls: type) -> None:
 
 
 def test_html_to_text_strategy_present() -> None:
-    from jobfitengine_normalization.enums import ExtractionStrategy
+    from opencareerbazaar_normalization.enums import ExtractionStrategy
 
     assert ExtractionStrategy.HTML_TO_TEXT.value == "html_to_text"

@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from jobfitengine_normalization.config import FieldStrategy
+from opencareerbazaar_normalization.config import FieldStrategy
 
 
 def test_prompt_key_is_accepted():

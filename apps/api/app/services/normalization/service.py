@@ -22,13 +22,13 @@ from datetime import datetime, timezone
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from jobfitengine_shared.logging import Logger, get_logger
+from opencareerbazaar_shared.logging import Logger, get_logger
 
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.normalization.company_resolver import CompanyResolver
-from jobfitengine_deduplication import DedupJobStatus, company_domain
-from jobfitengine_shared.text import normalize_company_name
-from jobfitengine_normalization import (
+from opencareerbazaar_deduplication import DedupJobStatus, company_domain
+from opencareerbazaar_shared.text import normalize_company_name
+from opencareerbazaar_normalization import (
     NormalizedJobVersion,
     NormalizedLanguage,
     NormalizedLocation,

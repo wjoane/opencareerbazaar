@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: str = "development"
-    project_name: str = "jobfitengine"
+    project_name: str = "opencareerbazaar"
     cors_allowed_origins: list[str] = ["http://localhost:3000"]
 
     @field_validator("cors_allowed_origins", mode="before")
@@ -20,14 +20,14 @@ class Settings(BaseSettings):
 
     # Logging
     log_level: str = "INFO"
-    log_dir: str = "/var/log/jobfitengine"
+    log_dir: str = "/var/log/opencareerbazaar"
 
     # PostgreSQL
     postgres_host: str = "postgres"
     postgres_port: int = 5432
-    postgres_db: str = "jobfitengine"
-    postgres_user: str = "jobfitengine"
-    postgres_password: str = "jobfitengine"
+    postgres_db: str = "opencareerbazaar"
+    postgres_user: str = "opencareerbazaar"
+    postgres_password: str = "opencareerbazaar"
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -76,7 +76,7 @@ class Settings(BaseSettings):
     portals_config_path: str = "config/portals.yml"
 
     # MinIO / S3 raw-artifact storage (used by the worker pipeline).
-    s3_bucket_raw: str = "jobfitengine-raw"
+    s3_bucket_raw: str = "opencareerbazaar-raw"
     s3_endpoint_url: str | None = None
     s3_region: str = "local"
     s3_access_key_id: str = "minioadmin"
@@ -90,7 +90,7 @@ class Settings(BaseSettings):
 
     # Resume upload (documents feature). Originals live in a private bucket;
     # only parsed text is stored in Postgres.
-    s3_bucket_documents: str = "jobfitengine-documents"
+    s3_bucket_documents: str = "opencareerbazaar-documents"
     resume_max_size_mb: int = Field(default=10, ge=1)
 
     # Fuzzy matching — global; applies to enum normalization and title dedup.
@@ -102,7 +102,7 @@ class Settings(BaseSettings):
     fuzzy_company_threshold: int = Field(default=95, ge=0, le=100)
 
     # Scrape spool (ephemeral per-listing input blobs for feed_split portals).
-    scrape_spool_bucket: str = "jobfitengine-spool"
+    scrape_spool_bucket: str = "opencareerbazaar-spool"
     scrape_spool_prefix: str = "spool"
     scrape_spool_ttl_seconds: int = 86_400
     # Filesystem spool root for demos/tests (mirrors the bucket layout).
@@ -180,7 +180,7 @@ class Settings(BaseSettings):
     mlflow_tracking_uri: str = "http://mlflow:5000"
     # Bucket behind ``MLFLOW_ARTIFACT_ROOT``; created on demand before a training
     # run is logged, because MLflow itself never creates it.
-    s3_bucket_models: str = "jobfitengine-models"
+    s3_bucket_models: str = "opencareerbazaar-models"
     # Inference (M29-T5): loaded predictors are kept in a bounded per-process
     # LRU keyed by model row id. The worker image is shared across all queues,
     # so the cache must stay small; ridge/TF-IDF artifacts are a few MB each.

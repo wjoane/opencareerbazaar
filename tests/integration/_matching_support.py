@@ -58,7 +58,7 @@ def utcnow() -> datetime:
 def make_cluster(title: str):
     """Build (unpersisted) a single-member job cluster with a unique fingerprint."""
     from app.models.cluster import JobCluster
-    from jobfitengine_deduplication import MatchReason
+    from opencareerbazaar_deduplication import MatchReason
 
     return JobCluster(
         match_reason=MatchReason.SINGLETON,
@@ -111,7 +111,7 @@ def make_profile(s, *, status, name: str):
 def make_user_with_session(s, *, email: str) -> tuple[Any, str]:
     """Create a user with an active (14-day) session row; return ``(user, raw_token)``.
 
-    The raw token is what a test sets as the ``jfe_session`` cookie so the real
+    The raw token is what a test sets as the ``ocb_session`` cookie so the real
     ``get_current_user`` dependency resolves the user against the throwaway db.
     """
     from app.models.auth import UserSession

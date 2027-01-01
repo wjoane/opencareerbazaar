@@ -65,7 +65,7 @@ def create_user_with_session(
     """Create a user and an active session row for it.
 
     Returns the (User, raw_token) pair; the raw token is what a test sets as
-    the ``jfe_session`` cookie value.
+    the ``ocb_session`` cookie value.
     """
     user = User(
         email=email,
@@ -103,5 +103,5 @@ def create_authenticated_client(
 
     app.dependency_overrides[get_session] = lambda: db
     client = TestClient(app)
-    client.cookies.set("jfe_session", raw_token)
+    client.cookies.set("ocb_session", raw_token)
     return client

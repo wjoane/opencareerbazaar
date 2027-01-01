@@ -54,12 +54,12 @@ Markers used:
   folder. Run these two lines **every time you open a new terminal window**:
 
   ```bash
-  cd ~/Workspace/prototype/jobfitengine
+  cd ~/Workspace/prototype/opencareerbazaar
   alias dc='docker-compose -f docker-compose.yml -f docker-compose.dev.yml'
-  alias jfesql='docker-compose -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -U jobfitengine -d jobfitengine -c'
+  alias ocbsql='docker-compose -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -U opencareerbazaar -d opencareerbazaar -c'
   ```
 
-  `dc` is a shortcut for "talk to our Docker containers". `jfesql "…"` runs one
+  `dc` is a shortcut for "talk to our Docker containers". `ocbsql "…"` runs one
   database query and prints the result as a small table.
 - To stop a command that keeps running (for example `dc logs -f`), press
   **Ctrl + C**.
@@ -104,14 +104,14 @@ resume below, not your real one.**
 ### 1.3 Make the test files
 
 - [ ] **PREP-05 — Create a test-files folder**
-  - **Do:** ⌨️ `mkdir -p ~/jfe-test-files`
+  - **Do:** ⌨️ `mkdir -p ~/ocb-test-files`
   - **Expect:** No output.
 
 - [ ] **PREP-06 — Create the fictional resume (PDF and DOCX)**
   - **Do:**
     1. Open LibreOffice Writer (or Word / Google Docs).
     2. Paste the text below.
-    3. Save it twice into `~/jfe-test-files/`:
+    3. Save it twice into `~/ocb-test-files/`:
        - as `good-resume.docx` (*File → Save As → Word 2007-365 (.docx)*)
        - as `good-resume.pdf` (*File → Export as PDF*)
 
@@ -150,7 +150,7 @@ resume below, not your real one.**
     AWS Certified Developer – Associate (2022)
     ```
 
-  - **Expect:** Two files exist: ⌨️ `ls -la ~/jfe-test-files`.
+  - **Expect:** Two files exist: ⌨️ `ls -la ~/ocb-test-files`.
   - **Note:** "Zephyrine" and "Quillmark" are deliberately unusual words.
     They are used later to check that resume text never shows up in log files.
 
@@ -158,7 +158,7 @@ resume below, not your real one.**
   - **Do:** ⌨️ Run these one by one:
 
     ```bash
-    cd ~/jfe-test-files
+    cd ~/ocb-test-files
     echo "this is not a pdf" > fake.pdf                 # text file pretending to be a PDF
     : > empty.pdf                                       # empty file
     head -c 11000000 /dev/urandom > big.pdf             # 11 MB file (over the limit)
@@ -167,10 +167,10 @@ resume below, not your real one.**
     sudo apt-get install -y qpdf img2pdf                # tools for the next two files
     qpdf --encrypt secret secret 256 -- good-resume.pdf locked.pdf    # password-protected PDF
     img2pdf photo.png -o scanned.pdf                    # PDF that contains only an image
-    cd ~/Workspace/prototype/jobfitengine
+    cd ~/Workspace/prototype/opencareerbazaar
     ```
 
-  - **Expect:** ⌨️ `ls ~/jfe-test-files` lists: `big.pdf corrupt.pdf empty.pdf
+  - **Expect:** ⌨️ `ls ~/ocb-test-files` lists: `big.pdf corrupt.pdf empty.pdf
     fake.pdf good-resume.docx good-resume.pdf locked.pdf photo.png scanned.pdf`.
 
 ### 1.4 Limit the job sources for the test
@@ -246,11 +246,11 @@ settings make the whole loop testable in one session.
 
 - [ ] **FRESH-01 — Stop and delete all containers and data**
   - **Do:** ⌨️ `dc down -v --remove-orphans`
-  - **Expect:** Lines like `Removing jobfitengine_api_1 ... done` and
-    `Removing volume jobfitengine_postgres_data`. No errors.
+  - **Expect:** Lines like `Removing opencareerbazaar_api_1 ... done` and
+    `Removing volume opencareerbazaar_postgres_data`. No errors.
 
 - [ ] **FRESH-02 — Confirm the data volumes are gone**
-  - **Do:** ⌨️ `docker volume ls | grep jobfitengine`
+  - **Do:** ⌨️ `docker volume ls | grep opencareerbazaar`
   - **Expect:** No output.
 
 - [ ] **FRESH-03 — Delete the old scheduler memory and log files**
@@ -273,7 +273,7 @@ settings make the whole loop testable in one session.
 - [ ] **FRESH-04 — Build and start**
   - **Do:** ⌨️ `make dev-up`
   - **Expect:** ⏳ The first build takes 5–20 minutes. It ends with lines like
-    `Creating jobfitengine_api_1 ... done`. No red `ERROR` lines.
+    `Creating opencareerbazaar_api_1 ... done`. No red `ERROR` lines.
 
 - [ ] **FRESH-05 — All services are running**
   - **Do:** ⌨️ `dc ps`
@@ -283,8 +283,8 @@ settings make the whole loop testable in one session.
     for future work).
 
 - [ ] **FRESH-06 — The extra databases were created**
-  - **Do:** ⌨️ `dc exec -T postgres psql -U jobfitengine -d postgres -c '\l' | grep -E "jobfitengine|mlflow|lightllm|litellm"`
-  - **Expect:** Three databases: `jobfitengine`, `mlflow`, and `lightllm` (the
+  - **Do:** ⌨️ `dc exec -T postgres psql -U opencareerbazaar -d postgres -c '\l' | grep -E "opencareerbazaar|mlflow|lightllm|litellm"`
+  - **Expect:** Three databases: `opencareerbazaar`, `mlflow`, and `lightllm` (the
     LiteLLM database name set in your `.env`).
 
 - [ ] **FRESH-07 — Create the database tables**
@@ -305,7 +305,7 @@ settings make the whole loop testable in one session.
 
 - [ ] **FRESH-10 — API documentation page**
   - **Do:** 🖥️ Open <http://localhost:8088/docs>
-  - **Expect:** A page titled **jobfitengine API 0.1.0** with groups `health`,
+  - **Expect:** A page titled **OpenCareerBazaar API 0.1.0** with groups `health`,
     `auth`, `clusters`, `resumes`, `profiles`, `matching`, `admin`.
 
 - [ ] **FRESH-11 — Web app**
@@ -347,7 +347,7 @@ Use the **normal** browser window.
 
 - [ ] **PUB-01 — Landing page header**
   - **Do:** 🖥️ Open <http://localhost:3000>
-  - **Expect:** The header shows the logo **jobfitengine**, links **About ·
+  - **Expect:** The header shows the logo **OpenCareerBazaar**, links **About ·
     How it works · FAQ**, and buttons **Sign in** and **Sign up**. There are
     **no** Jobs, Profile, Matches or Admin links.
 
@@ -490,7 +490,7 @@ Use the **normal** browser window.
     1. Press **F12** to open developer tools.
     2. Go to **Application** (Chrome) or **Storage** (Firefox) → **Cookies** →
        `http://localhost:3000`.
-  - **Expect:** A cookie named `jfe_session` with:
+  - **Expect:** A cookie named `ocb_session` with:
     - **HttpOnly** ✓
     - **SameSite** `Lax`
     - expiry about **14 days** from now
@@ -594,26 +594,26 @@ Keep the **admin dashboard** open in the private window
   - **Do:** ⌨️ `make ingest-demo-portal portal=workingnomads`
   - **Expect:** ⏳ 1–10 minutes. It ends without an error and prints a summary
     that includes scraped counts.
-  - **Then check:** ⌨️ `jfesql "select status, count(*) from scrape_jobs group by status;"`
+  - **Then check:** ⌨️ `ocbsql "select status, count(*) from scrape_jobs group by status;"`
     shows mostly `completed`.
 
 - [ ] **PIPE-02 — Clean up (normalize)**
   - **Do:** ⌨️ `make normalize-demo-portal portal=workingnomads`
   - **Expect:** It ends without an error.
-  - **Then check:** ⌨️ `jfesql "select status, count(*) from normalizer_jobs group by status;"`
+  - **Then check:** ⌨️ `ocbsql "select status, count(*) from normalizer_jobs group by status;"`
     is mostly `completed`. A few `failed` rows are possible; note how many.
 
 - [ ] **PIPE-03 — Merge duplicates**
   - **Do:** ⌨️ `make dedup-demo-portal portal=workingnomads`
   - **Expect:** It ends without an error.
-  - **Then check:** ⌨️ `jfesql "select count(*) from job_clusters;"` is
+  - **Then check:** ⌨️ `ocbsql "select count(*) from job_clusters;"` is
     greater than 0.
 
 - [ ] **PIPE-04 — Fill gaps with AI (enhance)**
   - **Do:** ⌨️ `make enhance-demo`
   - **Expect:** ⏳ This makes one AI call per job and can take 5–30 minutes. It
     ends without an error.
-  - **Then check:** ⌨️ `jfesql "select status, count(*) from enhancer_jobs group by status;"`
+  - **Then check:** ⌨️ `ocbsql "select status, count(*) from enhancer_jobs group by status;"`
     is mostly `completed` or `skipped`.
   - **If it seems stuck:** Rows that stay `queued`/`failed` are retried
     automatically. See TROUBLE-02.
@@ -624,8 +624,8 @@ Keep the **admin dashboard** open in the private window
 
 - [ ] **PIPE-06 — Raw files stored**
   - **Do:** 🖥️ In MinIO (<http://localhost:9001>), open **Buckets**.
-  - **Expect:** Buckets such as `jobfitengine-raw` (and possibly
-    `jobfitengine-spool`) now exist and contain files.
+  - **Expect:** Buckets such as `opencareerbazaar-raw` (and possibly
+    `opencareerbazaar-spool`) now exist and contain files.
 
 > **Note:** While you work through Path A, the background worker may process
 > some rows itself (the "safety net" picks up anything waiting longer than 5
@@ -679,7 +679,7 @@ Keep the **admin dashboard** open in the private window
 ### 5.3 Pipeline results
 
 - [ ] **PIPE-11 — Duplicates were merged**
-  - **Do:** ⌨️ `jfesql "select member_count, count(*) from job_clusters group by member_count order by member_count;"`
+  - **Do:** ⌨️ `ocbsql "select member_count, count(*) from job_clusters group by member_count order by member_count;"`
   - **Expect:** Most clusters have `member_count` 1. If both portals listed the
     same job, some clusters have 2 or more. 🔍 If none do, that is not
     necessarily a bug; just note it.
@@ -857,7 +857,7 @@ Normal window, signed in as **Alice**.
     your name and contact details, is sent to external LLM providers.
 
 - [ ] **PROF-03 — First upload**
-  - **Do:** 🖥️ Click **Choose file** and select `~/jfe-test-files/good-resume.pdf`.
+  - **Do:** 🖥️ Click **Choose file** and select `~/ocb-test-files/good-resume.pdf`.
   - **Expect:**
     - The button shows "Uploading…".
     - A profile named **good-resume** appears.
@@ -968,7 +968,7 @@ a file that is refused does not change the profile.
       PROF-07 are gone.
 
 - [ ] **PROF-18 — Resume stored**
-  - **Do:** 🖥️ In MinIO, open the bucket `jobfitengine-documents`.
+  - **Do:** 🖥️ In MinIO, open the bucket `opencareerbazaar-documents`.
   - **Expect:** A folder `resumes/<user id>/` with the files that could be read.
     `locked.pdf`, `scanned.pdf` and `corrupt.pdf` were not stored.
 
@@ -1111,7 +1111,7 @@ On /profile, the original **good-resume** is shown (finalized).
       themselves every few seconds.
     - After 5–30 minutes all are scored. "· K failed" appears only if some
       failed; note K.
-  - **In the meantime:** ⌨️ `jfesql "select status, count(*) from match_scoring_jobs group by status;"`
+  - **In the meantime:** ⌨️ `ocbsql "select status, count(*) from match_scoring_jobs group by status;"`
 
 ---
 
@@ -1252,14 +1252,14 @@ scores, and the maintenance job runs every **5 minutes**.
     and watch **Active model** and **Last training**. ⌨️ Also run:
 
     ```bash
-    jfesql "select status, label_count, holdout_mae, holdout_r2, mlflow_run_id is not null as has_run, trained_at from match_models order by created_at;"
+    ocbsql "select status, label_count, holdout_mae, holdout_r2, mlflow_run_id is not null as has_run, trained_at from match_models order by created_at;"
     ```
 
   - **Expect:**
     - A row with status `active`, `trained_at` set and `has_run` = `t`.
     - The health page shows the active model with its MAE / R² values, and the
       result under **Last training**.
-    - In MinIO, the bucket `jobfitengine-models` was created automatically.
+    - In MinIO, the bucket `opencareerbazaar-models` was created automatically.
   - **If the status is `rejected`:** with a run, the model was below the minimum
     quality; check that `MATCHING_MIN_HOLDOUT_R2=-100` from PREP-10 is in `.env`
     and that the worker was started after that. Without a run, the training
@@ -1274,7 +1274,7 @@ scores, and the maintenance job runs every **5 minutes**.
     - One run, with parameters (for example the extractor name) and metrics
       (MAE, R²).
     - The run has a saved model file under **Artifacts**.
-    - In MinIO, the bucket `jobfitengine-models` contains a `mlflow/…` folder.
+    - In MinIO, the bucket `opencareerbazaar-models` contains a `mlflow/…` folder.
 
 - [ ] **LOOP-04 — The model takes over scoring**
   - **Do:**
@@ -1309,7 +1309,7 @@ scores, and the maintenance job runs every **5 minutes**.
   - **Do:** ⌨️ Before and about 10 minutes after LOOP-05, run:
 
     ```bash
-    jfesql "select source, count(*) from match_scores group by source;"
+    ocbsql "select source, count(*) from match_scores group by source;"
     ```
 
   - **Expect:**
@@ -1411,7 +1411,7 @@ Use the **private** window. Sign out as admin and sign up as **Bob**
 ## 13. Navigation and layout
 
 These steps check that no page is a dead end and that all pages look like one
-product. "Header" means the bar at the top with the **jobfitengine** logo.
+product. "Header" means the bar at the top with the **OpenCareerBazaar** logo.
 
 - [ ] **NAV-01 — Header on every public page**
   - **Do:** 🖥️ Sign out. Open the landing page and each footer link: About, How
@@ -1534,7 +1534,7 @@ them in order and always restart what you stopped.
     - For about 5 minutes nothing happens: the messages are gone.
     - ⏳ After 5–7 minutes the safety net ("drain stalled outboxes") re-sends
       them and the pending jobs get scored.
-    - Check with ⌨️ `jfesql "select status, count(*) from match_scoring_jobs group by status;"`
+    - Check with ⌨️ `ocbsql "select status, count(*) from match_scoring_jobs group by status;"`
       (`queued` should drop to 0).
 
 - [ ] **FAIL-07 — Model storage down (optional)**
@@ -1741,7 +1741,7 @@ Useful things to attach:
 | Container status | ⌨️ `dc ps` |
 | Live logs of one service | ⌨️ `dc logs -f --tail=100 worker` (Ctrl + C to stop) |
 | Restart one service | ⌨️ `dc restart worker` |
-| Database query | ⌨️ `jfesql "select ...;"` |
+| Database query | ⌨️ `ocbsql "select ...;"` |
 
 ### TROUBLE — If something gets stuck
 
@@ -1749,10 +1749,10 @@ Useful things to attach:
   page once.
 - **TROUBLE-02 — Jobs stuck in `queued` or `failed`.** Failed rows are retried
   automatically up to 5 times. To see why:
-  ⌨️ `jfesql "select status, last_error from enhancer_jobs where status <> 'completed' limit 5;"`
+  ⌨️ `ocbsql "select status, last_error from enhancer_jobs where status <> 'completed' limit 5;"`
   The table can also be `normalizer_jobs` or `dedup_jobs`.
 - **TROUBLE-03 — Scoring stuck.** Run
-  ⌨️ `jfesql "select status, count(*) from match_scoring_jobs group by status;"`
+  ⌨️ `ocbsql "select status, count(*) from match_scoring_jobs group by status;"`
   and read the newest file in `logs/matching/general/`.
 - **TROUBLE-04 — `make test` says `ModuleNotFoundError`.** Run
   ⌨️ `make dev-build`, then `dc up -d`.

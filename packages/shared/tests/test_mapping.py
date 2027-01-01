@@ -1,6 +1,6 @@
 import pytest
 
-from jobfitengine_shared.mapping import apply_field_map, extract
+from opencareerbazaar_shared.mapping import apply_field_map, extract
 
 
 def test_extract_root() -> None:

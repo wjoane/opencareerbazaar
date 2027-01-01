@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from jobfitengine_normalization import contracts, enums
-from jobfitengine_shared import enums as shared_enums
+from opencareerbazaar_normalization import contracts, enums
+from opencareerbazaar_shared import enums as shared_enums
 
 
 def test_normalized_job_version_minimal_valid() -> None:

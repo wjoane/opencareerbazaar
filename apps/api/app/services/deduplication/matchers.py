@@ -20,14 +20,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import canonical, cluster as cluster_models
-from jobfitengine_deduplication import MatchReason, normalize_title
-from jobfitengine_shared.fuzzy import (
+from opencareerbazaar_deduplication import MatchReason, normalize_title
+from opencareerbazaar_shared.fuzzy import (
     DEFAULT_MIN_LENGTH,
     DEFAULT_SIMILARITY_THRESHOLD,
     similarity_score,
 )
-from jobfitengine_shared.logging import Logger, get_logger
-from jobfitengine_normalization import NormalizationStatus
+from opencareerbazaar_shared.logging import Logger, get_logger
+from opencareerbazaar_normalization import NormalizationStatus
 
 
 class MatcherTier(Protocol):

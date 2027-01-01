@@ -8,8 +8,8 @@ bucket-create warnings land in the right component log.
 from __future__ import annotations
 
 from botocore.exceptions import ClientError
-from jobfitengine_ingestion import S3Client, boto3_client_from_env
-from jobfitengine_shared.logging import Logger
+from opencareerbazaar_ingestion import S3Client, boto3_client_from_env
+from opencareerbazaar_shared.logging import Logger
 
 from app.core.config import settings
 

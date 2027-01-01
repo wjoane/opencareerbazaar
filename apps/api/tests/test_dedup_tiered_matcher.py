@@ -14,7 +14,7 @@ from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.matchers import (
     TieredMatcher,
 )
-from jobfitengine_deduplication import MatchReason
+from opencareerbazaar_deduplication import MatchReason
 
 
 @pytest.fixture()

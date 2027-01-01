@@ -9,7 +9,7 @@ const values = (opts: readonly { value: string }[]) => opts.map((o) => o.value);
 /**
  * The `Record<Enum, string>` label maps in filter-options.ts make coverage a
  * compile-time guarantee. These runtime checks guard the `Object.entries`
- * derivation and pin the value sets to the backend `jobfitengine_shared.enums`
+ * derivation and pin the value sets to the backend `opencareerbazaar_shared.enums`
  * vocabulary so drift (like the historical apprenticeship/seasonal/manager
  * strays) fails loudly.
  */

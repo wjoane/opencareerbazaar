@@ -1,6 +1,6 @@
-from jobfitengine_shared.logging import configure, get_logger, portal_log_scope
-from jobfitengine_shared.logging.correlation import clear_correlation_id, set_correlation_id
-from jobfitengine_shared.logging.levels import LogLevel
+from opencareerbazaar_shared.logging import configure, get_logger, portal_log_scope
+from opencareerbazaar_shared.logging.correlation import clear_correlation_id, set_correlation_id
+from opencareerbazaar_shared.logging.levels import LogLevel
 
 from .conftest import CollectingSink
 

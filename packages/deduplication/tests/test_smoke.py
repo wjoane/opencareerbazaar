@@ -4,6 +4,6 @@ from __future__ import annotations
 
 
 def test_package_imports() -> None:
-    import jobfitengine_deduplication
+    import opencareerbazaar_deduplication
 
-    assert jobfitengine_deduplication.__name__ == "jobfitengine_deduplication"
+    assert opencareerbazaar_deduplication.__name__ == "opencareerbazaar_deduplication"

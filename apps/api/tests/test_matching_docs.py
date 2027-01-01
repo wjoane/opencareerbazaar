@@ -12,9 +12,9 @@ from app.core.config import settings
 from app.models.cluster import JobCluster, JobClusterLanguage, JobClusterLocation
 from app.schemas.clusters import ClusterFilters, LanguageFilter
 from app.services.matching.docs import build_job_doc, build_profile_doc
-from jobfitengine_deduplication import MatchReason
-from jobfitengine_documents import ProfileData
-from jobfitengine_shared.enums import (
+from opencareerbazaar_deduplication import MatchReason
+from opencareerbazaar_documents import ProfileData
+from opencareerbazaar_shared.enums import (
     CefrLevel,
     EducationLevel,
     LanguageRequirement,

@@ -1,4 +1,4 @@
-# jobfitengine-enhancement
+# opencareerbazaar-enhancement
 
 Status: Implemented (M21).
 
@@ -65,10 +65,10 @@ SQLAlchemy-free. The cluster-keyed `enhancer_jobs` outbox, the
 `enhance_cluster` Celery task, and all DB access live in
 `apps/api/app/workers/enhancement_tasks.py`.
 
-Depends on `jobfitengine_normalization` (jsonpath extractor, field
-coercers, `ExtractionError`, blank/shorten helpers), `jobfitengine_ai`
-(versioned prompts), `jobfitengine_llm_gateway` (completion client), and
-`jobfitengine_shared` (logging). The dependency on normalization is one-way
+Depends on `opencareerbazaar_normalization` (jsonpath extractor, field
+coercers, `ExtractionError`, blank/shorten helpers), `opencareerbazaar_ai`
+(versioned prompts), `opencareerbazaar_llm_gateway` (completion client), and
+`opencareerbazaar_shared` (logging). The dependency on normalization is one-way
 by design: enhancement is strictly downstream.
 
 ## Developer workflow
@@ -76,7 +76,7 @@ by design: enhancement is strictly downstream.
 ```bash
 cd packages/enhancement
 pytest tests
-ruff check . && mypy src && pylint src/jobfitengine_enhancement tests
+ruff check . && mypy src && pylint src/opencareerbazaar_enhancement tests
 ```
 
 Or via Docker from the repo root: `make test-enhancement` / `make lint-enhancement`.

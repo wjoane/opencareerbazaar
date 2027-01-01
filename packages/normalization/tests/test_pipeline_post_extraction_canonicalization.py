@@ -7,9 +7,9 @@ and canonicalizes the value, including fuzzy matching.
 
 from __future__ import annotations
 
-from jobfitengine_normalization import NormalizationPipeline
-from jobfitengine_normalization.config import FieldMappingConfig
-from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
+from opencareerbazaar_normalization import NormalizationPipeline
+from opencareerbazaar_normalization.config import FieldMappingConfig
+from opencareerbazaar_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
 
 
 def _envelope(commitment: str) -> dict:

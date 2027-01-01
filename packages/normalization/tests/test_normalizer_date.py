@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from jobfitengine_normalization.normalizers.date import normalize_date
+from opencareerbazaar_normalization.normalizers.date import normalize_date
 
 
 def _utc(y: int, m: int, d: int, hh: int = 0, mm: int = 0, ss: int = 0) -> datetime:

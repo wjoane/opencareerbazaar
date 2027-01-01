@@ -21,8 +21,8 @@ from app.services.documents import (
 )
 from app.services.object_storage import build_s3_client, ensure_bucket
 from app.workers.documents_tasks import extract_profile
-from jobfitengine_ingestion import S3Client
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_ingestion import S3Client
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("documents", "general")
 

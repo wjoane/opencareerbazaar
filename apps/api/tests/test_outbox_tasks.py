@@ -19,7 +19,7 @@ from app.models import (
     ingestion as ing,
     matching as matching_models,
 )
-from jobfitengine_deduplication import DedupJobStatus
+from opencareerbazaar_deduplication import DedupJobStatus
 
 NOW = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
 STALE_AFTER = 300.0

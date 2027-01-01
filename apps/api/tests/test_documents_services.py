@@ -28,7 +28,7 @@ from app.services.documents.service import (
     ResumeValidationError,
     next_profile_version,
 )
-from jobfitengine_documents import PDF_CONTENT_TYPE, ProfileData
+from opencareerbazaar_documents import PDF_CONTENT_TYPE, ProfileData
 
 PDF_BYTES = b"%PDF-1.4 minimal but with magic bytes and no real structure"
 

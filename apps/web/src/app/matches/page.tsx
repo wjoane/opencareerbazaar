@@ -6,7 +6,7 @@ import { MatchesView } from "@/features/matching/components/matches-view";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Your matches · jobfitengine.com",
+  title: "Your matches · OpenCareerBazaar",
   robots: { index: false, follow: false },
 };
 

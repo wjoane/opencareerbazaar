@@ -34,9 +34,9 @@ from app.models.documents import (
 )
 from app.services.documents import next_profile_version
 from app.workers.celery_app import celery_app
-from jobfitengine_documents import ProfileExtractionPipeline, ProfileExtractionResult
-from jobfitengine_llm_gateway import LiteLLMCompletionClient
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_documents import ProfileExtractionPipeline, ProfileExtractionResult
+from opencareerbazaar_llm_gateway import LiteLLMCompletionClient
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("documents", "general")
 

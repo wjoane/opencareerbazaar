@@ -16,7 +16,7 @@ from _support import configure_sqlite_savepoints
 from app.db.base import Base
 from app.models import IngestionPortal, IngestionRun
 from app.services.ingestion.scheduler import PortalSchedulerService
-from jobfitengine_ingestion import load_portal_config
+from opencareerbazaar_ingestion import load_portal_config
 
 
 def _engine():

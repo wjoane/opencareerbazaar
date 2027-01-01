@@ -1,6 +1,6 @@
 import pytest
 
-from jobfitengine_normalization.normalizers.boolean import normalize_boolean
+from opencareerbazaar_normalization.normalizers.boolean import normalize_boolean
 
 
 def test_boolean_handles_padding() -> None:

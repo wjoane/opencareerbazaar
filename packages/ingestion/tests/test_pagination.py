@@ -2,9 +2,9 @@ from datetime import datetime, timezone
 
 import pytest
 
-from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.discovery.service import DiscoveryFetchError, DiscoveryService
-from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
+from opencareerbazaar_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.discovery.service import DiscoveryFetchError, DiscoveryService
+from opencareerbazaar_ingestion.http import FakeHttpClient, HttpResponse
 
 
 def _html_response(url: str, body: str, status: int = 200) -> HttpResponse:

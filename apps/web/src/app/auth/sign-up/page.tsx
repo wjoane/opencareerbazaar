@@ -14,7 +14,7 @@ export default function Page() {
             <div className="mb-8 text-center">
               <h1 className="text-2xl font-bold">Create an account</h1>
               <p className="text-muted-foreground mt-2">
-                Join jobfitengine to explore job opportunities
+                Join OpenCareerBazaar to explore job opportunities
               </p>
             </div>
             <SignUpForm />

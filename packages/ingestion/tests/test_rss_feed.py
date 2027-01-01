@@ -6,13 +6,13 @@ from datetime import datetime, timezone
 
 import pytest
 
-from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.contracts import ScrapeListingJob
-from jobfitengine_ingestion.discovery.service import DiscoveryService
-from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
-from jobfitengine_ingestion.pipeline import IngestionPipeline
-from jobfitengine_ingestion.scrapers.rss_feed import RssFeedScraperDriver
-from jobfitengine_ingestion.storage.filesystem import FilesystemArtifactStore
+from opencareerbazaar_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.contracts import ScrapeListingJob
+from opencareerbazaar_ingestion.discovery.service import DiscoveryService
+from opencareerbazaar_ingestion.http import FakeHttpClient, HttpResponse
+from opencareerbazaar_ingestion.pipeline import IngestionPipeline
+from opencareerbazaar_ingestion.scrapers.rss_feed import RssFeedScraperDriver
+from opencareerbazaar_ingestion.storage.filesystem import FilesystemArtifactStore
 
 
 _FEED_BODY = """<?xml version="1.0" encoding="UTF-8"?>

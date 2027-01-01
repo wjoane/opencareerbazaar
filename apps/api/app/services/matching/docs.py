@@ -1,8 +1,8 @@
 """Builders projecting ORM rows into the ORM-free ML training/inference docs.
 
 ``packages/matching`` never imports SQLAlchemy, so the app side owns the
-mapping from persisted rows to :class:`~jobfitengine_matching.JobDoc` /
-:class:`~jobfitengine_matching.ProfileDoc` (spec M29-T3/T4).
+mapping from persisted rows to :class:`~opencareerbazaar_matching.JobDoc` /
+:class:`~opencareerbazaar_matching.ProfileDoc` (spec M29-T3/T4).
 
 ``ProfileDoc`` is assembled from two sources with different trust levels:
 
@@ -29,9 +29,9 @@ from datetime import datetime, timezone
 from app.core.config import settings
 from app.models.cluster import JobCluster
 from app.schemas.clusters import ClusterFilters
-from jobfitengine_documents import ProfileData
-from jobfitengine_matching import JobDoc, LanguageProficiency, ProfileDoc
-from jobfitengine_shared.enums import EDUCATION_ORDER, EducationLevel, RemotePolicy
+from opencareerbazaar_documents import ProfileData
+from opencareerbazaar_matching import JobDoc, LanguageProficiency, ProfileDoc
+from opencareerbazaar_shared.enums import EDUCATION_ORDER, EducationLevel, RemotePolicy
 
 _MONTHS_PER_YEAR = 12
 

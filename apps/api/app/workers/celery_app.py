@@ -3,7 +3,7 @@ from celery.signals import task_postrun, task_prerun, worker_process_init
 
 from app.core.config import settings
 from app.core.logging_setup import setup_logging
-from jobfitengine_shared.logging import clear_correlation_id, set_correlation_id
+from opencareerbazaar_shared.logging import clear_correlation_id, set_correlation_id
 
 broker_url = settings.celery_broker_url
 result_backend = settings.celery_result_backend
@@ -15,7 +15,7 @@ result_backend = settings.celery_result_backend
 setup_logging()
 
 celery_app = Celery(
-    "jobfitengine",
+    "opencareerbazaar",
     broker=broker_url,
     backend=result_backend,
     include=[

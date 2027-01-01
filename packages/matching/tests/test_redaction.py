@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from jobfitengine_documents import (
+from opencareerbazaar_documents import (
     ContactInfo,
     EducationEntry,
     LanguageSkill,
@@ -8,7 +8,7 @@ from jobfitengine_documents import (
     WorkExperience,
 )
 
-from jobfitengine_matching import redact_profile
+from opencareerbazaar_matching import redact_profile
 
 _CONTACT_IDENTIFIERS = ("name", "email", "phone", "links")
 

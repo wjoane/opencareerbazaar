@@ -36,8 +36,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models._utils import _pg_enum_owned, _pg_enum_ref, _utcnow
-from jobfitengine_deduplication import DedupJobStatus, MatchReason
-from jobfitengine_shared.enums import (
+from opencareerbazaar_deduplication import DedupJobStatus, MatchReason
+from opencareerbazaar_shared.enums import (
     CefrLevel,
     ContractTerm,
     EducationLevel,

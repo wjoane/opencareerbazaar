@@ -1,7 +1,7 @@
 import pytest
 
-from jobfitengine_ai.prompts.model import PromptError
-from jobfitengine_ai.prompts.registry import get_prompt
+from opencareerbazaar_ai.prompts.model import PromptError
+from opencareerbazaar_ai.prompts.registry import get_prompt
 
 
 def test_loads_work_from_anywhere_prompt():

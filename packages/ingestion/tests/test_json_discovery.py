@@ -1,9 +1,9 @@
 # pylint: disable=duplicate-code  # YAML portal fixtures intentionally repeat across tests
 from datetime import datetime, timezone
 
-from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.discovery.service import DiscoveryService
-from jobfitengine_ingestion.http import FakeHttpClient
+from opencareerbazaar_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.discovery.service import DiscoveryService
+from opencareerbazaar_ingestion.http import FakeHttpClient
 
 
 def _portal_yaml(items_path: str = "$") -> str:

@@ -34,7 +34,7 @@ from typing import Any, Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     HttpClient,
     HttpxClient,
     load_portal_config,
@@ -42,7 +42,7 @@ from jobfitengine_ingestion import (
     RawArtifactStore,
     SpoolStore,
 )
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 from app.db import get_session_factory
 from app.models import ScrapeJob

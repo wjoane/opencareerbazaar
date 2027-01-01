@@ -40,7 +40,7 @@ HTTP clients, and artifact stores into package services.
 ## Internal layout (current)
 
 ```text
-src/jobfitengine_ingestion/
+src/opencareerbazaar_ingestion/
   __init__.py            # public surface
   config.py              # portals.yml schemas + loader (env-var refs)
   contracts.py           # DiscoveredListing, ScrapeListingJob, RawScrapeResult, RawSnapshot
@@ -90,7 +90,7 @@ tests/
 The `playwright` driver is an **optional extra**. Install it with:
 
 ```bash
-pip install jobfitengine-ingestion[playwright]
+pip install opencareerbazaar-ingestion[playwright]
 playwright install chromium
 ```
 
@@ -154,7 +154,7 @@ filesystem store — switching backends does not rewrite recorded keys.
 `boto3` is an **optional extra**:
 
 ```bash
-pip install jobfitengine-ingestion[s3]
+pip install opencareerbazaar-ingestion[s3]
 ```
 
 Callers can also inject any duck-typed S3 client implementing the

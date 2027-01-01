@@ -1,12 +1,12 @@
-# jobfitengine-normalization
+# opencareerbazaar-normalization
 
 Status: Implemented.
 
 Deterministic extraction, normalization, and validation of raw scraped job listings.
 
-Consumes ``RawScrapeResult`` envelopes from ``jobfitengine-ingestion`` and produces validated ``NormalizedJobVersion`` Pydantic documents.
+Consumes ``RawScrapeResult`` envelopes from ``opencareerbazaar-ingestion`` and produces validated ``NormalizedJobVersion`` Pydantic documents.
 
-Canonical job-domain enums (``EmploymentType``, ``Seniority``, ``RemotePolicy``, …) live in ``jobfitengine_shared.enums``. This package's ``enums`` module holds only the pipeline-state enums: ``NormalizationStatus``, ``ExtractionStrategy``, ``ValidationStatus``.
+Canonical job-domain enums (``EmploymentType``, ``Seniority``, ``RemotePolicy``, …) live in ``opencareerbazaar_shared.enums``. This package's ``enums`` module holds only the pipeline-state enums: ``NormalizationStatus``, ``ExtractionStrategy``, ``ValidationStatus``.
 
 ## Local quickstart
 
@@ -20,17 +20,17 @@ pytest
 The package `__init__` exports the primary entry points:
 
 ```python
-from jobfitengine_normalization import (
+from opencareerbazaar_normalization import (
     NormalizationPipeline, load_normalization_configs, NormalizedJobVersion,
 )
 ```
 
 Sub-package façades export only the symbols consumed by production code:
 
-- `jobfitengine_normalization.normalizers` — `normalize_date`,
+- `opencareerbazaar_normalization.normalizers` — `normalize_date`,
   `parse_actiris_languages_html`, `normalize_locations`, `NormalizedSalary`,
   `normalize_salary_from_ashby_compensation`, `normalize_salary_from_regex`.
-- `jobfitengine_normalization.validators` — `is_iso_currency`, `is_valid_url`.
+- `opencareerbazaar_normalization.validators` — `is_iso_currency`, `is_valid_url`.
 
 Symbols only used in tests (`is_iso_country`, `is_iso_language`,
 `is_valid_email`, `salary_in_range`, `normalize_boolean`) were intentionally
@@ -48,9 +48,9 @@ text without a recognizable place gives one row with only the text.
 ## LLM extractor and canonical-field coercion
 
 The `llm` strategy (`extractors/llm.py`) renders a **versioned prompt** from
-`jobfitengine_ai` (selected by `prompt_key`), resolves its `input_vars` from
+`opencareerbazaar_ai` (selected by `prompt_key`), resolves its `input_vars` from
 earlier-extracted fields, and calls the completion gateway
-(`jobfitengine_llm_gateway`). The gateway is injected into `NormalizationPipeline`
+(`opencareerbazaar_llm_gateway`). The gateway is injected into `NormalizationPipeline`
 as an optional dependency; when it is not configured the strategy returns
 `found=False` and the pipeline falls through to the next strategy. The extractor
 never logs prompt or response text. See `config/portals-yml-reference.md` for the
@@ -67,7 +67,7 @@ field; a value that cannot be coerced becomes `None` and is flagged `INVALID` in
 ## Enhancement stage (moved in M21)
 
 The single-call LLM gap-fill lives in `packages/enhancement`
-(`jobfitengine_enhancement`) since M21 and runs *after deduplication* on
+(`opencareerbazaar_enhancement`) since M21 and runs *after deduplication* on
 merged job clusters. This package still owns the deterministic machinery it
 reuses — the `jsonpath` extractor, `ENHANCEMENT_FIELD_COERCERS`, and the
 `ExtractionError` contract are exported for it. The per-field `llm` strategy

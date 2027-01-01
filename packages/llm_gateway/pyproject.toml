@@ -1,5 +1,5 @@
 [project]
-name = "jobfitengine-llm-gateway"
+name = "opencareerbazaar-llm-gateway"
 version = "0.1.0"
 description = "Internal LLM gateway: completion + (future) embedding clients behind one interface, via the LiteLLM proxy"
 requires-python = ">=3.12"
@@ -61,4 +61,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["jobfitengine_llm_gateway*"]
+include = ["opencareerbazaar_llm_gateway*"]

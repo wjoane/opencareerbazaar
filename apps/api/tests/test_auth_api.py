@@ -43,7 +43,7 @@ def test_register_login_me_logout_lifecycle(client: TestClient) -> None:
     assert body["display_name"] == "Ada"
     assert body["role"] == "user"
     assert "created_at" not in body
-    assert "jfe_session" in register_resp.cookies
+    assert "ocb_session" in register_resp.cookies
 
     me_resp = client.get("/api/v1/auth/me")
     assert me_resp.status_code == 200
@@ -64,7 +64,7 @@ def test_login_returns_session_cookie(client: TestClient) -> None:
 
     login_resp = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
     assert login_resp.status_code == 200
-    assert "jfe_session" in login_resp.cookies
+    assert "ocb_session" in login_resp.cookies
 
     assert client.get("/api/v1/auth/me").status_code == 200
 
@@ -119,12 +119,12 @@ def test_logout_revokes_the_session_row(client: TestClient) -> None:
     """
     email = _unique_email()
     register_resp = client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
-    token = register_resp.cookies["jfe_session"]
+    token = register_resp.cookies["ocb_session"]
 
     client.post("/api/v1/auth/logout")
 
     replay_client = TestClient(app)
-    replay_client.cookies.set("jfe_session", token)
+    replay_client.cookies.set("ocb_session", token)
     assert replay_client.get("/api/v1/auth/me").status_code == 401
 
 

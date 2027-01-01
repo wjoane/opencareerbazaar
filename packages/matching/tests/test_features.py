@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_matching import (
+from opencareerbazaar_matching import (
     FIT_FEATURE_NAMES,
     JobDoc,
     LanguageProficiency,
@@ -11,7 +11,7 @@ from jobfitengine_matching import (
     compute_fit_features,
     fit_feature_vector,
 )
-from jobfitengine_shared.enums import CefrLevel, EducationLevel, RemotePolicy
+from opencareerbazaar_shared.enums import CefrLevel, EducationLevel, RemotePolicy
 
 
 def _job(**overrides: object) -> JobDoc:

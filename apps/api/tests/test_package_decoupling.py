@@ -10,7 +10,7 @@ are what actually enforce the decoupling.
 
 The app-layer guard additionally keeps `apps/api` on package public APIs:
 symbols must be imported from the package top level, not from internal
-submodules. `jobfitengine_shared` submodules and `jobfitengine_ai.prompts`
+submodules. `opencareerbazaar_shared` submodules and `opencareerbazaar_ai.prompts`
 are themselves public surfaces and stay importable directly.
 """
 
@@ -23,26 +23,26 @@ import pathlib
 import pytest
 
 PIPELINE_PACKAGES = {
-    "jobfitengine_ingestion",
-    "jobfitengine_normalization",
-    "jobfitengine_deduplication",
+    "opencareerbazaar_ingestion",
+    "opencareerbazaar_normalization",
+    "opencareerbazaar_deduplication",
 }
 
-ENHANCEMENT_PACKAGE = "jobfitengine_enhancement"
+ENHANCEMENT_PACKAGE = "opencareerbazaar_enhancement"
 
-DOCUMENTS_PACKAGE = "jobfitengine_documents"
+DOCUMENTS_PACKAGE = "opencareerbazaar_documents"
 
-MATCHING_PACKAGE = "jobfitengine_matching"
+MATCHING_PACKAGE = "opencareerbazaar_matching"
 
-LLM_PACKAGES = {"jobfitengine_ai", "jobfitengine_llm_gateway"}
+LLM_PACKAGES = {"opencareerbazaar_ai", "opencareerbazaar_llm_gateway"}
 
-LLM_CONSUMER_PACKAGES = {"jobfitengine_normalization", ENHANCEMENT_PACKAGE}
+LLM_CONSUMER_PACKAGES = {"opencareerbazaar_normalization", ENHANCEMENT_PACKAGE}
 
 PUBLIC_API_ONLY_PACKAGES = (
-    PIPELINE_PACKAGES | {"jobfitengine_llm_gateway", ENHANCEMENT_PACKAGE, DOCUMENTS_PACKAGE}
+    PIPELINE_PACKAGES | {"opencareerbazaar_llm_gateway", ENHANCEMENT_PACKAGE, DOCUMENTS_PACKAGE}
 )
 
-PUBLIC_SUBMODULE_PREFIXES = ("jobfitengine_shared.", "jobfitengine_ai.prompts")
+PUBLIC_SUBMODULE_PREFIXES = ("opencareerbazaar_shared.", "opencareerbazaar_ai.prompts")
 
 APP_ROOT = pathlib.Path(__file__).resolve().parent.parent / "app"
 TESTS_ROOT = pathlib.Path(__file__).resolve().parent
@@ -91,7 +91,7 @@ def test_no_sibling_pipeline_imports(package: str) -> None:
 
 def test_enhancement_imports_only_normalization_of_the_pipeline() -> None:
     root = _package_root(ENHANCEMENT_PACKAGE)
-    forbidden = (PIPELINE_PACKAGES - {"jobfitengine_normalization"}) | {DOCUMENTS_PACKAGE}
+    forbidden = (PIPELINE_PACKAGES - {"opencareerbazaar_normalization"}) | {DOCUMENTS_PACKAGE}
     offenders: list[str] = []
     for py_file in sorted(root.rglob("*.py")):
         bad = _imported_top_levels(py_file) & forbidden
@@ -142,7 +142,7 @@ def test_only_llm_consumers_use_llm_packages(package: str) -> None:
 
 
 def test_shared_remains_a_leaf_package() -> None:
-    root = _package_root("jobfitengine_shared")
+    root = _package_root("opencareerbazaar_shared")
     forbidden = PIPELINE_PACKAGES | LLM_PACKAGES | {ENHANCEMENT_PACKAGE, DOCUMENTS_PACKAGE}
     offenders: list[str] = []
     for py_file in sorted(root.rglob("*.py")):

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from jobfitengine_normalization import NormalizationPipeline
-from jobfitengine_normalization.config import FieldMappingConfig, FieldStrategy
-from jobfitengine_normalization.extractors import ExtractionResult
-from jobfitengine_normalization.pipeline import _classify, _is_blank
+from opencareerbazaar_normalization import NormalizationPipeline
+from opencareerbazaar_normalization.config import FieldMappingConfig, FieldStrategy
+from opencareerbazaar_normalization.extractors import ExtractionResult
+from opencareerbazaar_normalization.pipeline import _classify, _is_blank
 
 
 def test_is_blank_none() -> None:

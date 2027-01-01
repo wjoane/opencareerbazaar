@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from jobfitengine_normalization.config import FieldStrategy
-from jobfitengine_normalization.extractors import ExtractorContext
-from jobfitengine_normalization.extractors.css_selector import CssSelectorExtractor
+from opencareerbazaar_normalization.config import FieldStrategy
+from opencareerbazaar_normalization.extractors import ExtractorContext
+from opencareerbazaar_normalization.extractors.css_selector import CssSelectorExtractor
 
 
 def _ctx(html: str) -> ExtractorContext:

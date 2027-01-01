@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_shared import enums
+from opencareerbazaar_shared import enums
 
 DOMAIN_ENUMS = [
     enums.JobStatus,

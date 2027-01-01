@@ -34,8 +34,8 @@ def log_records():
     logging state is snapshotted and restored on teardown so the recording
     sink never leaks into other tests.
     """
-    from jobfitengine_shared.logging import LogRecord, LogSink, configure
-    from jobfitengine_shared.logging import engine
+    from opencareerbazaar_shared.logging import LogRecord, LogSink, configure
+    from opencareerbazaar_shared.logging import engine
 
     records: list[LogRecord] = []
 

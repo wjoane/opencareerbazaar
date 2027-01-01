@@ -1,4 +1,4 @@
-from jobfitengine_ingestion.hashing import canonical_json, compute_content_hash
+from opencareerbazaar_ingestion.hashing import canonical_json, compute_content_hash
 
 
 def test_hash_is_stable_across_key_order() -> None:

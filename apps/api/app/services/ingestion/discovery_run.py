@@ -17,7 +17,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     DiscoveredListing,
     DiscoveryFetchError,
     DiscoveryService,
@@ -30,7 +30,7 @@ from jobfitengine_ingestion import (
     select_part,
 )
 
-from jobfitengine_shared.logging import get_logger, portal_log_scope
+from opencareerbazaar_shared.logging import get_logger, portal_log_scope
 
 from app.models import IngestionRun, ScrapeJob, SourceListingRef
 from app.models.canonical import Company

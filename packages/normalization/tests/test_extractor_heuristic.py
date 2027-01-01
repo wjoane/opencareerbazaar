@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from jobfitengine_normalization.config import FieldStrategy
-from jobfitengine_normalization.extractors import ExtractorContext
-from jobfitengine_normalization.extractors.heuristic import HeuristicExtractor
+from opencareerbazaar_normalization.config import FieldStrategy
+from opencareerbazaar_normalization.extractors import ExtractorContext
+from opencareerbazaar_normalization.extractors.heuristic import HeuristicExtractor
 
 
 def _ctx(raw: dict) -> ExtractorContext:

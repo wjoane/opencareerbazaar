@@ -2,10 +2,10 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
-from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.contracts import ScrapeListingJob
-from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
-from jobfitengine_ingestion.scrapers.json_api import JsonApiScraperDriver
+from opencareerbazaar_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.contracts import ScrapeListingJob
+from opencareerbazaar_ingestion.http import FakeHttpClient, HttpResponse
+from opencareerbazaar_ingestion.scrapers.json_api import JsonApiScraperDriver
 
 
 def _portal_with_template(tmp_path: Path):

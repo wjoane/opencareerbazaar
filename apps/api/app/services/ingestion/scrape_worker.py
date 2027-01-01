@@ -18,7 +18,7 @@ from urllib.parse import urljoin
 from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     build_request_headers,
     default_registry,
     DriverRegistry,
@@ -35,7 +35,7 @@ from jobfitengine_ingestion import (
     SpoolStore,
 )
 
-from jobfitengine_shared.logging import Logger, get_logger, portal_log_scope
+from opencareerbazaar_shared.logging import Logger, get_logger, portal_log_scope
 
 from app.models import ScrapeJob, SourceListingRef
 from app.services.ingestion import persistence as P

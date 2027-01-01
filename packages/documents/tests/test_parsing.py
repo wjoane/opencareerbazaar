@@ -1,7 +1,7 @@
 import pytest
 
 from fixtures import docx_with_text, encrypted_pdf, pdf_with_text, pdf_without_text
-from jobfitengine_documents import (
+from opencareerbazaar_documents import (
     DOCX_CONTENT_TYPE,
     PDF_CONTENT_TYPE,
     ResumeParseError,

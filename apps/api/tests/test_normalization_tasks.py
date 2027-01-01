@@ -15,13 +15,13 @@ from _support import configure_sqlite_savepoints
 from app.db.base import Base
 from app.models import canonical, ingestion as ing
 from app.workers.normalization_tasks import normalize_listing_callable
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     FilesystemArtifactStore,
     HttpEnvelope,
     RawScrapeResult,
     SourceTrace,
 )
-from jobfitengine_normalization import NormalizationStatus, NormalizedCompany, NormalizedJobVersion
+from opencareerbazaar_normalization import NormalizationStatus, NormalizedCompany, NormalizedJobVersion
 
 
 def _config_path() -> Path:
@@ -351,7 +351,7 @@ def test_successful_retry_clears_stale_last_error(
         assert job.last_error is None
         assert job.attempts == 2
         assert job.completed_at is not None
-        assert job.completed_at.year == 2026 and job.completed_at != datetime(
+        assert job.completed_at.replace(tzinfo=timezone.utc) > datetime(
             2026, 1, 1, tzinfo=timezone.utc
         )
 

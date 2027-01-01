@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 from typing import Any, Sequence
 
-from jobfitengine_ingestion import PortalConfig, PortalConfigDocument
-from jobfitengine_shared.logging import Logger, configure
+from opencareerbazaar_ingestion import PortalConfig, PortalConfigDocument
+from opencareerbazaar_shared.logging import Logger, configure
 
 from app.core.config import settings
 

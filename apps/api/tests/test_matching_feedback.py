@@ -18,8 +18,8 @@ from app.services.matching import (
     ProfileNotFoundError,
     SubscoresUnavailableError,
 )
-from jobfitengine_deduplication import MatchReason
-from jobfitengine_matching import NoScorableDimensionsError
+from opencareerbazaar_deduplication import MatchReason
+from opencareerbazaar_matching import NoScorableDimensionsError
 
 TEST_PASSWORD_HASH = (
     "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"

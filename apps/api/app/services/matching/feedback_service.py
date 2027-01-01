@@ -41,7 +41,7 @@ from app.models.documents import UserProfile
 from app.models.matching import MatchFeedback, MatchScore, MatchScoreSource
 from app.services.matching.ownership import require_owned_profile
 from app.services.matching.weights import build_match_weights
-from jobfitengine_matching import MatchSubscores, compute_overall
+from opencareerbazaar_matching import MatchSubscores, compute_overall
 
 _FEEDBACK_SCORES: dict[MatchFeedback, Decimal] = {
     MatchFeedback.UP: Decimal("1.000"),

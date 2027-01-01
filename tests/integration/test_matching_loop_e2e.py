@@ -95,7 +95,7 @@ class _FakePredictor:
     """A stand-in MatchPredictor returning a fixed low-confidence prediction."""
 
     def predict(self, _job):
-        from jobfitengine_matching import MatchPrediction
+        from opencareerbazaar_matching import MatchPrediction
 
         return MatchPrediction(score=_MODEL_SCORE, subscores=dict(_FIT_FEATURES))
 
@@ -104,7 +104,7 @@ class _FakeTrainer:
     """Return a canned winning :class:`TrainingResult` (holdout_mae 0.0, R² 1.0)."""
 
     def train(self, _profile, examples):
-        from jobfitengine_matching import TrainingResult
+        from opencareerbazaar_matching import TrainingResult
 
         holdout = tuple(examples[:2])
         return TrainingResult(
@@ -118,7 +118,7 @@ class _FakeTrainer:
 
 
 def _fake_log_result(*_args, **_kwargs):
-    from jobfitengine_matching import LoggedModel
+    from opencareerbazaar_matching import LoggedModel
 
     run_id = f"run-{uuid.uuid4().hex[:8]}"
     return LoggedModel(run_id=run_id, model_uri=f"runs:/{run_id}/model/pipeline.pkl")
@@ -197,7 +197,7 @@ def test_full_matching_loop_survives_every_stage(session_factory, monkeypatch):
         MatchScoreSource,
     )
     from app.services.matching.feedback_service import MatchFeedbackService
-    from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
+    from opencareerbazaar_llm_gateway import DeterministicFakeCompletionClient
 
     monkeypatch.setattr(
         mt,

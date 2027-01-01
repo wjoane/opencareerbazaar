@@ -1,5 +1,5 @@
 def test_public_api_exports():
-    import jobfitengine_llm_gateway as g
+    import opencareerbazaar_llm_gateway as g
 
     assert {
         "CompletionClient",

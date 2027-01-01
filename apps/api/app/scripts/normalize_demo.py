@@ -45,7 +45,7 @@ from app.workers.normalization_tasks import (
     NORMALIZER_VERSION,
     normalize_listing_callable,
 )
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("normalization", "general")
 

@@ -33,14 +33,14 @@ from app.models.documents import (
     UserProfile,
 )
 from app.services.documents.object_store import ObjectStore
-from jobfitengine_documents import (
+from opencareerbazaar_documents import (
     DOCX_CONTENT_TYPE,
     PDF_CONTENT_TYPE,
     ProfileData,
     ResumeParseError,
     parse_resume,
 )
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("documents", "general")
 

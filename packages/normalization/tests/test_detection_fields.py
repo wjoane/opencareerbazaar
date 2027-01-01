@@ -1,5 +1,5 @@
-from jobfitengine_normalization.config import FieldMappingConfig, FieldStrategy
-from jobfitengine_normalization.detection_fields import (
+from opencareerbazaar_normalization.config import FieldMappingConfig, FieldStrategy
+from opencareerbazaar_normalization.detection_fields import (
     DetectionFields,
     extract_detection_fields,
 )

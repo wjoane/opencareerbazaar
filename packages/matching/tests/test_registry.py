@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from jobfitengine_matching import (
+from opencareerbazaar_matching import (
     JobDoc,
     MatchPredictor,
     ProfileDoc,

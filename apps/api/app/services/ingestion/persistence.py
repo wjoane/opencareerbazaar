@@ -12,7 +12,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from jobfitengine_ingestion import PortalConfig, RawScrapeResult
+from opencareerbazaar_ingestion import PortalConfig, RawScrapeResult
 from app.models import (
     IngestionPortal,
     NormalizerJob,

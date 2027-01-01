@@ -39,7 +39,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _APPS_API = _REPO_ROOT / "apps" / "api"
 _PACKAGE_SRC = _REPO_ROOT / "packages" / "ingestion" / "src"
 
-# Make ``app.*`` and ``jobfitengine_ingestion`` importable when pytest
+# Make ``app.*`` and ``opencareerbazaar_ingestion`` importable when pytest
 # is run from the repo root rather than inside the api container.
 for path in (_APPS_API, _PACKAGE_SRC):
     if path.exists() and str(path) not in sys.path:

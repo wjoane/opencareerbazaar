@@ -9,7 +9,7 @@ mapping from settings to :class:`MatchWeights` is defined once here.
 from __future__ import annotations
 
 from app.core.config import Settings, settings
-from jobfitengine_matching import MatchWeights
+from opencareerbazaar_matching import MatchWeights
 
 
 def build_match_weights(config: Settings | None = None) -> MatchWeights:

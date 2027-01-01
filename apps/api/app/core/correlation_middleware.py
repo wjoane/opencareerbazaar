@@ -9,7 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
-from jobfitengine_shared.logging import clear_correlation_id, set_correlation_id
+from opencareerbazaar_shared.logging import clear_correlation_id, set_correlation_id
 
 _HEADER = "X-Correlation-ID"
 

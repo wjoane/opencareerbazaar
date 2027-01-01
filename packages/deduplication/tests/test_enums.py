@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from jobfitengine_deduplication.enums import DedupJobStatus, MatchReason
+from opencareerbazaar_deduplication.enums import DedupJobStatus, MatchReason
 
 
 def test_match_reason_values() -> None:

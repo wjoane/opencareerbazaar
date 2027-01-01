@@ -36,8 +36,8 @@ from app.models.matching import (
     ProfileMatchFilter,
 )
 from app.services.matching import MatchTrainingService, training_service
-from jobfitengine_deduplication import MatchReason
-from jobfitengine_matching import LoggedModel, TrainingResult
+from opencareerbazaar_deduplication import MatchReason
+from opencareerbazaar_matching import LoggedModel, TrainingResult
 
 TEST_PASSWORD_HASH = (
     "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"

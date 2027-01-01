@@ -23,7 +23,7 @@ from app.schemas.clusters import (
     SortField,
 )
 from app.services.clusters.service import ClusterQueryService
-from jobfitengine_shared.enums import (
+from opencareerbazaar_shared.enums import (
     CefrLevel,
     EducationLevel,
     EmploymentType,
@@ -49,7 +49,7 @@ def _utcnow() -> datetime:
 
 
 def _make_cluster(session: Session, **kwargs: object) -> JobCluster:
-    from jobfitengine_deduplication import MatchReason
+    from opencareerbazaar_deduplication import MatchReason
     defaults: dict[str, object] = dict(
         match_reason=MatchReason.SINGLETON,
         merge_strategy="recency_fill",
@@ -793,7 +793,7 @@ def test_get_cluster_detail_scalars(db: Session) -> None:
 
 def test_get_cluster_detail_with_location(db: Session) -> None:
     from app.models.cluster import JobClusterLanguage
-    from jobfitengine_shared.enums import LanguageRequirement
+    from opencareerbazaar_shared.enums import LanguageRequirement
 
     cluster = _make_cluster(db, title="BE Job")
     db.add(

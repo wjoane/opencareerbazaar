@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.crawler_policy import (
+from opencareerbazaar_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.crawler_policy import (
     PolicyHttpClient,
     RobotsDisallowed,
 )
-from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
+from opencareerbazaar_ingestion.http import FakeHttpClient, HttpResponse
 
 _PORTAL_YAML = """
 version: 1
@@ -19,7 +19,7 @@ portals:
     base_url: https://board.example.com
     default_driver: html
     request:
-      user_agent: "jobfit-bot/0.1"
+      user_agent: "opencareerbazaar-bot/0.1"
     rate_limit:
       requests_per_minute: 60
       concurrency: 1

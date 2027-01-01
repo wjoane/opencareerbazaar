@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file defines implementation guidance for AI coding agents working on `jobfitengine.com`.
+This file defines implementation guidance for AI coding agents working on OpenCareerBazaar.
 
 ## Engineering principles
 
@@ -44,7 +44,7 @@ Act as a principal software engineer experienced in architecture, design pattern
 - Use explicit service classes for business logic.
 - Use dependency injection for database sessions, settings, and clients.
 - Do not put business logic inside route handlers.
-- Keep LLM prompts versioned in `packages/ai/src/jobfitengine_ai/prompts/library`.
+- Keep LLM prompts versioned in `packages/ai/src/opencareerbazaar_ai/prompts/library`.
 - Validate every structured LLM response with Pydantic.
 
 ## TypeScript conventions
@@ -85,7 +85,7 @@ Act as a principal software engineer experienced in architecture, design pattern
 
 ## Logging conventions
 
-- Use the shared facade `from jobfitengine_shared.logging import get_logger`. Never use stdlib `logging.getLogger`, and never call loguru directly, in backend code.
+- Use the shared facade `from opencareerbazaar_shared.logging import get_logger`. Never use stdlib `logging.getLogger`, and never call loguru directly, in backend code.
 - Get a logger per unit of work: `log = get_logger(component, domain)`. `component` is the service (`ingestion`, `normalization`, `deduplication`, `enhancement`, `documents`, `matching`, `api`); `domain` is the portal id whenever a single portal is in scope — `ingestion`, `normalization`, and `deduplication` all log per portal — and `"general"` (the default) only when no one portal applies, e.g. cross-portal dispatch/reclaim ticks, the API lifespan, and the outbox drainer.
 - In helpers that run for one portal but do not receive its id, use `get_logger(component)` without a domain. The code that knows the portal wraps the work in `portal_log_scope(portal_id)`; outside such a scope the lines go to `general`. A log line that names a portal must never land in `general`, except for `enhancement`, whose clusters can span portals.
 - Six levels, lowest to highest severity: `trace`, `debug`, `info`, `warn`, `error`, `fatal` (note: `warn`/`fatal`, not `warning`/`critical`). Each is a method on the logger.

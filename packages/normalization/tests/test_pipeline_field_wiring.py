@@ -1,9 +1,9 @@
 from decimal import Decimal
 
-from jobfitengine_normalization.config import FieldMappingConfig
-from jobfitengine_normalization.enums import ValidationStatus
-from jobfitengine_normalization.pipeline import NormalizationPipeline
-from jobfitengine_shared.enums import Seniority, WfaPolicy
+from opencareerbazaar_normalization.config import FieldMappingConfig
+from opencareerbazaar_normalization.enums import ValidationStatus
+from opencareerbazaar_normalization.pipeline import NormalizationPipeline
+from opencareerbazaar_shared.enums import Seniority, WfaPolicy
 
 
 def _envelope(raw: dict) -> dict:

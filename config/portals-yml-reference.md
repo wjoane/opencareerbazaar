@@ -13,9 +13,9 @@ Examples are pulled from
 config used by [`scripts/run_ingestion_demo.py`](../scripts/run_ingestion_demo.py)
 and [`scripts/run_normalization_demo.py`](../scripts/run_normalization_demo.py).
 
-> **Validation:** the ingestion loader (`jobfitengine_ingestion.config`)
+> **Validation:** the ingestion loader (`opencareerbazaar_ingestion.config`)
 > validates every portal entry with Pydantic v2 (`extra: forbid`). The
-> normalization loader (`jobfitengine_normalization.config`) does the
+> normalization loader (`opencareerbazaar_normalization.config`) does the
 > same for the optional `normalization:` block on each portal. Unknown
 > keys raise. Missing required fields raise. Validation runs before any
 > network IO.
@@ -127,7 +127,7 @@ ats:
 | `system` | string | A registry-backed ATS system id (see the supported set below). |
 
 **Supported systems.** The single source of truth is `ATS_REGISTRY` in
-[`packages/deduplication/src/jobfitengine_deduplication/ats_registry.py`](../packages/deduplication/src/jobfitengine_deduplication/ats_registry.py).
+[`packages/deduplication/src/opencareerbazaar_deduplication/ats_registry.py`](../packages/deduplication/src/opencareerbazaar_deduplication/ats_registry.py).
 The same registry both *detects* a company's ATS from a posting URL (so the
 company is registered with `ats_portal` + `ats_slug`) and *templates* its
 board, so the two can never drift:
@@ -536,7 +536,7 @@ how to map the per-portal `raw` envelope produced by `scraping:` into
 canonical `NormalizedJobVersion` records.
 
 The whole block is validated by
-`jobfitengine_normalization.config.FieldMappingConfig` (Pydantic v2,
+`opencareerbazaar_normalization.config.FieldMappingConfig` (Pydantic v2,
 `extra: forbid`). Portals without a `normalization:` block are silently
 skipped by the normalizer.
 
@@ -575,7 +575,7 @@ value. A field that fails every strategy ends up in
 | `llm`              | `prompt_key`            | Renders the versioned prompt `prompt_key` (from `packages/ai`), resolves its `input_vars` from earlier fields, calls the completion gateway, and stores the raw text. Falls through on blank input, gateway error, or blank response. See [`llm` strategy](#llm-strategy). |
 
 Strategy names are validated against the
-`jobfitengine_normalization.enums.ExtractionStrategy` StrEnum at load
+`opencareerbazaar_normalization.enums.ExtractionStrategy` StrEnum at load
 time. Unknown strategies raise `ConfigValidationError`. The
 `jmespath` and `xpath` strategy names are accepted by the schema but no
 extractor implements them today.
@@ -728,7 +728,7 @@ on `NormalizedJobVersion`.
 Canonical values (the right-hand side of every inline `mapping:` entry)
 must be drawn from the enums below, which
 are the single source of truth for the canonical schema. See
-[`packages/normalization/src/jobfitengine_normalization/enums.py`](../packages/normalization/src/jobfitengine_normalization/enums.py).
+[`packages/normalization/src/opencareerbazaar_normalization/enums.py`](../packages/normalization/src/opencareerbazaar_normalization/enums.py).
 
 | Target field         | Allowed canonical values                                                                                  |
 |----------------------|-----------------------------------------------------------------------------------------------------------|
@@ -891,8 +891,8 @@ enhancement is re-queued; the call is skipped entirely when no listed field is
 empty, so re-runs are cheap.
 
 The block is validated by
-`jobfitengine_enhancement.EnhancementConfig` (Pydantic v2, `extra: forbid`)
-and loaded via `jobfitengine_enhancement.load_enhancement_config`. A portal
+`opencareerbazaar_enhancement.EnhancementConfig` (Pydantic v2, `extra: forbid`)
+and loaded via `opencareerbazaar_enhancement.load_enhancement_config`. A portal
 without the block disables enhancement for its jobs (they are marked `skipped`).
 
 ## Ingestion worked examples
@@ -906,7 +906,7 @@ without the block disables enhancement for its jobs (they are marked `skipped`).
   base_url: https://api.lever.co
   default_driver: json_api
   request:
-    user_agent: "jobfitengine-ingestion/0.1 (+https://jobfitengine.com)"
+    user_agent: "opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)"
   rate_limit: { requests_per_minute: 30, concurrency: 1 }
   discovery:
     start_urls: ["/v0/postings/palantir?mode=json"]
@@ -1059,7 +1059,7 @@ idempotent.
 
 The normalization pipeline consumes this envelope verbatim and emits a
 `NormalizedJobVersion` (see
-[`packages/normalization/src/jobfitengine_normalization/contracts.py`](../packages/normalization/src/jobfitengine_normalization/contracts.py)).
+[`packages/normalization/src/opencareerbazaar_normalization/contracts.py`](../packages/normalization/src/opencareerbazaar_normalization/contracts.py)).
 
 ## See also
 

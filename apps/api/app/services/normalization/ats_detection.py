@@ -16,13 +16,13 @@ from sqlalchemy.orm import Session
 
 from app.models import canonical
 from app.services.normalization.company_resolver import CompanyResolver
-from jobfitengine_deduplication import AtsHit, match_ats
-from jobfitengine_normalization import (
+from opencareerbazaar_deduplication import AtsHit, match_ats
+from opencareerbazaar_normalization import (
     DetectionFields,
     extract_detection_fields,
     FieldMappingConfig,
 )
-from jobfitengine_shared.text import normalize_company_name
+from opencareerbazaar_shared.text import normalize_company_name
 
 
 @dataclass(frozen=True)

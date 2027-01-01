@@ -459,7 +459,7 @@ def test_enhancer_job_round_trips():
 
     from app.db.base import Base
     from app.models import cluster as cluster_models, enhancement as enh_models
-    from jobfitengine_deduplication import MatchReason
+    from opencareerbazaar_deduplication import MatchReason
 
     eng = create_engine("sqlite://")
     Base.metadata.create_all(eng)

@@ -1,5 +1,5 @@
 [project]
-name = "jobfitengine-ai"
+name = "opencareerbazaar-ai"
 version = "0.1.0"
 description = "Application-AI layer: versioned prompts (and, later, RAG, agents, evaluators)"
 requires-python = ">=3.12"
@@ -61,7 +61,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["jobfitengine_ai*"]
+include = ["opencareerbazaar_ai*"]
 
 [tool.setuptools.package-data]
-jobfitengine_ai = ["prompts/library/**/*.yaml"]
+opencareerbazaar_ai = ["prompts/library/**/*.yaml"]

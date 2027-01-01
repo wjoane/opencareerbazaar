@@ -42,8 +42,8 @@ from app.scripts._demo_utils import (
 )
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.service import DeduplicationService
-from jobfitengine_deduplication import DedupJobStatus
-from jobfitengine_shared.logging import get_logger, portal_log_scope
+from opencareerbazaar_deduplication import DedupJobStatus
+from opencareerbazaar_shared.logging import get_logger, portal_log_scope
 
 log = get_logger("deduplication", "general")
 

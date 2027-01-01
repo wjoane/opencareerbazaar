@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_deduplication.fuzzy_title import (
+from opencareerbazaar_deduplication.fuzzy_title import (
     normalize_title,
     title_fuzzy_ratio,
 )

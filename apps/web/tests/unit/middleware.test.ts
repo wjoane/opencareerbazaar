@@ -5,7 +5,7 @@ import { middleware } from "@/middleware";
 function makeRequest(path: string, sessionToken?: string): NextRequest {
   const headers = new Headers();
   if (sessionToken) {
-    headers.set("cookie", `jfe_session=${sessionToken}`);
+    headers.set("cookie", `ocb_session=${sessionToken}`);
   }
   return new NextRequest(new URL(path, "https://example.com"), { headers });
 }

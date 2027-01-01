@@ -1,4 +1,4 @@
-from jobfitengine_normalization.fingerprint import (
+from opencareerbazaar_normalization.fingerprint import (
     compute_fingerprint,
     compute_loose_fingerprint,
 )

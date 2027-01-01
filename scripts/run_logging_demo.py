@@ -15,7 +15,7 @@ _SHARED_SRC = Path(__file__).resolve().parent.parent / "packages" / "shared" / "
 if _SHARED_SRC.exists() and str(_SHARED_SRC) not in sys.path:
     sys.path.insert(0, str(_SHARED_SRC))
 
-from jobfitengine_shared.logging import (  # noqa: E402  (path manipulation above)
+from opencareerbazaar_shared.logging import (  # noqa: E402  (path manipulation above)
     configure,
     correlation_context,
     get_logger,

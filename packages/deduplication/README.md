@@ -1,4 +1,4 @@
-# jobfitengine-deduplication
+# opencareerbazaar-deduplication
 
 Status: Implemented (M3, extended M13/M21).
 
@@ -7,8 +7,8 @@ swappable `MergeStrategy` protocol with the default
 `RecencyFillStrategy`, and a fuzzy-title helper used by the tier-4
 matcher.
 
-Depends only on `jobfitengine-shared` (no longer on `jobfitengine-normalization`):
-canonical job-domain enums come from `jobfitengine_shared.enums`, while this
+Depends only on `opencareerbazaar-shared` (no longer on `opencareerbazaar-normalization`):
+canonical job-domain enums come from `opencareerbazaar_shared.enums`, while this
 package's own `enums` module holds the dedup-specific `MatchReason` and
 `DedupJobStatus`.
 

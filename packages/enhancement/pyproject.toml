@@ -1,15 +1,15 @@
 [project]
-name = "jobfitengine-enhancement"
+name = "opencareerbazaar-enhancement"
 version = "0.1.0"
 description = "Post-deduplication LLM enhancement: gap-fill canonical fields on merged job clusters in one completion call"
 requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2.8.0",
   "PyYAML>=6.0",
-  "jobfitengine-shared",
-  "jobfitengine-ai",
-  "jobfitengine-llm-gateway",
-  "jobfitengine-normalization",
+  "opencareerbazaar-shared",
+  "opencareerbazaar-ai",
+  "opencareerbazaar-llm-gateway",
+  "opencareerbazaar-normalization",
 ]
 
 [project.optional-dependencies]
@@ -65,4 +65,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["jobfitengine_enhancement*"]
+include = ["opencareerbazaar_enhancement*"]

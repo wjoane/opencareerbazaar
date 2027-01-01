@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_matching import (
+from opencareerbazaar_matching import (
     JobDoc,
     MatchPredictor,
     ProfileDoc,
@@ -10,7 +10,7 @@ from jobfitengine_matching import (
     TrainingExample,
     evaluate_mae,
 )
-from jobfitengine_matching.training import InsufficientTrainingDataError
+from opencareerbazaar_matching.training import InsufficientTrainingDataError
 
 from tests._split_helpers import deterministic_ids as _ids
 

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     map_part,
     PartSelectionError,
     PortalConfig,

@@ -1,16 +1,16 @@
 [project]
-name = "jobfitengine-api"
+name = "opencareerbazaar-api"
 version = "0.1.0"
-description = "FastAPI backend for jobfitengine.com"
+description = "FastAPI backend for OpenCareerBazaar"
 requires-python = ">=3.12"
 dependencies = [
-  "jobfitengine-shared",
-  "jobfitengine-ingestion",
-  "jobfitengine-normalization",
-  "jobfitengine-deduplication",
-  "jobfitengine-enhancement",
-  "jobfitengine-llm-gateway",
-  "jobfitengine-documents",
+  "opencareerbazaar-shared",
+  "opencareerbazaar-ingestion",
+  "opencareerbazaar-normalization",
+  "opencareerbazaar-deduplication",
+  "opencareerbazaar-enhancement",
+  "opencareerbazaar-llm-gateway",
+  "opencareerbazaar-documents",
   "python-multipart>=0.0.9",
   "fastapi>=0.115.0",
   "uvicorn[standard]>=0.30.0",

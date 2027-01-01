@@ -66,7 +66,7 @@ def _authenticated_client(fastapi_app):
         session.commit()
 
     client = TestClient(fastapi_app)
-    client.cookies.set("jfe_session", raw_token)
+    client.cookies.set("ocb_session", raw_token)
 
     try:
         yield client
@@ -151,8 +151,8 @@ def test_resume_to_edited_profile_round_trip(monkeypatch) -> None:
 
     import app.workers.documents_tasks as tasks
     from app.main import app as fastapi_app
-    from jobfitengine_documents import ProfileExtractionPipeline
-    from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
+    from opencareerbazaar_documents import ProfileExtractionPipeline
+    from opencareerbazaar_llm_gateway import DeterministicFakeCompletionClient
 
     reply = json.dumps({"summary": "Engineer", "skills": ["python"]})
 

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import canonical
 from app.services.normalization.ats_detection import AtsDetectionService
-from jobfitengine_normalization import FieldMappingConfig, FieldStrategy
+from opencareerbazaar_normalization import FieldMappingConfig, FieldStrategy
 
 _ACTIVE = {"ashby"}
 _VERIFIED = datetime(2026, 5, 30, tzinfo=timezone.utc)
@@ -240,8 +240,8 @@ def _example_config_path():
 
 def test_example_ats_portals_are_known_registry_systems():
     """Every templated ATS portal in the tracked example maps to a registry system."""
-    from jobfitengine_deduplication import ATS_REGISTRY
-    from jobfitengine_ingestion import load_portal_config
+    from opencareerbazaar_deduplication import ATS_REGISTRY
+    from opencareerbazaar_ingestion import load_portal_config
 
     doc = load_portal_config(_example_config_path())
     ats_portals = [p for p in doc.portals if p.ats is not None]

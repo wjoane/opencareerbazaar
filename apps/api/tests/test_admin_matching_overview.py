@@ -38,7 +38,7 @@ from app.models.matching import (
     MatchTrickleState,
 )
 from app.services.matching import MatchAdminOverviewService
-from jobfitengine_deduplication import MatchReason
+from opencareerbazaar_deduplication import MatchReason
 
 from _support import TEST_PASSWORD_HASH, create_authenticated_client
 

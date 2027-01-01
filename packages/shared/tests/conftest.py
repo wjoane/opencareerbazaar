@@ -1,4 +1,4 @@
-"""Make ``import jobfitengine_shared`` work without ``pip install -e``."""
+"""Make ``import opencareerbazaar_shared`` work without ``pip install -e``."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ if str(_PKG_SRC) not in sys.path:
 
 import pytest  # noqa: E402
 
-from jobfitengine_shared.logging.record import LogRecord  # noqa: E402
-from jobfitengine_shared.logging.sink import LogSink  # noqa: E402
+from opencareerbazaar_shared.logging.record import LogRecord  # noqa: E402
+from opencareerbazaar_shared.logging.sink import LogSink  # noqa: E402
 
 
 class CollectingSink(LogSink):

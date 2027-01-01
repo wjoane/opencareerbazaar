@@ -34,8 +34,8 @@ from sqlalchemy.orm import sessionmaker
 
 from app.models import canonical, ingestion as ing
 from app.workers.normalization_tasks import normalize_listing_callable
-from jobfitengine_ingestion import FilesystemArtifactStore
-from jobfitengine_ingestion.contracts import (
+from opencareerbazaar_ingestion import FilesystemArtifactStore
+from opencareerbazaar_ingestion.contracts import (
     HttpEnvelope,
     RawScrapeResult,
     SourceTrace,

@@ -21,7 +21,7 @@ from app.db.base import Base
 from app.models import cluster as cluster_models, enhancement as enh_models
 from app.models.enhancement import EnhancerJobStatus
 from app.scripts import enhance_demo
-from jobfitengine_deduplication import MatchReason
+from opencareerbazaar_deduplication import MatchReason
 
 
 @pytest.fixture()

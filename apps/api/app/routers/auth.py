@@ -32,7 +32,7 @@ from app.services.auth.service import (
     RateLimited,
     UserAlreadyExists,
 )
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 router = APIRouter()
 log = get_logger("api", "general")
@@ -154,7 +154,7 @@ async def change_password(
             current_password=request_data.current_password,
             new_password=request_data.new_password,
             client_ip=request.client.host if request.client else "unknown",
-            raw_token=request.cookies["jfe_session"],
+            raw_token=request.cookies["ocb_session"],
         )
     except RateLimited as err:
         log.warn("change password rate limited")
@@ -188,7 +188,7 @@ async def logout(
     Raises:
         HTTPException: 401 if not authenticated.
     """
-    token = request.cookies.get("jfe_session")
+    token = request.cookies.get("ocb_session")
     if token:
         AuthService(session, get_limiter(), get_hasher()).logout(token)
 

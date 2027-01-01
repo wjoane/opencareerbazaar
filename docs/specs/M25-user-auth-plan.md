@@ -65,7 +65,7 @@ default, unique `token_hash`, cascade user→sessions. SQLite fixtures as today.
 - `apps/api/app/schemas/auth.py` (new): `RegisterRequest` (EmailStr; password
   `min_length=12, max_length=128`), `LoginRequest`, `MeResponse(id, email,
   display_name, role)`.
-- `apps/api/app/core/auth.py` (new): cookie name `jfe_session`; `set_session_cookie` /
+- `apps/api/app/core/auth.py` (new): cookie name `ocb_session`; `set_session_cookie` /
   `clear_session_cookie` helpers (`httpOnly`, `SameSite=Lax`, `Path=/`, max-age = TTL,
   `Secure` when `settings.app_env != "development"`); dependencies `get_current_user`
   (401 on missing/invalid) and `require_admin` (403 on non-admin).

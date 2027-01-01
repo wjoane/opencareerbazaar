@@ -1,4 +1,4 @@
-from jobfitengine_shared.logging.redaction import redact, sanitize_text
+from opencareerbazaar_shared.logging.redaction import redact, sanitize_text
 
 
 def test_sensitive_keys_are_masked_case_insensitively():

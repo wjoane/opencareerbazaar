@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from jobfitengine_ingestion.contracts import (
+from opencareerbazaar_ingestion.contracts import (
     HttpEnvelope,
     RawScrapeResult,
     SourceTrace,

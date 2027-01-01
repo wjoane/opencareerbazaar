@@ -17,7 +17,7 @@ The example config ships seven portals exercising every supported pattern:
   - remotive             rss_items discovery + rss_feed scraping (one HTTP req)
 
 Portals whose discovery uses the `playwright` driver require the optional
-extra: `pip install jobfitengine-ingestion[playwright] && playwright install
+extra: `pip install opencareerbazaar-ingestion[playwright] && playwright install
 chromium`.
 
 Usage:
@@ -42,13 +42,13 @@ for _sub in ("shared", "ingestion"):
     if _src.exists() and str(_src) not in sys.path:
         sys.path.insert(0, str(_src))
 
-from jobfitengine_ingestion import (  # noqa: E402  (path manipulation above)
+from opencareerbazaar_ingestion import (  # noqa: E402  (path manipulation above)
     FilesystemArtifactStore,
     HttpxClient,
     IngestionPipeline,
     load_portal_config,
 )
-from jobfitengine_shared.logging import configure, get_logger  # noqa: E402
+from opencareerbazaar_shared.logging import configure, get_logger  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:

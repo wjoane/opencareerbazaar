@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_shared.text import (
+from opencareerbazaar_shared.text import (
     collapse_blank_lines,
     collapse_inline_whitespace,
     collapse_whitespace,

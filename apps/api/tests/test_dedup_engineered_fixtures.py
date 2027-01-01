@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from app.db.base import Base
 from app.models import canonical, cluster as cluster_models, ingestion as ing
 from app.services.deduplication.service import DeduplicationService
-from jobfitengine_deduplication import DedupJobStatus, MatchReason
-from jobfitengine_normalization import NormalizationStatus
+from opencareerbazaar_deduplication import DedupJobStatus, MatchReason
+from opencareerbazaar_normalization import NormalizationStatus
 
 
 @pytest.fixture()

@@ -23,8 +23,8 @@ from app.models.matching import (
 )
 from app.schemas.clusters import ClusterFilters
 from app.services.matching import MatchScoringDispatchService
-from jobfitengine_deduplication import MatchReason
-from jobfitengine_shared.logging import LogLevel
+from opencareerbazaar_deduplication import MatchReason
+from opencareerbazaar_shared.logging import LogLevel
 
 TEST_PASSWORD_HASH = (
     "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"

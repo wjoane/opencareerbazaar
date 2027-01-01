@@ -1,8 +1,10 @@
-# jobfitengine.com
+# OpenCareerBazaar
 
-`jobfitengine.com` is an AI-native job intelligence and application assistant. It aggregates job ads, deduplicates and versions them, matches roles against a user profile, and helps generate ATS-friendly application material.
+**The open-source job market that finds the jobs that fit you.**
 
-This repository is in active build-out. The implemented core is the job pipeline — **ingest → normalize → deduplicate → enhance** — plus a cluster search API, a job-search web UI, resume upload with LLM-based profile extraction, and profile-to-job matching. Product features such as RAG, application assistance, and observability dashboards are planned.
+OpenCareerBazaar is an open-source, self-hosted job intelligence and application assistant. It aggregates job ads, deduplicates and versions them, matches roles against a user profile, and helps generate ATS-friendly application material.
+
+This repository is in active build-out. The implemented core is the job pipeline — **ingest → normalize → deduplicate → enhance** — plus a cluster search API, a job-search web UI, resume upload with LLM-based profile extraction, and profile-to-job matching. Product features such as RAG, application assistance, and observability dashboards are planned; see the [roadmap](docs/roadmap.md).
 
 ## System overview
 
@@ -58,7 +60,7 @@ The application uses email + password authentication with server-side Postgres s
 - **Change password**: `POST /api/v1/auth/change-password` (page `/account`);
   ends the user's other sessions
 - **Login**: `POST /api/v1/auth/login`
-- **Session Cookie**: `jfe_session` (httpOnly, first-party, 14-day rolling TTL)
+- **Session Cookie**: `ocb_session` (httpOnly, first-party, 14-day rolling TTL)
 - **Role-based Access**: Users have roles (`user` or `admin`); admin users can access the pipeline dashboard
 
 ### User Management (terminal)
@@ -108,7 +110,7 @@ full multi-milestone design is in
 ## Module map
 
 ```text
-jobfitengine/
+opencareerbazaar/
   apps/
     api/                 FastAPI app: routers, SQLAlchemy models, pipeline
                          services (DB-bound), Celery workers, Alembic, demo scripts
@@ -120,7 +122,7 @@ jobfitengine/
     deduplication/       Cluster contracts, merge strategy, ATS registry, fuzzy title
     enhancement/         Post-dedup LLM gap-fill of merged clusters (M21)
     llm_gateway/         Completion client behind the LiteLLM proxy; embeddings planned
-    ai/                  Versioned YAML prompt library (public surface: jobfitengine_ai.prompts)
+    ai/                  Versioned YAML prompt library (public surface: opencareerbazaar_ai.prompts)
     documents/           Resume parsing + structured profile extraction (M23)
     matching/            Profile-to-job matching: features, scoring, LLM scorer (M26–M30)
   config/                portals.yml (gitignored) + portals.example.yml + reference doc
@@ -257,7 +259,7 @@ Queue topology and consumers are guarded by
 
 Each package README documents its public surface; the top-level exports are
 the contract (`packages/<name>/README.md`). Prompts live in
-`packages/ai/src/jobfitengine_ai/prompts/library/` and are versioned YAML.
+`packages/ai/src/opencareerbazaar_ai/prompts/library/` and are versioned YAML.
 
 ## Configuration
 
@@ -313,7 +315,7 @@ The short version of day-to-day operations:
 ## Troubleshooting
 
 - **`make test` / `make lint` fail with `ModuleNotFoundError` for a
-  `jobfitengine_*` package** — the api image predates a new package; run
+  `opencareerbazaar_*` package** — the api image predates a new package; run
   `make dev-build` (or `docker-compose ... build api`) and recreate.
 - **Beat starts but nothing is scraped** — `PORTALS_CONFIG_PATH` points at a
   missing file by design (logged once, no-op). Copy
@@ -334,6 +336,8 @@ The short version of day-to-day operations:
 ## Documentation
 
 - [`docs/matching.md`](docs/matching.md) — matching behavior, filter semantics, privacy and egress
+- [`docs/branding.md`](docs/branding.md) — name, tagline, domains and visual ideas
+- [`docs/roadmap.md`](docs/roadmap.md) — planned work and long-term vision
 - [`docs/specs/`](docs/specs/) — feature specs (user auth, job matching)
 - Package/app READMEs — canonical usage docs for each module
 

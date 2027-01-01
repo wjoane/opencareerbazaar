@@ -8,7 +8,7 @@ const PROTECTED_ROUTES = [
   "/account",
 ];
 
-const SESSION_COOKIE_NAME = "jfe_session";
+const SESSION_COOKIE_NAME = "ocb_session";
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

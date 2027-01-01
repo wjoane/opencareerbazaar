@@ -36,8 +36,8 @@ from app.models.ingestion import (
     SourceListingRef,
 )
 from app.services.admin.pipeline_stats import PipelineStatsService
-from jobfitengine_deduplication import DedupJobStatus, MatchReason
-from jobfitengine_normalization import NormalizationStatus
+from opencareerbazaar_deduplication import DedupJobStatus, MatchReason
+from opencareerbazaar_normalization import NormalizationStatus
 
 from _support import create_authenticated_client
 

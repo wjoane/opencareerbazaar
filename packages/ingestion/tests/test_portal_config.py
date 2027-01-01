@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from jobfitengine_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.config import load_portal_config
 
 
 def _write(tmp_path: Path, yaml_text: str) -> Path:
@@ -37,12 +37,12 @@ portals:
 
 def test_loads_valid_config(tmp_path: Path) -> None:
     path = _write(tmp_path, _VALID_YAML)
-    doc = load_portal_config(path, env={"UA": "jobfit/0.1"})
+    doc = load_portal_config(path, env={"UA": "opencareerbazaar/0.1"})
     assert doc.version == 1
     assert len(doc.portals) == 1
     portal = doc.portals[0]
     assert portal.id == "demo"
-    assert portal.request.user_agent == "jobfit/0.1"
+    assert portal.request.user_agent == "opencareerbazaar/0.1"
     assert portal.scraping.fields["company"] == {"literal": "Demo Co"}
 
 
@@ -155,7 +155,7 @@ def test_portal_icon_accepts_png(tmp_path: Path) -> None:
 
 def test_portal_icon_defaults_to_none(tmp_path: Path) -> None:
     path = _write(tmp_path, _VALID_YAML)
-    doc = load_portal_config(path, env={"UA": "jobfit/0.1"})
+    doc = load_portal_config(path, env={"UA": "opencareerbazaar/0.1"})
     assert doc.portals[0].icon is None
 
 
@@ -171,7 +171,7 @@ def test_portal_icon_invalid_rejected(tmp_path: Path, bad_icon: str) -> None:
 
 
 def _scraping(**kw):
-    from jobfitengine_ingestion.config import ScrapingConfig
+    from opencareerbazaar_ingestion.config import ScrapingConfig
     base = {"driver": "json_api", "fields": {"title": "text"}}
     base.update(kw)
     return ScrapingConfig(**base)
@@ -189,7 +189,7 @@ def test_feed_split_requires_detail_select():
 
 
 def test_feed_split_accepts_detail_select():
-    from jobfitengine_ingestion.config import DetailSelect
+    from opencareerbazaar_ingestion.config import DetailSelect
     cfg = _scraping(
         input="feed_split",
         detail_select=DetailSelect(items_path="jobs", id_path="id"),
@@ -198,7 +198,7 @@ def test_feed_split_accepts_detail_select():
 
 
 def test_remote_detail_select_without_template_rejected():
-    from jobfitengine_ingestion.config import DetailSelect
+    from opencareerbazaar_ingestion.config import DetailSelect
     from pydantic import ValidationError
     with pytest.raises(ValidationError, match="detail_url_template"):
         _scraping(
@@ -208,7 +208,7 @@ def test_remote_detail_select_without_template_rejected():
 
 
 def test_feed_split_detail_select_without_template_accepted():
-    from jobfitengine_ingestion.config import DetailSelect
+    from opencareerbazaar_ingestion.config import DetailSelect
     cfg = _scraping(
         input="feed_split",
         detail_select=DetailSelect(items_path="jobs", id_path="id"),
@@ -219,7 +219,7 @@ def test_feed_split_detail_select_without_template_accepted():
 
 def test_json_api_feed_split_without_detail_select_rejected():
     """json_api + feed_split with only feed (no detail_select) must fail validation."""
-    from jobfitengine_ingestion.config import FeedSelect
+    from opencareerbazaar_ingestion.config import FeedSelect
     from pydantic import ValidationError
     with pytest.raises(ValidationError, match="detail_select"):
         _scraping(
@@ -231,7 +231,7 @@ def test_json_api_feed_split_without_detail_select_rejected():
 
 def test_rss_feed_split_without_feed_rejected():
     """rss_feed + feed_split with only detail_select (no feed) must fail validation."""
-    from jobfitengine_ingestion.config import DetailSelect
+    from opencareerbazaar_ingestion.config import DetailSelect
     from pydantic import ValidationError
     with pytest.raises(ValidationError, match="feed"):
         _scraping(

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from jobfitengine_normalization import NormalizationPipeline
-from jobfitengine_normalization.config import FieldMappingConfig, FieldStrategy
+from opencareerbazaar_normalization import NormalizationPipeline
+from opencareerbazaar_normalization.config import FieldMappingConfig, FieldStrategy
 
 
 def _envelope(raw: dict) -> dict:

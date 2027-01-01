@@ -26,14 +26,14 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     FakeHttpClient,
     FilesystemSpoolStore,
     S3ArtifactStore,
     boto3_client_from_env,
     load_portal_config,
 )
-from jobfitengine_ingestion.config import RateLimit
+from opencareerbazaar_ingestion.config import RateLimit
 
 import os
 
@@ -116,7 +116,7 @@ def s3_settings() -> dict[str, object]:
             "S3_SECRET_ACCESS_KEY", "minioadmin"
         ),
         "use_ssl": os.environ.get("S3_USE_SSL", "false").lower() == "true",
-        "bucket": os.environ.get("S3_BUCKET_RAW", "jobfitengine-raw"),
+        "bucket": os.environ.get("S3_BUCKET_RAW", "opencareerbazaar-raw"),
         "prefix": os.environ.get("INGESTION_ARTIFACT_PREFIX", "ingestion"),
     }
 

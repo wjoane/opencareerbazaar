@@ -1,11 +1,11 @@
 [project]
-name = "jobfitengine-deduplication"
+name = "opencareerbazaar-deduplication"
 version = "0.1.0"
 description = "Deterministic cross-portal deduplication of normalized job versions into clusters with a merged canonical record"
 requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2.8.0",
-  "jobfitengine-shared[fuzzy]",
+  "opencareerbazaar-shared[fuzzy]",
 ]
 
 [project.optional-dependencies]
@@ -61,4 +61,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["jobfitengine_deduplication*"]
+include = ["opencareerbazaar_deduplication*"]

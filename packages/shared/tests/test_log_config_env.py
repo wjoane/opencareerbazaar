@@ -1,11 +1,11 @@
 from pathlib import Path
 
-from jobfitengine_shared.logging.engine import (
+from opencareerbazaar_shared.logging.engine import (
     LoggingConfig,
     component_levels_from_env,
     configure_from_env,
 )
-from jobfitengine_shared.logging.levels import LogLevel
+from opencareerbazaar_shared.logging.levels import LogLevel
 
 
 def test_component_levels_from_env_parses_per_component():

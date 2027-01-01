@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from jobfitengine_llm_gateway.contracts import CompletionRequest, CompletionResponse
-from jobfitengine_llm_gateway.errors import CompletionError, LLMGatewayError
+from opencareerbazaar_llm_gateway.contracts import CompletionRequest, CompletionResponse
+from opencareerbazaar_llm_gateway.errors import CompletionError, LLMGatewayError
 
 
 def test_completion_request_requires_nonempty_model_and_prompt():

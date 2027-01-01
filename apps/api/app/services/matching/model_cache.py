@@ -2,7 +2,7 @@
 
 Loading a predictor means downloading the pickled pipeline artifact from
 MLflow/MinIO — far too slow to repeat per scored cluster. The scoring worker
-therefore keeps loaded :class:`~jobfitengine_matching.MatchPredictor` objects
+therefore keeps loaded :class:`~opencareerbazaar_matching.MatchPredictor` objects
 in one :class:`PredictorCache` per process, keyed by ``match_models.id``: a
 retrain activates a *new* model row, so a cache entry can never serve a stale
 artifact for its key.
@@ -22,7 +22,7 @@ from collections import OrderedDict
 from typing import Callable
 
 from app.core.config import settings
-from jobfitengine_matching import MatchPipeline, MatchPredictor, load_pipeline
+from opencareerbazaar_matching import MatchPipeline, MatchPredictor, load_pipeline
 
 PipelineLoader = Callable[[str], MatchPipeline]
 

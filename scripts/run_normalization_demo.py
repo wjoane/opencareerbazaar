@@ -32,12 +32,12 @@ for sub in ("shared", "ingestion", "normalization"):
     if src.exists() and str(src) not in sys.path:
         sys.path.insert(0, str(src))
 
-from jobfitengine_normalization import (  # noqa: E402
+from opencareerbazaar_normalization import (  # noqa: E402
     NormalizationPipeline,
     load_normalization_configs,
 )
-from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults  # noqa: E402
-from jobfitengine_shared.logging import configure, get_logger  # noqa: E402
+from opencareerbazaar_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults  # noqa: E402
+from opencareerbazaar_shared.logging import configure, get_logger  # noqa: E402
 
 NORMALIZER_VERSION = "0.1.0"
 

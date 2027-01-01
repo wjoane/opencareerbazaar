@@ -7,15 +7,15 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from jobfitengine_deduplication.contracts import (
+from opencareerbazaar_deduplication.contracts import (
     ClusterCanonicalView,
     ClusterLanguageRow,
     ClusterLocationRow,
     ClusterMember,
 )
-from jobfitengine_deduplication.enums import MatchReason
-from jobfitengine_deduplication.merge.recency_fill import RecencyFillStrategy
-from jobfitengine_shared.enums import (
+from opencareerbazaar_deduplication.enums import MatchReason
+from opencareerbazaar_deduplication.merge.recency_fill import RecencyFillStrategy
+from opencareerbazaar_shared.enums import (
     CefrLevel,
     EmploymentType,
     LanguageRequirement,

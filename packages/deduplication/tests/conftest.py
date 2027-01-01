@@ -1,4 +1,4 @@
-"""Make ``import jobfitengine_deduplication`` work without ``pip install -e``.
+"""Make ``import opencareerbazaar_deduplication`` work without ``pip install -e``.
 
 Docker images install the package; local dev installs are nice to skip.
 """

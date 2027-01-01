@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from jobfitengine_enhancement import EnhancementConfig, load_enhancement_config
-from jobfitengine_normalization import ENHANCEMENT_FIELD_COERCERS, ConfigValidationError
+from opencareerbazaar_enhancement import EnhancementConfig, load_enhancement_config
+from opencareerbazaar_normalization import ENHANCEMENT_FIELD_COERCERS, ConfigValidationError
 
 
 def test_enhancement_config_parses_field_list():

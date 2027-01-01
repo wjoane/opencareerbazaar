@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from jobfitengine_shared.fuzzy import (
+from opencareerbazaar_shared.fuzzy import (
     DEFAULT_MAX_EDIT_DISTANCE,
     DEFAULT_MIN_LENGTH,
     DEFAULT_SIMILARITY_THRESHOLD,

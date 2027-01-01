@@ -1,4 +1,4 @@
-from jobfitengine_documents import ProfileData, WorkExperience
+from opencareerbazaar_documents import ProfileData, WorkExperience
 
 
 def test_empty_profile_is_valid() -> None:

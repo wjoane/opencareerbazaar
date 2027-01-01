@@ -13,7 +13,7 @@ lifecycle:
    IS NOT NULL)``. Fewer than ``matching_min_training_labels`` labels rejects
    the candidate without training.
 3. **Training.** The injected trainer (default
-   :class:`~jobfitengine_matching.RidgeMatchTrainer` weighted by
+   :class:`~opencareerbazaar_matching.RidgeMatchTrainer` weighted by
    ``matching_feedback_sample_weight``) fits on app-built ``ProfileDoc`` /
    ``JobDoc`` projections.
 4. **MLflow.** The run is always logged — rejected candidates keep their
@@ -64,8 +64,8 @@ from app.models.matching import (
 from app.schemas.clusters import ClusterFilters
 from app.services.matching.docs import build_job_doc, build_profile_doc
 from app.services.object_storage import build_s3_client, ensure_bucket
-from jobfitengine_documents import ProfileData
-from jobfitengine_matching import (
+from opencareerbazaar_documents import ProfileData
+from opencareerbazaar_matching import (
     EXTRACTOR_NAME,
     LoggedModel,
     MatchPipeline,
@@ -77,7 +77,7 @@ from jobfitengine_matching import (
     load_pipeline,
     log_training_result,
 )
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("matching", "general")
 

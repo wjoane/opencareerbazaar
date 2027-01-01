@@ -4,7 +4,7 @@ import { Header } from "@/components/layout/header";
 import { ChangePasswordForm } from "@/features/auth/components/change-password-form";
 
 export const metadata = {
-  title: "Your account · jobfitengine.com",
+  title: "Your account · OpenCareerBazaar",
   robots: { index: false, follow: false },
 };
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_normalization.normalizers.location import normalize_locations
+from opencareerbazaar_normalization.normalizers.location import normalize_locations
 
 
 def test_anywhere_in_world() -> None:

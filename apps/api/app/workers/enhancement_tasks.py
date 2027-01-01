@@ -40,16 +40,16 @@ from app.db.session import get_session_factory
 from app.models import cluster as cluster_models, enhancement as enh_models
 from app.models.canonical import Job
 from app.workers.celery_app import celery_app
-from jobfitengine_enhancement import (
+from opencareerbazaar_enhancement import (
     RANGE_FIELDS,
     EnhancementConfig,
     EnhancementPipeline,
     EnhancementResult,
     load_enhancement_config,
 )
-from jobfitengine_llm_gateway import LiteLLMCompletionClient
-from jobfitengine_normalization import ConfigValidationError, NormalizedLanguage
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_llm_gateway import LiteLLMCompletionClient
+from opencareerbazaar_normalization import ConfigValidationError, NormalizedLanguage
+from opencareerbazaar_shared.logging import get_logger
 
 ENHANCER_VERSION = "0.2.0"
 

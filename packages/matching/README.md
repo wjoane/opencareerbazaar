@@ -1,10 +1,10 @@
-# jobfitengine_matching
+# opencareerbazaar_matching
 
 The pure (logic-only) core of the matching feature. It is ORM-free and
 app-free: no SQLAlchemy, no `apps/api` imports. Everything stateful — the LLM
 completion client, the model registry, database rows — is injected by the app
-layer. Depends on `pydantic`, `jobfitengine-shared`, `jobfitengine-documents`
-(for `ProfileData`), `jobfitengine-llm-gateway`, and `jobfitengine-ai`.
+layer. Depends on `pydantic`, `opencareerbazaar-shared`, `opencareerbazaar-documents`
+(for `ProfileData`), `opencareerbazaar-llm-gateway`, and `opencareerbazaar-ai`.
 
 It owns the scoring contracts, the deterministic overall-score computation,
 profile redaction, the LLM scorer, and — since M29 — the pure-ML layer:
@@ -90,7 +90,7 @@ never penalized.
 | `salary_fit` | `clip(offered / profile.desired_salary_min, 0, 1)` where `offered = salary_max or salary_min` |
 
 The language and education ranks come from `CEFR_ORDER` / `EDUCATION_ORDER` in
-`jobfitengine_shared.enums` — the **same** ordering the SQL cluster filters use,
+`opencareerbazaar_shared.enums` — the **same** ordering the SQL cluster filters use,
 so a model ranks levels identically to the filter that selected the job.
 
 ### Extractor seam (`FeatureExtractor`)

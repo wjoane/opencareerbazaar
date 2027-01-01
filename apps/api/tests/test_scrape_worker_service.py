@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     FakeHttpClient,
     FilesystemArtifactStore,
     FilesystemSpoolStore,

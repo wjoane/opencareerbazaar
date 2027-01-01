@@ -1,4 +1,4 @@
-# jobfitengine-documents
+# opencareerbazaar-documents
 
 Status: Implemented (M23).
 
@@ -53,7 +53,7 @@ resume drafting, and ATS audits are future work under this same package.
   dependencies to install or patch for security advisories) and small
   enough to audit; sufficient for text extraction, which is all this
   package needs from either format.
-- `jobfitengine-shared`, `jobfitengine-ai`, `jobfitengine-llm-gateway` —
+- `opencareerbazaar-shared`, `opencareerbazaar-ai`, `opencareerbazaar-llm-gateway` —
   logging, versioned prompts, and the completion client abstraction.
 
 ## Security
@@ -85,7 +85,7 @@ Celery task live in `apps/api` (`app/models/documents.py`,
 ```bash
 cd packages/documents
 pytest tests
-ruff check . && mypy src && pylint src/jobfitengine_documents tests
+ruff check . && mypy src && pylint src/opencareerbazaar_documents tests
 ```
 
 Or via Docker from the repo root: `make test-documents` / `make lint-documents`.

@@ -9,7 +9,7 @@ import pytest
 
 from _support import configure_sqlite_savepoints
 
-from jobfitengine_ingestion import (
+from opencareerbazaar_ingestion import (
     DiscoveredListing,
     DiscoveryFetchError,
     FakeHttpClient,

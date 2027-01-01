@@ -13,12 +13,12 @@ from typing import Any
 
 import pytest
 
-from jobfitengine_ingestion.contracts import (
+from opencareerbazaar_ingestion.contracts import (
     HttpEnvelope,
     RawScrapeResult,
     SourceTrace,
 )
-from jobfitengine_ingestion.storage.s3 import S3ArtifactStore
+from opencareerbazaar_ingestion.storage.s3 import S3ArtifactStore
 
 
 class _FakeS3Client:
@@ -71,7 +71,7 @@ def test_put_writes_prefix_partitioned_key() -> None:
     client = _FakeS3Client()
     store = S3ArtifactStore(
         client,
-        bucket="jobfitengine-raw",
+        bucket="opencareerbazaar-raw",
         prefix="ingestion",
         snapshot_id_factory=lambda: "snap-1",
     )
@@ -82,7 +82,7 @@ def test_put_writes_prefix_partitioned_key() -> None:
     assert snapshot.storage_key == "demo/2026/05/14/abc123/snap-1.json"
     # The actual S3 Key includes the configured prefix.
     [call] = client.put_calls
-    assert call["Bucket"] == "jobfitengine-raw"
+    assert call["Bucket"] == "opencareerbazaar-raw"
     assert call["Key"] == "ingestion/demo/2026/05/14/abc123/snap-1.json"
     assert call["ContentType"] == "application/json"
     body = json.loads(call["Body"].decode("utf-8"))

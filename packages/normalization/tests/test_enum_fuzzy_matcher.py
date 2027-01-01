@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_normalization.config import EnumFieldMapping
-from jobfitengine_normalization.extractors.enum_fuzzy import (
+from opencareerbazaar_normalization.config import EnumFieldMapping
+from opencareerbazaar_normalization.extractors.enum_fuzzy import (
     EnumFuzzyDefaults,
     EnumFuzzyMatcher,
     MatchResult,

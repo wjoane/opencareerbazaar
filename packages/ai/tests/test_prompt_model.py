@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from jobfitengine_ai.prompts.model import PromptError, PromptTemplate
+from opencareerbazaar_ai.prompts.model import PromptError, PromptTemplate
 
 
 def _valid() -> PromptTemplate:

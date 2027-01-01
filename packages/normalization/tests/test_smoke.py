@@ -4,6 +4,6 @@ from __future__ import annotations
 
 
 def test_package_imports() -> None:
-    import jobfitengine_normalization
+    import opencareerbazaar_normalization
 
-    assert jobfitengine_normalization.__name__ == "jobfitengine_normalization"
+    assert opencareerbazaar_normalization.__name__ == "opencareerbazaar_normalization"

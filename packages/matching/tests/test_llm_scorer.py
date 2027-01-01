@@ -12,9 +12,9 @@ from __future__ import annotations
 import json
 
 import pytest
-from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
+from opencareerbazaar_llm_gateway import DeterministicFakeCompletionClient
 
-from jobfitengine_matching import (
+from opencareerbazaar_matching import (
     LlmMatchScore,
     LlmMatchScorer,
     MatchScoringParseError,

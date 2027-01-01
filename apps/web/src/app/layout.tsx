@@ -6,8 +6,8 @@ import { Providers } from "./providers";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata = {
-  title: "jobfitengine.com",
-  description: "Aggregated job listings across portals",
+  title: "OpenCareerBazaar",
+  description: "The open-source job market that finds the jobs that fit you",
 };
 
 export default function RootLayout({

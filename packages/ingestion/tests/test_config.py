@@ -1,7 +1,7 @@
 import pytest
 
-from jobfitengine_ingestion import load_portal_config
-from jobfitengine_ingestion.config import materialize_ats_portal
+from opencareerbazaar_ingestion import load_portal_config
+from opencareerbazaar_ingestion.config import materialize_ats_portal
 
 _ATS_YAML = """
 version: 1

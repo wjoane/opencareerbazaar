@@ -13,7 +13,7 @@ from app.models.documents import (
     ResumeParseStatus,
     UserProfile,
 )
-from jobfitengine_documents import ProfileData
+from opencareerbazaar_documents import ProfileData
 
 _RESUME_DATE = re.compile(r"[0-9]{4}(-(0[1-9]|1[0-2]))?")
 

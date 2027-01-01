@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import timezone
 
-from jobfitengine_normalization import (
+from opencareerbazaar_normalization import (
     FieldMappingConfig,
     NormalizationPipeline,
 )
-from jobfitengine_normalization.config import FieldStrategy
-from jobfitengine_shared.enums import EmploymentType
-from jobfitengine_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
+from opencareerbazaar_normalization.config import FieldStrategy
+from opencareerbazaar_shared.enums import EmploymentType
+from opencareerbazaar_normalization.extractors.enum_fuzzy import EnumFuzzyDefaults
 
 
 def test_lever_minimal() -> None:

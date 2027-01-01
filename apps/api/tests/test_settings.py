@@ -9,7 +9,7 @@ def test_discovery_interval_settings_defaults():
 
 def test_scrape_settings_defaults():
     s = Settings()
-    assert s.scrape_spool_bucket == "jobfitengine-spool"
+    assert s.scrape_spool_bucket == "opencareerbazaar-spool"
     assert s.scrape_spool_prefix == "spool"
     assert s.scrape_spool_ttl_seconds == 86_400
     assert s.scrape_dispatch_interval_seconds == 10

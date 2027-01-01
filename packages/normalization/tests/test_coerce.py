@@ -1,8 +1,8 @@
 import pytest
 from decimal import Decimal
 
-from jobfitengine_shared.enums import EducationLevel, Seniority, WfaPolicy
-from jobfitengine_normalization.normalizers.coerce import (
+from opencareerbazaar_shared.enums import EducationLevel, Seniority, WfaPolicy
+from opencareerbazaar_normalization.normalizers.coerce import (
     CANONICAL_FIELD_COERCERS,
     make_enum_coercer,
     to_bool,
@@ -106,7 +106,7 @@ def test_registry_covers_expected_fields():
 
 
 def test_enhancement_field_coercers_superset_of_canonical():
-    from jobfitengine_normalization.normalizers.coerce import (
+    from opencareerbazaar_normalization.normalizers.coerce import (
         CANONICAL_FIELD_COERCERS,
         ENHANCEMENT_FIELD_COERCERS,
     )
@@ -123,8 +123,8 @@ def test_enhancement_field_coercers_superset_of_canonical():
 
 
 def test_enhancement_coercers_canonicalize_and_reject():
-    from jobfitengine_shared.enums import EmploymentType, RemotePolicy
-    from jobfitengine_normalization.normalizers.coerce import ENHANCEMENT_FIELD_COERCERS
+    from opencareerbazaar_shared.enums import EmploymentType, RemotePolicy
+    from opencareerbazaar_normalization.normalizers.coerce import ENHANCEMENT_FIELD_COERCERS
 
     assert ENHANCEMENT_FIELD_COERCERS["employment_type"]("full_time") is EmploymentType.FULL_TIME
     assert ENHANCEMENT_FIELD_COERCERS["remote_policy"]("remote") is RemotePolicy.REMOTE
@@ -149,7 +149,7 @@ def test_enhancement_coercers_canonicalize_and_reject():
     ],
 )
 def test_to_skill_list(raw, expected):
-    from jobfitengine_normalization.normalizers.coerce import to_skill_list
+    from opencareerbazaar_normalization.normalizers.coerce import to_skill_list
 
     assert to_skill_list(raw) == expected
 
@@ -166,14 +166,14 @@ def test_to_skill_list(raw, expected):
     ],
 )
 def test_salary_enhancement_coercers(field, raw, expected):
-    from jobfitengine_normalization.normalizers.coerce import ENHANCEMENT_FIELD_COERCERS
+    from opencareerbazaar_normalization.normalizers.coerce import ENHANCEMENT_FIELD_COERCERS
 
     assert ENHANCEMENT_FIELD_COERCERS[field](raw) == expected
 
 
 def test_to_language_list_keeps_known_languages_once():
-    from jobfitengine_normalization.normalizers.coerce import to_language_list
-    from jobfitengine_shared.enums import CefrLevel, LanguageRequirement
+    from opencareerbazaar_normalization.normalizers.coerce import to_language_list
+    from opencareerbazaar_shared.enums import CefrLevel, LanguageRequirement
 
     result = to_language_list(
         [
@@ -194,6 +194,6 @@ def test_to_language_list_keeps_known_languages_once():
 
 @pytest.mark.parametrize("raw", [None, "English", [], [{"language": None}]])
 def test_to_language_list_rejects_unusable_values(raw):
-    from jobfitengine_normalization.normalizers.coerce import to_language_list
+    from opencareerbazaar_normalization.normalizers.coerce import to_language_list
 
     assert to_language_list(raw) is None

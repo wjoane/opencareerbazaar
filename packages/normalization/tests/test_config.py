@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from jobfitengine_normalization import config
-from jobfitengine_normalization.config import (
+from opencareerbazaar_normalization import config
+from opencareerbazaar_normalization.config import (
     EnumFieldMapping,
     EnumKeyRule,
     FieldMappingConfig,

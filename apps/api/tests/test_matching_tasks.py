@@ -32,9 +32,9 @@ from app.models.matching import (
     MatchScoringJobStatus,
     ProfileMatchFilter,
 )
-from jobfitengine_deduplication import MatchReason
-from jobfitengine_llm_gateway import CompletionError, DeterministicFakeCompletionClient
-from jobfitengine_matching import MatchPrediction
+from opencareerbazaar_deduplication import MatchReason
+from opencareerbazaar_llm_gateway import CompletionError, DeterministicFakeCompletionClient
+from opencareerbazaar_matching import MatchPrediction
 
 TEST_PASSWORD_HASH = (
     "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
@@ -388,7 +388,7 @@ def test_model_load_failure_falls_back_to_llm(session, monkeypatch):
 def test_model_load_failure_logs_warn(session, monkeypatch, log_records):
     """The registry-outage fallback emits a ``warn`` (MLflow outage != failure)."""
     import app.workers.matching_tasks as mt
-    from jobfitengine_shared.logging import LogLevel
+    from opencareerbazaar_shared.logging import LogLevel
 
     _fake_client(monkeypatch)
     profile_id, _, job_id = _seed(session)

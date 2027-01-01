@@ -31,7 +31,7 @@ from typing import Any
 
 import pytest
 
-from jobfitengine_normalization import NormalizationPipeline, load_normalization_configs
+from opencareerbazaar_normalization import NormalizationPipeline, load_normalization_configs
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures"
 GOLDEN_DIR = FIXTURE_DIR / "golden"

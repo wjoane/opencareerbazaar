@@ -1,4 +1,4 @@
-from jobfitengine_shared.logging.correlation import (
+from opencareerbazaar_shared.logging.correlation import (
     clear_correlation_id,
     correlation_context,
     get_correlation_id,

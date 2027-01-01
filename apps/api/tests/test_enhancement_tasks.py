@@ -17,9 +17,9 @@ from app.db.base import Base
 from app.models import cluster as cluster_models, enhancement as enh_models
 from app.models.canonical import Job, Company
 from app.models.ingestion import IngestionPortal, SourceListingRef
-from jobfitengine_deduplication import MatchReason
-from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
-from jobfitengine_shared.enums import CefrLevel, LanguageRequirement
+from opencareerbazaar_deduplication import MatchReason
+from opencareerbazaar_llm_gateway import DeterministicFakeCompletionClient
+from opencareerbazaar_shared.enums import CefrLevel, LanguageRequirement
 
 
 def _config_path() -> Path:
@@ -160,7 +160,7 @@ def test_stated_languages_are_saved_as_rows_and_not_asked_again(session, monkeyp
 
 def test_prefilled_field_is_not_overwritten(session, monkeypatch):
     import app.workers.enhancement_tasks as et
-    from jobfitengine_shared.enums import Seniority
+    from opencareerbazaar_shared.enums import Seniority
 
     monkeypatch.setattr(
         et, "_build_completion_client",
@@ -238,7 +238,7 @@ def test_no_enhancement_config_skips(session, monkeypatch, tmp_path):
 
 def test_permanent_llm_failure_leaves_gap_null_but_completes(session, monkeypatch):
     import app.workers.enhancement_tasks as et
-    from jobfitengine_llm_gateway import CompletionError
+    from opencareerbazaar_llm_gateway import CompletionError
 
     class _Boom(DeterministicFakeCompletionClient):
         def complete_text(self, **_kw):
@@ -306,7 +306,7 @@ def test_missing_cluster_marks_failed_no_retry(session, monkeypatch):
 
 def test_transient_llm_failure_marks_failed_and_reraises(session, monkeypatch):
     import app.workers.enhancement_tasks as et
-    from jobfitengine_llm_gateway import CompletionError
+    from opencareerbazaar_llm_gateway import CompletionError
 
     class _Boom(DeterministicFakeCompletionClient):
         def complete_text(self, **_kw):

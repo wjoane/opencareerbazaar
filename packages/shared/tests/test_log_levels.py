@@ -1,4 +1,4 @@
-from jobfitengine_shared.logging.levels import LogLevel
+from opencareerbazaar_shared.logging.levels import LogLevel
 
 
 def test_levels_are_ordered_by_severity():

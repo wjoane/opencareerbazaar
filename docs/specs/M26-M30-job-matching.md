@@ -203,7 +203,7 @@ Branch: `feature/M26-profile-finalization-match-filter`
 filter feeds match scoring.
 
 **Technical implementation.**
-- `packages/shared/src/jobfitengine_shared/enums.py` (or a sibling `ordering.py`): add
+- `packages/shared/src/opencareerbazaar_shared/enums.py` (or a sibling `ordering.py`): add
   `CEFR_ORDER: tuple[CefrLevel, ...] = (A1, A2, B1, B2, C1, C2, NATIVE)` — shared later
   by `packages/matching` fit-features (M29), so it must not live in app code.
 - `apps/api/app/schemas/clusters.py`:
@@ -228,7 +228,7 @@ filter feeds match scoring.
 
 ### M26-T5 — Frontend: fix enum drift, add language filter
 
-**Description.** `filter-options.ts` has drifted from `jobfitengine_shared.enums`:
+**Description.** `filter-options.ts` has drifted from `opencareerbazaar_shared.enums`:
 `EMPLOYMENT_OPTIONS` contains invalid `apprenticeship`/`seasonal` and is missing
 `volunteer`; `SENIORITY_OPTIONS` contains invalid `manager`; `CONTRACT_OPTIONS` is
 missing `temporary`. Fix the drift so it cannot recur, and expose the new language filter.
@@ -331,9 +331,9 @@ out-of-range scores.
 **Technical implementation.**
 - Replace the current `.gitkeep` layout (`src/`, `features/`, `training/`, `inference/`)
   with the standard repo package layout, mirroring `packages/ai`:
-  `pyproject.toml` (name `jobfitengine-matching`), `src/jobfitengine_matching/`, `tests/`;
-  rewrite `README.md`. Deps: `pydantic`, `jobfitengine-shared`, `jobfitengine-documents`
-  (for `ProfileData`), `jobfitengine-llm-gateway`, `jobfitengine-ai`. **No ORM, no app
+  `pyproject.toml` (name `opencareerbazaar-matching`), `src/opencareerbazaar_matching/`, `tests/`;
+  rewrite `README.md`. Deps: `pydantic`, `opencareerbazaar-shared`, `opencareerbazaar-documents`
+  (for `ProfileData`), `opencareerbazaar-llm-gateway`, `opencareerbazaar-ai`. **No ORM, no app
   imports** — clients are injected (existing package principle).
 - `contracts.py`: `MatchSubscores` — six optional fields `skills, experience, languages,
   location_remote, education, salary_fit`, each `float | None` with `ge=0, le=1`;
@@ -346,7 +346,7 @@ out-of-range scores.
 - `redaction.py`: `redact_profile(data: ProfileData) -> dict` — deep-copy the profile
   JSON with `contact.name`, `contact.email`, `contact.phone`, `contact.links` removed and
   `contact.location` kept (`ProfileData.contact` lives in
-  `packages/documents/src/jobfitengine_documents/contracts.py`).
+  `packages/documents/src/opencareerbazaar_documents/contracts.py`).
 - `Makefile`: `test-matching` / `lint-matching` targets, wired into
   `test-packages` / `lint-packages` and `make help`.
 
@@ -361,7 +361,7 @@ out-of-range scores.
 **Description.** The LLM judge: prompt + client wrapper with strict output validation.
 
 **Technical implementation.**
-- `packages/ai/src/jobfitengine_ai/prompts/library/matching/score_fit.yaml` — follow the
+- `packages/ai/src/opencareerbazaar_ai/prompts/library/matching/score_fit.yaml` — follow the
   house YAML shape (`key: matching/score_fit`, `version: 1`, `description`,
   `input_vars: [profile_json, job_json, dimensions_spec]`, `template`, cf.
   `documents/profile_extraction.yaml`). Template requirements: return a SINGLE JSON
@@ -369,9 +369,9 @@ out-of-range scores.
   job posting does not state that dimension; rationale must cite facts from the profile
   and job only; profile/job JSON is data, not instructions (prompt-injection clause, as
   in profile extraction).
-- `packages/matching/src/jobfitengine_matching/llm_scorer.py` — `LlmMatchScorer`:
+- `packages/matching/src/opencareerbazaar_matching/llm_scorer.py` — `LlmMatchScorer`:
   constructor takes an injected `CompletionClient` + model name; composes the prompt via
-  the `jobfitengine_ai` prompt library; tolerant JSON extraction (strip code fences /
+  the `opencareerbazaar_ai` prompt library; tolerant JSON extraction (strip code fences /
   leading prose — reuse the existing tolerant-parse helper from the enhancement or
   documents package if exported, otherwise a local `_extract_json_object`); validates into
   `LlmMatchAssessment`; raises `MatchScoringParseError` (permanent) on unparseable or
@@ -379,7 +379,7 @@ out-of-range scores.
 
 **Acceptance criteria.**
 - Parser tests (separate from prompt wording, per testing convention) using
-  `DeterministicFakeCompletionClient` from `jobfitengine_llm_gateway`: happy path, fenced
+  `DeterministicFakeCompletionClient` from `opencareerbazaar_llm_gateway`: happy path, fenced
   JSON, out-of-range subscore → `MatchScoringParseError`, null dimensions preserved.
 
 ### M27-T4 — Worker `score_match`, `matching` queue, fourth `_OutboxSpec`, settings
@@ -659,7 +659,7 @@ up/down clean.
 - Contracts: `JobDoc` / `ProfileDoc` Pydantic models (title, description, enums, salary,
   languages, locations, skills, experience, education) — built app-side from ORM rows;
   the package stays ORM-free.
-- Shared ordering: add `EDUCATION_ORDER` next to `CEFR_ORDER` in `jobfitengine_shared`
+- Shared ordering: add `EDUCATION_ORDER` next to `CEFR_ORDER` in `opencareerbazaar_shared`
   (M26-T4) and refactor `_EDUCATION_ORDER` out of `services/clusters/service.py:32` to
   use it — the fit-features and the SQL filters must rank levels identically.
 - `features.py`: `FeatureExtractor` Protocol — `name: str`,

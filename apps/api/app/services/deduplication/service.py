@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import canonical, cluster as cluster_models, enhancement as enhancement_models, ingestion as ing
 from app.services.deduplication.matchers import TieredMatcher
-from jobfitengine_deduplication import (
+from opencareerbazaar_deduplication import (
     ClusterCanonicalView,
     ClusterLanguageRow,
     ClusterLocationRow,
@@ -26,8 +26,8 @@ from jobfitengine_deduplication import (
     MergeStrategy,
     RecencyFillStrategy,
 )
-from jobfitengine_shared.logging import Logger, get_logger
-from jobfitengine_normalization import NormalizationStatus
+from opencareerbazaar_shared.logging import Logger, get_logger
+from opencareerbazaar_normalization import NormalizationStatus
 
 
 def _utcnow() -> datetime:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobfitengine_ai.prompts import ComposedPrompt, EnhancementPromptBuilder, PromptError
+from opencareerbazaar_ai.prompts import ComposedPrompt, EnhancementPromptBuilder, PromptError
 
 
 def test_build_composes_field_specs_and_content():

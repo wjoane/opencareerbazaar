@@ -1,5 +1,5 @@
 from app.workers.celery_app import on_task_postrun, on_task_prerun
-from jobfitengine_shared.logging import get_correlation_id
+from opencareerbazaar_shared.logging import get_correlation_id
 
 
 def test_prerun_sets_short_correlation_id():

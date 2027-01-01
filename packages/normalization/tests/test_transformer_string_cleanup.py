@@ -1,4 +1,4 @@
-from jobfitengine_normalization.transformers.string_cleanup import clean_string
+from opencareerbazaar_normalization.transformers.string_cleanup import clean_string
 
 
 def test_trims_and_collapses() -> None:

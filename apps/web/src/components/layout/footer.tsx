@@ -15,9 +15,9 @@ export function Footer() {
         <Column title="Product" links={PRODUCT} />
         <Column title="Legal" links={LEGAL} />
         <div>
-          <h4 className="font-semibold text-foreground mb-3">jobfitengine</h4>
-          <p>Aggregated job listings across portals.</p>
-          <p className="mt-4">© {new Date().getFullYear()} jobfitengine</p>
+          <h4 className="font-semibold text-foreground mb-3">OpenCareerBazaar</h4>
+          <p>The open-source job market that finds the jobs that fit you.</p>
+          <p className="mt-4">© {new Date().getFullYear()} OpenCareerBazaar</p>
         </div>
       </Container>
     </footer>

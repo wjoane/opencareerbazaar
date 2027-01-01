@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from jobfitengine_documents import ProfileExtractionPipeline
-from jobfitengine_llm_gateway import (
+from opencareerbazaar_documents import ProfileExtractionPipeline
+from opencareerbazaar_llm_gateway import (
     CompletionError,
     DeterministicFakeCompletionClient,
 )

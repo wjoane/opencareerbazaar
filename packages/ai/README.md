@@ -1,4 +1,4 @@
-# jobfitengine_ai
+# opencareerbazaar_ai
 
 The application-AI layer. Today it owns **versioned prompts**; RAG, agents, and
 evaluators are planned siblings. Depends on `pydantic` + `PyYAML`. It does **not**
@@ -6,7 +6,7 @@ import domain packages — `PromptTemplate.render` takes a plain dict.
 
 ## Prompts
 
-Prompts are versioned YAML under `src/jobfitengine_ai/prompts/library/<key>.yaml`
+Prompts are versioned YAML under `src/opencareerbazaar_ai/prompts/library/<key>.yaml`
 and loaded via `get_prompt(key)`. Per AGENTS.md, every prompt declares an input
 contract, an output schema, and a refusal condition:
 
@@ -36,7 +36,7 @@ fields at once (the bulk post-normalization enhancement step), returning a
 `ComposedPrompt(prompt, version, model, expected_keys, refusal_outputs)`:
 
 ```python
-from jobfitengine_ai.prompts import EnhancementPromptBuilder
+from opencareerbazaar_ai.prompts import EnhancementPromptBuilder
 
 composed = EnhancementPromptBuilder().build(
     "enhancement/default",                       # scaffold prompt key

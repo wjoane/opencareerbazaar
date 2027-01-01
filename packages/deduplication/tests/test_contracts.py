@@ -9,15 +9,15 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from jobfitengine_deduplication.contracts import (
+from opencareerbazaar_deduplication.contracts import (
     ClusterCanonicalView,
     ClusterLanguageRow,
     ClusterLocationRow,
     ClusterMember,
     MergedCluster,
 )
-from jobfitengine_deduplication.enums import MatchReason
-from jobfitengine_shared.enums import (
+from opencareerbazaar_deduplication.enums import MatchReason
+from opencareerbazaar_shared.enums import (
     CefrLevel,
     EmploymentType,
     LanguageRequirement,

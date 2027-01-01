@@ -106,7 +106,7 @@ describe("<ProfilePage>", () => {
     renderPage();
 
     expect(screen.getByRole("banner")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /jobfit\s?engine/ })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /OpenCareer\s?Bazaar/ })).toHaveAttribute("href", "/");
   });
 
   it("lets the user switch to another profile", async () => {

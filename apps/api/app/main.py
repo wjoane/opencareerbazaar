@@ -12,14 +12,14 @@ from app.routers.health import router as health_router
 from app.routers.matching import router as matching_router
 from app.routers.profiles import router as profiles_router
 from app.routers.resumes import router as resumes_router
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 _log = get_logger("api", "general")
 
 app = FastAPI(
-    title="jobfitengine API",
+    title="OpenCareerBazaar API",
     version="0.1.0",
-    description="Backend API for jobfitengine.com",
+    description="Backend API for OpenCareerBazaar",
 )
 
 setup_logging()

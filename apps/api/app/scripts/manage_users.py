@@ -23,7 +23,7 @@ import secrets
 import sys
 from typing import Sequence
 
-from jobfitengine_shared.logging import correlation_context, get_logger
+from opencareerbazaar_shared.logging import correlation_context, get_logger
 from sqlalchemy.orm import Session
 
 from app.db import get_session_factory

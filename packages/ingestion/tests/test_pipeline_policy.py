@@ -11,10 +11,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping
 
-from jobfitengine_ingestion.config import PortalConfig, load_portal_config
-from jobfitengine_ingestion.http import FakeHttpClient, HttpClient, HttpResponse
-from jobfitengine_ingestion.pipeline import IngestionPipeline
-from jobfitengine_ingestion.storage.filesystem import FilesystemArtifactStore
+from opencareerbazaar_ingestion.config import PortalConfig, load_portal_config
+from opencareerbazaar_ingestion.http import FakeHttpClient, HttpClient, HttpResponse
+from opencareerbazaar_ingestion.pipeline import IngestionPipeline
+from opencareerbazaar_ingestion.storage.filesystem import FilesystemArtifactStore
 
 _PORTAL_YAML = """
 version: 1

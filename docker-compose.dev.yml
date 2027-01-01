@@ -11,7 +11,7 @@ services:
       - ./config:/config
       - ./scripts:/scripts
       - ./tests:/tests
-      - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
+      - ${HOST_LOG_DIR:-./logs}:/var/log/opencareerbazaar
     ports:
       - "8088:8000"
 
@@ -23,7 +23,7 @@ services:
       - ./packages:/packages
       - ./data:/data
       - ./config:/app/config
-      - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
+      - ${HOST_LOG_DIR:-./logs}:/var/log/opencareerbazaar
 
   scraper-worker:
     build:
@@ -33,7 +33,7 @@ services:
       - ./packages:/packages
       - ./data:/data
       - ./config:/app/config
-      - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
+      - ${HOST_LOG_DIR:-./logs}:/var/log/opencareerbazaar
 
   scheduler:
     build:
@@ -43,7 +43,7 @@ services:
       - ./packages:/packages
       - ./data:/data
       - ./config:/app/config
-      - ${HOST_LOG_DIR:-./logs}:/var/log/jobfitengine
+      - ${HOST_LOG_DIR:-./logs}:/var/log/opencareerbazaar
 
   web:
     build:

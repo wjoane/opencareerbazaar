@@ -1,6 +1,6 @@
 import pytest
 
-from jobfitengine_deduplication.ats_registry import ATS_REGISTRY, AtsHit, match_ats
+from opencareerbazaar_deduplication.ats_registry import ATS_REGISTRY, AtsHit, match_ats
 
 
 @pytest.mark.parametrize("url,expected", [

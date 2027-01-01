@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from jobfitengine_normalization.config import EnumFieldMapping, FieldStrategy
-from jobfitengine_normalization.extractors import ExtractorContext
-from jobfitengine_normalization.extractors.enum_fuzzy import (
+from opencareerbazaar_normalization.config import EnumFieldMapping, FieldStrategy
+from opencareerbazaar_normalization.extractors import ExtractorContext
+from opencareerbazaar_normalization.extractors.enum_fuzzy import (
     EnumFuzzyDefaults,
     EnumFuzzyMatcher,
 )
-from jobfitengine_normalization.extractors.enum_mapping import EnumMappingExtractor
+from opencareerbazaar_normalization.extractors.enum_mapping import EnumMappingExtractor
 
 
 def _ctx(raw: dict) -> ExtractorContext:

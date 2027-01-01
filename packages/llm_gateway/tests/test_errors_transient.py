@@ -1,4 +1,4 @@
-from jobfitengine_llm_gateway import LLMGatewayError, is_transient
+from opencareerbazaar_llm_gateway import LLMGatewayError, is_transient
 
 
 def test_no_status_is_transient() -> None:

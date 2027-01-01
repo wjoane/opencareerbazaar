@@ -16,7 +16,7 @@ from app.services.matching import (
     MatchFilterNotFoundError,
     MatchFilterService,
 )
-from jobfitengine_shared.enums import EmploymentType, Seniority
+from opencareerbazaar_shared.enums import EmploymentType, Seniority
 
 from _support import configure_sqlite_savepoints
 

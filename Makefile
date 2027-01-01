@@ -9,7 +9,7 @@ COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
 
 help:
-	@echo "jobfitengine.com developer commands"
+	@echo "OpenCareerBazaar developer commands"
 	@echo ""
 	@echo "Production:"
 	@echo "  make prod-up              Start production-style stack"
@@ -217,52 +217,52 @@ lint-packages: lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normaliz
 lint-shared:
 	$(_dev_cmd) exec -w /packages/shared api ruff check .
 	$(_dev_cmd) exec -w /packages/shared api mypy src
-	$(_dev_cmd) exec -w /packages/shared api python -m pylint src/jobfitengine_shared tests
-	$(_dev_cmd) exec api python -m vulture /packages/shared/src /packages/ingestion/src /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/jobfitengine_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
+	$(_dev_cmd) exec -w /packages/shared api python -m pylint src/opencareerbazaar_shared tests
+	$(_dev_cmd) exec api python -m vulture /packages/shared/src /packages/ingestion/src /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/opencareerbazaar_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
 
 lint-llm-gateway:
 	$(_dev_cmd) exec -w /packages/llm_gateway api ruff check .
 	$(_dev_cmd) exec -w /packages/llm_gateway api mypy src
-	$(_dev_cmd) exec -w /packages/llm_gateway api python -m pylint src/jobfitengine_llm_gateway tests
+	$(_dev_cmd) exec -w /packages/llm_gateway api python -m pylint src/opencareerbazaar_llm_gateway tests
 	$(_dev_cmd) exec api python -m vulture /packages/llm_gateway/src /packages/normalization/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-ai:
 	$(_dev_cmd) exec -w /packages/ai api ruff check .
 	$(_dev_cmd) exec -w /packages/ai api mypy src
-	$(_dev_cmd) exec -w /packages/ai api python -m pylint src/jobfitengine_ai tests
+	$(_dev_cmd) exec -w /packages/ai api python -m pylint src/opencareerbazaar_ai tests
 	$(_dev_cmd) exec api python -m vulture /packages/ai/src /packages/normalization/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-ingestion:
 	$(_dev_cmd) exec -w /packages/ingestion api ruff check .
 	$(_dev_cmd) exec -w /packages/ingestion api mypy src
-	$(_dev_cmd) exec -w /packages/ingestion api python -m pylint src/jobfitengine_ingestion tests
-	$(_dev_cmd) exec api python -m vulture /packages/ingestion/src /packages/normalization/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/jobfitengine_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
+	$(_dev_cmd) exec -w /packages/ingestion api python -m pylint src/opencareerbazaar_ingestion tests
+	$(_dev_cmd) exec api python -m vulture /packages/ingestion/src /packages/normalization/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/opencareerbazaar_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
 
 lint-normalization:
 	$(_dev_cmd) exec -w /packages/normalization api ruff check .
 	$(_dev_cmd) exec -w /packages/normalization api mypy src
-	$(_dev_cmd) exec -w /packages/normalization api python -m pylint src/jobfitengine_normalization tests
+	$(_dev_cmd) exec -w /packages/normalization api python -m pylint src/opencareerbazaar_normalization tests
 
 lint-enhancement:
 	$(_dev_cmd) exec -w /packages/enhancement api ruff check .
 	$(_dev_cmd) exec -w /packages/enhancement api mypy src
-	$(_dev_cmd) exec -w /packages/enhancement api python -m pylint src/jobfitengine_enhancement tests
+	$(_dev_cmd) exec -w /packages/enhancement api python -m pylint src/opencareerbazaar_enhancement tests
 	$(_dev_cmd) exec api python -m vulture /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-documents:
 	$(_dev_cmd) exec -w /packages/documents api ruff check .
 	$(_dev_cmd) exec -w /packages/documents api mypy src
-	$(_dev_cmd) exec -w /packages/documents api python -m pylint src/jobfitengine_documents tests
+	$(_dev_cmd) exec -w /packages/documents api python -m pylint src/opencareerbazaar_documents tests
 
 lint-matching:
 	$(_dev_cmd) exec -w /packages/matching api ruff check .
 	$(_dev_cmd) exec -w /packages/matching api mypy src
-	$(_dev_cmd) exec -w /packages/matching api python -m pylint src/jobfitengine_matching tests
+	$(_dev_cmd) exec -w /packages/matching api python -m pylint src/opencareerbazaar_matching tests
 
 lint-deduplication:
 	$(_dev_cmd) exec -w /packages/deduplication api ruff check .
 	$(_dev_cmd) exec -w /packages/deduplication api mypy src
-	$(_dev_cmd) exec -w /packages/deduplication api python -m pylint src/jobfitengine_deduplication tests
+	$(_dev_cmd) exec -w /packages/deduplication api python -m pylint src/opencareerbazaar_deduplication tests
 	$(_dev_cmd) exec api python -m vulture /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 format:

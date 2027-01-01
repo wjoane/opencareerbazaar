@@ -60,7 +60,7 @@ scans are not touched. The admin dashboard therefore does **not** show these
 tests.
 
 - [ ] **SET-01: The app is running**
-  - **Do:** ⌨️ `docker ps --format '{{.Names}} {{.Status}}' | grep jobfitengine`
+  - **Do:** ⌨️ `docker ps --format '{{.Names}} {{.Status}}' | grep opencareerbazaar`
   - **Expect:** At least `api`, `postgres`, `minio` and `litellm` are `Up`.
 
 - [ ] **SET-02: Create the test commands**
@@ -70,20 +70,20 @@ tests.
 
 ```bash
 cat > ~/portal-test.sh <<'EOS'
-PT_API=jobfitengine-api-1
-PT_DB=jobfitengine-postgres-1
+PT_API=opencareerbazaar-api-1
+PT_DB=opencareerbazaar-postgres-1
 PT_CFG=/tmp/portals.test.yml
 
 # Run something in the api container, against the test database
-pt() { docker exec -e POSTGRES_DB=jobfitengine_portals -e PORTALS_CONFIG_PATH=$PT_CFG \
+pt() { docker exec -e POSTGRES_DB=opencareerbazaar_portals -e PORTALS_CONFIG_PATH=$PT_CFG \
          -e LOG_DIR=/tmp/portal-logs $PT_API "$@"; }
-ptsql() { docker exec $PT_DB psql -U jobfitengine -d jobfitengine_portals -c "$1"; }
-ptsqlx() { docker exec $PT_DB psql -x -U jobfitengine -d jobfitengine_portals -c "$1"; }
+ptsql() { docker exec $PT_DB psql -U opencareerbazaar -d opencareerbazaar_portals -c "$1"; }
+ptsqlx() { docker exec $PT_DB psql -x -U opencareerbazaar -d opencareerbazaar_portals -c "$1"; }
 
 # Create an empty test database and a test copy of portals.yml:
 # every portal switched on, samples limited to 10 jobs
 pt_setup() {
-  docker exec $PT_DB psql -U jobfitengine -d jobfitengine -c 'create database jobfitengine_portals' &&
+  docker exec $PT_DB psql -U opencareerbazaar -d opencareerbazaar -c 'create database opencareerbazaar_portals' &&
   pt sh -c 'cd /app && alembic upgrade head >/dev/null 2>&1 && alembic current 2>/dev/null' &&
   pt_config
 }
@@ -491,7 +491,7 @@ portals that passed.
   - **Do:** Make sure the portal is switched on in `config/portals.yml`. Then: ⌨️
 
     ```bash
-    docker exec jobfitengine-api-1 python -c "from app.workers.ingestion_tasks import run_portal_full_discovery as t; print(t.delay('workew').id)"
+    docker exec opencareerbazaar-api-1 python -c "from app.workers.ingestion_tasks import run_portal_full_discovery as t; print(t.delay('workew').id)"
     ```
 
   - **Expect:** One long ID.
@@ -522,8 +522,8 @@ portals that passed.
 - **Do:** ⌨️
 
   ```bash
-  docker exec jobfitengine-postgres-1 psql -U jobfitengine -d jobfitengine -c 'drop database jobfitengine_portals'
-  docker exec jobfitengine-api-1 rm -rf /tmp/portals.test.yml /tmp/portal-logs /tmp/pt-out
+  docker exec opencareerbazaar-postgres-1 psql -U opencareerbazaar -d opencareerbazaar -c 'drop database opencareerbazaar_portals'
+  docker exec opencareerbazaar-api-1 rm -rf /tmp/portals.test.yml /tmp/portal-logs /tmp/pt-out
   ```
 
 - **Expect:** `DROP DATABASE`. Your app's own data is unchanged. The raw pages of

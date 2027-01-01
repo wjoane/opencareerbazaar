@@ -28,7 +28,7 @@ from app.services.matching import (
     SubscoresUnavailableError,
 )
 from app.workers.matching_tasks import enqueue_score_match
-from jobfitengine_matching import NoScorableDimensionsError
+from opencareerbazaar_matching import NoScorableDimensionsError
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 

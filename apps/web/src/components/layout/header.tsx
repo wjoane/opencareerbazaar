@@ -43,7 +43,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <Container className="flex h-14 items-center justify-between gap-4">
         <Link href="/" className="font-semibold text-base">
-          jobfit<span className="text-primary">engine</span>
+          OpenCareer<span className="text-primary">Bazaar</span>
         </Link>
         <nav className="hidden md:flex items-center gap-6 text-sm">
           {navWithAuth.map((n) => (

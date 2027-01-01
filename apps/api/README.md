@@ -2,7 +2,7 @@
 
 Status: Core features implemented (auth, cluster search, profiles; ranking/applications planned).
 
-The API application is the backend entry point for `jobfitengine.com`. Today it exposes:
+The API application is the backend entry point for OpenCareerBazaar. Today it exposes:
 - `GET /health`, cluster search/detail endpoints (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{cluster_id}`)
 - User authentication (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`)
 - Resume/profile routes (upload, extraction, editing, finalize/duplicate lifecycle, and the per-profile match filter — see [`docs/matching.md`](../../docs/matching.md))

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from jobfitengine_normalization.config import FieldStrategy
-from jobfitengine_normalization.extractors import ExtractorContext
-from jobfitengine_normalization.extractors.html_to_text import HtmlToTextExtractor
+from opencareerbazaar_normalization.config import FieldStrategy
+from opencareerbazaar_normalization.extractors import ExtractorContext
+from opencareerbazaar_normalization.extractors.html_to_text import HtmlToTextExtractor
 
 
 def _ctx(raw: dict | None = None, extracted: dict | None = None) -> ExtractorContext:
@@ -90,7 +90,7 @@ def test_reads_from_extracted_field() -> None:
 
 
 def test_pipeline_knows_html_to_text_strategy() -> None:
-    from jobfitengine_normalization import NormalizationPipeline
+    from opencareerbazaar_normalization import NormalizationPipeline
 
     pipeline = NormalizationPipeline(normalizer_version="0.1.0")
     assert "html_to_text" in pipeline._strategies

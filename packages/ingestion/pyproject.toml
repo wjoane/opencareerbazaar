@@ -1,10 +1,10 @@
 [project]
-name = "jobfitengine-ingestion"
+name = "opencareerbazaar-ingestion"
 version = "0.1.0"
-description = "Reusable crawl, scrape, and raw-artifact logic for jobfitengine job source ingestion"
+description = "Reusable crawl, scrape, and raw-artifact logic for OpenCareerBazaar job source ingestion"
 requires-python = ">=3.12"
 dependencies = [
-  "jobfitengine-shared",
+  "opencareerbazaar-shared",
   "pydantic>=2.8.0",
   "httpx>=0.27.0",
   "PyYAML>=6.0.0",
@@ -78,4 +78,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["jobfitengine_ingestion*"]
+include = ["opencareerbazaar_ingestion*"]

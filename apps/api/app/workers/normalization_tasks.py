@@ -49,16 +49,16 @@ from app.services.normalization.ats_detection import (
 from app.services.normalization.company_resolver import CompanyResolver
 from app.workers.celery_app import celery_app
 from app.workers.dedup_tasks import deduplicate_version
-from jobfitengine_ingestion import RawArtifactStore, load_portal_config
-from jobfitengine_llm_gateway import LiteLLMCompletionClient
-from jobfitengine_normalization import (
+from opencareerbazaar_ingestion import RawArtifactStore, load_portal_config
+from opencareerbazaar_llm_gateway import LiteLLMCompletionClient
+from opencareerbazaar_normalization import (
     EnumFuzzyDefaults,
     FieldMappingConfig,
     load_normalization_configs,
     NormalizationPipeline,
     NormalizedJobVersion,
 )
-from jobfitengine_shared.logging import get_logger, portal_log_scope
+from opencareerbazaar_shared.logging import get_logger, portal_log_scope
 
 NORMALIZER_VERSION = "0.2.0"
 

@@ -20,7 +20,7 @@ from app.models.matching import (
     MatchScoringJobStatus,
     ProfileMatchFilter,
 )
-from jobfitengine_deduplication import MatchReason
+from opencareerbazaar_deduplication import MatchReason
 
 from _support import create_user_with_session
 
@@ -91,7 +91,7 @@ def _owned_profile(db: Session, email: str) -> tuple[str, str]:
 
 def test_put_invalid_enum_returns_422(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "enum@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     response = client.put(
         f"{BASE}/{profile_id}/match-filter",
         json={"employment_type": ["not_a_real_type"]},
@@ -101,7 +101,7 @@ def test_put_invalid_enum_returns_422(client, db: Session) -> None:
 
 def test_put_overlapping_skills_returns_422(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "skills@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     response = client.put(
         f"{BASE}/{profile_id}/match-filter",
         json={"skills": ["python"], "skills_exclude": ["Python"]},
@@ -111,7 +111,7 @@ def test_put_overlapping_skills_returns_422(client, db: Session) -> None:
 
 def test_put_then_get_roundtrip(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "roundtrip@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
 
     put = client.put(
         f"{BASE}/{profile_id}/match-filter", json={"seniority": ["senior"]}
@@ -135,7 +135,7 @@ def test_put_on_finalized_profile_makes_jobs_pending_right_away(
     db.get(UserProfile, uuid.UUID(profile_id)).status = ProfileStatus.FINALIZED
     _cluster(db, "Backend Engineer")
     db.commit()
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
 
     assert client.put(f"{BASE}/{profile_id}/match-filter", json={}).status_code == 200
 
@@ -145,7 +145,7 @@ def test_put_on_finalized_profile_makes_jobs_pending_right_away(
 
 def test_second_put_replaces_no_duplicate(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "replace@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
 
     client.put(f"{BASE}/{profile_id}/match-filter", json={"seniority": ["junior"]})
     put2 = client.put(
@@ -167,18 +167,18 @@ def test_second_put_replaces_no_duplicate(client, db: Session) -> None:
 
 def test_get_missing_filter_returns_404(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "missing@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     assert client.get(f"{BASE}/{profile_id}/match-filter").status_code == 404
 
 
 def test_cross_user_access_returns_404(client, db: Session) -> None:
     profile_id, owner_token = _owned_profile(db, "owner@example.com")
-    client.cookies.set("jfe_session", owner_token)
+    client.cookies.set("ocb_session", owner_token)
     client.put(f"{BASE}/{profile_id}/match-filter", json={"seniority": ["senior"]})
 
     _, other_token = create_user_with_session(db, email="other@example.com")
     other = TestClient(app)
-    other.cookies.set("jfe_session", other_token)
+    other.cookies.set("ocb_session", other_token)
 
     assert other.get(f"{BASE}/{profile_id}/match-filter").status_code == 404
     assert (
@@ -192,7 +192,7 @@ def test_cross_user_access_returns_404(client, db: Session) -> None:
 
 def test_put_then_get_language_filter_roundtrip(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "lang@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
 
     put = client.put(
         f"{BASE}/{profile_id}/match-filter",
@@ -224,7 +224,7 @@ def test_put_then_get_language_filter_roundtrip(client, db: Session) -> None:
 
 def test_delete_returns_204_then_get_404(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "delete@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     client.put(f"{BASE}/{profile_id}/match-filter", json={"seniority": ["lead"]})
 
     assert client.delete(f"{BASE}/{profile_id}/match-filter").status_code == 204
@@ -235,7 +235,7 @@ def test_list_matches_returns_threshold_and_excludes_dismissed(
     client, db: Session
 ) -> None:
     profile_id, token = _owned_profile(db, "matches@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     pid = uuid.UUID(profile_id)
     kept = _cluster(db, "Kept")
     dismissed = _cluster(db, "Dismissed")
@@ -260,7 +260,7 @@ def test_list_matches_foreign_profile_returns_404(client, db: Session) -> None:
     profile_id, _ = _owned_profile(db, "matchowner@example.com")
     _, other_token = create_user_with_session(db, email="matchother@example.com")
     other = TestClient(app)
-    other.cookies.set("jfe_session", other_token)
+    other.cookies.set("ocb_session", other_token)
 
     assert other.get(f"{BASE}/{profile_id}/matches").status_code == 404
     assert other.get(f"{BASE}/{profile_id}/matches/stats").status_code == 404
@@ -268,7 +268,7 @@ def test_list_matches_foreign_profile_returns_404(client, db: Session) -> None:
 
 def test_list_matches_invalid_stored_filter_returns_422(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "drift@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     db.add(
         ProfileMatchFilter(
             profile_id=uuid.UUID(profile_id),
@@ -282,7 +282,7 @@ def test_list_matches_invalid_stored_filter_returns_422(client, db: Session) -> 
 
 def test_list_matches_limit_over_100_returns_422(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "limit@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     assert (
         client.get(f"{BASE}/{profile_id}/matches", params={"limit": 200}).status_code
         == 422
@@ -291,7 +291,7 @@ def test_list_matches_limit_over_100_returns_422(client, db: Session) -> None:
 
 def test_matches_stats_reports_counts(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "stats@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     pid = uuid.UUID(profile_id)
     _score(db, pid, _cluster(db, "A"))
     db.add(
@@ -318,7 +318,7 @@ def _feedback_url(profile_id: str, cluster: JobCluster) -> str:
 
 def test_feedback_set_then_clear_round_trip(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "fb-roundtrip@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     cluster = _cluster(db, "Match")
     _score(db, uuid.UUID(profile_id), cluster, score="0.900", subscores={"skills": 0.9})
 
@@ -340,7 +340,7 @@ def test_feedback_set_then_clear_round_trip(client, db: Session) -> None:
 
 def test_feedback_clear_without_subscores_returns_409(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "fb-409@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     cluster = _cluster(db, "NoSub")
     _score(
         db,
@@ -356,7 +356,7 @@ def test_feedback_clear_without_subscores_returns_409(client, db: Session) -> No
 
 def test_feedback_missing_score_returns_404(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "fb-404@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     cluster = _cluster(db, "Unscored")
 
     resp = client.post(_feedback_url(profile_id, cluster), json={"feedback": "up"})
@@ -370,7 +370,7 @@ def test_feedback_foreign_profile_returns_404(client, db: Session) -> None:
 
     _, other_token = create_user_with_session(db, email="fb-other@example.com")
     other = TestClient(app)
-    other.cookies.set("jfe_session", other_token)
+    other.cookies.set("ocb_session", other_token)
 
     resp = other.post(_feedback_url(profile_id, cluster), json={"feedback": "up"})
     assert resp.status_code == 404, resp.text
@@ -378,7 +378,7 @@ def test_feedback_foreign_profile_returns_404(client, db: Session) -> None:
 
 def test_feedback_set_is_idempotent(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "fb-idem@example.com")
-    client.cookies.set("jfe_session", token)
+    client.cookies.set("ocb_session", token)
     cluster = _cluster(db, "Idem")
     _score(db, uuid.UUID(profile_id), cluster, subscores={"skills": 0.5})
 

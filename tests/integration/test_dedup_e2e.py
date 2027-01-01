@@ -43,7 +43,7 @@ def session_factory():
 
 def test_dedup_assigns_cluster_to_every_completed_version(session_factory) -> None:
     from app.models import canonical, cluster as cluster_models
-    from jobfitengine_normalization.enums import NormalizationStatus
+    from opencareerbazaar_normalization.enums import NormalizationStatus
 
     repo_root = Path(__file__).resolve().parent.parent.parent
     subprocess.run(

@@ -4,10 +4,10 @@ from datetime import datetime, timezone
 
 import pytest
 
-from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.contracts import ScrapeListingJob
-from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
-from jobfitengine_ingestion.scrapers.playwright_driver import PlaywrightScraperDriver
+from opencareerbazaar_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.contracts import ScrapeListingJob
+from opencareerbazaar_ingestion.http import FakeHttpClient, HttpResponse
+from opencareerbazaar_ingestion.scrapers.playwright_driver import PlaywrightScraperDriver
 
 
 @dataclass

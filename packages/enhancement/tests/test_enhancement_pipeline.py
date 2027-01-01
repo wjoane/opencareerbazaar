@@ -5,13 +5,13 @@ from decimal import Decimal
 
 import pytest
 
-from jobfitengine_enhancement import (
+from opencareerbazaar_enhancement import (
     EnhancementConfig,
     EnhancementPipeline,
     EnhancementResult,
 )
-from jobfitengine_shared.enums import RemotePolicy, SalaryPeriod, Seniority
-from jobfitengine_llm_gateway import CompletionError, DeterministicFakeCompletionClient
+from opencareerbazaar_shared.enums import RemotePolicy, SalaryPeriod, Seniority
+from opencareerbazaar_llm_gateway import CompletionError, DeterministicFakeCompletionClient
 
 CONTENT = {"title": "Senior Engineer", "description_plain": "Lead the backend team."}
 
@@ -131,7 +131,7 @@ def test_language_name_is_resolved_to_iso_code():
 
 
 def test_prompt_build_failure_is_swallowed(monkeypatch):
-    from jobfitengine_ai.prompts import PromptError
+    from opencareerbazaar_ai.prompts import PromptError
 
     client = DeterministicFakeCompletionClient(default_response="{}")
     pipe = _pipeline(client)
@@ -200,7 +200,7 @@ def test_logs_prompt_length_and_response_at_debug_level(monkeypatch):
     # Debug mode surfaces the raw LLM response but only the length of the prompt,
     # which would otherwise put up to 20,000 characters on one line. The facade logs through loguru, not stdlib logging, so
     # capture the module logger directly — caplog would see nothing.
-    import jobfitengine_enhancement.pipeline as pipeline_module
+    import opencareerbazaar_enhancement.pipeline as pipeline_module
 
     recorder = _RecordingLogger()
     monkeypatch.setattr(pipeline_module, "log", recorder)
@@ -223,7 +223,7 @@ def test_logs_prompt_length_and_response_at_debug_level(monkeypatch):
 def test_non_debug_logs_never_contain_prompt_or_response(monkeypatch):
     # Security: only debug carries the prompt/response. Production runs at INFO,
     # so the prompt content and extracted values must never appear above debug.
-    import jobfitengine_enhancement.pipeline as pipeline_module
+    import opencareerbazaar_enhancement.pipeline as pipeline_module
 
     recorder = _RecordingLogger()
     monkeypatch.setattr(pipeline_module, "log", recorder)

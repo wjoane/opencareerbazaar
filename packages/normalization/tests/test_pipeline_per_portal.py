@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from jobfitengine_normalization import NormalizationPipeline, load_normalization_configs
+from opencareerbazaar_normalization import NormalizationPipeline, load_normalization_configs
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures"
 CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "portals.example.yml"

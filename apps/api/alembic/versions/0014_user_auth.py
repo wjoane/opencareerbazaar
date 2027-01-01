@@ -131,7 +131,7 @@ def downgrade() -> None:
         [
             {
                 "id": uuid.UUID(DEFAULT_USER_ID),
-                "email": "local@jobfitengine.local",
+                "email": "local@opencareerbazaar.local",
                 "display_name": "Local User",
                 "created_at": seeded_at,
                 "updated_at": seeded_at,

@@ -110,7 +110,7 @@ def test_dispatch_tick_to_scored_matches_round_trip(session_factory, monkeypatch
         MatchScoringJob,
         MatchScoringJobStatus,
     )
-    from jobfitengine_llm_gateway import DeterministicFakeCompletionClient
+    from opencareerbazaar_llm_gateway import DeterministicFakeCompletionClient
 
     monkeypatch.setattr(
         mt,

@@ -10,7 +10,7 @@ gitignored), so it's what CI validates.
 from __future__ import annotations
 
 import pytest
-from jobfitengine_ingestion import load_portal_config
+from opencareerbazaar_ingestion import load_portal_config
 
 
 @pytest.fixture(scope="module")

@@ -188,7 +188,7 @@ cluster matches an entry when it has a `job_cluster_languages` row whose code
 equals the requested code and — if the entry specifies a level — whose level is
 **≥** the requested level in `CEFR_ORDER`
 (`A1 < A2 < B1 < B2 < C1 < C2 < NATIVE`, defined once in
-`jobfitengine_shared.enums`, so `native` ranks above `c2`).
+`opencareerbazaar_shared.enums`, so `native` ranks above `c2`).
 
 - A `b2` filter matches clusters listing `b2`, `c1`, `c2`, or `native`; it does
   **not** match `a2`.
@@ -241,7 +241,7 @@ Scoring turns each in-scope `(profile_id, cluster_id)` pair into a persisted
 `match_scores` row: six per-dimension subscores from an LLM judge and one
 deterministic overall score. The pure logic — contracts, the overall-score
 computation, and redaction — lives in `packages/matching`
-(`jobfitengine-matching`); the app layer owns persistence, the outbox, and the
+(`opencareerbazaar-matching`); the app layer owns persistence, the outbox, and the
 Celery worker.
 
 ### Six dimensions and default weights
@@ -650,7 +650,7 @@ prediction; the daily LLM trickle or the next retrain (M30) corrects it.
 ### The extractor seam
 
 Feature extraction sits behind the `FeatureExtractor` Protocol
-(`packages/matching/src/jobfitengine_matching/features.py`): `name`,
+(`packages/matching/src/opencareerbazaar_matching/features.py`): `name`,
 `fit(profile, jobs)`, `transform(jobs) -> sparse matrix`. `tfidf_structured_v1`
 is the only implementation today. To add an embeddings extractor later:
 

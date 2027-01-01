@@ -1,4 +1,4 @@
-from jobfitengine_normalization.transformers.url_normalize import normalize_url
+from opencareerbazaar_normalization.transformers.url_normalize import normalize_url
 
 
 def test_strips_tracking_params() -> None:

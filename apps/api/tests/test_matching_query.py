@@ -26,8 +26,8 @@ from app.services.matching import (
     MatchQueryService,
     ProfileNotFoundError,
 )
-from jobfitengine_deduplication import MatchReason
-from jobfitengine_shared.enums import Seniority
+from opencareerbazaar_deduplication import MatchReason
+from opencareerbazaar_shared.enums import Seniority
 
 TEST_PASSWORD_HASH = (
     "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"

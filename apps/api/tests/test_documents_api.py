@@ -57,7 +57,7 @@ def client(db: Session):
     app.dependency_overrides[get_profile_service] = _profile_service
     try:
         test_client = TestClient(app)
-        test_client.cookies.set("jfe_session", token)
+        test_client.cookies.set("ocb_session", token)
         yield test_client, enqueued
     finally:
         app.dependency_overrides.clear()
@@ -321,7 +321,7 @@ def test_resume_ownership_returns_404_for_other_user(client, db: Session) -> Non
 
     _, other_token = create_user_with_session(db, email="other-resume@example.com")
     other_client = TestClient(app)
-    other_client.cookies.set("jfe_session", other_token)
+    other_client.cookies.set("ocb_session", other_token)
 
     assert other_client.get(f"/api/v1/resumes/{resume_id}").status_code == 404
     assert other_client.delete(f"/api/v1/resumes/{resume_id}").status_code == 404
@@ -334,7 +334,7 @@ def test_profile_ownership_returns_404_for_other_user(client, db: Session) -> No
 
     _, other_token = create_user_with_session(db, email="other-profile@example.com")
     other_client = TestClient(app)
-    other_client.cookies.set("jfe_session", other_token)
+    other_client.cookies.set("ocb_session", other_token)
 
     assert other_client.get(f"/api/v1/profiles/{profile_id}").status_code == 404
     patch = other_client.patch(

@@ -31,7 +31,7 @@ from app.models.matching import (
     MatchTrickleState,
 )
 from app.services.matching import MatchMaintenanceService
-from jobfitengine_deduplication import MatchReason
+from opencareerbazaar_deduplication import MatchReason
 
 TEST_PASSWORD_HASH = (
     "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"

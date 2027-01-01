@@ -64,7 +64,7 @@ from app.models.matching import (
 )
 from app.schemas.clusters import ClusterFilters
 from app.services.clusters import apply_cluster_filters, session_dialect
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("matching", "general")
 

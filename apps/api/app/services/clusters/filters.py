@@ -28,7 +28,7 @@ from app.schemas.clusters import (
     IncludeUnknownField,
     LanguageFilter,
 )
-from jobfitengine_shared.enums import CEFR_ORDER, EDUCATION_ORDER
+from opencareerbazaar_shared.enums import CEFR_ORDER, EDUCATION_ORDER
 
 
 def session_dialect(session: Session) -> str:

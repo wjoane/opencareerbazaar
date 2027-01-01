@@ -3,10 +3,10 @@ from datetime import datetime, timezone
 
 from bs4 import BeautifulSoup
 
-from jobfitengine_ingestion.config import load_portal_config
-from jobfitengine_ingestion.contracts import ScrapeListingJob
-from jobfitengine_ingestion.http import FakeHttpClient, HttpResponse
-from jobfitengine_ingestion.scrapers.html import HtmlScraperDriver, _apply_html_field_map
+from opencareerbazaar_ingestion.config import load_portal_config
+from opencareerbazaar_ingestion.contracts import ScrapeListingJob
+from opencareerbazaar_ingestion.http import FakeHttpClient, HttpResponse
+from opencareerbazaar_ingestion.scrapers.html import HtmlScraperDriver, _apply_html_field_map
 
 _PORTAL_YAML = """
 version: 1

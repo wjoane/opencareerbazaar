@@ -22,7 +22,7 @@ from app.models.documents import ProfileStatus, UserProfile
 from app.models.matching import ProfileMatchFilter
 from app.schemas.clusters import ClusterFilters
 from app.services.matching.ownership import require_owned_profile
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("api", "general")
 

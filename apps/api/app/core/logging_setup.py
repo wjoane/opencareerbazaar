@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from jobfitengine_shared.logging import component_levels_from_env, configure
+from opencareerbazaar_shared.logging import component_levels_from_env, configure
 
 from app.core.config import settings
 

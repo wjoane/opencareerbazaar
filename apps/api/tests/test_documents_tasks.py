@@ -16,8 +16,8 @@ from app.models.documents import (
 )
 from app.workers import documents_tasks
 from app.workers.documents_tasks import extract_profile_callable
-from jobfitengine_documents import ProfileData, ProfileExtractionResult
-from jobfitengine_llm_gateway import CompletionError
+from opencareerbazaar_documents import ProfileData, ProfileExtractionResult
+from opencareerbazaar_llm_gateway import CompletionError
 
 
 @pytest.fixture()

@@ -45,7 +45,7 @@ from app.services.clusters import (
 )
 from app.services.matching.filter_service import InvalidStoredFilterError
 from app.services.matching.ownership import require_owned_profile
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("api", "general")
 

@@ -1,5 +1,5 @@
 [project]
-name = "jobfitengine-normalization"
+name = "opencareerbazaar-normalization"
 version = "0.1.0"
 description = "Deterministic extraction, normalization, and validation of raw scraped job listings into canonical Pydantic contracts"
 requires-python = ">=3.12"
@@ -12,9 +12,9 @@ dependencies = [
   "bleach>=6.1.0",
   "python-dateutil>=2.9.0",
   "pycountry>=24.6.1",
-  "jobfitengine-shared[fuzzy]",
-  "jobfitengine-ai",
-  "jobfitengine-llm-gateway",
+  "opencareerbazaar-shared[fuzzy]",
+  "opencareerbazaar-ai",
+  "opencareerbazaar-llm-gateway",
 ]
 
 [project.optional-dependencies]
@@ -70,4 +70,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["jobfitengine_normalization*"]
+include = ["opencareerbazaar_normalization*"]

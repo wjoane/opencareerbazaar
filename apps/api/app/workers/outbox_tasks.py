@@ -45,8 +45,8 @@ from app.workers.dedup_tasks import deduplicate_version
 from app.workers.enhancement_tasks import enhance_cluster
 from app.workers.matching_tasks import score_match
 from app.workers.normalization_tasks import normalize_listing
-from jobfitengine_deduplication import DedupJobStatus
-from jobfitengine_shared.logging import get_logger
+from opencareerbazaar_deduplication import DedupJobStatus
+from opencareerbazaar_shared.logging import get_logger
 
 log = get_logger("api", "general")
 
