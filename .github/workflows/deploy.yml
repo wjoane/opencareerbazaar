@@ -1,0 +1,86 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A running deployment always finishes. Of several waiting ones only the newest runs.
+concurrency:
+  group: deploy-test
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [api, web, mlflow]
+    env:
+      OCB_VERSION: ${{ github.sha }}
+      # Required by the Compose file, but not used in a build.
+      OCB_HOME: /opt/opencareerbazaar
+      SITE_ADDRESS: unused
+      SITE_USER: unused
+      SITE_PASSWORD_HASH: unused
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make env
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          files: |
+            docker-compose.yml
+            docker-compose.server.yml
+          targets: ${{ matrix.service }}
+          push: true
+          set: |
+            *.cache-from=type=gha,scope=server-${{ matrix.service }}
+            *.cache-to=type=gha,scope=server-${{ matrix.service }},mode=max
+
+  test-server:
+    name: deploy to the test server
+    needs: publish
+    # Set this repository variable once the server is ready; see docs/operations.md.
+    if: vars.TEST_SERVER_READY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment:
+      name: test
+      url: https://test.opencareerbazaar.org
+    steps:
+      - name: Deploy
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          AGE_KEY: ${{ secrets.SECRETS_AGE_KEY }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          printf '%s\n' "$AGE_KEY" | ssh -i "$RUNNER_TEMP/key" \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "deploy@$HOST" "$GITHUB_SHA"
+      - name: Check the public address
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --retry 5 --retry-all-errors https://test.opencareerbazaar.org/)
+          echo "Without the password: $status"
+          [ "$status" = 401 ]

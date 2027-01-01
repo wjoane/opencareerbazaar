@@ -1,6 +1,7 @@
 # M35 — CI/CD: GitHub, automatic checks and deployment
 
-**Status:** T1 to T3 done on 1 January 2027, T4 in progress (interview of 31 December 2026)
+**Status:** T1 to T3 done on 1 January 2027; T4 to T6 and the files of T7 and T8 are
+written and tested locally, and wait for their first run on GitHub and a server (interview of 31 December 2026)
 **Branches:** `feature/M35-ci-cd` for the plan, T1 and T2; one branch per pull request
 from T4 on, see [§12](#12-tasks)
 
@@ -94,6 +95,7 @@ New files:
 | `infra/caddy/Caddyfile` | HTTPS, password, maintenance page |
 | `infra/deploy/ocb-deploy` | Small fixed entry point installed on the server |
 | `infra/deploy/deploy.sh` | The deployment itself |
+| `infra/deploy/server.env.example`, `infra/deploy/secrets.example` | Templates of the server settings; every name in them is required |
 | `docs/operations.md` | Server setup and runbook |
 
 ## 6. Repository setup
@@ -132,7 +134,7 @@ appears: `git log main --format='%ae%n%ce' | sort -u`.
 A repository ruleset, available for public repositories on GitHub Free:
 
 - Changes only through a pull request, with 0 required approvals.
-- Required checks: `format`, `images`, `lint`, `test`, `test-integration`.
+- Required checks: `format`, `images`, `lint`, `test`, `test-deploy`, `test-integration`.
 - The branch must be up to date with `main`.
 - Only squash merges. Force pushes and deletion are blocked.
 - The bypass list is empty, so the rules also apply to the owner.
@@ -162,6 +164,7 @@ the older run. The deleted workflow is the starting point:
 | Check | What runs | Services |
 |---|---|---|
 | `format` | `make format-local` | None |
+| `test-deploy` | `make test-deploy` and ShellCheck on the deployment scripts | None |
 | `images` | Builds the API and web images into the build cache | None |
 | `lint` | `make lint` | API and web containers |
 | `test` | `make test` | API and web containers |
@@ -232,7 +235,8 @@ server always runs one exact version. Nothing in an image depends on the server,
 so production can later use the images that were tested.
 
 The images are public, so they must not contain `.env`, `config/portals.yml` or
-any key. `.dockerignore` already excludes the first two; CI checks it.
+any key. GitHub builds them from a clean checkout, which has none of these, and
+`.dockerignore` excludes the first two in local builds.
 
 ### 8.1 Problems to fix first
 
@@ -240,12 +244,17 @@ any key. `.dockerignore` already excludes the first two; CI checks it.
 |---|---|---|
 | Next.js fixes the `/api` target when the image is built, so it would call `localhost:8088` | `apps/web/next.config.mjs` | On servers, Caddy sends `/api/*` directly to the API. Server-side requests keep using `API_BASE_URL` at runtime |
 | Login limits see the proxy's address instead of the visitor's | `apps/api/app/routers/auth.py` | The API trusts the forwarded address from Caddy. The API port is not published, so nobody else can set it |
-| Production image contains test and lint tools | `apps/api/Dockerfile` | Install `[dev]` and copy `tests/` only in the `development` stage |
-| Moving tags for MinIO, LiteLLM, Ollama and Qdrant | `docker-compose.yml` | Pin exact versions |
-| MinIO, LiteLLM and MLflow ports are public | `docker-compose.prod.yml` | Not published in `docker-compose.server.yml` |
+| Production image contains test and lint tools | `apps/api/Dockerfile` | Install `[dev]` and copy `tests/` only in the `development` stage. Their versions are in `constraints-dev.txt` |
+| Moving tags for MinIO, LiteLLM, Ollama and Qdrant | `docker-compose.yml` | Pin exact versions; see [`infra/README.md`](../../infra/README.md#image-versions) |
+| MinIO deleted its public images | `docker-compose.yml` | Use the maintained fork `pgsty/silo` |
+| MLflow server (3.14) is older than the client (3.19) | `infra/mlflow/Dockerfile` | Use 3.19 for both and pin the added packages |
+| The web container receives every password and key | `docker-compose.yml` | On servers it gets only `API_BASE_URL` |
+| MinIO, LiteLLM and MLflow ports are public | `docker-compose.prod.yml` | `docker-compose.server.yml` opens them on the server itself only, for SSH tunnels |
 
-`docker-compose.server.yml` replaces `docker-compose.prod.yml`, unless local use
-of `make prod-up` is still wanted. This is decided in T5.
+`docker-compose.server.yml` replaces `docker-compose.prod.yml`, `make prod-up` and
+`make prod-down`. It is used together with `docker-compose.yml` and reads `OCB_VERSION`,
+`OCB_HOME`, `SITE_ADDRESS`, `SITE_USER` and `SITE_PASSWORD_HASH` from `.env`. The hash
+contains `$` signs, so it must be in single quotes.
 
 ## 9. Server
 
@@ -267,6 +276,7 @@ Folder `/opt/opencareerbazaar`:
 | `config/server.env` | Settings that are not secret |
 | `config/portals.yml` | All portals that are enabled in the owner's configuration (§9.4) |
 | `config/.secrets` | Encrypted secrets |
+| `caddy/` | Caddy configuration and maintenance page, copied from the release. The site is closed while `maintenance.on` exists here |
 | `dumps/` | Database dumps, the newest five |
 | `logs/` | Application and deployment logs |
 | `current` | Commit ID of the running version |
@@ -348,9 +358,11 @@ The `deploy` user's SSH key can only run `/usr/local/bin/ocb-deploy`. It belongs
 root and is not changed by deployments. It:
 
 1. accepts exactly one argument, a full commit ID, and refuses anything else;
-2. checks that the commit is part of `main` in the public repository;
-3. fetches that version into `releases/<commit>/`;
-4. starts `infra/deploy/deploy.sh` of that version.
+2. takes the lock, so that only one deployment runs;
+3. checks that the commit is part of `main` in the public repository, and comes after
+   the running version or is the same;
+4. fetches that version into `releases/<commit>/`;
+5. starts `infra/deploy/deploy.sh` of that version.
 
 The `deploy` user can control Docker, which is equal to root access. The fixed
 entry point is therefore what limits this key.
@@ -404,6 +416,7 @@ outbox tables are drained again by the scheduler.
 - A read through the API reaches the database.
 - `alembic current` equals `alembic heads`.
 - The web container serves the landing page.
+- LiteLLM and MLflow answer.
 - Celery can load its application with the new image.
 
 After reopening, the workflow checks the public address from outside: valid HTTPS,
@@ -459,6 +472,11 @@ and the branch rules in `AGENTS.md`, which describe a local squash merge.
 ## 13. Verification
 
 M35 is done when each of these has been shown once:
+
+Proofs 6 (password), 8, 9 and 10 were rehearsed locally on 1 January 2027 with the real
+images and databases: a migration that deleted all users and then failed left the account
+and its session intact. A normal update closed the site for about 40 seconds. They are
+repeated on the real server.
 
 | # | Proof |
 |---|---|
