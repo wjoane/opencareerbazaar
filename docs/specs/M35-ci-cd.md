@@ -358,9 +358,9 @@ Expect this:
   then stays `failed`, with gaps in its data, until it is retried by hand.
 - **Double load on the job sites** if the development machine scans the same
   portals. Keep its scheduler off while the test server collects.
-- **More free providers:** to handle this volume, the `free-llm-pool` in
-  `infra/litellm/config.yaml` gets more free providers. Today it has only OpenRouter
-  and Gemini. No local model is used.
+- **More free providers:** the `free-llm-pool` in `infra/litellm/config.yaml` has only
+  OpenRouter and Gemini. Whether it needs more is decided after measuring the test
+  server, in M40. No local model is used.
 - **AI limits** are counted per provider account or project. Separate keys only
   help if they belong to a separate project.
 
@@ -473,7 +473,7 @@ Let's Encrypt; GitHub Actions to the servers over SSH.
 | T2 | Pin formatters and dependencies, extend `make format`, format everything (§7.2) | Agent |
 | T3 | Secret scan, create the GitHub repository, push `main` (§6.1) | Owner, with prepared commands |
 | T4 | `ci.yml`, format bot, ruleset (§6.2, §7) | Agent; owner adds key and settings |
-| T5 | Images, `docker-compose.server.yml`, Caddy (§8, §9.2); more free providers in the AI router (§9.4) | Agent; owner creates the provider accounts |
+| T5 | Images, `docker-compose.server.yml`, Caddy (§8, §9.2) | Agent |
 | T6 | `ocb-deploy`, `deploy.sh` and their tests (§10) | Agent |
 | T7 | Rent the VPS, DNS, server setup, `.secrets` (§9) | Owner, with a guide in `docs/operations.md` |
 | T8 | Deploy workflow, runbook, final checks | Agent; owner adds environment secrets |
@@ -526,7 +526,7 @@ the test server.
 |---|---|
 | CI takes too long because the backend image is about 3 GB | Measure in T4; the smaller production image and the build cache help |
 | The server is too small | Measure in T7 before choosing the final size |
-| The free AI provider refuses many requests, because all portals are collected | Add more free providers to the router (T5); watch failed rows on the admin dashboard |
+| The free AI provider refuses many requests, because all portals are collected | Watch failed rows on the admin dashboard; add more free providers to the router in M40 |
 | New AI providers receive job ads and resume content | Check each provider's terms on storing and training before adding it; update the egress notes in the docs and the UI; only fictional resumes on test |
 | Free models differ in quality | Check structured output with each new model before it joins the pool |
 | Collected data fills the disk | Check free space after the first full scan; step 4 stops a deployment when space is low |
@@ -536,7 +536,6 @@ the test server.
 To be confirmed during implementation:
 
 - that the owner controls `opencareerbazaar.org`;
-- which free AI providers join the router;
 - that a deploy key push starts all required checks (T4);
 - that the shared password does not disturb the web app's own requests (T5).
 

@@ -34,7 +34,6 @@ Spec: [M35-ci-cd.md](specs/M35-ci-cd.md)
 - [ ] Production-ready images, published to GitHub's registry
 - [ ] Test server: automatic deployment after each merge, with automatic restore.
       It collects from all enabled portals until production starts
-- [ ] More free providers in the AI router, to handle that volume without local models
 - [x] Correct outdated docs:
   - `README.md`: diagram shows labeling, training and scoring as planned
   - `README.md`: owner of `packages/matching` is marked as planned
@@ -116,6 +115,8 @@ The skills can give conflicting advice. `DESIGN.md` decides once it exists.
 
 ### M40: Operations hardening
 
+- [ ] More free providers in the AI router, if the test server shows that the free limits
+      are too low for all portals ([M35 spec, §9.4](specs/M35-ci-cd.md#94-portals))
 - [ ] Backups and restore checks
 - [ ] Metrics, traces and dashboards
 - [ ] Log rotation, retention and shipping
