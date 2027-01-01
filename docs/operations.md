@@ -5,14 +5,23 @@ How to set up a server and keep it running. The design and its reasons are in th
 
 ## 1. Set up the test server
 
-Do this once. Commands run as `root` on the server, unless stated otherwise.
+Do this once. The server is an OVHcloud VPS with Ubuntu. Its administrator is the user
+`ubuntu`, because `root` cannot log in. Commands on the server need a root shell, unless
+stated otherwise: log in with `ssh ubuntu@SERVER`, then run `sudo -i`.
 
 ### 1.1 Server and DNS
 
-1. Rent a VPS with the current Debian or Ubuntu LTS, 8 GB RAM and at least 40 GB disk.
-   Add your own SSH key when ordering.
-2. Create a DNS `A` record (and `AAAA`, if the server has IPv6) for
-   `test.opencareerbazaar.org` with the address of the server.
+1. Order an [OVHcloud VPS-2](https://www.ovhcloud.com/en-ie/vps/) (8 GB RAM, 75 GB disk) in
+   an EU location, with the current Ubuntu LTS and no extra software.
+2. Log in with the user and temporary password from the delivery email. The server asks for
+   a new password and then closes the connection.
+3. On **your computer**, run `ssh-copy-id ubuntu@SERVER`. Then check that
+   `ssh ubuntu@SERVER` no longer asks for the password of the server. §1.2 switches password
+   login off.
+4. Create a DNS `A` record for `test.opencareerbazaar.org` with the IPv4 address of the
+   server. Add an `AAAA` record only if `curl -6 https://ifconfig.co` works on the server.
+5. In the OVHcloud Control Panel, open the **Automated backup** tab of the VPS and check that
+   the included backup is on. It restores the whole server, not single records.
 
 ### 1.2 Base system
 
@@ -97,9 +106,9 @@ cp infra/deploy/secrets.example ~/ocb-test/secrets.env
 ```bash
 age -r "$(age-keygen -y ~/ocb-test/age.key)" -o ~/ocb-test/.secrets ~/ocb-test/secrets.env
 scp ~/ocb-test/.secrets ~/ocb-test/server.env config/portals.yml \
-  root@SERVER:/opt/opencareerbazaar/config/
-ssh root@SERVER 'chown deploy:deploy /opt/opencareerbazaar/config/* /opt/opencareerbazaar/config/.secrets
-  chmod 600 /opt/opencareerbazaar/config/* /opt/opencareerbazaar/config/.secrets'
+  ubuntu@SERVER:
+ssh -t ubuntu@SERVER 'sudo install -o deploy -g deploy -m 600 .secrets server.env portals.yml \
+  /opt/opencareerbazaar/config/ && rm .secrets server.env portals.yml'
 shred -u ~/ocb-test/secrets.env
 ```
 
@@ -144,7 +153,7 @@ docker exec opencareerbazaar-api-1 python -m app.scripts.manage_users promote YO
 | Change the portals | Edit `config/portals.yml` on the server, then `docker restart opencareerbazaar-worker-1 opencareerbazaar-scraper-worker-1 opencareerbazaar-scheduler-1` |
 | Change a setting | Edit `config/server.env`, then re-run the last **Deploy** workflow |
 | Change a secret | Decrypt, edit, encrypt and copy `.secrets` as in §1.4, then re-run the last **Deploy** workflow |
-| Open MinIO, LiteLLM or MLflow | `ssh -L 9001:localhost:9001 root@SERVER`, then <http://localhost:9001>. LiteLLM uses port 4000, MLflow 5000 |
+| Open MinIO, LiteLLM or MLflow | `ssh -L 9001:localhost:9001 ubuntu@SERVER`, then <http://localhost:9001>. LiteLLM uses port 4000, MLflow 5000 |
 | Check disk space | `df -h /` and `docker system df` |
 
 The Postgres passwords are stored in the database when it is created. To change one, also

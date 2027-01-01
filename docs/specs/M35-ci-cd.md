@@ -278,8 +278,8 @@ contains `$` signs, so it must be in single quotes.
 
 ### 9.1 Test server
 
-- One VPS with a current Debian or Ubuntu LTS. **Estimate:** 8 GB RAM and 40 GB
-  disk. The part of the development stack that was running used about 2 GB,
+- One OVHcloud VPS-2 (4 vCores, 8 GB RAM, 75 GB disk) with the current Ubuntu LTS.
+  **Estimate:** 8 GB RAM and 40 GB disk are enough. The part of the development stack that was running used about 2 GB,
   without workers, scheduler, Redis and MLflow. Collecting all portals needs more
   disk space over time: measure after the first full scan and watch the growth.
 - Open ports: 22, 80 and 443. SSH accepts keys only.
@@ -537,7 +537,6 @@ the test server.
 To be confirmed during implementation:
 
 - that the owner controls `opencareerbazaar.org`;
-- the VPS provider;
 - which free AI providers join the router;
 - that a deploy key push starts all required checks (T4);
 - that the shared password does not disturb the web app's own requests (T5).
