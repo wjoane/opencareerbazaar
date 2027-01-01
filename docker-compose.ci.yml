@@ -1,0 +1,20 @@
+# Overrides for the checks on GitHub (.github/workflows/ci.yml). They run on the
+# code inside the images and publish no ports. Only the example configuration is
+# mounted, because tests read it from /config.
+services:
+  api:
+    build:
+      target: development
+    volumes:
+      - ./config/portals.example.yml:/config/portals.example.yml:ro
+
+  web:
+    build:
+      target: development
+
+  postgres:
+    healthcheck:
+      # Over TCP: the temporary server of the first start only listens on a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER"]
+      interval: 2s
+      retries: 30

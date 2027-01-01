@@ -1,6 +1,6 @@
 # M35 — CI/CD: GitHub, automatic checks and deployment
 
-**Status:** T1 and T2 done on 1 January 2027, T3 is next (interview of 31 December 2026)
+**Status:** T1 to T3 done on 1 January 2027, T4 in progress (interview of 31 December 2026)
 **Branches:** `feature/M35-ci-cd` for the plan, T1 and T2; one branch per pull request
 from T4 on, see [§12](#12-tasks)
 
@@ -87,6 +87,8 @@ New files:
 | `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md` | Open-source basics |
 | `.git-blame-ignore-revs` | Hides the formatting commit from `git blame` |
 | `.github/workflows/ci.yml` | Checks on pull requests |
+| `.github/rulesets/main.json` | Rules for `main`, to import in the GitHub settings |
+| `docker-compose.ci.yml` | Runs the checks on the code inside the images |
 | `.github/workflows/deploy.yml` | Build, deploy to test after a merge |
 | `docker-compose.server.yml` | Server overrides: registry images, proxy, no public service ports |
 | `infra/caddy/Caddyfile` | HTTPS, password, maintenance page |
@@ -130,7 +132,7 @@ appears: `git log main --format='%ae%n%ce' | sort -u`.
 A repository ruleset, available for public repositories on GitHub Free:
 
 - Changes only through a pull request, with 0 required approvals.
-- Required checks: `format`, `lint`, `test`, `test-integration`.
+- Required checks: `format`, `images`, `lint`, `test`, `test-integration`.
 - The branch must be up to date with `main`.
 - Only squash merges. Force pushes and deletion are blocked.
 - The bypass list is empty, so the rules also apply to the owner.
@@ -159,17 +161,22 @@ the older run. The deleted workflow is the starting point:
 
 | Check | What runs | Services |
 |---|---|---|
-| `format` | `make format` | None |
+| `format` | `make format-local` | None |
+| `images` | Builds the API and web images into the build cache | None |
 | `lint` | `make lint` | API and web containers |
 | `test` | `make test` | API and web containers |
-| `test-integration` | `make db-migrate`, `make test-integration` | Adds Postgres and MinIO |
+| `test-integration` | `make db-migrate`, `make test-integration` | API container, Postgres, Redis and MinIO |
 
 The Makefile stays the only place that defines how a check runs. Two changes
 are needed:
 
-- `docker compose exec` must work without a terminal. A variable adds `-T` in CI.
-- `make format` must be able to run its tools directly, so that the format check
-  does not have to build the large backend image.
+- `docker compose exec` must work without a terminal: `EXEC_FLAGS=-T`.
+- `make format-local` runs the formatters directly, so that the format check does not
+  have to build the large backend image.
+
+The checks use the images from `images`. They must not run without it: GitHub counts a
+skipped required check as passed, so `images` is a required check itself. A merge to
+`main` also builds the images, because a pull request can only read the cache of `main`.
 
 The jobs share a build cache. No check calls a real AI provider or needs a secret.
 
@@ -177,16 +184,18 @@ The jobs share a build cache. No check calls a real AI provider or needs a secre
 
 1. Install the pinned formatters: `ruff`, and `prettier` through
    `npm ci --ignore-scripts`.
-2. Run `make format`.
+2. Run `make format-local`.
 3. No changes: the check passes.
-4. Changes: commit them as `style: apply automatic formatting` and push to the
-   branch. This starts a new run, in which the check passes.
+4. Changes: the check fails and passes them to a second job, `format-bot`. It commits
+   them as `style: apply automatic formatting` and pushes to the branch. This starts a
+   new run, in which the check passes.
 
 Rules:
 
 - The push uses `FORMAT_DEPLOY_KEY`. GitHub restricts new runs for pushes made
   with the default `GITHUB_TOKEN`, so required checks could stay missing.
-- The key is loaded only in the push step, never while code from the branch runs.
+- Only `format-bot` has the key. It runs no code from the branch and accepts changes
+  in `apps/`, `packages/`, `tests/` and `scripts/` only.
 - The bot stops without pushing when the branch received a newer commit.
 - **Pull requests from forks** get no secrets, so the bot cannot push there. The
   check fails and names the command to run: `make format`.

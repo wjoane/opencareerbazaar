@@ -10,8 +10,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential curl git \
     && rm -rf /var/lib/apt/lists/*
 
+# Dependencies come before the code, so that a code change does not reinstall
+# them. ``playwright install`` downloads Chromium and the system libraries it
+# needs; browser-driven portals fail without it.
 COPY constraints.txt /constraints.txt
-ENV PIP_CONSTRAINT=/constraints.txt
+RUN pip install --upgrade pip \
+    && pip install --no-deps -r /constraints.txt \
+    && playwright install --with-deps chromium
+
 COPY apps/api /app
 COPY packages /packages
 # Ship ONLY the example portals config — never the admin-supplied
@@ -26,30 +32,20 @@ COPY packages /packages
 COPY config/portals.example.yml /app/config/portals.example.yml
 COPY tests /tests
 
-# Install the in-repo packages, then the API project. Order matters: the
-# API depends on shared, llm_gateway, ingestion, normalization, and
-# deduplication, so every package must already be installed when
-# ``pip install -e .[dev]`` resolves them — otherwise pip tries to fetch
-# non-existent published versions from PyPI.
-# The ``[s3,playwright]`` extras on ingestion pull in boto3 (for the S3
-# artifact store) and the Playwright Python package (required by
-# browser-driven discovery and the playwright scraper).
-# ``playwright install --with-deps chromium`` then downloads the Chromium
-# binary + apt-installs the shared libraries it links against; without
-# this step, any portal whose discovery or scraping driver hits Playwright
-# errors out at first run.
-RUN pip install --upgrade pip \
-    && pip install -e /packages/shared \
-    && pip install -e /packages/llm_gateway \
-    && pip install -e /packages/ai \
-    && pip install -e /packages/ingestion[s3,playwright] \
-    && pip install -e /packages/normalization \
-    && pip install -e /packages/deduplication \
-    && pip install -e /packages/enhancement \
-    && pip install -e /packages/documents \
-    && pip install -e /packages/matching \
-    && pip install -e .[dev] \
-    && playwright install --with-deps chromium
+# One command, so that pip finds the in-repo packages locally instead of on
+# PyPI. A dependency that is missing in constraints.txt is installed here.
+ENV PIP_CONSTRAINT=/constraints.txt
+RUN pip install \
+    -e /packages/shared \
+    -e /packages/llm_gateway \
+    -e /packages/ai \
+    -e /packages/ingestion[s3,playwright] \
+    -e /packages/normalization \
+    -e /packages/deduplication \
+    -e /packages/enhancement \
+    -e /packages/documents \
+    -e /packages/matching \
+    -e .[dev]
 
 FROM base AS development
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

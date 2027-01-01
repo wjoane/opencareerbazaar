@@ -296,7 +296,8 @@ Per-suite targets exist (`make test-api`, `make test-web`,
 `make test-<package>`); see [`tests/README.md`](tests/README.md).
 Conventions: unit tests never call real LLMs
 (`DeterministicFakeCompletionClient`), Docker only for integration tests.
-There is no CI yet ([M35](docs/specs/M35-ci-cd.md) adds it): run `make lint`, `make test`, and
+GitHub runs the same targets on every pull request ([`ci.yml`](.github/workflows/ci.yml)). Before
+opening one, run `make format`, `make lint`, `make test`, and
 `make test-integration` locally before merging.
 
 ## Operational runbook

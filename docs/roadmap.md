@@ -27,7 +27,7 @@ Spec: [M35-ci-cd.md](specs/M35-ci-cd.md)
 
 - [x] Open-source license (AGPL-3.0), contribution and security notes
 - [x] Pin the formatters and format the whole repository once
-- [ ] First push to GitHub, after checking the history for secrets and personal data
+- [x] First push to GitHub, after checking the history for secrets and personal data
 - [ ] Checks on every pull request: format (with bot commit), lint, tests and
       integration tests; merging is blocked until they pass
 - [ ] Production-ready images, published to GitHub's registry

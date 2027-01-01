@@ -127,7 +127,8 @@ Act as a principal software engineer experienced in architecture, design pattern
 
 - Use a feature branch with an incremental number for new features (feature/M<#>-short-description)
 - Use a bugfix branch with an incremental number for bug fixes (bugfix/M<#>-short-description)
-- After the feature development or bugfix is complete and the changes approved, merge squash commits into the main branch, keep the feature/ bugfix branches unchanged.
+- Changes reach `main` only through a pull request with passing checks, as a squash merge. Keep the feature/ bugfix branches unchanged after the merge.
+- A bot may commit formatting to the branch of a pull request. Pull before the next push.
 
 ## Security conventions
 

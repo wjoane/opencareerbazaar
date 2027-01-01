@@ -3,9 +3,13 @@ SHELL := /bin/bash
 DC := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" || echo "docker-compose")
 
 COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
+# CI runs the same targets on the images alone, without a terminal:
+#   make test COMPOSE_DEV="$(COMPOSE_CI)" EXEC_FLAGS=-T
+COMPOSE_CI := $(DC) -f docker-compose.yml -f docker-compose.ci.yml
+EXEC_FLAGS ?=
 COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-matching test-integration lint lint-api lint-web lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents lint-matching format ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision user-list user-promote user-demote user-reset-password clean prod-up prod-down
+.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-matching test-integration lint lint-api lint-web lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents lint-matching format format-local ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision user-list user-promote user-demote user-reset-password clean prod-up prod-down
 
 
 help:
@@ -72,6 +76,7 @@ help:
 	@echo "  make lint-matching        Run matching package linters"
 	@echo "  make lint-deduplication   Run deduplication package linters"
 	@echo "  make format               Format code"
+	@echo "  make format-local         Same, with ruff and prettier installed on this machine"
 	@echo ""
 	@echo "Demos (dev compose stack, Postgres + MinIO/S3 backed):"
 	@echo "  make ingest-demo                           Scrape enabled portals into Postgres + MinIO via the api container"
@@ -97,7 +102,7 @@ _dev_env: env
 
 _dev_cmd = $(COMPOSE_DEV)
 # Keeps test logs out of the real log folder and test tasks out of the live queue.
-_test_exec = $(_dev_cmd) exec -e LOG_DIR=/tmp/test-logs -e CELERY_BROKER_URL=memory://
+_test_exec = $(_dev_cmd) exec $(EXEC_FLAGS) -e LOG_DIR=/tmp/test-logs -e CELERY_BROKER_URL=memory://
 _prod_cmd = $(COMPOSE_PROD)
 
 prod-up: _dev_env
@@ -125,32 +130,32 @@ dev-logs:
 	$(_dev_cmd) logs -f --tail=200
 
 api-shell:
-	$(_dev_cmd) exec api bash
+	$(_dev_cmd) exec $(EXEC_FLAGS) api bash
 
 web-shell:
-	$(_dev_cmd) exec web sh
+	$(_dev_cmd) exec $(EXEC_FLAGS) web sh
 
 db-migrate:
-	$(_dev_cmd) exec api alembic upgrade head
+	$(_dev_cmd) exec $(EXEC_FLAGS) api alembic upgrade head
 
 db-revision:
 	@test -n "$(msg)" || (echo "Usage: make db-revision msg='describe change'" && exit 1)
-	$(_dev_cmd) exec api alembic revision --autogenerate -m "$(msg)"
+	$(_dev_cmd) exec $(EXEC_FLAGS) api alembic revision --autogenerate -m "$(msg)"
 
 user-list:
-	$(_dev_cmd) exec api python -m app.scripts.manage_users list
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.manage_users list
 
 user-promote:
 	@test -n "$(EMAIL)" || (echo "Error: EMAIL required. Usage: make user-promote EMAIL=user@example.com" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.manage_users promote $(EMAIL)
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.manage_users promote $(EMAIL)
 
 user-demote:
 	@test -n "$(EMAIL)" || (echo "Error: EMAIL required. Usage: make user-demote EMAIL=user@example.com" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.manage_users demote $(EMAIL)
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.manage_users demote $(EMAIL)
 
 user-reset-password:
 	@test -n "$(EMAIL)" || (echo "Error: EMAIL required. Usage: make user-reset-password EMAIL=user@example.com" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.manage_users reset-password $(EMAIL)
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.manage_users reset-password $(EMAIL)
 
 clean:
 	$(_dev_cmd) down -v --remove-orphans
@@ -162,7 +167,7 @@ test-api:
 	$(_test_exec) api pytest
 
 test-web:
-	$(_dev_cmd) exec web npm test
+	$(_dev_cmd) exec $(EXEC_FLAGS) web npm test
 
 test-packages: test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-matching
 
@@ -203,115 +208,120 @@ test-integration:
 lint: lint-packages lint-api lint-web
 
 lint-api:
-	$(_dev_cmd) exec api ruff check .
-	$(_dev_cmd) exec api mypy app
-	$(_dev_cmd) exec api pylint app tests
-	$(_dev_cmd) exec api python -m vulture /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
+	$(_dev_cmd) exec $(EXEC_FLAGS) api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) api mypy app
+	$(_dev_cmd) exec $(EXEC_FLAGS) api pylint app tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m vulture /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-web:
-	$(_dev_cmd) exec web npm run lint
-	$(_dev_cmd) exec web npm run knip
+	$(_dev_cmd) exec $(EXEC_FLAGS) web npm run lint
+	$(_dev_cmd) exec $(EXEC_FLAGS) web npm run knip
 
 lint-packages: lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents lint-matching
 
 lint-shared:
-	$(_dev_cmd) exec -w /packages/shared api ruff check .
-	$(_dev_cmd) exec -w /packages/shared api mypy src
-	$(_dev_cmd) exec -w /packages/shared api python -m pylint src/opencareerbazaar_shared tests
-	$(_dev_cmd) exec api python -m vulture /packages/shared/src /packages/ingestion/src /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/opencareerbazaar_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/shared api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/shared api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/shared api python -m pylint src/opencareerbazaar_shared tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m vulture /packages/shared/src /packages/ingestion/src /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/opencareerbazaar_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
 
 lint-llm-gateway:
-	$(_dev_cmd) exec -w /packages/llm_gateway api ruff check .
-	$(_dev_cmd) exec -w /packages/llm_gateway api mypy src
-	$(_dev_cmd) exec -w /packages/llm_gateway api python -m pylint src/opencareerbazaar_llm_gateway tests
-	$(_dev_cmd) exec api python -m vulture /packages/llm_gateway/src /packages/normalization/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/llm_gateway api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/llm_gateway api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/llm_gateway api python -m pylint src/opencareerbazaar_llm_gateway tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m vulture /packages/llm_gateway/src /packages/normalization/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-ai:
-	$(_dev_cmd) exec -w /packages/ai api ruff check .
-	$(_dev_cmd) exec -w /packages/ai api mypy src
-	$(_dev_cmd) exec -w /packages/ai api python -m pylint src/opencareerbazaar_ai tests
-	$(_dev_cmd) exec api python -m vulture /packages/ai/src /packages/normalization/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/ai api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/ai api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/ai api python -m pylint src/opencareerbazaar_ai tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m vulture /packages/ai/src /packages/normalization/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-ingestion:
-	$(_dev_cmd) exec -w /packages/ingestion api ruff check .
-	$(_dev_cmd) exec -w /packages/ingestion api mypy src
-	$(_dev_cmd) exec -w /packages/ingestion api python -m pylint src/opencareerbazaar_ingestion tests
-	$(_dev_cmd) exec api python -m vulture /packages/ingestion/src /packages/normalization/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/opencareerbazaar_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/ingestion api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/ingestion api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/ingestion api python -m pylint src/opencareerbazaar_ingestion tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m vulture /packages/ingestion/src /packages/normalization/src /app/app --min-confidence 80 --exclude "/packages/ingestion/src/opencareerbazaar_ingestion/storage/s3.py,/app/app/services/documents/object_store.py"
 
 lint-normalization:
-	$(_dev_cmd) exec -w /packages/normalization api ruff check .
-	$(_dev_cmd) exec -w /packages/normalization api mypy src
-	$(_dev_cmd) exec -w /packages/normalization api python -m pylint src/opencareerbazaar_normalization tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/normalization api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/normalization api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/normalization api python -m pylint src/opencareerbazaar_normalization tests
 
 lint-enhancement:
-	$(_dev_cmd) exec -w /packages/enhancement api ruff check .
-	$(_dev_cmd) exec -w /packages/enhancement api mypy src
-	$(_dev_cmd) exec -w /packages/enhancement api python -m pylint src/opencareerbazaar_enhancement tests
-	$(_dev_cmd) exec api python -m vulture /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/enhancement api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/enhancement api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/enhancement api python -m pylint src/opencareerbazaar_enhancement tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m vulture /packages/normalization/src /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 lint-documents:
-	$(_dev_cmd) exec -w /packages/documents api ruff check .
-	$(_dev_cmd) exec -w /packages/documents api mypy src
-	$(_dev_cmd) exec -w /packages/documents api python -m pylint src/opencareerbazaar_documents tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/documents api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/documents api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/documents api python -m pylint src/opencareerbazaar_documents tests
 
 lint-matching:
-	$(_dev_cmd) exec -w /packages/matching api ruff check .
-	$(_dev_cmd) exec -w /packages/matching api mypy src
-	$(_dev_cmd) exec -w /packages/matching api python -m pylint src/opencareerbazaar_matching tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/matching api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/matching api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/matching api python -m pylint src/opencareerbazaar_matching tests
 
 lint-deduplication:
-	$(_dev_cmd) exec -w /packages/deduplication api ruff check .
-	$(_dev_cmd) exec -w /packages/deduplication api mypy src
-	$(_dev_cmd) exec -w /packages/deduplication api python -m pylint src/opencareerbazaar_deduplication tests
-	$(_dev_cmd) exec api python -m vulture /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/deduplication api ruff check .
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/deduplication api mypy src
+	$(_dev_cmd) exec $(EXEC_FLAGS) -w /packages/deduplication api python -m pylint src/opencareerbazaar_deduplication tests
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m vulture /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 format:
-	$(_dev_cmd) exec api ruff format . /packages
-	$(_dev_cmd) exec api ruff format --config pyproject.toml /tests /scripts
-	$(_dev_cmd) exec web npm run format
+	$(_dev_cmd) exec $(EXEC_FLAGS) api ruff format . /packages
+	$(_dev_cmd) exec $(EXEC_FLAGS) api ruff format --config pyproject.toml /tests /scripts
+	$(_dev_cmd) exec $(EXEC_FLAGS) web npm run format
+
+format-local:
+	ruff format --no-cache apps/api packages
+	ruff format --no-cache --config apps/api/pyproject.toml tests scripts
+	npm --prefix apps/web run format
 
 # --- Demo (dev compose stack, Postgres + MinIO/S3 backed) ---
 ingest-demo:
-	$(_dev_cmd) exec api python -m app.scripts.ingest_demo --config config/portals.yml
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.ingest_demo --config config/portals.yml
 
 ingest-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make ingest-demo-portal portal=lever-palantir" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.ingest_demo --config config/portals.yml --portal $(portal)
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.ingest_demo --config config/portals.yml --portal $(portal)
 
 full-scan:
-	$(_dev_cmd) exec api python -m app.scripts.full_scan --config config/portals.yml
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.full_scan --config config/portals.yml
 
 full-scan-portal:
 	@test -n "$(portal)" || (echo "Usage: make full-scan-portal portal=lever-palantir" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.full_scan --config config/portals.yml --portal $(portal)
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.full_scan --config config/portals.yml --portal $(portal)
 
 normalize-demo:
-	$(_dev_cmd) exec api python -m app.scripts.normalize_demo --config config/portals.yml --retry-failed
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.normalize_demo --config config/portals.yml --retry-failed
 
 normalize-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make normalize-demo-portal portal=lever-palantir" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.normalize_demo --config config/portals.yml --portal $(portal) --retry-failed
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.normalize_demo --config config/portals.yml --portal $(portal) --retry-failed
 
 enhance-demo:
-	$(_dev_cmd) exec api python -m app.scripts.enhance_demo --config config/portals.yml --retry-failed
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.enhance_demo --config config/portals.yml --retry-failed
 
 dedup-demo:
-	$(_dev_cmd) exec api python -m app.scripts.dedup_demo
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.dedup_demo
 
 dedup-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make dedup-demo-portal portal=lever-palantir" && exit 1)
-	$(_dev_cmd) exec api python -m app.scripts.dedup_demo --portal $(portal)
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.dedup_demo --portal $(portal)
 
 dedup-demo-reset:
-	$(_dev_cmd) exec api python -m app.scripts.dedup_demo --reset
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python -m app.scripts.dedup_demo --reset
 
 # Package demos (filesystem only, no Postgres)
 ingest-files-demo:
-	$(_dev_cmd) exec api python /scripts/run_ingestion_demo.py
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python /scripts/run_ingestion_demo.py
 
 normalize-files-demo:
-	$(_dev_cmd) exec api python /scripts/run_normalization_demo.py
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python /scripts/run_normalization_demo.py
 
 normalize-files-demo-portal:
 	@test -n "$(portal)" || (echo "Usage: make normalize-files-demo-portal portal=lever-palantir" && exit 1)
-	$(_dev_cmd) exec api python /scripts/run_normalization_demo.py --portal $(portal)
+	$(_dev_cmd) exec $(EXEC_FLAGS) api python /scripts/run_normalization_demo.py --portal $(portal)
