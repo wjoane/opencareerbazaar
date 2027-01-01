@@ -904,7 +904,7 @@ without the block disables enhancement for its jobs (they are marked `skipped`).
   base_url: https://api.lever.co
   default_driver: json_api
   request:
-    user_agent: "opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)"
+    user_agent: "opencareerbazaar-ingestion/0.1 (+https://github.com/wjoane/opencareerbazaar)"
   rate_limit: { requests_per_minute: 30, concurrency: 1 }
   discovery:
     start_urls: ["/v0/postings/palantir?mode=json"]

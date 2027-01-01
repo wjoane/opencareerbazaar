@@ -2,7 +2,7 @@ import pytest
 
 from opencareerbazaar_ingestion.robots import RobotsRules
 
-_AGENT = "opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)"
+_AGENT = "opencareerbazaar-ingestion/0.1 (+https://github.com/wjoane/opencareerbazaar)"
 
 
 @pytest.mark.parametrize(
