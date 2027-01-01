@@ -63,7 +63,7 @@ jobs:
     timeout-minutes: 45
     environment:
       name: test
-      url: https://test.opencareerbazaar.org
+      url: https://${{ vars.SITE_ADDRESS }}
     steps:
       - name: Deploy
         env:
@@ -79,8 +79,10 @@ jobs:
             -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o StrictHostKeyChecking=yes \
             -o ServerAliveInterval=30 "deploy@$HOST" "$GITHUB_SHA"
       - name: Check the public address
+        env:
+          SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
         run: |
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
-            --retry 5 --retry-all-errors https://test.opencareerbazaar.org/)
+            --retry 5 --retry-all-errors "https://$SITE_ADDRESS/")
           echo "Without the password: $status"
           [ "$status" = 401 ]

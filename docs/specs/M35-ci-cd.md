@@ -49,7 +49,7 @@ were approved with the plan.
 | 4 | Formatting | One commit formats the whole repository, then the bot is switched on |
 | 5 | Test server | A new rented VPS with Docker Compose |
 | 6 | Production | **Deferred.** Later the same deployment as test, with a manual trigger |
-| 7 | Test access | `test.opencareerbazaar.org`, automatic HTTPS, one shared password |
+| 7 | Test access | `test.opencareerbazaar.org`, automatic HTTPS, one shared password. Until that domain is registered, a subdomain of another domain of the owner |
 | 8 | Test data | Scheduler on, **all enabled portals** until production starts, separate AI keys |
 | 9 | Failed deployment | Previous images and the database dump are restored automatically |
 | 10 | Secrets | A separate encrypted `.secrets` file on the server; each later server gets its own |
@@ -149,7 +149,7 @@ scanning with push protection is on.
 | `DEPLOY_SSH_KEY` | Environment `test` | May only start the deploy entry point |
 | `SECRETS_AGE_KEY` | Environment `test` | Decrypts `.secrets` on the server |
 
-The environment also has the variables `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`
+The environment also has the variables `SITE_ADDRESS`, `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`
 (the server's SSH fingerprint, so that the connection cannot be redirected). It
 accepts only workflows started from `main`.
 
@@ -304,11 +304,10 @@ not be limited to HTTPS.
 
 ### 9.2 Access
 
-Caddy serves `test.opencareerbazaar.org`. The whole site asks for one shared user name
+Caddy serves the address in `SITE_ADDRESS`. The whole site asks for one shared user name
 and password, and tells search engines not to index it.
 
-`opencareerbazaar.org` is assumed to belong to the owner. The DNS entry must exist
-before Caddy can get a certificate.
+The DNS entry must exist before Caddy can get a certificate.
 
 ### 9.3 Secrets
 
@@ -509,7 +508,7 @@ repeated on the real server.
 | 2 | A pull request with a failing test cannot be merged, also not by the owner |
 | 3 | A direct push to `main` is refused |
 | 4 | A pull request from a fork runs without secrets, and the format check only reports |
-| 5 | A merge appears on `test.opencareerbazaar.org` without manual steps |
+| 5 | A merge appears on the test address without manual steps |
 | 6 | The site asks for the password; ports other than 22, 80 and 443 are closed |
 | 7 | Sign-up, resume upload and matching work on the test server, and every enabled portal has completed a scan, except company-based portals without a registered company |
 | 8 | A deliberately broken migration ends with the old version running and unchanged data |

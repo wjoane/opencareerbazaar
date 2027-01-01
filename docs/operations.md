@@ -18,7 +18,8 @@ stated otherwise: log in with `ssh ubuntu@SERVER`, then run `sudo -i`.
 3. On **your computer**, run `ssh-copy-id ubuntu@SERVER`. Then check that
    `ssh ubuntu@SERVER` no longer asks for the password of the server. §1.2 switches password
    login off.
-4. Create a DNS `A` record for `test.opencareerbazaar.org` with the IPv4 address of the
+4. Choose the address of the site, such as `test.opencareerbazaar.org` or a subdomain of
+   another domain that you own. Create a DNS `A` record for it with the IPv4 address of the
    server. Add an `AAAA` record only if `curl -6 https://ifconfig.co` works on the server.
 5. In the OVHcloud Control Panel, open the **Automated backup** tab of the VPS and check that
    the included backup is on. It restores the whole server, not single records.
@@ -99,9 +100,13 @@ cp infra/deploy/secrets.example ~/ocb-test/secrets.env
 ```
 
 1. Store `age.key` in your password manager. Without it, all secrets must be created again.
-2. Fill in `secrets.env`. Create each password with `openssl rand -hex 24`. Use AI provider
+2. In `server.env`, set `SITE_ADDRESS` to the address of the site, and
+   `CORS_ALLOWED_ORIGINS` to the same address with `https://` in front.
+3. Fill in `secrets.env`. Create each password with `openssl rand -hex 24`. Use AI provider
    keys that are different from your development keys. The password hash needs single quotes.
-3. Encrypt the secrets and copy the files:
+4. In `config/portals.yml`, check that each `user_agent` links to a page that exists, so
+   that job sites can see who collects from them.
+5. Encrypt the secrets and copy the files:
 
 ```bash
 age -r "$(age-keygen -y ~/ocb-test/age.key)" -o ~/ocb-test/.secrets ~/ocb-test/secrets.env
@@ -122,7 +127,8 @@ In the repository settings:
 1. **Environments → New environment** `test`. Limit it to the branch `main`.
 2. Environment secrets: `DEPLOY_SSH_KEY` (content of `~/ocb-deploy-test`) and
    `SECRETS_AGE_KEY` (the line of `age.key` that starts with `AGE-SECRET-KEY-`).
-3. Environment variables: `DEPLOY_HOST` (address of the server) and `DEPLOY_KNOWN_HOSTS`
+3. Environment variables: `SITE_ADDRESS` (as in `server.env`), `DEPLOY_HOST` (address of the
+   server) and `DEPLOY_KNOWN_HOSTS`
    (output of `ssh-keyscan -t ed25519 SERVER`). Compare its fingerprint with the output of
    `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
 4. After the first run of the **Deploy** workflow, open each of the three packages under
