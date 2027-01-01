@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Entry point of a deployment, installed as /usr/local/bin/ocb-deploy. The SSH key of the
+# deploy user can run only this script. It fetches one version of the public repository and
+# starts its deploy.sh. The key for config/.secrets arrives on standard input.
+set -euo pipefail
+
+home=/opt/opencareerbazaar
+source=https://github.com/wjoane/opencareerbazaar.git
+
+commit=${SSH_ORIGINAL_COMMAND-${1-}}
+if ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Refused: expected one full commit ID" >&2
+  exit 2
+fi
+
+exec 9>"$home/deploy.lock"
+if ! flock -n 9; then
+  echo "Refused: another deployment is running" >&2
+  exit 1
+fi
+
+repo=$home/repo.git
+[ -d "$repo" ] || git clone --quiet --bare --single-branch --branch main "$source" "$repo"
+git -C "$repo" fetch --quiet "$source" +main:main
+
+if ! git -C "$repo" merge-base --is-ancestor "$commit" main 2>/dev/null; then
+  echo "Refused: this commit is not part of main" >&2
+  exit 2
+fi
+current=$(cat "$home/current" 2>/dev/null || true)
+if [ -n "$current" ] && ! git -C "$repo" merge-base --is-ancestor "$current" "$commit"; then
+  echo "Refused: the running version is newer" >&2
+  exit 2
+fi
+
+release=$home/releases/$commit
+if [ ! -d "$release" ]; then
+  mkdir -p "$home/releases"
+  rm -rf "$release.new"
+  mkdir "$release.new"
+  git -C "$repo" archive "$commit" docker-compose.yml docker-compose.server.yml .env-example infra |
+    tar -x -C "$release.new"
+  mv "$release.new" "$release"
+fi
+
+OCB_HOME=$home exec "$release/infra/deploy/deploy.sh" "$commit"

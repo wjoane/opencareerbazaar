@@ -7,17 +7,12 @@ COMPOSE_DEV := $(DC) -f docker-compose.yml -f docker-compose.dev.yml
 #   make test COMPOSE_DEV="$(COMPOSE_CI)" EXEC_FLAGS=-T
 COMPOSE_CI := $(DC) -f docker-compose.yml -f docker-compose.ci.yml
 EXEC_FLAGS ?=
-COMPOSE_PROD := $(DC) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-matching test-integration lint lint-api lint-web lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents lint-matching format format-local ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision user-list user-promote user-demote user-reset-password clean prod-up prod-down
+.PHONY: help env test test-api test-web test-packages test-shared test-llm-gateway test-ai test-ingestion test-normalization test-deduplication test-enhancement test-documents test-matching test-deploy test-integration lint lint-api lint-web lint-packages lint-shared lint-llm-gateway lint-ai lint-ingestion lint-normalization lint-deduplication lint-enhancement lint-documents lint-matching format format-local ingest-demo ingest-demo-portal full-scan full-scan-portal normalize-demo normalize-demo-portal enhance-demo dedup-demo dedup-demo-portal dedup-demo-reset ingest-files-demo normalize-files-demo normalize-files-demo-portal dev-up dev-build dev-up-core dev-build-core dev-down dev-logs api-shell web-shell db-migrate db-revision user-list user-promote user-demote user-reset-password clean
 
 
 help:
 	@echo "OpenCareerBazaar developer commands"
-	@echo ""
-	@echo "Production:"
-	@echo "  make prod-up              Start production-style stack"
-	@echo "  make prod-down            Stop production-style stack"
 	@echo ""
 	@echo "Development:"
 	@echo "  make env                  Copy .env-example to .env if missing"
@@ -59,6 +54,7 @@ help:
 	@echo "  make test-documents       Run documents package tests"
 	@echo "  make test-matching        Run matching package tests"
 	@echo "  make test-deduplication   Run deduplication package tests"
+	@echo "  make test-deploy          Run the tests of the deployment scripts"
 	@echo "  make test-integration     Run integration tests"
 	@echo ""
 	@echo "Lint:"
@@ -103,13 +99,6 @@ _dev_env: env
 _dev_cmd = $(COMPOSE_DEV)
 # Keeps test logs out of the real log folder and test tasks out of the live queue.
 _test_exec = $(_dev_cmd) exec $(EXEC_FLAGS) -e LOG_DIR=/tmp/test-logs -e CELERY_BROKER_URL=memory://
-_prod_cmd = $(COMPOSE_PROD)
-
-prod-up: _dev_env
-	$(_prod_cmd) up -d --build
-
-prod-down:
-	$(_prod_cmd) down
 
 dev-up: _dev_env
 	$(_dev_cmd) up -d --build
@@ -197,6 +186,10 @@ test-matching:
 
 test-deduplication:
 	$(_test_exec) -w /packages/deduplication api python -m pytest
+
+# Needs bash, git and Python on this machine; uses no containers.
+test-deploy:
+	python3 -m unittest discover -s tests/deploy
 
 test-integration:
 	$(_test_exec) \

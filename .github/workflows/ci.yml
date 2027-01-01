@@ -37,7 +37,7 @@ jobs:
       - name: Install the pinned formatters
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet --constraint constraints.txt ruff
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --constraint constraints-dev.txt ruff
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           npm --prefix apps/web ci --ignore-scripts
       - name: Format
@@ -103,6 +103,18 @@ jobs:
           # Refused when the branch has a newer commit. That commit has its own run.
           git push origin "HEAD:refs/heads/$BRANCH"
 
+  test-deploy:
+    name: test-deploy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck infra/deploy/ocb-deploy infra/deploy/deploy.sh
+      - run: make test-deploy
+
   images:
     name: images
     runs-on: ubuntu-24.04
@@ -126,6 +138,10 @@ jobs:
             api.cache-to=type=gha,scope=api,mode=max
             web.cache-from=type=gha,scope=web
             web.cache-to=type=gha,scope=web,mode=max
+      # The other checks use the development server, which accepts code that the
+      # production build refuses.
+      - name: Build the web app for production
+        run: docker buildx build --file apps/web/Dockerfile --target production .
 
   checks:
     name: ${{ matrix.check }}
