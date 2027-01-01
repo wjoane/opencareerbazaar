@@ -36,7 +36,8 @@ use modest request rates.
    make test-integration
    ```
 
-6. Open a pull request that says what changes and why.
+6. Open a pull request and fill in its template. It asks what changes, why, and how you
+   tested it.
 
 GitHub runs the same checks, and a pull request can be merged only when all pass. If
 the formatting is wrong on a branch of this repository, a bot commits the fix: run
