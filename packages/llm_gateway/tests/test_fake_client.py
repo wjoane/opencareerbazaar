@@ -16,7 +16,9 @@ def test_substring_match_then_default():
         default_response="Can not tell",
         responses={"work from anywhere": "Yes unrestricted"},
     )
-    assert fake.complete_text(model="m", prompt="...allows work from anywhere?") == "Yes unrestricted"
+    assert (
+        fake.complete_text(model="m", prompt="...allows work from anywhere?") == "Yes unrestricted"
+    )
     assert fake.complete_text(model="m", prompt="unrelated") == "Can not tell"
 
 

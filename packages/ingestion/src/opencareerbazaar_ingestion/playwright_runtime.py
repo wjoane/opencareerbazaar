@@ -106,14 +106,10 @@ def install_auth_scope_route(
     sensitive_lower = {k.lower() for k in extra_headers}
 
     def _handler(route: Any, request: Any) -> None:
-        is_same_origin = (
-            auth_origin is not None and same_origin(request.url, auth_origin)
-        )
+        is_same_origin = auth_origin is not None and same_origin(request.url, auth_origin)
         if not is_same_origin and sensitive_lower:
             filtered = {
-                k: v
-                for k, v in request.headers.items()
-                if k.lower() not in sensitive_lower
+                k: v for k, v in request.headers.items() if k.lower() not in sensitive_lower
             }
             route.continue_(headers=filtered)
             return

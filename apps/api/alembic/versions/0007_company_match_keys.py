@@ -13,6 +13,7 @@ standard migration exception to DRY. The stored ``domain`` mirrors the live
 ``company_domain``: a shared ATS/aggregator host identifies no single employer,
 so it is dropped rather than persisted as if it did.
 """
+
 from __future__ import annotations
 
 import re
@@ -31,22 +32,60 @@ depends_on: Union[str, Sequence[str], None] = None
 _BACKFILL_BATCH = 1000
 
 _COMPANY_PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
-_LEGAL_SUFFIXES = frozenset({
-    "inc", "incorporated", "llc", "llp", "ltd", "limited", "corp",
-    "corporation", "co", "company", "gmbh", "ag", "sa", "nv", "bv",
-    "oy", "ab", "as", "plc", "pty", "srl", "sarl", "sl", "kg", "ug",
-    "kk", "pte", "spa",
-})
+_LEGAL_SUFFIXES = frozenset(
+    {
+        "inc",
+        "incorporated",
+        "llc",
+        "llp",
+        "ltd",
+        "limited",
+        "corp",
+        "corporation",
+        "co",
+        "company",
+        "gmbh",
+        "ag",
+        "sa",
+        "nv",
+        "bv",
+        "oy",
+        "ab",
+        "as",
+        "plc",
+        "pty",
+        "srl",
+        "sarl",
+        "sl",
+        "kg",
+        "ug",
+        "kk",
+        "pte",
+        "spa",
+    }
+)
 
 # Snapshot of ``company_identity.ATS_DOMAIN_DENYLIST`` as of this revision
 # (registry-derived templatable hosts + non-templatable ATS hosts), frozen so
 # the backfill replays identically even as the live denylist grows.
-_ATS_DOMAIN_DENYLIST = frozenset({
-    "ashbyhq.com", "lever.co", "greenhouse.io",
-    "workable.com", "recruitee.com", "bamboohr.com", "smartrecruiters.com",
-    "breezy.hr", "workday.com", "myworkdayjobs.com", "teamtailor.com",
-    "personio.com", "jobvite.com", "icims.com",
-})
+_ATS_DOMAIN_DENYLIST = frozenset(
+    {
+        "ashbyhq.com",
+        "lever.co",
+        "greenhouse.io",
+        "workable.com",
+        "recruitee.com",
+        "bamboohr.com",
+        "smartrecruiters.com",
+        "breezy.hr",
+        "workday.com",
+        "myworkdayjobs.com",
+        "teamtailor.com",
+        "personio.com",
+        "jobvite.com",
+        "icims.com",
+    }
+)
 
 
 def _strip_accents(value: str) -> str:
@@ -120,16 +159,19 @@ def _backfill_company_identity(bind: sa.engine.Connection) -> None:
         .values(match_key=sa.bindparam("b_match_key"), domain=sa.bindparam("b_domain"))
     )
     result = bind.execute(
-        sa.select(companies.c.id, companies.c.display_name, companies.c.website_url)
-        .execution_options(stream_results=True)
+        sa.select(
+            companies.c.id, companies.c.display_name, companies.c.website_url
+        ).execution_options(stream_results=True)
     )
     batch: list[dict[str, object]] = []
     for row in result:
-        batch.append({
-            "b_id": row.id,
-            "b_match_key": _normalize_company_name(row.display_name),
-            "b_domain": _company_domain(row.website_url),
-        })
+        batch.append(
+            {
+                "b_id": row.id,
+                "b_match_key": _normalize_company_name(row.display_name),
+                "b_domain": _company_domain(row.website_url),
+            }
+        )
         if len(batch) >= _BACKFILL_BATCH:
             bind.execute(update_stmt, batch)
             batch.clear()
@@ -143,7 +185,9 @@ def upgrade() -> None:
     # ``text_pattern_ops`` so the prefix ``LIKE`` in the fuzzy resolver tier is
     # index-served on any collation; it still serves match_key equality lookups.
     op.create_index(
-        "ix_companies_match_key", "companies", ["match_key"],
+        "ix_companies_match_key",
+        "companies",
+        ["match_key"],
         postgresql_ops={"match_key": "text_pattern_ops"},
     )
     op.create_index("ix_companies_domain", "companies", ["domain"])

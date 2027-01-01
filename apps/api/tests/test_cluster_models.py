@@ -58,18 +58,22 @@ def test_full_cluster_roundtrip(engine) -> None:
         s.add(c)
         s.flush()
 
-        s.add(cluster.JobClusterLocation(
-            cluster_id=c.id,
-            raw_text="Remote",
-            country_iso2="US",
-            is_primary=True,
-        ))
-        s.add(cluster.JobClusterLanguage(
-            cluster_id=c.id,
-            language_iso639_1="en",
-            requirement="required",
-            raw_text="English",
-        ))
+        s.add(
+            cluster.JobClusterLocation(
+                cluster_id=c.id,
+                raw_text="Remote",
+                country_iso2="US",
+                is_primary=True,
+            )
+        )
+        s.add(
+            cluster.JobClusterLanguage(
+                cluster_id=c.id,
+                language_iso639_1="en",
+                requirement="required",
+                raw_text="English",
+            )
+        )
         s.flush()
 
         loaded = s.execute(select(cluster.JobCluster)).scalar_one()

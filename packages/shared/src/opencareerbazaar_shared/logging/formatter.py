@@ -39,8 +39,12 @@ class LineFormatter:
             f"{correlation}{record.message}{_render_context(record.context)}"
         )
         if record.exc is not None:
-            tb = sanitize_text("".join(
-                traceback.format_exception(type(record.exc), record.exc, record.exc.__traceback__)
-            ))
+            tb = sanitize_text(
+                "".join(
+                    traceback.format_exception(
+                        type(record.exc), record.exc, record.exc.__traceback__
+                    )
+                )
+            )
             line = f"{line}\nStack trace:\n{tb.rstrip(chr(10))}"
         return line

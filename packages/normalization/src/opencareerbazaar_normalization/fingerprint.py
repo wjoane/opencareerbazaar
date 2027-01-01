@@ -34,9 +34,13 @@ def compute_fingerprint(  # noqa: PLR0913
     salary_currency: str | None = None,
 ) -> str:
     parts = [
-        _norm(title), _norm(company_name),
-        _norm(primary_country), _norm(primary_city),
-        _norm(salary_min), _norm(salary_max), _norm(salary_currency),
+        _norm(title),
+        _norm(company_name),
+        _norm(primary_country),
+        _norm(primary_city),
+        _norm(salary_min),
+        _norm(salary_max),
+        _norm(salary_currency),
     ]
     digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
     return f"sha256:{digest}"

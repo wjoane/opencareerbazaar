@@ -2,6 +2,7 @@
 
 Lightweight service — only needs DB access, no HTTP client or object storage.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -170,9 +171,7 @@ class PortalSchedulerService:
         return due_now
 
     @staticmethod
-    def _has_live_run(
-        session: Session, portal_uid: uuid.UUID, now: datetime, log: Logger
-    ) -> bool:
+    def _has_live_run(session: Session, portal_uid: uuid.UUID, now: datetime, log: Logger) -> bool:
         running = session.scalars(
             select(IngestionRun).where(
                 IngestionRun.portal_uid == portal_uid,
@@ -185,7 +184,9 @@ class PortalSchedulerService:
                 return True
             log.warn(
                 "stalled run ignored",
-                run_id=str(run.id), mode=run.mode, last_progress=last_progress.isoformat(),
+                run_id=str(run.id),
+                mode=run.mode,
+                last_progress=last_progress.isoformat(),
             )
         return False
 

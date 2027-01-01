@@ -20,6 +20,7 @@ Revises: 0013_ingestion_run_page_stats
 Create Date: 2026-07-07 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 import uuid
@@ -42,9 +43,7 @@ user_role_enum = sa.Enum("user", "admin", name="user_role_enum")
 
 def upgrade() -> None:
     # Step 1: Delete stub user (cascades to resumes, profiles, versions, sources).
-    op.execute(
-        f"DELETE FROM users WHERE id = '{DEFAULT_USER_ID}'"
-    )
+    op.execute(f"DELETE FROM users WHERE id = '{DEFAULT_USER_ID}'")
 
     # Step 2: Create enum and add columns to users.
     user_role_enum.create(op.get_bind())
@@ -95,12 +94,8 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.UniqueConstraint("token_hash", name="uq_user_sessions_token_hash"),
     )
-    op.create_index(
-        "ix_user_sessions_user_id", "user_sessions", ["user_id"]
-    )
-    op.create_index(
-        "ix_user_sessions_expires_at", "user_sessions", ["expires_at"]
-    )
+    op.create_index("ix_user_sessions_user_id", "user_sessions", ["user_id"])
+    op.create_index("ix_user_sessions_expires_at", "user_sessions", ["expires_at"])
 
 
 def downgrade() -> None:

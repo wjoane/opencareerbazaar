@@ -27,7 +27,8 @@ _T0 = datetime(2026, 5, 1, tzinfo=timezone.utc)
 
 
 def _member(
-    *, normalized_at: datetime,
+    *,
+    normalized_at: datetime,
     view: ClusterCanonicalView,
     locations: list[ClusterLocationRow] | None = None,
     languages: list[ClusterLanguageRow] | None = None,
@@ -93,7 +94,8 @@ def test_older_fills_nulls_on_newer() -> None:
     old = _member(
         normalized_at=_T0,
         view=ClusterCanonicalView(
-            title="t", description_markdown="d",
+            title="t",
+            description_markdown="d",
             salary_min=Decimal("80000"),
             salary_max=Decimal("100000"),
             salary_currency="USD",
@@ -103,7 +105,8 @@ def test_older_fills_nulls_on_newer() -> None:
     new = _member(
         normalized_at=_T0 + timedelta(days=1),
         view=ClusterCanonicalView(
-            title="t-new", description_markdown="d-new",
+            title="t-new",
+            description_markdown="d-new",
             # No salary; should fall back to old member.
             employment_type=None,
         ),
@@ -121,14 +124,16 @@ def test_skills_unioned_case_insensitive_order_preserved() -> None:
     old = _member(
         normalized_at=_T0,
         view=ClusterCanonicalView(
-            title="t", description_markdown="d",
+            title="t",
+            description_markdown="d",
             skills=["Python", "SQLAlchemy", "PostgreSQL"],
         ),
     )
     new = _member(
         normalized_at=_T0 + timedelta(days=1),
         view=ClusterCanonicalView(
-            title="t", description_markdown="d",
+            title="t",
+            description_markdown="d",
             skills=["python", "FastAPI", "Pydantic"],
         ),
     )
@@ -156,7 +161,9 @@ def test_order_independence() -> None:
     a = _member(
         normalized_at=_T0,
         view=ClusterCanonicalView(
-            title="t-a", description_markdown="d", salary_min=Decimal("80000"),
+            title="t-a",
+            description_markdown="d",
+            salary_min=Decimal("80000"),
         ),
     )
     b = _member(
@@ -175,7 +182,9 @@ def test_locations_unioned_distinct_triples() -> None:
         normalized_at=_T0,
         view=ClusterCanonicalView(title="t", description_markdown="d"),
         locations=[
-            ClusterLocationRow(raw_text="Brussels, BE", country_iso2="BE", city="Brussels", is_primary=True),
+            ClusterLocationRow(
+                raw_text="Brussels, BE", country_iso2="BE", city="Brussels", is_primary=True
+            ),
             ClusterLocationRow(raw_text="Paris, FR", country_iso2="FR", city="Paris"),
         ],
     )
@@ -183,7 +192,9 @@ def test_locations_unioned_distinct_triples() -> None:
         normalized_at=_T0 + timedelta(days=1),
         view=ClusterCanonicalView(title="t", description_markdown="d"),
         locations=[
-            ClusterLocationRow(raw_text="Brussels (BE)", country_iso2="BE", city="Brussels", is_primary=True),
+            ClusterLocationRow(
+                raw_text="Brussels (BE)", country_iso2="BE", city="Brussels", is_primary=True
+            ),
             ClusterLocationRow(raw_text="Berlin, DE", country_iso2="DE", city="Berlin"),
         ],
     )
@@ -283,18 +294,26 @@ def test_languages_null_level_does_not_displace_known_level() -> None:
     old = _member(
         normalized_at=_T0,
         view=ClusterCanonicalView(title="t", description_markdown="d"),
-        languages=[ClusterLanguageRow(
-            language_iso639_1="en", requirement=LanguageRequirement.REQUIRED,
-            level=CefrLevel.B2, raw_text="English (B2)",
-        )],
+        languages=[
+            ClusterLanguageRow(
+                language_iso639_1="en",
+                requirement=LanguageRequirement.REQUIRED,
+                level=CefrLevel.B2,
+                raw_text="English (B2)",
+            )
+        ],
     )
     new = _member(
         normalized_at=_T0 + timedelta(days=1),
         view=ClusterCanonicalView(title="t", description_markdown="d"),
-        languages=[ClusterLanguageRow(
-            language_iso639_1="en", requirement=LanguageRequirement.REQUIRED,
-            level=None, raw_text="English",
-        )],
+        languages=[
+            ClusterLanguageRow(
+                language_iso639_1="en",
+                requirement=LanguageRequirement.REQUIRED,
+                level=None,
+                raw_text="English",
+            )
+        ],
     )
     merged = RecencyFillStrategy().merge([old, new], match_reason=MatchReason.URL)
     by_lang = {lang.language_iso639_1: lang for lang in merged.languages}

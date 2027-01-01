@@ -43,9 +43,7 @@ def session_dialect(session: Session) -> str:
         return "postgresql"
 
 
-def apply_cluster_filters(
-    stmt: Any, filters: ClusterFilters | None, *, dialect: str
-) -> Any:
+def apply_cluster_filters(stmt: Any, filters: ClusterFilters | None, *, dialect: str) -> Any:
     """Apply every populated clause of *filters* to *stmt* and return it.
 
     ``dialect`` selects the skills-predicate implementation; pass the name from
@@ -101,35 +99,54 @@ def _apply_enum_filters(
         return p
 
     if filters.employment_type:
-        stmt = stmt.where(enum_pred(
-            JobCluster.employment_type, filters.employment_type,
-            IncludeUnknownField.EMPLOYMENT_TYPE,
-        ))
+        stmt = stmt.where(
+            enum_pred(
+                JobCluster.employment_type,
+                filters.employment_type,
+                IncludeUnknownField.EMPLOYMENT_TYPE,
+            )
+        )
     if filters.seniority:
-        stmt = stmt.where(enum_pred(
-            JobCluster.seniority, filters.seniority, IncludeUnknownField.SENIORITY,
-        ))
+        stmt = stmt.where(
+            enum_pred(
+                JobCluster.seniority,
+                filters.seniority,
+                IncludeUnknownField.SENIORITY,
+            )
+        )
     if filters.remote_policy:
-        stmt = stmt.where(enum_pred(
-            JobCluster.remote_policy, filters.remote_policy,
-            IncludeUnknownField.REMOTE_POLICY,
-        ))
+        stmt = stmt.where(
+            enum_pred(
+                JobCluster.remote_policy,
+                filters.remote_policy,
+                IncludeUnknownField.REMOTE_POLICY,
+            )
+        )
     if filters.contract_term:
-        stmt = stmt.where(enum_pred(
-            JobCluster.contract_term, filters.contract_term,
-            IncludeUnknownField.CONTRACT_TERM,
-        ))
+        stmt = stmt.where(
+            enum_pred(
+                JobCluster.contract_term,
+                filters.contract_term,
+                IncludeUnknownField.CONTRACT_TERM,
+            )
+        )
     if filters.visa_sponsorship:
-        stmt = stmt.where(enum_pred(
-            JobCluster.visa_sponsorship, filters.visa_sponsorship,
-            IncludeUnknownField.VISA_SPONSORSHIP,
-        ))
+        stmt = stmt.where(
+            enum_pred(
+                JobCluster.visa_sponsorship,
+                filters.visa_sponsorship,
+                IncludeUnknownField.VISA_SPONSORSHIP,
+            )
+        )
     if filters.education_min is not None:
         idx = EDUCATION_ORDER.index(filters.education_min)
-        stmt = stmt.where(enum_pred(
-            JobCluster.education_min, EDUCATION_ORDER[idx:],
-            IncludeUnknownField.EDUCATION_MIN,
-        ))
+        stmt = stmt.where(
+            enum_pred(
+                JobCluster.education_min,
+                EDUCATION_ORDER[idx:],
+                IncludeUnknownField.EDUCATION_MIN,
+            )
+        )
     return stmt
 
 
@@ -153,7 +170,9 @@ def _apply_salary_filter(
             salary_range = salary_range & (JobCluster.salary_max <= filters.salary_max)
     elif filters.salary_max is not None:
         salary_range = JobCluster.salary_max <= filters.salary_max
-    matched = and_(*currency_period, salary_range) if salary_range is not None else and_(*currency_period)
+    matched = (
+        and_(*currency_period, salary_range) if salary_range is not None else and_(*currency_period)
+    )
     if IncludeUnknownField.SALARY in include:
         return stmt.where(or_(matched, ~has_salary))
     return stmt.where(matched)
@@ -192,10 +211,7 @@ def _apply_language_filter(
         return stmt
     include_unknown = IncludeUnknownField.LANGUAGE in include
     predicate: ColumnElement[bool] = or_(
-        *(
-            _language_entry_predicate(entry, include_unknown)
-            for entry in filters.languages
-        )
+        *(_language_entry_predicate(entry, include_unknown) for entry in filters.languages)
     )
     if include_unknown:
         has_any_language = (
@@ -207,15 +223,13 @@ def _apply_language_filter(
     return stmt.where(predicate)
 
 
-def _language_entry_predicate(
-    entry: LanguageFilter, include_unknown: bool
-) -> ColumnElement[bool]:
+def _language_entry_predicate(entry: LanguageFilter, include_unknown: bool) -> ColumnElement[bool]:
     conditions: list[ColumnElement[bool]] = [
         JobClusterLanguage.cluster_id == JobCluster.id,
         JobClusterLanguage.language_iso639_1 == entry.language_iso639_1,
     ]
     if entry.level is not None:
-        acceptable = CEFR_ORDER[CEFR_ORDER.index(entry.level):]
+        acceptable = CEFR_ORDER[CEFR_ORDER.index(entry.level) :]
         level_match: ColumnElement[bool] = JobClusterLanguage.level.in_(acceptable)
         if include_unknown:
             level_match = or_(level_match, JobClusterLanguage.level.is_(None))
@@ -244,7 +258,9 @@ def _apply_skills_filter(
             skills_match = or_(skills_match, JobCluster.skills.is_(None))
         return stmt.where(skills_match)
     for skill in normalized:
-        skill_match: ColumnElement[bool] = func.lower(cast(JobCluster.skills, Text)).like(f'%"{skill}"%')
+        skill_match: ColumnElement[bool] = func.lower(cast(JobCluster.skills, Text)).like(
+            f'%"{skill}"%'
+        )
         if include_null:
             skill_match = or_(
                 skill_match,
@@ -257,9 +273,7 @@ def _apply_skills_filter(
     return stmt
 
 
-def _apply_skills_exclude_filter(
-    stmt: Any, filters: ClusterFilters, dialect: str
-) -> Any:
+def _apply_skills_exclude_filter(stmt: Any, filters: ClusterFilters, dialect: str) -> Any:
     if not filters.skills_exclude:
         return stmt
     normalized_excl = [s.lower() for s in filters.skills_exclude]

@@ -34,7 +34,10 @@ describe("header session state after signing in", () => {
     });
 
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     render(
       <QueryClientProvider client={queryClient}>
@@ -43,7 +46,9 @@ describe("header session state after signing in", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole("link", { name: /sign in/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: /sign in/i }),
+    ).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/email/i), "a@example.com");
@@ -51,7 +56,11 @@ describe("header session state after signing in", () => {
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     await waitFor(() => expect(screen.getByText("Ada")).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /sign in/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /sign out/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /sign in/i }),
+    ).not.toBeInTheDocument();
   });
 });

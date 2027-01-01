@@ -28,8 +28,7 @@ from app.models.matching import (
 from opencareerbazaar_deduplication import MatchReason
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 
@@ -341,9 +340,7 @@ def test_match_model_active_allowed_for_different_profiles(db: Session) -> None:
     db.add(_model(profile_b, MatchModelStatus.ACTIVE))
     db.commit()
 
-    active_total = (
-        db.query(MatchModel).filter(MatchModel.status == MatchModelStatus.ACTIVE).count()
-    )
+    active_total = db.query(MatchModel).filter(MatchModel.status == MatchModelStatus.ACTIVE).count()
     assert active_total == 2
 
 

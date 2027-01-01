@@ -39,8 +39,8 @@ fields at once (the bulk post-normalization enhancement step), returning a
 from opencareerbazaar_ai.prompts import EnhancementPromptBuilder
 
 composed = EnhancementPromptBuilder().build(
-    "enhancement/default",                       # scaffold prompt key
-    ["seniority", "remote_policy"],              # fields to fill
+    "enhancement/default",  # scaffold prompt key
+    ["seniority", "remote_policy"],  # fields to fill
     {"title": "...", "description_plain": "..."},  # shared job content
 )
 ```

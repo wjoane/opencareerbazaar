@@ -33,9 +33,7 @@ class _FakeS3Client:
         self.objects: dict[tuple[str, str], dict[str, Any]] = {}
         self.put_calls: list[dict[str, Any]] = []
 
-    def put_object(
-        self, *, Bucket: str, Key: str, Body: bytes, ContentType: str
-    ) -> dict[str, Any]:
+    def put_object(self, *, Bucket: str, Key: str, Body: bytes, ContentType: str) -> dict[str, Any]:
         self.put_calls.append(
             {"Bucket": Bucket, "Key": Key, "Body": Body, "ContentType": ContentType}
         )
@@ -47,9 +45,7 @@ class _FakeS3Client:
         return {"Body": BytesIO(stored["Body"]), "ContentType": stored["ContentType"]}
 
 
-def _result(
-    *, portal_id: str = "demo", external_id: str = "abc123"
-) -> RawScrapeResult:
+def _result(*, portal_id: str = "demo", external_id: str = "abc123") -> RawScrapeResult:
     return RawScrapeResult(
         portal_id=portal_id,
         listing_url=f"https://example.com/jobs/{external_id}",

@@ -27,6 +27,7 @@ pytestmark = pytest.mark.skipif(
 @pytest.fixture(scope="module")
 def session_factory():
     from app.core.config import settings
+
     eng = create_engine(settings.database_url)
 
     repo_root = Path(__file__).resolve().parent.parent.parent
@@ -53,14 +54,16 @@ def test_dedup_assigns_cluster_to_every_completed_version(session_factory) -> No
     )
 
     with session_factory() as s:
-        outstanding = s.execute(
-            select(cluster_models.DedupJob).where(
-                cluster_models.DedupJob.status.in_(("pending", "in_progress"))
+        outstanding = (
+            s.execute(
+                select(cluster_models.DedupJob).where(
+                    cluster_models.DedupJob.status.in_(("pending", "in_progress"))
+                )
             )
-        ).scalars().all()
-        assert outstanding == [], (
-            f"{len(outstanding)} dedup_jobs rows still pending after demo"
+            .scalars()
+            .all()
         )
+        assert outstanding == [], f"{len(outstanding)} dedup_jobs rows still pending after demo"
 
         unclustered = s.execute(
             select(canonical.Job.id)
@@ -71,15 +74,15 @@ def test_dedup_assigns_cluster_to_every_completed_version(session_factory) -> No
                 canonical.Job.cluster_id.is_(None),
             )
         ).all()
-        assert unclustered == [], (
-            f"{len(unclustered)} completed jobs lack cluster_id"
-        )
+        assert unclustered == [], f"{len(unclustered)} completed jobs lack cluster_id"
 
         clusters = s.execute(select(cluster_models.JobCluster)).scalars().all()
         for c in clusters:
-            actual = s.execute(
-                select(canonical.Job).where(canonical.Job.cluster_id == c.id)
-            ).scalars().all()
+            actual = (
+                s.execute(select(canonical.Job).where(canonical.Job.cluster_id == c.id))
+                .scalars()
+                .all()
+            )
             assert c.member_count == len(actual), (
                 f"cluster {c.id}: member_count={c.member_count}, actual={len(actual)}"
             )

@@ -36,19 +36,23 @@ describe("apiFetch 401 handling", () => {
 
     const pending = apiFetch("/api/v1/matches");
     await vi.waitFor(() =>
-      expect(location.href).toBe("/auth/sign-in?next=%2Fmatches%3Fprofile%3Dabc"),
+      expect(location.href).toBe(
+        "/auth/sign-in?next=%2Fmatches%3Fprofile%3Dabc",
+      ),
     );
 
-    await expect(Promise.race([pending, Promise.resolve("still pending")])).resolves.toBe(
-      "still pending",
-    );
+    await expect(
+      Promise.race([pending, Promise.resolve("still pending")]),
+    ).resolves.toBe("still pending");
   });
 
   it("does not redirect from /auth/* pages", async () => {
     const location = stubLocation("/auth/sign-in");
     stubFetch(401);
 
-    await expect(apiFetch("/api/v1/auth/login")).rejects.toBeInstanceOf(ApiError);
+    await expect(apiFetch("/api/v1/auth/login")).rejects.toBeInstanceOf(
+      ApiError,
+    );
     expect(location.href).toBe("");
   });
 

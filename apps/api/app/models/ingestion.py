@@ -64,12 +64,8 @@ class IngestionPortal(Base):
 
     __tablename__ = "ingestion_portals"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    portal_id: Mapped[str] = mapped_column(
-        String(64), unique=True, nullable=False, index=True
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    portal_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     icon_filename: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -110,9 +106,7 @@ class IngestionRun(Base):
 
     __tablename__ = "ingestion_runs"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     portal_uid: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("ingestion_portals.id", ondelete="CASCADE"),
@@ -126,9 +120,7 @@ class IngestionRun(Base):
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     listings_discovered: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     listings_scraped: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -141,9 +133,7 @@ class IngestionRun(Base):
 
     portal: Mapped[IngestionPortal] = relationship(back_populates="runs")
 
-    __table_args__ = (
-        Index("ix_ingestion_runs_portal_started", "portal_uid", "started_at"),
-    )
+    __table_args__ = (Index("ix_ingestion_runs_portal_started", "portal_uid", "started_at"),)
 
 
 class SourceListingRef(Base):
@@ -157,9 +147,7 @@ class SourceListingRef(Base):
 
     __tablename__ = "source_listing_refs"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     portal_uid: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("ingestion_portals.id", ondelete="CASCADE"),
@@ -178,12 +166,8 @@ class SourceListingRef(Base):
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
-    last_scraped_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    last_checked_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    last_scraped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     latest_content_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     latest_snapshot_uid: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
@@ -218,9 +202,7 @@ class ScrapeJob(Base):
 
     __tablename__ = "scrape_jobs"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     portal_uid: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("ingestion_portals.id", ondelete="CASCADE"),
@@ -247,12 +229,8 @@ class ScrapeJob(Base):
     scheduled_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
-    started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     kind: Mapped[str] = mapped_column(String(16), nullable=False, default="remote")
     input_ref: Mapped[str] = mapped_column(String(2048), nullable=False)
     available_at: Mapped[datetime] = mapped_column(
@@ -267,9 +245,7 @@ class ScrapeJob(Base):
     ats_slug: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     __table_args__ = (
-        UniqueConstraint(
-            "run_uid", "source_listing_ref_uid", name="uq_scrape_jobs_run_listing"
-        ),
+        UniqueConstraint("run_uid", "source_listing_ref_uid", name="uq_scrape_jobs_run_listing"),
         Index("ix_scrape_jobs_status", "status"),
         Index("ix_scrape_jobs_dispatch", "status", "available_at"),
         Index(
@@ -293,9 +269,7 @@ class RawListingSnapshot(Base):
 
     __tablename__ = "raw_listing_snapshots"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     portal_uid: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("ingestion_portals.id", ondelete="CASCADE"),
@@ -323,18 +297,14 @@ class RawListingSnapshot(Base):
     content_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     partial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    fetched_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
     source_trace: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
     __table_args__ = (
-        Index(
-            "ix_raw_snapshots_listing_fetched", "source_listing_ref_uid", "fetched_at"
-        ),
+        Index("ix_raw_snapshots_listing_fetched", "source_listing_ref_uid", "fetched_at"),
     )
 
 
@@ -351,9 +321,7 @@ class NormalizerJob(Base):
 
     __tablename__ = "normalizer_jobs"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     portal_uid: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("ingestion_portals.id", ondelete="CASCADE"),
@@ -379,13 +347,7 @@ class NormalizerJob(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
-    started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    __table_args__ = (
-        Index("ix_normalizer_jobs_status", "status"),
-    )
+    __table_args__ = (Index("ix_normalizer_jobs_status", "status"),)

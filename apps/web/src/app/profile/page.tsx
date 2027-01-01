@@ -35,7 +35,9 @@ export default function ProfilePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [pendingReplace, setPendingReplace] = useState<(() => void) | null>(null);
+  const [pendingReplace, setPendingReplace] = useState<(() => void) | null>(
+    null,
+  );
   const [parseFailureReason, setParseFailureReason] = useState<
     string | null | undefined
   >(undefined);
@@ -187,12 +189,16 @@ export default function ProfilePage() {
                       onClick={() => duplicateMutation.mutate()}
                       disabled={duplicateMutation.isPending}
                     >
-                      {duplicateMutation.isPending ? "Duplicating…" : "Duplicate"}
+                      {duplicateMutation.isPending
+                        ? "Duplicating…"
+                        : "Duplicate"}
                     </Button>
                   ) : null}
                   {profile.status === "extraction_failed" ? (
                     <Button
-                      onClick={() => confirmReplace(() => retryMutation.mutate())}
+                      onClick={() =>
+                        confirmReplace(() => retryMutation.mutate())
+                      }
                       disabled={retryMutation.isPending}
                     >
                       Retry extraction
@@ -209,7 +215,8 @@ export default function ProfilePage() {
                 ) : null}
                 {retryMutation.isError ? (
                   <p className="text-sm text-red-600">
-                    Starting the extraction failed — please try again in a moment.
+                    Starting the extraction failed — please try again in a
+                    moment.
                   </p>
                 ) : null}
                 {duplicateMutation.isError ? (
@@ -231,7 +238,9 @@ export default function ProfilePage() {
                     Saving the profile failed — your changes are not stored yet.
                   </p>
                 ) : null}
-                {isFinalized ? <MatchFilterEditor key={profile.id} profileId={profile.id} /> : null}
+                {isFinalized ? (
+                  <MatchFilterEditor key={profile.id} profileId={profile.id} />
+                ) : null}
                 <FinalizeDialog
                   open={finalizeOpen}
                   profileName={profile.name}

@@ -28,7 +28,9 @@ class JsonApiScraperDriver(BaseScraperDriver):
     def scrape(self, job: ScrapeListingJob, portal: PortalConfig) -> RawScrapeResult:
         scraping = portal.scraping
         if scraping.detail_url_template is not None:
-            url = self._absolute(portal, scraping.detail_url_template.format(external_id=job.external_id))
+            url = self._absolute(
+                portal, scraping.detail_url_template.format(external_id=job.external_id)
+            )
             response = self._fetch(url, portal)
             if response.status_code >= 400:
                 raise RuntimeError(
@@ -55,9 +57,7 @@ class JsonApiScraperDriver(BaseScraperDriver):
             )
 
         raw, paths, partial = apply_field_map(payload, portal.scraping.fields)
-        return self._build_result(
-            job=job, response=response, raw=raw, paths=paths, partial=partial
-        )
+        return self._build_result(job=job, response=response, raw=raw, paths=paths, partial=partial)
 
     @staticmethod
     def _absolute(portal: PortalConfig, url: str) -> str:

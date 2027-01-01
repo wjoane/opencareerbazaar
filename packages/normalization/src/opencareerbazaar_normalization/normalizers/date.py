@@ -15,11 +15,21 @@ from opencareerbazaar_shared.logging import get_logger
 _log = get_logger("normalization")
 
 _FR_MONTHS = {
-    "janvier": "January", "février": "February", "fevrier": "February",
-    "mars": "March", "avril": "April", "mai": "May", "juin": "June",
-    "juillet": "July", "août": "August", "aout": "August",
-    "septembre": "September", "octobre": "October",
-    "novembre": "November", "décembre": "December", "decembre": "December",
+    "janvier": "January",
+    "février": "February",
+    "fevrier": "February",
+    "mars": "March",
+    "avril": "April",
+    "mai": "May",
+    "juin": "June",
+    "juillet": "July",
+    "août": "August",
+    "aout": "August",
+    "septembre": "September",
+    "octobre": "October",
+    "novembre": "November",
+    "décembre": "December",
+    "decembre": "December",
 }
 _DOTTED_DAY_FIRST_RE = re.compile(r"\d{1,2}\.\d{1,2}\.\d{4}\b")
 """``31.12.2026``: the dotted form is always written day first."""
@@ -54,7 +64,8 @@ def _normalize_string_date(value: str, *, locale_hint: str | None = None) -> dat
 
     try:
         parsed: datetime = _dateutil.parse(
-            normalized_value, fuzzy=True,
+            normalized_value,
+            fuzzy=True,
             dayfirst=_DOTTED_DAY_FIRST_RE.match(normalized_value) is not None,
         )
     except (ValueError, OverflowError, TypeError):
@@ -69,7 +80,9 @@ def normalize_date(value: object, *, locale_hint: str | None = None) -> datetime
     input_repr = repr(value)[:80]
     normalized_date: datetime | None = None
     if isinstance(value, datetime):
-        normalized_date = value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        normalized_date = (
+            value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        )
     elif isinstance(value, int):
         normalized_date = _coerce_epoch_ms(value)
     elif isinstance(value, str):

@@ -46,11 +46,16 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--config", default=str(_REPO_ROOT / "config" / "portals.example.yml"))
     p.add_argument("--in", dest="in_dir", default=str(_REPO_ROOT / "data" / "raw" / "ingestion"))
-    p.add_argument("--out", dest="out_dir",
-                   default=str(_REPO_ROOT / "data" / "processed" / "normalization"))
+    p.add_argument(
+        "--out", dest="out_dir", default=str(_REPO_ROOT / "data" / "processed" / "normalization")
+    )
     p.add_argument("--portal", action="append")
-    p.add_argument("--limit", type=int, default=None,
-                   help="Cap the number of artifacts processed per portal (handy when iterating)")
+    p.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Cap the number of artifacts processed per portal (handy when iterating)",
+    )
     p.add_argument("--log-level", default="INFO")
     return p.parse_args()
 
@@ -143,11 +148,17 @@ def main() -> int:
         }
 
     summary_path = out_dir / "_summary.json"
-    summary_path.write_text(json.dumps({
-        "generated_at": datetime.now(tz=timezone.utc).isoformat(),
-        "normalizer_version": NORMALIZER_VERSION,
-        "portals": summary,
-    }, indent=2), encoding="utf-8")
+    summary_path.write_text(
+        json.dumps(
+            {
+                "generated_at": datetime.now(tz=timezone.utc).isoformat(),
+                "normalizer_version": NORMALIZER_VERSION,
+                "portals": summary,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     log.info("summary written", path=str(summary_path))
     return 0 if overall_ok else 1
 

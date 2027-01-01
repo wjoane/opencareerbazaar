@@ -81,16 +81,13 @@ class MatchMaintenanceService:
         """
         active_profile_ids = list(
             self._s.scalars(
-                select(MatchModel.profile_id).where(
-                    MatchModel.status == MatchModelStatus.ACTIVE
-                )
+                select(MatchModel.profile_id).where(MatchModel.status == MatchModelStatus.ACTIVE)
             ).all()
         )
         return [
             profile_id
             for profile_id in active_profile_ids
-            if not self._has_young_candidate(profile_id)
-            and self.check_drift(profile_id)
+            if not self._has_young_candidate(profile_id) and self.check_drift(profile_id)
         ]
 
     def check_drift(self, profile_id: uuid.UUID) -> bool:
@@ -99,9 +96,7 @@ class MatchMaintenanceService:
         ``False`` when the profile has no active model. Anti-hot-loop: labels at
         or before the last train attempt (accepted or rejected) never count.
         """
-        return (
-            self.pending_drift_count(profile_id) >= settings.matching_drift_min_labels
-        )
+        return self.pending_drift_count(profile_id) >= settings.matching_drift_min_labels
 
     def pending_drift_count(self, profile_id: uuid.UUID) -> int:
         """Fresh divergent-label count for the profile's active model.
@@ -146,9 +141,7 @@ class MatchMaintenanceService:
         attempts = [t for t in (active_trained_at, rejected_max) if t is not None]
         return max(attempts) if attempts else None
 
-    def _divergent_label_count(
-        self, profile_id: uuid.UUID, baseline: datetime | None
-    ) -> int:
+    def _divergent_label_count(self, profile_id: uuid.UUID, baseline: datetime | None) -> int:
         """Count fresh label rows whose value diverges from the model prediction.
 
         The ``abs(score - model_predicted) > delta`` comparison runs in SQL and
@@ -156,13 +149,10 @@ class MatchMaintenanceService:
         """
         stmt = select(func.count(MatchScore.id)).where(
             MatchScore.profile_id == profile_id,
-            MatchScore.source.in_(
-                [MatchScoreSource.LLM, MatchScoreSource.FEEDBACK]
-            ),
+            MatchScore.source.in_([MatchScoreSource.LLM, MatchScoreSource.FEEDBACK]),
             MatchScore.model_predicted.is_not(None),
             MatchScore.label_updated_at.is_not(None),
-            func.abs(MatchScore.score - MatchScore.model_predicted)
-            > settings.matching_drift_delta,
+            func.abs(MatchScore.score - MatchScore.model_predicted) > settings.matching_drift_delta,
         )
         if baseline is not None:
             stmt = stmt.where(MatchScore.label_updated_at > baseline)
@@ -209,9 +199,7 @@ class MatchMaintenanceService:
             for profile_id in due_profile_ids
         }
 
-    def _least_confident_model_score_ids(
-        self, profile_id: uuid.UUID
-    ) -> list[uuid.UUID]:
+    def _least_confident_model_score_ids(self, profile_id: uuid.UUID) -> list[uuid.UUID]:
         return list(
             self._s.scalars(
                 select(MatchScore.id)

@@ -1,4 +1,5 @@
 """Unit tests for PortalSchedulerService mode-aware scheduling."""
+
 from __future__ import annotations
 
 import uuid
@@ -88,8 +89,8 @@ def _insert_run(
 
 
 NOW = datetime(2026, 6, 28, 12, 0, 0, tzinfo=timezone.utc)
-FULL_INTERVAL = 1440   # minutes (daily)
-INC_INTERVAL  = 60     # minutes (hourly)
+FULL_INTERVAL = 1440  # minutes (daily)
+INC_INTERVAL = 60  # minutes (hourly)
 
 
 @pytest.fixture()
@@ -106,6 +107,7 @@ def _scheduler(sf, full_minutes=FULL_INTERVAL, inc_minutes=INC_INTERVAL):
 
 
 # --- logging domain ---
+
 
 def test_scheduler_logs_under_portal_domain(sf, tmp_path, log_records):
     """Scheduling decisions carry a portal id, so they belong in the portal folder.
@@ -124,6 +126,7 @@ def test_scheduler_logs_under_portal_domain(sf, tmp_path, log_records):
 
 
 # --- full mode ---
+
 
 def test_full_due_when_portal_has_never_been_ingested(sf, tmp_path):
     portal = _load_portal("p1", tmp_path)
@@ -180,6 +183,7 @@ def test_full_not_due_when_last_full_run_is_recent(sf, tmp_path):
 
 # --- runs cut off by a killed worker ---
 
+
 @pytest.mark.parametrize(
     ("last_page_minutes_ago", "result"), [(None, ["p1"]), (61, ["p1"]), (59, [])]
 )
@@ -210,6 +214,7 @@ def test_cut_off_full_run_does_not_block_incremental_scans(sf, tmp_path):
 
 
 # --- incremental mode ---
+
 
 def test_incremental_skipped_when_no_portal_row_exists(sf, tmp_path):
     portal = _load_portal("p1", tmp_path)
@@ -245,7 +250,9 @@ def test_incremental_due_when_last_incremental_run_is_overdue(sf, tmp_path):
     with sf() as s:
         row = _insert_portal_row(s, "p1")
         _insert_run(s, row.id, "full", "completed", NOW - timedelta(hours=25))
-        _insert_run(s, row.id, "incremental", "completed", NOW - timedelta(minutes=INC_INTERVAL + 1))
+        _insert_run(
+            s, row.id, "incremental", "completed", NOW - timedelta(minutes=INC_INTERVAL + 1)
+        )
         s.commit()
     with _scheduler(sf) as svc:
         result = svc.find_due_portal_ids([portal], "incremental", now=NOW)
@@ -257,7 +264,9 @@ def test_incremental_not_due_when_last_incremental_run_is_recent(sf, tmp_path):
     with sf() as s:
         row = _insert_portal_row(s, "p1")
         _insert_run(s, row.id, "full", "completed", NOW - timedelta(hours=25))
-        _insert_run(s, row.id, "incremental", "completed", NOW - timedelta(minutes=INC_INTERVAL - 5))
+        _insert_run(
+            s, row.id, "incremental", "completed", NOW - timedelta(minutes=INC_INTERVAL - 5)
+        )
         s.commit()
     with _scheduler(sf) as svc:
         result = svc.find_due_portal_ids([portal], "incremental", now=NOW)

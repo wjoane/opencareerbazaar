@@ -21,10 +21,7 @@ class CssSelectorExtractor:
 
     def _validate_spec(self, spec: FieldStrategy) -> str | None:
         if not spec.path or not isinstance(spec.value, str):
-            return (
-                "css_selector strategy requires 'path' (to HTML) and 'value' "
-                "(selector#mode)"
-            )
+            return "css_selector strategy requires 'path' (to HTML) and 'value' (selector#mode)"
         if "#" not in spec.value:
             return (
                 f"css_selector value {spec.value!r} must include '#mode' "
@@ -32,7 +29,9 @@ class CssSelectorExtractor:
             )
         return None
 
-    def _extract_texts(self, soup: BeautifulSoup, selector: str, source_path: str) -> ExtractionResult:
+    def _extract_texts(
+        self, soup: BeautifulSoup, selector: str, source_path: str
+    ) -> ExtractionResult:
         matches = soup.select(selector)
         if not matches:
             return ExtractionResult(found=False, strategy=self.name, source_path=source_path)
@@ -75,7 +74,8 @@ class CssSelectorExtractor:
         spec_error = self._validate_spec(spec)
         if spec_error is not None:
             return ExtractionResult(
-                found=False, strategy=self.name,
+                found=False,
+                strategy=self.name,
                 error=spec_error,
             )
 

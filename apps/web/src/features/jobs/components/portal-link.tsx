@@ -4,7 +4,10 @@ import { ExternalLink } from "lucide-react";
 import { isSafeHttpUrl } from "@/lib/url";
 
 export function PortalLink({
-  portalId, portalName, filename, url,
+  portalId,
+  portalName,
+  filename,
+  url,
 }: {
   portalId: string;
   portalName: string;
@@ -16,10 +19,17 @@ export function PortalLink({
 
   const body = (
     <>
-      <PortalIcon filename={filename} portalId={portalId} portalName={portalName} size={32} />
+      <PortalIcon
+        filename={filename}
+        portalId={portalId}
+        portalName={portalName}
+        size={32}
+      />
       <div className="flex-1 min-w-0">
         <p className="font-medium">{portalName}</p>
-        <p className="text-xs text-muted-foreground truncate">{host ?? "Link unavailable"}</p>
+        <p className="text-xs text-muted-foreground truncate">
+          {host ?? "Link unavailable"}
+        </p>
       </div>
     </>
   );

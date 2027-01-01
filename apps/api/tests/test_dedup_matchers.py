@@ -47,7 +47,8 @@ def _seed_job(
     ).scalar_one_or_none()
     if company_row is None:
         company_row = canonical.Company(
-            name_canonical=name_canonical, display_name=company,
+            name_canonical=name_canonical,
+            display_name=company,
         )
         s.add(company_row)
         s.flush()
@@ -85,13 +86,15 @@ def _seed_job(
     s.add(version)
     s.flush()
     if country or city:
-        s.add(canonical.JobLocation(
-            job_version_id=version.id,
-            country_iso2=country,
-            city=city,
-            raw_text=f"{city or ''}, {country or ''}".strip(", "),
-            is_primary=True,
-        ))
+        s.add(
+            canonical.JobLocation(
+                job_version_id=version.id,
+                country_iso2=country,
+                city=city,
+                raw_text=f"{city or ''}, {country or ''}".strip(", "),
+                is_primary=True,
+            )
+        )
         s.flush()
     return job
 
@@ -107,23 +110,35 @@ def test_url_tier_finds_jobs_sharing_canonical_url(session) -> None:
     from app.services.deduplication.matchers import UrlMatcherTier
 
     a = _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://example.com/jobs/123",
-        title="Senior Engineer", company="Acme",
-        fingerprint_strict="sha256:strict-a", fingerprint_loose="sha256:loose-a",
+        title="Senior Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:strict-a",
+        fingerprint_loose="sha256:loose-a",
     )
     b = _seed_job(
-        session, portal_slug="remotive", external_id="2",
-        canonical_url="https://example.com/jobs/123",   # same URL
-        title="Engineer", company="Acme",
-        fingerprint_strict="sha256:strict-b", fingerprint_loose="sha256:loose-b",
+        session,
+        portal_slug="remotive",
+        external_id="2",
+        canonical_url="https://example.com/jobs/123",  # same URL
+        title="Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:strict-b",
+        fingerprint_loose="sha256:loose-b",
     )
     # Distractor with a different URL.
     _seed_job(
-        session, portal_slug="wwr", external_id="3",
+        session,
+        portal_slug="wwr",
+        external_id="3",
         canonical_url="https://example.com/jobs/999",
-        title="Other Role", company="Acme",
-        fingerprint_strict="sha256:strict-c", fingerprint_loose="sha256:loose-c",
+        title="Other Role",
+        company="Acme",
+        fingerprint_strict="sha256:strict-c",
+        fingerprint_loose="sha256:loose-c",
     )
     session.flush()
 
@@ -144,10 +159,14 @@ def test_url_tier_returns_empty_when_no_match(session) -> None:
     from app.services.deduplication.matchers import UrlMatcherTier
 
     a = _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://example.com/jobs/123",
-        title="t", company="Acme",
-        fingerprint_strict="sha256:s", fingerprint_loose="sha256:l",
+        title="t",
+        company="Acme",
+        fingerprint_strict="sha256:s",
+        fingerprint_loose="sha256:l",
     )
     session.flush()
     version = session.get(canonical.Job, a.id).versions[0]
@@ -158,22 +177,34 @@ def test_strict_fp_tier_finds_jobs_sharing_strict_fingerprint(session) -> None:
     from app.services.deduplication.matchers import StrictFingerprintTier
 
     a = _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://x/a",
-        title="Engineer", company="Acme",
-        fingerprint_strict="sha256:STRICT", fingerprint_loose="sha256:loose-a",
+        title="Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:STRICT",
+        fingerprint_loose="sha256:loose-a",
     )
     b = _seed_job(
-        session, portal_slug="remotive", external_id="2",
+        session,
+        portal_slug="remotive",
+        external_id="2",
         canonical_url="https://x/b",
-        title="Engineer", company="Acme",
-        fingerprint_strict="sha256:STRICT", fingerprint_loose="sha256:loose-b",
+        title="Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:STRICT",
+        fingerprint_loose="sha256:loose-b",
     )
     _seed_job(
-        session, portal_slug="wwr", external_id="3",
+        session,
+        portal_slug="wwr",
+        external_id="3",
         canonical_url="https://x/c",
-        title="Engineer", company="Acme",
-        fingerprint_strict="sha256:OTHER", fingerprint_loose="sha256:loose-c",
+        title="Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:OTHER",
+        fingerprint_loose="sha256:loose-c",
     )
     session.flush()
 
@@ -188,141 +219,203 @@ def test_strict_fp_tier_ignores_non_current_versions(session) -> None:
     from app.services.deduplication.matchers import StrictFingerprintTier
 
     a = _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://x/a",
-        title="t", company="Acme",
-        fingerprint_strict="sha256:STRICT", fingerprint_loose="sha256:loose",
+        title="t",
+        company="Acme",
+        fingerprint_strict="sha256:STRICT",
+        fingerprint_loose="sha256:loose",
     )
     # Demote a's current version, simulate a re-normalize with a
     # different strict fingerprint.
     cur = a.versions[0]
     cur.is_current = False
-    session.add(canonical.JobVersion(
-        job_id=a.id,
-        content_hash="h2",
-        is_current=True,
-        normalization_status="completed",
-        normalizer_version="0",
-        title="t",
-        description_markdown="d",
-        source_url=a.canonical_url,
-        extraction_metadata={}, extraction_errors=[],
-        fingerprint_hash="sha256:DIFFERENT",
-        fingerprint_loose="sha256:loose",
-    ))
+    session.add(
+        canonical.JobVersion(
+            job_id=a.id,
+            content_hash="h2",
+            is_current=True,
+            normalization_status="completed",
+            normalizer_version="0",
+            title="t",
+            description_markdown="d",
+            source_url=a.canonical_url,
+            extraction_metadata={},
+            extraction_errors=[],
+            fingerprint_hash="sha256:DIFFERENT",
+            fingerprint_loose="sha256:loose",
+        )
+    )
     session.flush()
 
     b = _seed_job(
-        session, portal_slug="remotive", external_id="2",
+        session,
+        portal_slug="remotive",
+        external_id="2",
         canonical_url="https://x/b",
-        title="t", company="Acme",
-        fingerprint_strict="sha256:STRICT", fingerprint_loose="sha256:loose-b",
+        title="t",
+        company="Acme",
+        fingerprint_strict="sha256:STRICT",
+        fingerprint_loose="sha256:loose-b",
     )
     session.flush()
 
     new_version = session.get(canonical.Job, b.id).versions[0]
     # a's CURRENT fingerprint is "sha256:DIFFERENT", so it should not match.
-    assert StrictFingerprintTier().find_candidates(
-        version=new_version, session=session,
-    ) == []
+    assert (
+        StrictFingerprintTier().find_candidates(
+            version=new_version,
+            session=session,
+        )
+        == []
+    )
 
 
 def test_loose_fp_tier_collapses_salary_disagreement(session) -> None:
     from app.services.deduplication.matchers import LooseFingerprintTier
 
     a = _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://x/a",
-        title="Engineer", company="Acme",
-        fingerprint_strict="sha256:STRICT-A", fingerprint_loose="sha256:LOOSE",
+        title="Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:STRICT-A",
+        fingerprint_loose="sha256:LOOSE",
     )
     b = _seed_job(
-        session, portal_slug="remotive", external_id="2",
+        session,
+        portal_slug="remotive",
+        external_id="2",
         canonical_url="https://x/b",
-        title="Engineer", company="Acme",
-        fingerprint_strict="sha256:STRICT-B", fingerprint_loose="sha256:LOOSE",
+        title="Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:STRICT-B",
+        fingerprint_loose="sha256:LOOSE",
     )
     session.flush()
 
     new_version = session.get(canonical.Job, b.id).versions[0]
-    assert {c.id for c in LooseFingerprintTier().find_candidates(
-        version=new_version, session=session
-    )} == {a.id}
+    assert {
+        c.id for c in LooseFingerprintTier().find_candidates(version=new_version, session=session)
+    } == {a.id}
 
 
 def test_loose_fp_tier_ignores_non_current(session) -> None:
     from app.services.deduplication.matchers import LooseFingerprintTier
 
     a = _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://x/a",
-        title="t", company="Acme",
-        fingerprint_strict="sha256:s", fingerprint_loose="sha256:LOOSE",
+        title="t",
+        company="Acme",
+        fingerprint_strict="sha256:s",
+        fingerprint_loose="sha256:LOOSE",
     )
     cur = a.versions[0]
     cur.is_current = False
-    session.add(canonical.JobVersion(
-        job_id=a.id, content_hash="h2", is_current=True,
-        normalization_status="completed", normalizer_version="0",
-        title="t", description_markdown="d", source_url="https://x/a",
-        extraction_metadata={}, extraction_errors=[],
-        fingerprint_hash="sha256:s2", fingerprint_loose="sha256:OTHER",
-    ))
+    session.add(
+        canonical.JobVersion(
+            job_id=a.id,
+            content_hash="h2",
+            is_current=True,
+            normalization_status="completed",
+            normalizer_version="0",
+            title="t",
+            description_markdown="d",
+            source_url="https://x/a",
+            extraction_metadata={},
+            extraction_errors=[],
+            fingerprint_hash="sha256:s2",
+            fingerprint_loose="sha256:OTHER",
+        )
+    )
     session.flush()
 
     b = _seed_job(
-        session, portal_slug="remotive", external_id="2",
+        session,
+        portal_slug="remotive",
+        external_id="2",
         canonical_url="https://x/b",
-        title="t", company="Acme",
-        fingerprint_strict="sha256:b", fingerprint_loose="sha256:LOOSE",
+        title="t",
+        company="Acme",
+        fingerprint_strict="sha256:b",
+        fingerprint_loose="sha256:LOOSE",
     )
     session.flush()
 
     new_version = session.get(canonical.Job, b.id).versions[0]
-    assert LooseFingerprintTier().find_candidates(
-        version=new_version, session=session,
-    ) == []
+    assert (
+        LooseFingerprintTier().find_candidates(
+            version=new_version,
+            session=session,
+        )
+        == []
+    )
 
 
 def test_fuzzy_title_tier_matches_within_block(session) -> None:
     from app.services.deduplication.matchers import FuzzyTitleTier
 
     a = _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://x/a",
-        title="Senior Software Engineer", company="Acme",
-        fingerprint_strict="sha256:s-a", fingerprint_loose="sha256:l-a",
-        country="US", city="Denver",
+        title="Senior Software Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:s-a",
+        fingerprint_loose="sha256:l-a",
+        country="US",
+        city="Denver",
     )
     b = _seed_job(
-        session, portal_slug="remotive", external_id="2",
+        session,
+        portal_slug="remotive",
+        external_id="2",
         canonical_url="https://x/b",
-        title="Senior Software Enginer", company="Acme",
-        fingerprint_strict="sha256:s-b", fingerprint_loose="sha256:l-b",
-        country="US", city="Other",
+        title="Senior Software Enginer",
+        company="Acme",
+        fingerprint_strict="sha256:s-b",
+        fingerprint_loose="sha256:l-b",
+        country="US",
+        city="Other",
     )
     # Distractor: same company, different country.
     _seed_job(
-        session, portal_slug="wwr", external_id="3",
+        session,
+        portal_slug="wwr",
+        external_id="3",
         canonical_url="https://x/c",
-        title="Senior Software Engineer", company="Acme",
-        fingerprint_strict="sha256:s-c", fingerprint_loose="sha256:l-c",
-        country="DE", city="Berlin",
+        title="Senior Software Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:s-c",
+        fingerprint_loose="sha256:l-c",
+        country="DE",
+        city="Berlin",
     )
     # Distractor: different company, same country, same title.
     _seed_job(
-        session, portal_slug="ashby", external_id="4",
+        session,
+        portal_slug="ashby",
+        external_id="4",
         canonical_url="https://x/d",
-        title="Senior Software Engineer", company="Other Co",
-        fingerprint_strict="sha256:s-d", fingerprint_loose="sha256:l-d",
-        country="US", city="Denver",
+        title="Senior Software Engineer",
+        company="Other Co",
+        fingerprint_strict="sha256:s-d",
+        fingerprint_loose="sha256:l-d",
+        country="US",
+        city="Denver",
     )
     session.flush()
 
     new_version = session.get(canonical.Job, b.id).versions[0]
-    candidates = FuzzyTitleTier().find_candidates(
-        version=new_version, session=session
-    )
+    candidates = FuzzyTitleTier().find_candidates(version=new_version, session=session)
     assert {c.id for c in candidates} == {a.id}
 
 
@@ -330,47 +423,74 @@ def test_fuzzy_title_tier_filters_low_ratio(session) -> None:
     from app.services.deduplication.matchers import FuzzyTitleTier
 
     _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://x/a",
-        title="Senior Software Engineer", company="Acme",
-        fingerprint_strict="sha256:s-a", fingerprint_loose="sha256:l-a",
-        country="US", city="x",
+        title="Senior Software Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:s-a",
+        fingerprint_loose="sha256:l-a",
+        country="US",
+        city="x",
     )
     b = _seed_job(
-        session, portal_slug="remotive", external_id="2",
+        session,
+        portal_slug="remotive",
+        external_id="2",
         canonical_url="https://x/b",
-        title="Senior Software Architect", company="Acme",
-        fingerprint_strict="sha256:s-b", fingerprint_loose="sha256:l-b",
-        country="US", city="x",
+        title="Senior Software Architect",
+        company="Acme",
+        fingerprint_strict="sha256:s-b",
+        fingerprint_loose="sha256:l-b",
+        country="US",
+        city="x",
     )
     session.flush()
 
     new_version = session.get(canonical.Job, b.id).versions[0]
-    assert FuzzyTitleTier().find_candidates(
-        version=new_version, session=session,
-    ) == []
+    assert (
+        FuzzyTitleTier().find_candidates(
+            version=new_version,
+            session=session,
+        )
+        == []
+    )
 
 
 def test_fuzzy_title_tier_requires_primary_country(session) -> None:
     from app.services.deduplication.matchers import FuzzyTitleTier
 
     _seed_job(
-        session, portal_slug="lever", external_id="1",
+        session,
+        portal_slug="lever",
+        external_id="1",
         canonical_url="https://x/a",
-        title="Senior Engineer", company="Acme",
-        fingerprint_strict="sha256:s-a", fingerprint_loose="sha256:l-a",
-        country="US", city="x",
+        title="Senior Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:s-a",
+        fingerprint_loose="sha256:l-a",
+        country="US",
+        city="x",
     )
     # b has NO primary location → ineligible for tier 4.
     b = _seed_job(
-        session, portal_slug="remotive", external_id="2",
+        session,
+        portal_slug="remotive",
+        external_id="2",
         canonical_url="https://x/b",
-        title="Senior Engineer", company="Acme",
-        fingerprint_strict="sha256:s-b", fingerprint_loose="sha256:l-b",
+        title="Senior Engineer",
+        company="Acme",
+        fingerprint_strict="sha256:s-b",
+        fingerprint_loose="sha256:l-b",
     )
     session.flush()
 
     new_version = session.get(canonical.Job, b.id).versions[0]
-    assert FuzzyTitleTier().find_candidates(
-        version=new_version, session=session,
-    ) == []
+    assert (
+        FuzzyTitleTier().find_candidates(
+            version=new_version,
+            session=session,
+        )
+        == []
+    )

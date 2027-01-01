@@ -60,9 +60,7 @@ _pg_enum = _pg_enum_owned
 class Company(Base):
     __tablename__ = "companies"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name_canonical: Mapped[str] = mapped_column(
         String(512), unique=True, nullable=False, index=True
     )
@@ -71,9 +69,7 @@ class Company(Base):
     domain: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     ats_portal: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ats_slug: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    ats_verified_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    ats_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     website_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     hq_country_iso2: Mapped[str | None] = mapped_column(String(2), nullable=True)
@@ -107,35 +103,41 @@ class Company(Base):
 class Job(Base):
     __tablename__ = "jobs"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     company_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("companies.id", ondelete="RESTRICT"),
-        nullable=False, index=True,
+        Uuid(as_uuid=True),
+        ForeignKey("companies.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
     )
     portal_uid: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("ingestion_portals.id", ondelete="RESTRICT"),
-        nullable=False, index=True,
+        Uuid(as_uuid=True),
+        ForeignKey("ingestion_portals.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
     )
     external_id: Mapped[str] = mapped_column(String(255), nullable=False)
     canonical_url: Mapped[str] = mapped_column(String(2048), nullable=False)
     source_listing_ref_uid: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("source_listing_refs.id", ondelete="RESTRICT"),
-        nullable=False, unique=True,
+        nullable=False,
+        unique=True,
     )
     status: Mapped[JobStatus] = mapped_column(
         _pg_enum(JobStatus, "job_status_enum"),
-        nullable=False, default=JobStatus.ACTIVE,
+        nullable=False,
+        default=JobStatus.ACTIVE,
     )
     cluster_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("job_clusters.id", ondelete="SET NULL"),
-        nullable=True, index=True,
+        nullable=True,
+        index=True,
     )
     cluster_match_reason: Mapped["MatchReason | None"] = mapped_column(
-        _pg_enum_ref(MatchReason, "match_reason_enum"), nullable=True,
+        _pg_enum_ref(MatchReason, "match_reason_enum"),
+        nullable=True,
     )
     first_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
@@ -151,10 +153,12 @@ class Job(Base):
     )
 
     versions: Mapped[list["JobVersion"]] = relationship(
-        back_populates="job", cascade="all, delete-orphan",
+        back_populates="job",
+        cascade="all, delete-orphan",
     )
     portal: Mapped["IngestionPortal"] = relationship(
-        foreign_keys=[portal_uid], viewonly=True,
+        foreign_keys=[portal_uid],
+        viewonly=True,
     )
 
     __table_args__ = (
@@ -166,12 +170,12 @@ class Job(Base):
 class JobVersion(Base):
     __tablename__ = "job_versions"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     job_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"),
-        nullable=False, index=True,
+        Uuid(as_uuid=True),
+        ForeignKey("jobs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     raw_snapshot_uid: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
@@ -190,7 +194,9 @@ class JobVersion(Base):
         nullable=False,
     )
     normalized_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow,
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
     )
     normalizer_version: Mapped[str] = mapped_column(String(64), nullable=False)
 
@@ -204,72 +210,90 @@ class JobVersion(Base):
     language_of_listing: Mapped[str | None] = mapped_column(String(2), nullable=True)
 
     employment_type: Mapped[EmploymentType | None] = mapped_column(
-        _pg_enum(EmploymentType, "employment_type_enum"), nullable=True,
+        _pg_enum(EmploymentType, "employment_type_enum"),
+        nullable=True,
     )
     contract_term: Mapped[ContractTerm | None] = mapped_column(
-        _pg_enum(ContractTerm, "contract_term_enum"), nullable=True,
+        _pg_enum(ContractTerm, "contract_term_enum"),
+        nullable=True,
     )
     seniority: Mapped[Seniority | None] = mapped_column(
-        _pg_enum(Seniority, "seniority_enum"), nullable=True,
+        _pg_enum(Seniority, "seniority_enum"),
+        nullable=True,
     )
     category: Mapped[str | None] = mapped_column(Text, nullable=True)
     job_team: Mapped[str | None] = mapped_column(Text, nullable=True)
     job_department: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     remote_policy: Mapped[RemotePolicy | None] = mapped_column(
-        _pg_enum(RemotePolicy, "remote_policy_enum"), nullable=True,
+        _pg_enum(RemotePolicy, "remote_policy_enum"),
+        nullable=True,
     )
     work_from_anywhere: Mapped[WfaPolicy | None] = mapped_column(
-        _pg_enum(WfaPolicy, "wfa_policy_enum"), nullable=True,
+        _pg_enum(WfaPolicy, "wfa_policy_enum"),
+        nullable=True,
     )
     wfa_days_per_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     timezone_overlap_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
     relocation_offered: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     visa_sponsorship: Mapped[VisaSponsorship | None] = mapped_column(
-        _pg_enum(VisaSponsorship, "visa_sponsorship_enum"), nullable=True,
+        _pg_enum(VisaSponsorship, "visa_sponsorship_enum"),
+        nullable=True,
     )
 
     salary_min: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     salary_max: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     salary_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
     salary_period: Mapped[SalaryPeriod | None] = mapped_column(
-        _pg_enum(SalaryPeriod, "salary_period_enum"), nullable=True,
+        _pg_enum(SalaryPeriod, "salary_period_enum"),
+        nullable=True,
     )
     salary_equity: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     salary_commission: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     salary_tiers_raw: Mapped[Any | None] = mapped_column(
-        JSONB().with_variant(JSON, "sqlite"), nullable=True,
+        JSONB().with_variant(JSON, "sqlite"),
+        nullable=True,
     )
 
     experience_min_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1), nullable=True)
     experience_max_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1), nullable=True)
     education_min: Mapped[EducationLevel | None] = mapped_column(
-        _pg_enum(EducationLevel, "education_level_enum"), nullable=True,
+        _pg_enum(EducationLevel, "education_level_enum"),
+        nullable=True,
     )
     skills_raw: Mapped[str | None] = mapped_column(Text, nullable=True)
     skills: Mapped[list[str] | None] = mapped_column(
-        ARRAY(Text).with_variant(JSON, "sqlite"), nullable=True,
+        ARRAY(Text).with_variant(JSON, "sqlite"),
+        nullable=True,
     )
 
     extraction_metadata: Mapped[dict[str, Any]] = mapped_column(
-        JSONB().with_variant(JSON, "sqlite"), nullable=False, default=dict,
+        JSONB().with_variant(JSON, "sqlite"),
+        nullable=False,
+        default=dict,
     )
     extraction_errors: Mapped[list[dict[str, Any]]] = mapped_column(
-        JSONB().with_variant(JSON, "sqlite"), nullable=False, default=list,
+        JSONB().with_variant(JSON, "sqlite"),
+        nullable=False,
+        default=list,
     )
     partial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     fingerprint_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     fingerprint_loose: Mapped[str] = mapped_column(String(128), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow,
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
     )
 
     job: Mapped[Job] = relationship(back_populates="versions")
     locations: Mapped[list["JobLocation"]] = relationship(
-        back_populates="version", cascade="all, delete-orphan",
+        back_populates="version",
+        cascade="all, delete-orphan",
     )
     languages: Mapped[list["JobLanguage"]] = relationship(
-        back_populates="version", cascade="all, delete-orphan",
+        back_populates="version",
+        cascade="all, delete-orphan",
     )
 
     __table_args__ = (
@@ -297,12 +321,12 @@ class JobVersion(Base):
 class JobLocation(Base):
     __tablename__ = "job_locations"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     job_version_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("job_versions.id", ondelete="CASCADE"),
-        nullable=False, index=True,
+        Uuid(as_uuid=True),
+        ForeignKey("job_versions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     country_iso2: Mapped[str | None] = mapped_column(String(2), nullable=True)
     region: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -316,22 +340,25 @@ class JobLocation(Base):
 class JobLanguage(Base):
     __tablename__ = "job_languages"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     job_version_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("job_versions.id", ondelete="CASCADE"),
-        nullable=False, index=True,
+        Uuid(as_uuid=True),
+        ForeignKey("job_versions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     language_iso639_1: Mapped[str] = mapped_column(String(2), nullable=False)
     level: Mapped[CefrLevel | None] = mapped_column(
-        _pg_enum(CefrLevel, "cefr_level_enum"), nullable=True,
+        _pg_enum(CefrLevel, "cefr_level_enum"),
+        nullable=True,
     )
     requirement: Mapped[LanguageRequirement] = mapped_column(
-        _pg_enum(LanguageRequirement, "language_requirement_enum"), nullable=False,
+        _pg_enum(LanguageRequirement, "language_requirement_enum"),
+        nullable=False,
     )
     skills_breakdown: Mapped[dict[str, str] | None] = mapped_column(
-        JSONB().with_variant(JSON, "sqlite"), nullable=True,
+        JSONB().with_variant(JSON, "sqlite"),
+        nullable=True,
     )
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
 
@@ -339,7 +366,8 @@ class JobLanguage(Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "job_version_id", "language_iso639_1",
+            "job_version_id",
+            "language_iso639_1",
             name="uq_job_languages_version_lang",
         ),
     )

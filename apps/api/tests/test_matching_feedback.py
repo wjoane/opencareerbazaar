@@ -22,8 +22,7 @@ from opencareerbazaar_deduplication import MatchReason
 from opencareerbazaar_matching import NoScorableDimensionsError
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 
@@ -157,9 +156,7 @@ def test_clear_without_subscores_raises(db: Session, user: User) -> None:
         _service(db, user).set_feedback(profile.id, cluster.id, None)
 
 
-def test_clear_with_all_null_subscores_raises_no_scorable(
-    db: Session, user: User
-) -> None:
+def test_clear_with_all_null_subscores_raises_no_scorable(db: Session, user: User) -> None:
     profile = _profile(db, user)
     cluster = _cluster(db)
     _score(db, profile, cluster, feedback=MatchFeedback.DOWN, subscores={})
@@ -194,14 +191,10 @@ def test_clear_when_already_cleared_is_noop(db: Session, user: User) -> None:
     assert result.source == MatchScoreSource.LLM
 
 
-def test_feedback_on_model_row_captures_model_predicted(
-    db: Session, user: User
-) -> None:
+def test_feedback_on_model_row_captures_model_predicted(db: Session, user: User) -> None:
     profile = _profile(db, user)
     cluster = _cluster(db)
-    _score(
-        db, profile, cluster, score="0.640", source=MatchScoreSource.MODEL
-    )
+    _score(db, profile, cluster, score="0.640", source=MatchScoreSource.MODEL)
 
     result = _service(db, user).set_feedback(profile.id, cluster.id, MatchFeedback.UP)
 
@@ -211,9 +204,7 @@ def test_feedback_on_model_row_captures_model_predicted(
     assert result.label_updated_at is not None
 
 
-def test_feedback_on_llm_row_leaves_model_predicted_null(
-    db: Session, user: User
-) -> None:
+def test_feedback_on_llm_row_leaves_model_predicted_null(db: Session, user: User) -> None:
     profile = _profile(db, user)
     cluster = _cluster(db)
     _score(db, profile, cluster, source=MatchScoreSource.LLM)
@@ -224,13 +215,15 @@ def test_feedback_on_llm_row_leaves_model_predicted_null(
     assert result.label_updated_at is not None
 
 
-def test_clear_feedback_leaves_drift_fields_untouched(
-    db: Session, user: User
-) -> None:
+def test_clear_feedback_leaves_drift_fields_untouched(db: Session, user: User) -> None:
     profile = _profile(db, user)
     cluster = _cluster(db)
     _score(
-        db, profile, cluster, score="0.640", source=MatchScoreSource.MODEL,
+        db,
+        profile,
+        cluster,
+        score="0.640",
+        source=MatchScoreSource.MODEL,
         subscores={"skills": 0.9},
     )
     svc = _service(db, user)

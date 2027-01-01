@@ -21,7 +21,9 @@ The package `__init__` exports the primary entry points:
 
 ```python
 from opencareerbazaar_normalization import (
-    NormalizationPipeline, load_normalization_configs, NormalizedJobVersion,
+    NormalizationPipeline,
+    load_normalization_configs,
+    NormalizedJobVersion,
 )
 ```
 

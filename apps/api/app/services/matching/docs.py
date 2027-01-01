@@ -76,26 +76,18 @@ def build_job_doc(cluster: JobCluster) -> JobDoc:
         salary_currency=cluster.salary_currency,
         salary_period=cluster.salary_period,
         experience_min_years=(
-            None
-            if cluster.experience_min_years is None
-            else float(cluster.experience_min_years)
+            None if cluster.experience_min_years is None else float(cluster.experience_min_years)
         ),
         experience_max_years=(
-            None
-            if cluster.experience_max_years is None
-            else float(cluster.experience_max_years)
+            None if cluster.experience_max_years is None else float(cluster.experience_max_years)
         ),
         education_min=cluster.education_min,
         skills=list(cluster.skills or []),
         languages=[
-            LanguageProficiency(
-                language_iso639_1=lang.language_iso639_1, level=lang.level
-            )
+            LanguageProficiency(language_iso639_1=lang.language_iso639_1, level=lang.level)
             for lang in cluster.languages
         ],
-        country_iso2=[
-            loc.country_iso2 for loc in cluster.locations if loc.country_iso2
-        ],
+        country_iso2=[loc.country_iso2 for loc in cluster.locations if loc.country_iso2],
     )
 
 
@@ -108,24 +100,19 @@ def build_profile_doc(
     to now); injectable so the derived ``years_experience`` is testable.
     """
     open_to_remote = filters.remote_policy is None or any(
-        policy in (RemotePolicy.REMOTE, RemotePolicy.HYBRID)
-        for policy in filters.remote_policy
+        policy in (RemotePolicy.REMOTE, RemotePolicy.HYBRID) for policy in filters.remote_policy
     )
     return ProfileDoc(
         skills=_collect_skills(data),
         years_experience=_derive_years_experience(data, as_of=as_of),
         education_level=_derive_education_level(data),
         languages=[
-            LanguageProficiency(
-                language_iso639_1=lang.language_iso639_1, level=lang.level
-            )
+            LanguageProficiency(language_iso639_1=lang.language_iso639_1, level=lang.level)
             for lang in (filters.languages or [])
         ],
         country_iso2=list(filters.country_iso2 or []),
         open_to_remote=open_to_remote,
-        desired_salary_min=(
-            None if filters.salary_min is None else float(filters.salary_min)
-        ),
+        desired_salary_min=(None if filters.salary_min is None else float(filters.salary_min)),
     )
 
 
@@ -157,9 +144,7 @@ def _month_index(raw: str | None) -> int | None:
     return int(match.group("year")) * _MONTHS_PER_YEAR + (month - 1)
 
 
-def _derive_years_experience(
-    data: ProfileData, *, as_of: datetime | None = None
-) -> float | None:
+def _derive_years_experience(data: ProfileData, *, as_of: datetime | None = None) -> float | None:
     """Total years covered by the work-experience date ranges.
 
     Intervals are merged before summing so concurrent roles are counted once.
@@ -204,9 +189,7 @@ def _derive_education_level(data: ProfileData) -> EducationLevel | None:
             continue
         for level, pattern in _EDUCATION_KEYWORDS:
             if pattern.search(degree):
-                if best is None or EDUCATION_ORDER.index(level) > EDUCATION_ORDER.index(
-                    best
-                ):
+                if best is None or EDUCATION_ORDER.index(level) > EDUCATION_ORDER.index(best):
                     best = level
                 break
     return best

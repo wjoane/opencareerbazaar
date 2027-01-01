@@ -51,9 +51,7 @@ class HtmlScraperDriver(BaseScraperDriver):
         soup = BeautifulSoup(response.text, "lxml")
         ld_blobs = _parse_jsonld_blocks(soup)
         raw, paths, partial = _apply_html_field_map(soup, ld_blobs, portal.scraping.fields)
-        return self._build_result(
-            job=job, response=response, raw=raw, paths=paths, partial=partial
-        )
+        return self._build_result(job=job, response=response, raw=raw, paths=paths, partial=partial)
 
 
 def _parse_jsonld_blocks(soup: BeautifulSoup) -> list[dict[str, Any]]:
@@ -98,9 +96,7 @@ def _apply_html_field_map(
                 "or {json_ld} spec instead."
             )
         if not isinstance(spec, dict):
-            raise TypeError(
-                f"Field-map value for {key!r} must be a dict for the html driver"
-            )
+            raise TypeError(f"Field-map value for {key!r} must be a dict for the html driver")
         raw[key], paths[key] = _resolve_html_spec(soup, ld_blobs, spec)
         if raw[key] is None and "literal" not in spec:
             partial = True
@@ -136,7 +132,9 @@ def _extract_css(soup: Tag, spec: dict[str, Any]) -> tuple[Any, str]:
     if not elements:
         return None, f"css:{selector}#{value_mode}"
     if multiple:
-        return [_value_from_element(el, value_mode) for el in elements], f"css:{selector}#{value_mode}[]"
+        return [
+            _value_from_element(el, value_mode) for el in elements
+        ], f"css:{selector}#{value_mode}[]"
     return _value_from_element(elements[0], value_mode), f"css:{selector}#{value_mode}"
 
 

@@ -53,7 +53,9 @@ def test_html_discovery_extracts_links(tmp_path) -> None:
     </body></html>
     """
     http = FakeHttpClient()
-    http.register("https://board.example.com/jobs", _html_response("https://board.example.com/jobs", body))
+    http.register(
+        "https://board.example.com/jobs", _html_response("https://board.example.com/jobs", body)
+    )
     service = DiscoveryService(
         http,
         clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc),
@@ -73,7 +75,9 @@ def test_html_discovery_deduplicates_by_external_id(tmp_path) -> None:
     </body></html>
     """
     http = FakeHttpClient()
-    http.register("https://board.example.com/jobs", _html_response("https://board.example.com/jobs", body))
+    http.register(
+        "https://board.example.com/jobs", _html_response("https://board.example.com/jobs", body)
+    )
     service = DiscoveryService(
         http,
         clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc),
@@ -93,7 +97,9 @@ def test_html_discovery_uses_last_path_segment_when_no_pattern(tmp_path) -> None
     portal = load_portal_config(path, env={}).portals[0]
     body = '<html><body><a class="job-card" href="/jobs/xyz-77/">x</a></body></html>'
     http = FakeHttpClient()
-    http.register("https://board.example.com/jobs", _html_response("https://board.example.com/jobs", body))
+    http.register(
+        "https://board.example.com/jobs", _html_response("https://board.example.com/jobs", body)
+    )
     service = DiscoveryService(
         http, clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc), run_id_factory=lambda: "r"
     )

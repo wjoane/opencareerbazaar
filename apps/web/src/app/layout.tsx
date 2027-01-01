@@ -19,7 +19,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans min-h-screen flex flex-col`}>
+      <body
+        className={`${inter.variable} font-sans min-h-screen flex flex-col`}
+      >
         <Providers>
           {children}
           {modal}

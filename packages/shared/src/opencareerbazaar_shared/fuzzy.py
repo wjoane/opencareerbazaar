@@ -17,7 +17,7 @@ from rapidfuzz.distance import Levenshtein
 
 from . import text
 
-DEFAULT_SIMILARITY_THRESHOLD = 90   # 0-100 normalized-similarity cutoff
+DEFAULT_SIMILARITY_THRESHOLD = 90  # 0-100 normalized-similarity cutoff
 DEFAULT_MAX_EDIT_DISTANCE = 1
 DEFAULT_MIN_LENGTH = 5
 
@@ -43,9 +43,7 @@ class FuzzyConfig:
         if not 0 <= self.threshold <= 100:
             raise ValueError(f"threshold must be in 0..100, got {self.threshold}")
         if self.max_edit_distance is not None and self.max_edit_distance < 0:
-            raise ValueError(
-                f"max_edit_distance must be >= 0, got {self.max_edit_distance}"
-            )
+            raise ValueError(f"max_edit_distance must be >= 0, got {self.max_edit_distance}")
         if self.min_length < 0:
             raise ValueError(f"min_length must be >= 0, got {self.min_length}")
 

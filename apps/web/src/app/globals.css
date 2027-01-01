@@ -46,6 +46,10 @@
     --destructive-foreground: 0 0% 98%;
     --ring: 238 78% 56%;
   }
-  * { @apply border-border; }
-  body { @apply bg-background text-foreground antialiased; }
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
 }

@@ -199,4 +199,5 @@ class Settings(BaseSettings):
     # labels keep growing (the model no longer produces labels on its own).
     matching_trickle_daily_budget: int = 10
 
+
 settings = Settings()

@@ -14,8 +14,8 @@ export default function LandingPage() {
             Find the jobs that actually fit
           </h1>
           <p className="mt-4 text-muted-foreground">
-            OpenCareerBazaar aggregates listings from multiple portals, removes the
-            duplicates, and ranks what is left against your profile.
+            OpenCareerBazaar aggregates listings from multiple portals, removes
+            the duplicates, and ranks what is left against your profile.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Button asChild size="lg">

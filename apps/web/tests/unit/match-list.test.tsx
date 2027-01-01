@@ -62,7 +62,12 @@ describe("<MatchList> threshold partition", () => {
 
   it("renders the 2-decimal score badge and source badge per row", () => {
     renderList([
-      matchItem({ id: "hi", title: "Great fit", score: "0.875", source: "llm" }),
+      matchItem({
+        id: "hi",
+        title: "Great fit",
+        score: "0.875",
+        source: "llm",
+      }),
     ]);
 
     expect(screen.getByLabelText("Match score 0.88")).toBeInTheDocument();

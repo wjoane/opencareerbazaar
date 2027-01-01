@@ -32,9 +32,7 @@ class S3Client(Protocol):
     in unit tests without pulling boto3 into the dependency closure.
     """
 
-    def put_object(
-        self, *, Bucket: str, Key: str, Body: bytes, ContentType: str
-    ) -> Any: ...
+    def put_object(self, *, Bucket: str, Key: str, Body: bytes, ContentType: str) -> Any: ...
 
     def get_object(self, *, Bucket: str, Key: str) -> Any: ...
 
@@ -75,10 +73,7 @@ class S3ArtifactStore:
         # Independent of the config-loader's slug check: the store must
         # refuse anything that could escape its prefix.
         if not is_valid_portal_id(result.portal_id):
-            raise ValueError(
-                f"refusing to store artifact: invalid portal_id "
-                f"{result.portal_id!r}"
-            )
+            raise ValueError(f"refusing to store artifact: invalid portal_id {result.portal_id!r}")
         snapshot_id = self._snapshot_id_factory()
         fetched = result.fetched_at
         relative_key = (
@@ -98,9 +93,7 @@ class S3ArtifactStore:
 
     def get(self, storage_key: str) -> RawScrapeResult:
         if _has_traversal(storage_key):
-            raise ValueError(
-                f"storage key {storage_key!r} escapes artifact prefix"
-            )
+            raise ValueError(f"storage key {storage_key!r} escapes artifact prefix")
         full_key = self._absolute_key(storage_key)
         obj = self._client.get_object(Bucket=self._bucket, Key=full_key)
         body = obj["Body"].read()

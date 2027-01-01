@@ -10,12 +10,16 @@ const MAX_QUERY_LENGTH = 200;
 
 /** Keyword search and portal filter above the job list. */
 export function JobSearch({
-  filters, onChange,
+  filters,
+  onChange,
 }: {
   filters: ClusterFilters;
   onChange: (next: ClusterFilters) => void;
 }) {
-  const portals = useQuery({ queryKey: ["cluster-portals"], queryFn: listClusterPortals });
+  const portals = useQuery({
+    queryKey: ["cluster-portals"],
+    queryFn: listClusterPortals,
+  });
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -43,9 +47,14 @@ export function JobSearch({
       </form>
       <MultiSelect
         label="Portal"
-        options={(portals.data?.portals ?? []).map((p) => ({ value: p.portal_id, label: p.portal_name }))}
+        options={(portals.data?.portals ?? []).map((p) => ({
+          value: p.portal_id,
+          label: p.portal_name,
+        }))}
         value={filters.portal_ids ?? []}
-        onChange={(ids) => onChange({ ...filters, portal_ids: ids.length ? ids : undefined })}
+        onChange={(ids) =>
+          onChange({ ...filters, portal_ids: ids.length ? ids : undefined })
+        }
       />
     </div>
   );

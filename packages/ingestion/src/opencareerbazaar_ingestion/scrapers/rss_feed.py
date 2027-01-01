@@ -77,9 +77,7 @@ class RssFeedScraperDriver(BaseScraperDriver):
                 "(the feed URL)"
             )
         if scraping.feed is None:
-            raise RuntimeError(
-                f"rss_feed driver requires scraping.feed for {portal.id!r}"
-            )
+            raise RuntimeError(f"rss_feed driver requires scraping.feed for {portal.id!r}")
 
         feed_url = self._absolute(portal, scraping.detail_url_template)
         response = self._fetch(feed_url, portal)
@@ -100,14 +98,10 @@ class RssFeedScraperDriver(BaseScraperDriver):
             )
 
         raw, paths, partial = _apply_html_field_map(target, [], scraping.fields)
-        return self._build_result(
-            job=job, response=response, raw=raw, paths=paths, partial=partial
-        )
+        return self._build_result(job=job, response=response, raw=raw, paths=paths, partial=partial)
 
     @staticmethod
     def _absolute(portal: PortalConfig, url: str) -> str:
         if url.startswith("http://") or url.startswith("https://"):
             return url
         return urljoin(portal.base_url + "/", url.lstrip("/"))
-
-

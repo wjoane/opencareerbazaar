@@ -17,8 +17,16 @@ const base = {
   locations: [{ country_iso2: "BE", city: "Brussels", is_primary: true }],
   skills: ["python"],
   source_portals: [
-    { portal_id: "lever", portal_name: "Lever", portal_icon_filename: "lever.svg" },
-    { portal_id: "ashby", portal_name: "Ashby", portal_icon_filename: "ashby.svg" },
+    {
+      portal_id: "lever",
+      portal_name: "Lever",
+      portal_icon_filename: "lever.svg",
+    },
+    {
+      portal_id: "ashby",
+      portal_name: "Ashby",
+      portal_icon_filename: "ashby.svg",
+    },
   ],
 };
 

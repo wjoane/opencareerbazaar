@@ -7,7 +7,9 @@ describe("profile api", () => {
 
   it("uploads resumes as multipart form data without a JSON content type", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ resume: {}, profile: {} }), { status: 201 }),
+      new Response(JSON.stringify({ resume: {}, profile: {} }), {
+        status: 201,
+      }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -23,9 +25,11 @@ describe("profile api", () => {
   });
 
   it("wraps profile patches in a data envelope", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ id: "x" }), { status: 200 }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ id: "x" }), { status: 200 }),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     await patchProfile("abc", { summary: "s" } as never);

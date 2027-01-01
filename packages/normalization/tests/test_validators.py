@@ -11,26 +11,47 @@ from opencareerbazaar_normalization.validators.format_check import (
 from opencareerbazaar_normalization.validators.range_check import salary_in_range
 
 
-@pytest.mark.parametrize("v, ok", [
-    ("USD", True), ("EUR", True), ("usd", True),
-    ("US", False), ("USDX", False), ("", False), (None, False),
-])
+@pytest.mark.parametrize(
+    "v, ok",
+    [
+        ("USD", True),
+        ("EUR", True),
+        ("usd", True),
+        ("US", False),
+        ("USDX", False),
+        ("", False),
+        (None, False),
+    ],
+)
 def test_iso_currency(v, ok) -> None:
     assert is_iso_currency(v) is ok
 
 
-@pytest.mark.parametrize("v, ok", [
-    ("US", True), ("us", True), ("BE", True),
-    ("USA", False), ("X", False), (None, False),
-])
+@pytest.mark.parametrize(
+    "v, ok",
+    [
+        ("US", True),
+        ("us", True),
+        ("BE", True),
+        ("USA", False),
+        ("X", False),
+        (None, False),
+    ],
+)
 def test_iso_country(v, ok) -> None:
     assert is_iso_country(v) is ok
 
 
-@pytest.mark.parametrize("v, ok", [
-    ("en", True), ("FR", True),
-    ("eng", False), ("xx", False), (None, False),
-])
+@pytest.mark.parametrize(
+    "v, ok",
+    [
+        ("en", True),
+        ("FR", True),
+        ("eng", False),
+        ("xx", False),
+        (None, False),
+    ],
+)
 def test_iso_language(v, ok) -> None:
     assert is_iso_language(v) is ok
 

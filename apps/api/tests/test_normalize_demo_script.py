@@ -40,9 +40,7 @@ def _seed_norm_job(
 ) -> uuid.UUID:
     with factory() as s:
         portal = s.execute(
-            select(ing.IngestionPortal).where(
-                ing.IngestionPortal.portal_id == portal_slug
-            )
+            select(ing.IngestionPortal).where(ing.IngestionPortal.portal_id == portal_slug)
         ).scalar_one_or_none()
         if portal is None:
             portal = ing.IngestionPortal(portal_id=portal_slug, name=portal_slug)
@@ -89,15 +87,11 @@ def test_empty_queue_for_scope_returns_2(session_factory, monkeypatch, tmp_path)
     _seed_norm_job(session_factory, portal_slug="real-portal")
     monkeypatch.setattr(normalize_demo, "get_session_factory", lambda: session_factory)
 
-    code = normalize_demo.main(
-        ["--portal", "missing-portal", "--out", str(tmp_path)]
-    )
+    code = normalize_demo.main(["--portal", "missing-portal", "--out", str(tmp_path)])
     assert code == 2
 
 
-def test_happy_path_marks_completed_and_returns_0(
-    session_factory, monkeypatch, tmp_path
-):
+def test_happy_path_marks_completed_and_returns_0(session_factory, monkeypatch, tmp_path):
     job_id = _seed_norm_job(session_factory, portal_slug="portal-a")
     monkeypatch.setattr(normalize_demo, "get_session_factory", lambda: session_factory)
     seen_enqueue_flags: list[bool | None] = []

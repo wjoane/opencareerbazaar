@@ -50,7 +50,9 @@ export async function login(data: LoginRequest): Promise<MeResponse> {
  * Change the signed-in user's password; their other sessions end.
  * Throws ApiError on 403 (wrong current password) or 429 (too many attempts).
  */
-export async function changePassword(data: ChangePasswordRequest): Promise<void> {
+export async function changePassword(
+  data: ChangePasswordRequest,
+): Promise<void> {
   await apiFetch<void>("/api/v1/auth/change-password", {
     method: "POST",
     body: JSON.stringify(data),
@@ -75,7 +77,11 @@ export async function logout(): Promise<void> {
  * anyone is signed in, so a 401 is an answer, not an expired session.
  */
 export async function me(): Promise<MeResponse> {
-  return apiFetch<MeResponse>("/api/v1/auth/me", {
-    method: "GET",
-  }, { redirectOn401: false });
+  return apiFetch<MeResponse>(
+    "/api/v1/auth/me",
+    {
+      method: "GET",
+    },
+    { redirectOn401: false },
+  );
 }

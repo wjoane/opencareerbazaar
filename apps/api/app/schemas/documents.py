@@ -50,9 +50,7 @@ class ProfileResponse(BaseModel):
     updated_at: datetime
 
     @classmethod
-    def from_pair(
-        cls, profile: UserProfile, version: ProfileVersion | None
-    ) -> "ProfileResponse":
+    def from_pair(cls, profile: UserProfile, version: ProfileVersion | None) -> "ProfileResponse":
         return cls(
             id=profile.id,
             name=profile.name,

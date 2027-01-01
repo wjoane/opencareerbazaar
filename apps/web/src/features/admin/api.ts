@@ -47,7 +47,9 @@ export function fetchPipelineSummary(
   if (filters.portalUid) params.set("portal_uid", filters.portalUid);
   if (filters.runUid) params.set("run_uid", filters.runUid);
   const query = params.toString();
-  return apiFetch<PipelineSummary>(`/api/v1/admin/pipeline/summary${query ? `?${query}` : ""}`);
+  return apiFetch<PipelineSummary>(
+    `/api/v1/admin/pipeline/summary${query ? `?${query}` : ""}`,
+  );
 }
 
 export function fetchPortals(): Promise<{ portals: PortalSummary[] }> {
@@ -55,7 +57,9 @@ export function fetchPortals(): Promise<{ portals: PortalSummary[] }> {
 }
 
 export function fetchRuns(portalUid: string): Promise<{ runs: RunSummary[] }> {
-  return apiFetch<{ runs: RunSummary[] }>(`/api/v1/admin/portals/${portalUid}/runs`);
+  return apiFetch<{ runs: RunSummary[] }>(
+    `/api/v1/admin/portals/${portalUid}/runs`,
+  );
 }
 
 export function fetchRunPages(

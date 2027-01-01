@@ -176,11 +176,9 @@ class FeatureExtractor(Protocol):
 
     name: str
 
-    def fit(self, profile: ProfileDoc, jobs: Sequence[JobDoc]) -> FeatureExtractor:
-        ...
+    def fit(self, profile: ProfileDoc, jobs: Sequence[JobDoc]) -> FeatureExtractor: ...
 
-    def transform(self, jobs: Sequence[JobDoc]) -> csr_matrix:
-        ...
+    def transform(self, jobs: Sequence[JobDoc]) -> csr_matrix: ...
 
 
 class TfidfStructuredExtractor:

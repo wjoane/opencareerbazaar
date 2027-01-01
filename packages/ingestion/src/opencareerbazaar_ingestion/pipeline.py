@@ -102,9 +102,7 @@ class IngestionPipeline:
         seen_content_hashes: dict[str, str] | None = None,
     ) -> PipelineResult:
         with portal_log_scope(portal.id):
-            return self._run(
-                portal, mode="full", seen_content_hashes=seen_content_hashes
-            )
+            return self._run(portal, mode="full", seen_content_hashes=seen_content_hashes)
 
     def run_incremental(
         self,
@@ -152,11 +150,17 @@ class IngestionPipeline:
         driver = driver_cls(http, clock=self._clock, fetch_cache=fetch_cache)
 
         result = PipelineResult(
-            portal_id=portal.id, run_id=run.run_id, mode=mode, discovered=len(run.listings),
-            scraped=0, partial=0,
+            portal_id=portal.id,
+            run_id=run.run_id,
+            mode=mode,
+            discovered=len(run.listings),
+            scraped=0,
+            partial=0,
         )
         get_logger("ingestion", portal.id).debug(
-            "pipeline run started", portal_id=portal.id, mode=mode,
+            "pipeline run started",
+            portal_id=portal.id,
+            mode=mode,
         )
 
         priors = seen_content_hashes or {}
@@ -184,9 +188,7 @@ class IngestionPipeline:
                     continue
                 prior_hash = priors.get(listing.canonical_url)
                 if prior_hash is not None and prior_hash == scrape.content_hash:
-                    result.unchanged.append(
-                        PipelineUnchanged(listing=listing, result=scrape)
-                    )
+                    result.unchanged.append(PipelineUnchanged(listing=listing, result=scrape))
                     result.scraped += 1
                     if scrape.source_trace.partial:
                         result.partial += 1

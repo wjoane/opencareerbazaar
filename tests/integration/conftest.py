@@ -65,9 +65,10 @@ def _service_required(env_var: str, default: str) -> tuple[str, int]:
 def integration_env_or_skip() -> None:
     """Skip the test unless integration services are reachable."""
 
-    if os.environ.get("INGESTION_INTEGRATION_TEST") != "1" and os.environ.get(
-        "DOCUMENTS_INTEGRATION_TEST"
-    ) != "1":
+    if (
+        os.environ.get("INGESTION_INTEGRATION_TEST") != "1"
+        and os.environ.get("DOCUMENTS_INTEGRATION_TEST") != "1"
+    ):
         pytest.skip(
             "set INGESTION_INTEGRATION_TEST=1 or DOCUMENTS_INTEGRATION_TEST=1 "
             "to run integration tests"
@@ -77,7 +78,9 @@ def integration_env_or_skip() -> None:
     from app.core.config import settings as _settings
 
     if not _port_open(_settings.postgres_host, _settings.postgres_port):
-        pytest.skip(f"Postgres not reachable at {_settings.postgres_host}:{_settings.postgres_port}")
+        pytest.skip(
+            f"Postgres not reachable at {_settings.postgres_host}:{_settings.postgres_port}"
+        )
 
     # S3 / MinIO (skip the reachability check when endpoint_url isn't set —
     # that's a real-AWS configuration which CI/dev compose never uses).
@@ -170,9 +173,7 @@ def throwaway_db(
 
         dev_url = make_url(settings.database_url)
         test_db = f"{dev_url.database}{suffix}"
-        admin_url = dev_url.set(database="postgres").render_as_string(
-            hide_password=False
-        )
+        admin_url = dev_url.set(database="postgres").render_as_string(hide_password=False)
         url = dev_url.set(database=test_db).render_as_string(hide_password=False)
         _admin_exec(admin_url, f'DROP DATABASE IF EXISTS "{test_db}"')
         _admin_exec(admin_url, f'CREATE DATABASE "{test_db}"')

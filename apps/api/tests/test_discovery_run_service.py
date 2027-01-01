@@ -87,8 +87,12 @@ portals:
 
 def _sf():
     engine = configure_sqlite_savepoints(
-        create_engine("sqlite+pysqlite:///:memory:", future=True,
-                      connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        create_engine(
+            "sqlite+pysqlite:///:memory:",
+            future=True,
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
     )
     with engine.begin() as c:
         c.exec_driver_sql("PRAGMA foreign_keys = ON")
@@ -104,8 +108,11 @@ def _portal(tmp_path, yaml_text):
 
 def _service(sf, spool, http, when):
     return DiscoveryRunService(
-        session_factory=sf, http=http, spool=spool,
-        clock=lambda: when, policy_factory=lambda portal, h: h,
+        session_factory=sf,
+        http=http,
+        spool=spool,
+        clock=lambda: when,
+        policy_factory=lambda portal, h: h,
     )
 
 
@@ -114,9 +121,13 @@ def test_remote_discovery_enqueues_one_job_per_listing(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _REMOTE_YAML)
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever?mode=json",
-                       [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"},
-                        {"id": "b", "hostedUrl": "https://jobs.lever.co/b"}])
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json",
+        [
+            {"id": "a", "hostedUrl": "https://jobs.lever.co/a"},
+            {"id": "b", "hostedUrl": "https://jobs.lever.co/b"},
+        ],
+    )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
     assert summary.enqueued == 2
@@ -133,9 +144,15 @@ def test_feed_split_discovery_spools_parts(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _FEED_YAML)
     http = FakeHttpClient()
-    http.register_json("https://ashby.test/jobs",
-                       {"jobs": [{"id": "a", "url": "https://ashby.test/a", "title": "A"},
-                                 {"id": "b", "url": "https://ashby.test/b", "title": "B"}]})
+    http.register_json(
+        "https://ashby.test/jobs",
+        {
+            "jobs": [
+                {"id": "a", "url": "https://ashby.test/a", "title": "A"},
+                {"id": "b", "url": "https://ashby.test/b", "title": "B"},
+            ]
+        },
+    )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
     assert summary.enqueued == 2
@@ -143,7 +160,7 @@ def test_feed_split_discovery_spools_parts(tmp_path):
         jobs = s.scalars(select(ScrapeJob)).all()
         assert {j.kind for j in jobs} == {"spool"}
         for j in jobs:
-            part = spool.open_part(j.input_ref)   # spooled, readable
+            part = spool.open_part(j.input_ref)  # spooled, readable
             assert b'"id"' in part
 
 
@@ -152,8 +169,10 @@ def test_enqueue_failure_marks_run_failed(tmp_path, monkeypatch):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _REMOTE_YAML)
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever?mode=json",
-                       [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}])
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json",
+        [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}],
+    )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     svc = _service(sf, spool, http, when)
 
@@ -162,6 +181,7 @@ def test_enqueue_failure_marks_run_failed(tmp_path, monkeypatch):
 
     monkeypatch.setattr(svc, "_enqueue", _boom)
     import pytest
+
     with pytest.raises(RuntimeError, match="spool exploded"):
         svc.run_for_portal(portal, mode="full")
     with sf() as s:
@@ -175,8 +195,10 @@ def test_rerun_does_not_duplicate_open_jobs(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _REMOTE_YAML)
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever?mode=json",
-                       [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}])
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json",
+        [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}],
+    )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     svc = _service(sf, spool, http, when)
     svc.run_for_portal(portal, mode="full")
@@ -204,7 +226,8 @@ def test_paged_full_scan_enqueues_a_job_per_page_as_discovered(tmp_path):
     # (see DiscoveryService._max_pages / pagination.py) — page 3 must be
     # registered as empty so the walk terminates after page 2.
     http.register_json(
-        "https://api.lever.co/v0/postings/lever?mode=json&page=3", [],
+        "https://api.lever.co/v0/postings/lever?mode=json&page=3",
+        [],
     )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
@@ -226,15 +249,18 @@ def test_paged_full_scan_records_per_page_stats(tmp_path):
     http = FakeHttpClient()
     http.register_json(
         "https://api.lever.co/v0/postings/lever?mode=json&page=1",
-        [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"},
-         {"id": "b", "hostedUrl": "https://jobs.lever.co/b"}],
+        [
+            {"id": "a", "hostedUrl": "https://jobs.lever.co/a"},
+            {"id": "b", "hostedUrl": "https://jobs.lever.co/b"},
+        ],
     )
     http.register_json(
         "https://api.lever.co/v0/postings/lever?mode=json&page=2",
         [{"id": "c", "hostedUrl": "https://jobs.lever.co/c"}],
     )
     http.register_json(
-        "https://api.lever.co/v0/postings/lever?mode=json&page=3", [],
+        "https://api.lever.co/v0/postings/lever?mode=json&page=3",
+        [],
     )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     _service(sf, spool, http, when).run_for_portal(portal, mode="full")
@@ -242,12 +268,24 @@ def test_paged_full_scan_records_per_page_stats(tmp_path):
         run = s.scalar(select(IngestionRun))
         assert run.pages_crawled == 3
         assert run.page_stats == [
-            {"index": 0, "url": "https://api.lever.co/v0/postings/lever?mode=json&page=1",
-             "listings_new": 2, "fetched_at": when.isoformat()},
-            {"index": 1, "url": "https://api.lever.co/v0/postings/lever?mode=json&page=2",
-             "listings_new": 1, "fetched_at": when.isoformat()},
-            {"index": 2, "url": "https://api.lever.co/v0/postings/lever?mode=json&page=3",
-             "listings_new": 0, "fetched_at": when.isoformat()},
+            {
+                "index": 0,
+                "url": "https://api.lever.co/v0/postings/lever?mode=json&page=1",
+                "listings_new": 2,
+                "fetched_at": when.isoformat(),
+            },
+            {
+                "index": 1,
+                "url": "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+                "listings_new": 1,
+                "fetched_at": when.isoformat(),
+            },
+            {
+                "index": 2,
+                "url": "https://api.lever.co/v0/postings/lever?mode=json&page=3",
+                "listings_new": 0,
+                "fetched_at": when.isoformat(),
+            },
         ]
         # The page descriptor is stripped before the cursor is persisted.
         assert run.resume_state is None
@@ -271,7 +309,8 @@ def test_open_jobs_are_queried_once_per_walk_not_once_per_page(tmp_path, monkeyp
         [{"id": "b", "hostedUrl": "https://jobs.lever.co/b"}],
     )
     http.register_json(
-        "https://api.lever.co/v0/postings/lever?mode=json&page=3", [],
+        "https://api.lever.co/v0/postings/lever?mode=json&page=3",
+        [],
     )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     svc = _service(sf, spool, http, when)
@@ -296,8 +335,10 @@ def test_completed_run_is_not_resumed(tmp_path):
     when = datetime(2026, 7, 1, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _REMOTE_YAML)
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever?mode=json",
-                       [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}])
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever?mode=json",
+        [{"id": "a", "hostedUrl": "https://jobs.lever.co/a"}],
+    )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     svc = _service(sf, spool, http, when)
     first = svc.run_for_portal(portal, mode="full")
@@ -327,11 +368,17 @@ def test_resume_reuses_dangling_running_row_and_skips_processed_pages(tmp_path):
     with sf() as s:
         portal_row = P.upsert_portal(s, portal, now=when)
         dangling = IngestionRun(
-            portal_uid=portal_row.id, mode="full", status="running",
+            portal_uid=portal_row.id,
+            mode="full",
+            status="running",
             started_at=when - timedelta(days=2),
-            listings_discovered=1, listings_enqueued=1,
-            resume_state={"start_url_index": 0, "page_index": 1,
-                          "next_url": "https://api.lever.co/v0/postings/lever?mode=json&page=2"},
+            listings_discovered=1,
+            listings_enqueued=1,
+            resume_state={
+                "start_url_index": 0,
+                "page_index": 1,
+                "next_url": "https://api.lever.co/v0/postings/lever?mode=json&page=2",
+            },
         )
         s.add(dangling)
         s.commit()
@@ -401,13 +448,17 @@ def test_kill_between_pages_leaves_prior_page_committed_and_resumable(tmp_path, 
 # _safe unit tests
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("value,expected", [
-    ("abc-123_DEF", "abc-123_DEF"),            # already safe
-    ("hello world", "hello_world"),             # space replaced
-    ("job/listing.json", "job_listing_json"),   # slashes and dots replaced
-    ("", "unknown"),                            # empty → fallback sentinel
-    ("!!!###", "______"),                       # all-unsafe chars → underscores (non-empty)
-])
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("abc-123_DEF", "abc-123_DEF"),  # already safe
+        ("hello world", "hello_world"),  # space replaced
+        ("job/listing.json", "job_listing_json"),  # slashes and dots replaced
+        ("", "unknown"),  # empty → fallback sentinel
+        ("!!!###", "______"),  # all-unsafe chars → underscores (non-empty)
+    ],
+)
 def test_safe_sanitizes_filenames(value: str, expected: str) -> None:
     assert _safe(value) == expected
 
@@ -430,19 +481,24 @@ def _listing(external_id: str, source_page_url: str) -> DiscoveredListing:
 
 
 def _resp(content: bytes) -> HttpResponse:
-    return HttpResponse(status_code=200, final_url="https://example.com/feed",
-                        headers={}, content=content)
+    return HttpResponse(
+        status_code=200, final_url="https://example.com/feed", headers={}, content=content
+    )
 
 
 def test_feed_bytes_for_returns_content_bytes() -> None:
     listing = _listing("x", "https://example.com/feed")
-    result = DiscoveryRunService._feed_bytes_for(listing, {"https://example.com/feed": _resp(b'{"id":"x"}')})
+    result = DiscoveryRunService._feed_bytes_for(
+        listing, {"https://example.com/feed": _resp(b'{"id":"x"}')}
+    )
     assert result == b'{"id":"x"}'
 
 
 def test_feed_bytes_for_falls_back_to_first_cache_entry() -> None:
     listing = _listing("y", "https://example.com/other-page")
-    result = DiscoveryRunService._feed_bytes_for(listing, {"https://example.com/feed": _resp(b"fallback")})
+    result = DiscoveryRunService._feed_bytes_for(
+        listing, {"https://example.com/feed": _resp(b"fallback")}
+    )
     assert result == b"fallback"
 
 
@@ -455,6 +511,7 @@ def test_feed_bytes_for_raises_when_cache_is_empty() -> None:
 # ---------------------------------------------------------------------------
 # _remote_url unit tests
 # ---------------------------------------------------------------------------
+
 
 def test_remote_url_no_template_returns_listing_url(tmp_path: object) -> None:
     portal = _portal(tmp_path, _FEED_YAML)  # type: ignore[arg-type]
@@ -472,11 +529,13 @@ def test_remote_url_relative_template_joins_base_url(tmp_path: object) -> None:
 
 def test_remote_url_absolute_template_returned_as_is(tmp_path: object) -> None:
     portal = _portal(tmp_path, _REMOTE_YAML)  # type: ignore[arg-type]
-    abs_portal = portal.model_copy(update={
-        "scraping": portal.scraping.model_copy(
-            update={"detail_url_template": "https://other.example.com/jobs/{external_id}"}
-        )
-    })
+    abs_portal = portal.model_copy(
+        update={
+            "scraping": portal.scraping.model_copy(
+                update={"detail_url_template": "https://other.example.com/jobs/{external_id}"}
+            )
+        }
+    )
     listing = _listing("xyz", "https://api.lever.co/board")
     result = DiscoveryRunService._remote_url(abs_portal, listing)
     assert result == "https://other.example.com/jobs/xyz"
@@ -513,18 +572,34 @@ def test_ats_discovery_expands_per_registered_company(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _ATS_FEED_YAML)
     with sf() as s:
-        s.add_all([
-            canonical.Company(name_canonical="acme", display_name="Acme",
-                              match_key="acme", ats_portal="ashby", ats_slug="acme"),
-            canonical.Company(name_canonical="globex", display_name="Globex",
-                              match_key="globex", ats_portal="ashby", ats_slug="globex"),
-        ])
+        s.add_all(
+            [
+                canonical.Company(
+                    name_canonical="acme",
+                    display_name="Acme",
+                    match_key="acme",
+                    ats_portal="ashby",
+                    ats_slug="acme",
+                ),
+                canonical.Company(
+                    name_canonical="globex",
+                    display_name="Globex",
+                    match_key="globex",
+                    ats_portal="ashby",
+                    ats_slug="globex",
+                ),
+            ]
+        )
         s.commit()
     http = FakeHttpClient()
-    http.register_json("https://api.ashbyhq.com/posting-api/job-board/acme",
-                       {"jobs": [{"id": "a1", "url": "https://x/a1", "title": "A1"}]})
-    http.register_json("https://api.ashbyhq.com/posting-api/job-board/globex",
-                       {"jobs": [{"id": "g1", "url": "https://x/g1", "title": "G1"}]})
+    http.register_json(
+        "https://api.ashbyhq.com/posting-api/job-board/acme",
+        {"jobs": [{"id": "a1", "url": "https://x/a1", "title": "A1"}]},
+    )
+    http.register_json(
+        "https://api.ashbyhq.com/posting-api/job-board/globex",
+        {"jobs": [{"id": "g1", "url": "https://x/g1", "title": "G1"}]},
+    )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
     assert summary.enqueued == 2
@@ -540,20 +615,33 @@ def _run_acme_board(tmp_path, *, mode, jobs, verified_at, seen=()):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _ATS_FEED_YAML)
     with sf() as s:
-        s.add(canonical.Company(name_canonical="acme", display_name="Acme", match_key="acme",
-                                ats_portal="ashby", ats_slug="acme",
-                                ats_verified_at=verified_at))
+        s.add(
+            canonical.Company(
+                name_canonical="acme",
+                display_name="Acme",
+                match_key="acme",
+                ats_portal="ashby",
+                ats_slug="acme",
+                ats_verified_at=verified_at,
+            )
+        )
         portal_row = P.upsert_portal(s, portal, now=when)
         s.flush()
         for external_id in seen:
-            s.add(SourceListingRef(portal_uid=portal_row.id, external_id=external_id,
-                                   canonical_url=f"https://x/{external_id}",
-                                   listing_url=f"https://x/{external_id}"))
+            s.add(
+                SourceListingRef(
+                    portal_uid=portal_row.id,
+                    external_id=external_id,
+                    canonical_url=f"https://x/{external_id}",
+                    listing_url=f"https://x/{external_id}",
+                )
+            )
         s.commit()
     http = FakeHttpClient()
     http.register_json("https://api.ashbyhq.com/posting-api/job-board/acme", {"jobs": jobs})
     _service(sf, FilesystemSpoolStore(tmp_path / "spool"), http, when).run_for_portal(
-        portal, mode=mode)
+        portal, mode=mode
+    )
     with sf() as s:
         slugs = set(s.scalars(select(ScrapeJob.ats_slug)))
         return s.scalar(select(canonical.Company.ats_verified_at)), slugs
@@ -579,22 +667,32 @@ def test_unreachable_board_is_unverified_and_does_not_stop_the_others(tmp_path):
     sf = _sf()
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     with sf() as s:
-        s.add_all([
-            canonical.Company(name_canonical=slug, display_name=slug, match_key=slug,
-                              ats_portal="ashby", ats_slug=slug, ats_verified_at=_EARLIER)
-            for slug in ("closed", "globex")
-        ])
+        s.add_all(
+            [
+                canonical.Company(
+                    name_canonical=slug,
+                    display_name=slug,
+                    match_key=slug,
+                    ats_portal="ashby",
+                    ats_slug=slug,
+                    ats_verified_at=_EARLIER,
+                )
+                for slug in ("closed", "globex")
+            ]
+        )
         s.commit()
     http = FakeHttpClient()
     board = "https://api.ashbyhq.com/posting-api/job-board/"
     http.register(board + "closed", HttpResponse(404, board + "closed", {}, b""))
     http.register_json(board + "globex", {"jobs": _ACME_JOBS})
     summary = _service(sf, FilesystemSpoolStore(tmp_path / "spool"), http, when).run_for_portal(
-        _portal(tmp_path, _ATS_FEED_YAML), mode="full")
+        _portal(tmp_path, _ATS_FEED_YAML), mode="full"
+    )
     assert summary.enqueued == 1
     with sf() as s:
-        marks = dict(s.execute(
-            select(canonical.Company.ats_slug, canonical.Company.ats_verified_at)).all())
+        marks = dict(
+            s.execute(select(canonical.Company.ats_slug, canonical.Company.ats_verified_at)).all()
+        )
         assert marks["closed"] is None and marks["globex"] is not None
         assert s.scalar(select(IngestionRun.status)) == "completed"
 
@@ -607,7 +705,8 @@ def test_run_fails_when_the_site_refuses_the_first_page(tmp_path):
     http.register(url, HttpResponse(403, url, {}, b"denied"))
     with pytest.raises(DiscoveryFetchError):
         _service(sf, FilesystemSpoolStore(tmp_path / "spool"), http, when).run_for_portal(
-            _portal(tmp_path, _REMOTE_YAML), mode="full")
+            _portal(tmp_path, _REMOTE_YAML), mode="full"
+        )
     with sf() as s:
         run = s.scalar(select(IngestionRun))
         assert run.status == "failed" and "HTTP 403" in run.error
@@ -615,7 +714,8 @@ def test_run_fails_when_the_site_refuses_the_first_page(tmp_path):
 
 def test_incremental_run_without_new_jobs_keeps_the_verified_mark(tmp_path):
     verified_at, _ = _run_acme_board(
-        tmp_path, mode="incremental", jobs=_ACME_JOBS, verified_at=_EARLIER, seen=("a1",))
+        tmp_path, mode="incremental", jobs=_ACME_JOBS, verified_at=_EARLIER, seen=("a1",)
+    )
     assert verified_at == _EARLIER
 
 
@@ -636,25 +736,43 @@ def test_ats_resume_skips_already_completed_company_slugs(tmp_path):
     when = datetime(2026, 7, 1, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _ATS_FEED_YAML)
     with sf() as s:
-        s.add_all([
-            canonical.Company(name_canonical="acme", display_name="Acme",
-                              match_key="acme", ats_portal="ashby", ats_slug="acme"),
-            canonical.Company(name_canonical="globex", display_name="Globex",
-                              match_key="globex", ats_portal="ashby", ats_slug="globex"),
-        ])
+        s.add_all(
+            [
+                canonical.Company(
+                    name_canonical="acme",
+                    display_name="Acme",
+                    match_key="acme",
+                    ats_portal="ashby",
+                    ats_slug="acme",
+                ),
+                canonical.Company(
+                    name_canonical="globex",
+                    display_name="Globex",
+                    match_key="globex",
+                    ats_portal="ashby",
+                    ats_slug="globex",
+                ),
+            ]
+        )
         s.commit()
     http = FakeHttpClient()
     # acme's board is deliberately NOT registered — a resumed run must
     # never re-fetch a company slug that already completed.
-    http.register_json("https://api.ashbyhq.com/posting-api/job-board/globex",
-                       {"jobs": [{"id": "g1", "url": "https://x/g1", "title": "G1"}]})
+    http.register_json(
+        "https://api.ashbyhq.com/posting-api/job-board/globex",
+        {"jobs": [{"id": "g1", "url": "https://x/g1", "title": "G1"}]},
+    )
     spool = FilesystemSpoolStore(tmp_path / "spool")
 
     with sf() as s:
         portal_row = P.upsert_portal(s, portal, now=when)
         dangling = IngestionRun(
-            portal_uid=portal_row.id, mode="full", status="running", started_at=when,
-            listings_discovered=1, listings_enqueued=1,
+            portal_uid=portal_row.id,
+            mode="full",
+            status="running",
+            started_at=when,
+            listings_discovered=1,
+            listings_enqueued=1,
             resume_state={"ats_slug_index": 1},
         )
         s.add(dangling)
@@ -666,9 +784,7 @@ def test_ats_resume_skips_already_completed_company_slugs(tmp_path):
 
     assert summary.run_id == dangling_id
     assert summary.enqueued == 2  # 1 pre-existing (acme) + 1 new (globex)
-    assert [c[0] for c in http.calls] == [
-        "https://api.ashbyhq.com/posting-api/job-board/globex"
-    ]
+    assert [c[0] for c in http.calls] == ["https://api.ashbyhq.com/posting-api/job-board/globex"]
     with sf() as s:
         run = s.scalar(select(IngestionRun))
         assert run.status == "completed"
@@ -724,12 +840,24 @@ def test_ats_slug_index_survives_mid_company_page_commits(tmp_path, monkeypatch)
     when = datetime(2026, 7, 1, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _PAGED_ATS_YAML)
     with sf() as s:
-        s.add_all([
-            canonical.Company(name_canonical="acme", display_name="Acme",
-                              match_key="acme", ats_portal="ashby", ats_slug="acme"),
-            canonical.Company(name_canonical="globex", display_name="Globex",
-                              match_key="globex", ats_portal="ashby", ats_slug="globex"),
-        ])
+        s.add_all(
+            [
+                canonical.Company(
+                    name_canonical="acme",
+                    display_name="Acme",
+                    match_key="acme",
+                    ats_portal="ashby",
+                    ats_slug="acme",
+                ),
+                canonical.Company(
+                    name_canonical="globex",
+                    display_name="Globex",
+                    match_key="globex",
+                    ats_portal="ashby",
+                    ats_slug="globex",
+                ),
+            ]
+        )
         s.commit()
     http = FakeHttpClient()
     http.register_json(
@@ -737,7 +865,8 @@ def test_ats_slug_index_survives_mid_company_page_commits(tmp_path, monkeypatch)
         [{"id": "a1", "url": "https://x/a1"}],
     )
     http.register_json(
-        "https://api.ashbyhq.com/posting-api/job-board/acme?page=2", [],
+        "https://api.ashbyhq.com/posting-api/job-board/acme?page=2",
+        [],
     )
     http.register_json(
         "https://api.ashbyhq.com/posting-api/job-board/globex?page=1",
@@ -751,7 +880,8 @@ def test_ats_slug_index_survives_mid_company_page_commits(tmp_path, monkeypatch)
     # continues past page 2 to page 3 instead of halting after exactly one
     # recovered page.
     http.register_json(
-        "https://api.ashbyhq.com/posting-api/job-board/globex?page=3", [],
+        "https://api.ashbyhq.com/posting-api/job-board/globex?page=3",
+        [],
     )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     svc = _service(sf, spool, http, when)
@@ -844,19 +974,35 @@ def test_greenhouse_namespaces_colliding_external_ids(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     portal = _portal(tmp_path, _GH_YAML)
     with sf() as s:
-        s.add_all([
-            canonical.Company(name_canonical="acme", display_name="Acme",
-                              match_key="acme", ats_portal="greenhouse", ats_slug="acme"),
-            canonical.Company(name_canonical="globex", display_name="Globex",
-                              match_key="globex", ats_portal="greenhouse", ats_slug="globex"),
-        ])
+        s.add_all(
+            [
+                canonical.Company(
+                    name_canonical="acme",
+                    display_name="Acme",
+                    match_key="acme",
+                    ats_portal="greenhouse",
+                    ats_slug="acme",
+                ),
+                canonical.Company(
+                    name_canonical="globex",
+                    display_name="Globex",
+                    match_key="globex",
+                    ats_portal="greenhouse",
+                    ats_slug="globex",
+                ),
+            ]
+        )
         s.commit()
     http = FakeHttpClient()
     # Same numeric id 100 on both boards — would collide without namespacing.
-    http.register_json("https://boards-api.greenhouse.io/v1/boards/acme/jobs",
-                       {"jobs": [{"id": 100, "absolute_url": "https://x/acme/100", "title": "A"}]})
-    http.register_json("https://boards-api.greenhouse.io/v1/boards/globex/jobs",
-                       {"jobs": [{"id": 100, "absolute_url": "https://x/globex/100", "title": "G"}]})
+    http.register_json(
+        "https://boards-api.greenhouse.io/v1/boards/acme/jobs",
+        {"jobs": [{"id": 100, "absolute_url": "https://x/acme/100", "title": "A"}]},
+    )
+    http.register_json(
+        "https://boards-api.greenhouse.io/v1/boards/globex/jobs",
+        {"jobs": [{"id": 100, "absolute_url": "https://x/globex/100", "title": "G"}]},
+    )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
     assert summary.enqueued == 2  # both kept; ids namespaced by slug
@@ -866,7 +1012,7 @@ def test_greenhouse_namespaces_colliding_external_ids(tmp_path):
         jobs = s.scalars(select(ScrapeJob)).all()
         # The spool part still contains the RAW id (select_part used raw "100").
         for j in jobs:
-            assert b'100' in spool.open_part(j.input_ref)
+            assert b"100" in spool.open_part(j.input_ref)
 
 
 _RECRUITEE_YAML = """
@@ -912,13 +1058,25 @@ portals:
 """
 
 
-@pytest.mark.parametrize("system,yaml_text,url_for,external_id,id_field", [
-    ("recruitee", _RECRUITEE_YAML,
-     lambda slug: f"https://{slug}.recruitee.com/api/offers/", "engineer", "slug"),
-    ("workable", _WORKABLE_YAML,
-     lambda slug: f"https://apply.workable.com/api/v1/widget/accounts/{slug}",
-     "ENG001", "shortcode"),
-])
+@pytest.mark.parametrize(
+    "system,yaml_text,url_for,external_id,id_field",
+    [
+        (
+            "recruitee",
+            _RECRUITEE_YAML,
+            lambda slug: f"https://{slug}.recruitee.com/api/offers/",
+            "engineer",
+            "slug",
+        ),
+        (
+            "workable",
+            _WORKABLE_YAML,
+            lambda slug: f"https://apply.workable.com/api/v1/widget/accounts/{slug}",
+            "ENG001",
+            "shortcode",
+        ),
+    ],
+)
 def test_per_account_ats_namespaces_colliding_external_ids(
     tmp_path, system, yaml_text, url_for, external_id, id_field
 ):
@@ -928,20 +1086,41 @@ def test_per_account_ats_namespaces_colliding_external_ids(
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     portal = _portal(tmp_path, yaml_text)
     with sf() as s:
-        s.add_all([
-            canonical.Company(name_canonical="acme", display_name="Acme",
-                              match_key="acme", ats_portal=system, ats_slug="acme"),
-            canonical.Company(name_canonical="globex", display_name="Globex",
-                              match_key="globex", ats_portal=system, ats_slug="globex"),
-        ])
+        s.add_all(
+            [
+                canonical.Company(
+                    name_canonical="acme",
+                    display_name="Acme",
+                    match_key="acme",
+                    ats_portal=system,
+                    ats_slug="acme",
+                ),
+                canonical.Company(
+                    name_canonical="globex",
+                    display_name="Globex",
+                    match_key="globex",
+                    ats_portal=system,
+                    ats_slug="globex",
+                ),
+            ]
+        )
         s.commit()
     http = FakeHttpClient()
     items_key = "offers" if system == "recruitee" else "jobs"
     for slug in ("acme", "globex"):
-        http.register_json(url_for(slug), {items_key: [
-            {id_field: external_id, "careers_url": f"https://{slug}/x",
-             "url": f"https://{slug}/x", "title": "T"},
-        ]})
+        http.register_json(
+            url_for(slug),
+            {
+                items_key: [
+                    {
+                        id_field: external_id,
+                        "careers_url": f"https://{slug}/x",
+                        "url": f"https://{slug}/x",
+                        "title": "T",
+                    },
+                ]
+            },
+        )
     spool = FilesystemSpoolStore(tmp_path / "spool")
     summary = _service(sf, spool, http, when).run_for_portal(portal, mode="full")
     assert summary.enqueued == 2  # both kept; ids namespaced by slug
@@ -950,7 +1129,9 @@ def test_per_account_ats_namespaces_colliding_external_ids(
         assert set(refs) == {f"acme:{external_id}", f"globex:{external_id}"}
 
 
-def test_spool_parts_cleaned_up_on_outer_commit_failure(tmp_path: object, monkeypatch: object) -> None:
+def test_spool_parts_cleaned_up_on_outer_commit_failure(
+    tmp_path: object, monkeypatch: object
+) -> None:
     """When the outer DB commit in _enqueue fails, all written spool parts are deleted."""
     sf_real = _sf()
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
@@ -958,10 +1139,12 @@ def test_spool_parts_cleaned_up_on_outer_commit_failure(tmp_path: object, monkey
     http = FakeHttpClient()
     http.register_json(
         "https://ashby.test/jobs",
-        {"jobs": [
-            {"id": "a", "url": "https://ashby.test/a", "title": "A"},
-            {"id": "b", "url": "https://ashby.test/b", "title": "B"},
-        ]},
+        {
+            "jobs": [
+                {"id": "a", "url": "https://ashby.test/a", "title": "A"},
+                {"id": "b", "url": "https://ashby.test/b", "title": "B"},
+            ]
+        },
     )
     spool = FilesystemSpoolStore(tmp_path / "spool")
 
@@ -981,8 +1164,10 @@ def test_spool_parts_cleaned_up_on_outer_commit_failure(tmp_path: object, monkey
         call_n[0] += 1
         session = real_sf_call()
         if call_n[0] == 3:
+
             def _boom():
                 raise RuntimeError("db commit failed")
+
             session.commit = _boom
         return session
 

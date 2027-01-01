@@ -120,11 +120,13 @@ describe("useMatchFeedback optimistic updates", () => {
   it("reconciles a cleared feedback with the score the API recomputed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        jsonResponse(
-          feedbackResponse({ score: "0.850", source: "llm", feedback: null }),
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(
+            feedbackResponse({ score: "0.850", source: "llm", feedback: null }),
+          ),
         ),
-      ),
     );
     const { client, hook } = setup(
       matchList([

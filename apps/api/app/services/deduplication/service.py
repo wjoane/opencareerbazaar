@@ -14,7 +14,12 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import canonical, cluster as cluster_models, enhancement as enhancement_models, ingestion as ing
+from app.models import (
+    canonical,
+    cluster as cluster_models,
+    enhancement as enhancement_models,
+    ingestion as ing,
+)
 from app.services.deduplication.matchers import TieredMatcher
 from opencareerbazaar_deduplication import (
     ClusterCanonicalView,
@@ -70,7 +75,9 @@ class DeduplicationService:
         """
         outbox = self._lock_outbox(version_id)
         if outbox.status == DedupJobStatus.DONE:
-            get_logger("deduplication").debug("dedup skipped (already done)", version_id=str(version_id))
+            get_logger("deduplication").debug(
+                "dedup skipped (already done)", version_id=str(version_id)
+            )
             return None
 
         outbox.status = DedupJobStatus.IN_PROGRESS
@@ -91,9 +98,11 @@ class DeduplicationService:
                 "dedup skipped (normalization not completed)",
                 version_id=str(version_id),
                 normalization_status=getattr(
-                    version.normalization_status, "value",
                     version.normalization_status,
-                ))
+                    "value",
+                    version.normalization_status,
+                ),
+            )
             self._finish_outbox(outbox)
             return None
 
@@ -108,12 +117,18 @@ class DeduplicationService:
             self._s.flush()
             if reason == MatchReason.SINGLETON:
                 self._logger_for(portal_id).info(
-                    "new cluster created", version_id=str(version_id),
-                    cluster_id=str(cluster_obj.id), reason=reason.value)
+                    "new cluster created",
+                    version_id=str(version_id),
+                    cluster_id=str(cluster_obj.id),
+                    reason=reason.value,
+                )
             else:
                 self._logger_for(portal_id).info(
-                    "job assigned to existing cluster", version_id=str(version_id),
-                    cluster_id=str(cluster_obj.id), reason=reason.value)
+                    "job assigned to existing cluster",
+                    version_id=str(version_id),
+                    cluster_id=str(cluster_obj.id),
+                    reason=reason.value,
+                )
         else:
             fetched = self._s.get(cluster_models.JobCluster, job.cluster_id)
             assert fetched is not None
@@ -205,7 +220,9 @@ class DeduplicationService:
         cluster_obj.updated_at = _utcnow()
 
         strict_values = {m.fingerprint_strict for m in members if m.fingerprint_strict}
-        cluster_obj.fingerprint_strict = next(iter(strict_values)) if len(strict_values) == 1 else None
+        cluster_obj.fingerprint_strict = (
+            next(iter(strict_values)) if len(strict_values) == 1 else None
+        )
         most_recent = max(members, key=lambda m: (m.normalized_at, str(m.job_id)))
         if most_recent.fingerprint_loose:
             cluster_obj.fingerprint_loose = most_recent.fingerprint_loose
@@ -241,8 +258,9 @@ class DeduplicationService:
                 )
             )
         self._s.flush()
-        self._logger_for(portal_id).debug("cluster snapshot refreshed", cluster_id=str(cluster_obj.id),
-                  member_count=len(members))
+        self._logger_for(portal_id).debug(
+            "cluster snapshot refreshed", cluster_id=str(cluster_obj.id), member_count=len(members)
+        )
 
     def _load_members(self, cluster_id: uuid.UUID) -> list[ClusterMember]:
         jobs = (

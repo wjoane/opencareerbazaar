@@ -97,13 +97,9 @@ class MatchScoringJobStatus(StrEnum):
 
 class ProfileMatchFilter(Base):
     __tablename__ = "profile_match_filters"
-    __table_args__ = (
-        UniqueConstraint("profile_id", name="uq_profile_match_filters_profile_id"),
-    )
+    __table_args__ = (UniqueConstraint("profile_id", name="uq_profile_match_filters_profile_id"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     profile_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("user_profiles.id", ondelete="CASCADE"),
@@ -142,20 +138,12 @@ class MatchScore(Base):
 
     __tablename__ = "match_scores"
     __table_args__ = (
-        UniqueConstraint(
-            "profile_id", "cluster_id", name="uq_match_scores_profile_cluster"
-        ),
-        CheckConstraint(
-            "score >= 0 AND score <= 1", name="ck_match_scores_score_range"
-        ),
-        Index(
-            "ix_match_scores_profile_score", "profile_id", text("score DESC")
-        ),
+        UniqueConstraint("profile_id", "cluster_id", name="uq_match_scores_profile_cluster"),
+        CheckConstraint("score >= 0 AND score <= 1", name="ck_match_scores_score_range"),
+        Index("ix_match_scores_profile_score", "profile_id", text("score DESC")),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     profile_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("user_profiles.id", ondelete="CASCADE"),
@@ -180,23 +168,17 @@ class MatchScore(Base):
     feedback: Mapped[MatchFeedback | None] = mapped_column(
         _pg_enum_owned(MatchFeedback, "match_feedback_enum"), nullable=True
     )
-    feedback_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     model_version_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("match_models.id", ondelete="SET NULL"),
         nullable=True,
     )
-    model_predicted: Mapped[Decimal | None] = mapped_column(
-        Numeric(4, 3), nullable=True
-    )
+    model_predicted: Mapped[Decimal | None] = mapped_column(Numeric(4, 3), nullable=True)
     label_updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    scored_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
@@ -221,9 +203,7 @@ class MatchTrickleState(Base):
         ForeignKey("user_profiles.id", ondelete="CASCADE"),
         primary_key=True,
     )
-    last_run_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class MatchScoringJob(Base):
@@ -236,15 +216,11 @@ class MatchScoringJob(Base):
 
     __tablename__ = "match_scoring_jobs"
     __table_args__ = (
-        UniqueConstraint(
-            "profile_id", "cluster_id", name="uq_match_scoring_jobs_profile_cluster"
-        ),
+        UniqueConstraint("profile_id", "cluster_id", name="uq_match_scoring_jobs_profile_cluster"),
         Index("ix_match_scoring_jobs_status", "status"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     profile_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("user_profiles.id", ondelete="CASCADE"),
@@ -263,12 +239,8 @@ class MatchScoringJob(Base):
     enqueued_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
-    started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class MatchDispatchState(Base):
@@ -280,9 +252,7 @@ class MatchDispatchState(Base):
     """
 
     __tablename__ = "match_dispatch_state"
-    __table_args__ = (
-        CheckConstraint("id = 1", name="ck_match_dispatch_state_singleton"),
-    )
+    __table_args__ = (CheckConstraint("id = 1", name="ck_match_dispatch_state_singleton"),)
 
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
     enhancer_watermark: Mapped[datetime | None] = mapped_column(
@@ -320,9 +290,7 @@ class MatchModel(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     profile_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("user_profiles.id", ondelete="CASCADE"),
@@ -335,20 +303,14 @@ class MatchModel(Base):
     feature_extractor: Mapped[str] = mapped_column(String, nullable=False)
     mlflow_run_id: Mapped[str | None] = mapped_column(String, nullable=True)
     mlflow_model_uri: Mapped[str | None] = mapped_column(String, nullable=True)
-    label_count: Mapped[int] = mapped_column(
-        Integer, nullable=False, server_default=text("0")
-    )
+    label_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     feedback_label_count: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("0")
     )
     holdout_mae: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
     holdout_r2: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
-    trained_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    activated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    trained_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )

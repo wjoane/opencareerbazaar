@@ -15,7 +15,10 @@ def _utc(y: int, m: int, d: int, hh: int = 0, mm: int = 0, ss: int = 0) -> datet
     "raw, expected",
     [
         ("2026-04-26T16:36:05+07:00", datetime(2026, 4, 26, 9, 36, 5, tzinfo=timezone.utc)),
-        ("2025-12-09T23:05:26.540+00:00", datetime(2025, 12, 9, 23, 5, 26, 540000, tzinfo=timezone.utc)),
+        (
+            "2025-12-09T23:05:26.540+00:00",
+            datetime(2025, 12, 9, 23, 5, 26, 540000, tzinfo=timezone.utc),
+        ),
         ("2026-05-06", _utc(2026, 5, 6)),
         ("12.01.2027", _utc(2027, 1, 12)),
         ("31.12.2026", _utc(2026, 12, 31)),

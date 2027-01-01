@@ -45,8 +45,7 @@ def list_profiles(
 ) -> ProfileListResponse:
     return ProfileListResponse(
         profiles=[
-            ProfileResponse.from_pair(profile, version)
-            for profile, version in service.list()
+            ProfileResponse.from_pair(profile, version) for profile, version in service.list()
         ]
     )
 
@@ -72,9 +71,7 @@ def update_profile(
     except ProfileNotFoundError as err:
         raise HTTPException(status_code=404, detail="Profile not found") from err
     except ProfileFinalizedError as err:
-        raise HTTPException(
-            status_code=409, detail="Profile is finalized and immutable"
-        ) from err
+        raise HTTPException(status_code=409, detail="Profile is finalized and immutable") from err
     return ProfileResponse.from_pair(profile, version)
 
 
@@ -95,17 +92,13 @@ def reextract_profile(
     except ProfileNotFoundError as err:
         raise HTTPException(status_code=404, detail="Profile not found") from err
     except ProfileFinalizedError as err:
-        raise HTTPException(
-            status_code=409, detail="Profile is finalized and immutable"
-        ) from err
+        raise HTTPException(status_code=409, detail="Profile is finalized and immutable") from err
     except NoParsedResumeError as err:
         raise HTTPException(
             status_code=409, detail="Profile has no successfully parsed resume"
         ) from err
     except ExtractionEnqueueError as err:
-        raise HTTPException(
-            status_code=503, detail="Extraction queue unavailable"
-        ) from err
+        raise HTTPException(status_code=503, detail="Extraction queue unavailable") from err
     return {"status": "extraction_enqueued"}
 
 

@@ -27,8 +27,7 @@ from opencareerbazaar_deduplication import MatchReason
 from opencareerbazaar_shared.logging import LogLevel
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 
@@ -45,9 +44,7 @@ def user(db: Session) -> User:
 
 
 def _profile(db: Session, user: User) -> UserProfile:
-    profile = UserProfile(
-        user_id=user.id, name="Main", status=ProfileStatus.FINALIZED
-    )
+    profile = UserProfile(user_id=user.id, name="Main", status=ProfileStatus.FINALIZED)
     db.add(profile)
     db.commit()
     return profile
@@ -94,9 +91,7 @@ def _score(db: Session, profile: UserProfile, cluster: JobCluster) -> None:
     db.commit()
 
 
-def _recording_service(
-    db: Session, enqueued: list[uuid.UUID]
-) -> MatchScoringDispatchService:
+def _recording_service(db: Session, enqueued: list[uuid.UUID]) -> MatchScoringDispatchService:
     return MatchScoringDispatchService(db, enqueue_score=enqueued.append)
 
 
@@ -139,9 +134,7 @@ def test_narrowing_enqueues_nothing_and_deletes_nothing(db: Session, user: User)
 
     assert job_ids == []
     assert enqueued == []
-    assert {s.id for s in db.scalars(select(MatchScore)).all()} == {
-        s.id for s in scores_before
-    }
+    assert {s.id for s in db.scalars(select(MatchScore)).all()} == {s.id for s in scores_before}
     assert {r.id for r in db.scalars(select(MatchScoringJob)).all()} == outbox_before
 
 
@@ -439,11 +432,7 @@ def test_tick_invalid_stored_filter_skips_profile_without_crashing(
     db.add(bad)
     db.commit()
     # Persist a filter that no longer validates (enum drift): bypass the schema.
-    db.add(
-        ProfileMatchFilter(
-            profile_id=bad.id, filters={"employment_type": ["not_a_real_type"]}
-        )
-    )
+    db.add(ProfileMatchFilter(profile_id=bad.id, filters={"employment_type": ["not_a_real_type"]}))
     db.commit()
     _dispatch_state(db, watermark=None)
     cluster = _cluster(db, title="Enhanced")

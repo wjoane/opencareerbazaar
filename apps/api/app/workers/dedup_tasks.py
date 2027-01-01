@@ -29,6 +29,7 @@ from app.workers.enhancement_tasks import enhance_cluster
 from opencareerbazaar_deduplication import DedupJobStatus
 from opencareerbazaar_shared.logging import get_logger, portal_log_scope
 
+
 def _mark_outbox_failed(
     factory: Callable[..., Any],
     version_uid: uuid.UUID,
@@ -77,9 +78,9 @@ def deduplicate_version_callable(
                 min_length=settings.fuzzy_min_length,
             )
             with portal_log_scope(portal_id):
-                cluster_id = DeduplicationService(
-                    s, matcher=matcher
-                ).deduplicate_version(version_uid)
+                cluster_id = DeduplicationService(s, matcher=matcher).deduplicate_version(
+                    version_uid
+                )
             s.commit()
         except Exception as exc:
             task_log.error("deduplication failed", job_version_id=job_version_id, exc=exc)

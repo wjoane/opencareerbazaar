@@ -13,22 +13,53 @@ from opencareerbazaar_normalization.normalizers.salary import (
 def test_ashby_picks_primary_tier_and_preserves_full_tiers() -> None:
     comp = {
         "summaryComponents": [
-            {"compensationType": "Salary", "interval": "1 YEAR",
-             "currencyCode": "USD", "minValue": 120000, "maxValue": 165000},
-            {"compensationType": "Equity", "interval": "1 YEAR",
-             "currencyCode": None, "minValue": None, "maxValue": None},
-            {"compensationType": "Commission", "interval": "1 YEAR",
-             "currencyCode": "USD", "minValue": None, "maxValue": None},
+            {
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 120000,
+                "maxValue": 165000,
+            },
+            {
+                "compensationType": "Equity",
+                "interval": "1 YEAR",
+                "currencyCode": None,
+                "minValue": None,
+                "maxValue": None,
+            },
+            {
+                "compensationType": "Commission",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": None,
+                "maxValue": None,
+            },
         ],
         "compensationTiers": [
-            {"title": "USA", "components": [
-                {"compensationType": "Salary", "interval": "1 YEAR",
-                 "currencyCode": "USD", "minValue": 120000, "maxValue": 165000},
-            ]},
-            {"title": "Canada", "components": [
-                {"compensationType": "Salary", "interval": "1 YEAR",
-                 "currencyCode": "CAD", "minValue": 132000, "maxValue": 181500},
-            ]},
+            {
+                "title": "USA",
+                "components": [
+                    {
+                        "compensationType": "Salary",
+                        "interval": "1 YEAR",
+                        "currencyCode": "USD",
+                        "minValue": 120000,
+                        "maxValue": 165000,
+                    },
+                ],
+            },
+            {
+                "title": "Canada",
+                "components": [
+                    {
+                        "compensationType": "Salary",
+                        "interval": "1 YEAR",
+                        "currencyCode": "CAD",
+                        "minValue": 132000,
+                        "maxValue": 181500,
+                    },
+                ],
+            },
         ],
     }
     got = normalize_salary_from_ashby_compensation(comp)
@@ -43,7 +74,9 @@ def test_ashby_picks_primary_tier_and_preserves_full_tiers() -> None:
 
 def test_regex_extraction_hourly_eu_locale() -> None:
     got = normalize_salary_from_regex(
-        raw_min="18,68", currency_symbol="€", period_hint="hourly",
+        raw_min="18,68",
+        currency_symbol="€",
+        period_hint="hourly",
     )
     assert got.salary_min == Decimal("18.68")
     assert got.salary_max is None
@@ -53,8 +86,10 @@ def test_regex_extraction_hourly_eu_locale() -> None:
 
 def test_regex_extraction_us_range_yearly() -> None:
     got = normalize_salary_from_regex(
-        raw_min="120000", raw_max="165000",
-        currency_symbol="$", period_hint="yearly",
+        raw_min="120000",
+        raw_max="165000",
+        currency_symbol="$",
+        period_hint="yearly",
     )
     assert got.salary_min == Decimal("120000")
     assert got.salary_max == Decimal("165000")
@@ -63,7 +98,9 @@ def test_regex_extraction_us_range_yearly() -> None:
 
 
 def test_ashby_with_no_salary_component_returns_empty() -> None:
-    got = normalize_salary_from_ashby_compensation({"summaryComponents": [], "compensationTiers": []})
+    got = normalize_salary_from_ashby_compensation(
+        {"summaryComponents": [], "compensationTiers": []}
+    )
     assert got == NormalizedSalary()
 
 
@@ -75,8 +112,13 @@ def test_interval_with_extra_whitespace_resolves() -> None:
 def test_ashby_interval_collapses_internal_whitespace() -> None:
     comp = {
         "summaryComponents": [
-            {"compensationType": "Salary", "interval": "1   YEAR",
-             "currencyCode": "USD", "minValue": 100, "maxValue": 200},
+            {
+                "compensationType": "Salary",
+                "interval": "1   YEAR",
+                "currencyCode": "USD",
+                "minValue": 100,
+                "maxValue": 200,
+            },
         ],
         "compensationTiers": [],
     }

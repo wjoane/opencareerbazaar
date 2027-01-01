@@ -91,10 +91,7 @@ class TrainingTargetMissingError(RuntimeError):
 class MatchTrainer(Protocol):
     """The trainer seam: fit a profile's labelled jobs into a scored pipeline."""
 
-    def train(
-        self, profile: ProfileDoc, examples: Sequence[TrainingExample]
-    ) -> TrainingResult:
-        ...
+    def train(self, profile: ProfileDoc, examples: Sequence[TrainingExample]) -> TrainingResult: ...
 
 
 LogResult = Callable[..., LoggedModel]
@@ -106,9 +103,7 @@ def _utcnow() -> datetime:
 
 
 def _default_trainer() -> RidgeMatchTrainer:
-    return RidgeMatchTrainer(
-        feedback_sample_weight=settings.matching_feedback_sample_weight
-    )
+    return RidgeMatchTrainer(feedback_sample_weight=settings.matching_feedback_sample_weight)
 
 
 def _default_log_result(
@@ -240,9 +235,7 @@ class MatchTrainingService:
         )
         return list(self._s.scalars(stmt).all())
 
-    def _insert_candidate_unless_guarded(
-        self, profile_id: uuid.UUID
-    ) -> MatchModel | None:
+    def _insert_candidate_unless_guarded(self, profile_id: uuid.UUID) -> MatchModel | None:
         guard_cutoff = _utcnow() - CANDIDATE_GUARD_WINDOW
         young_candidate = self._s.scalars(
             select(MatchModel.id).where(
@@ -365,17 +358,14 @@ class MatchTrainingService:
             select(MatchScore, JobCluster)
             .join(JobCluster, JobCluster.id == MatchScore.cluster_id)
             .where(MatchScore.profile_id == profile_id)
-            .options(
-                selectinload(JobCluster.languages), selectinload(JobCluster.locations)
-            )
+            .options(selectinload(JobCluster.languages), selectinload(JobCluster.locations))
         ).all()
         return [
             TrainingExample(
                 job=build_job_doc(cluster),
                 label=float(score.score),
                 is_feedback=(
-                    score.source == MatchScoreSource.FEEDBACK
-                    or score.feedback is not None
+                    score.source == MatchScoreSource.FEEDBACK or score.feedback is not None
                 ),
             )
             for score, cluster in rows
@@ -389,18 +379,12 @@ class MatchTrainingService:
             .limit(1)
         ).first()
         if version is None:
-            raise TrainingTargetMissingError(
-                f"profile {profile_id} has no version data"
-            )
+            raise TrainingTargetMissingError(f"profile {profile_id} has no version data")
         filter_row = self._s.scalars(
-            select(ProfileMatchFilter).where(
-                ProfileMatchFilter.profile_id == profile_id
-            )
+            select(ProfileMatchFilter).where(ProfileMatchFilter.profile_id == profile_id)
         ).first()
         if filter_row is None:
-            raise TrainingTargetMissingError(
-                f"match filter for profile {profile_id} not found"
-            )
+            raise TrainingTargetMissingError(f"match filter for profile {profile_id} not found")
         return build_profile_doc(
             ProfileData.model_validate(version.data),
             ClusterFilters.model_validate(filter_row.filters),

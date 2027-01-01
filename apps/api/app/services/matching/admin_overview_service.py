@@ -105,10 +105,7 @@ class MatchAdminOverviewService:
         by_source: dict[uuid.UUID, dict[str, int]] = {}
         for profile_id, source, count in rows:
             by_source.setdefault(profile_id, {})[source.value] = count
-        return {
-            profile_id: MatchLabelCounts(**counts)
-            for profile_id, counts in by_source.items()
-        }
+        return {profile_id: MatchLabelCounts(**counts) for profile_id, counts in by_source.items()}
 
     def _outbox_depth_by_profile(
         self, profile_ids: list[uuid.UUID]
@@ -126,10 +123,7 @@ class MatchAdminOverviewService:
         by_status: dict[uuid.UUID, dict[str, int]] = {}
         for profile_id, status, count in rows:
             by_status.setdefault(profile_id, {})[str(status)] = count
-        return {
-            profile_id: MatchOutboxDepth(**counts)
-            for profile_id, counts in by_status.items()
-        }
+        return {profile_id: MatchOutboxDepth(**counts) for profile_id, counts in by_status.items()}
 
     def _active_models_by_profile(
         self, profile_ids: list[uuid.UUID]
@@ -176,9 +170,7 @@ class MatchAdminOverviewService:
         if not profile_ids:
             return {}
         states = self._s.scalars(
-            select(MatchTrickleState).where(
-                MatchTrickleState.profile_id.in_(profile_ids)
-            )
+            select(MatchTrickleState).where(MatchTrickleState.profile_id.in_(profile_ids))
         ).all()
         return {state.profile_id: state.last_run_at for state in states}
 

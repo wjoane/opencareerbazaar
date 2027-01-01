@@ -91,13 +91,9 @@ def next_profile_version(session: Session, profile_id: uuid.UUID) -> int:
     constraint. SQLite ignores ``with_for_update``, so the sqlite test
     fixture is unaffected.
     """
-    session.execute(
-        select(UserProfile).where(UserProfile.id == profile_id).with_for_update()
-    )
+    session.execute(select(UserProfile).where(UserProfile.id == profile_id).with_for_update())
     current = session.scalar(
-        select(func.max(ProfileVersion.version)).where(
-            ProfileVersion.profile_id == profile_id
-        )
+        select(func.max(ProfileVersion.version)).where(ProfileVersion.profile_id == profile_id)
     )
     return (current or 0) + 1
 
@@ -280,9 +276,7 @@ class ResumeService:
                 "content_mismatch", "file content does not match its declared type"
             )
 
-    def _resolve_profile(
-        self, profile_id: uuid.UUID | None, filename: str
-    ) -> UserProfile:
+    def _resolve_profile(self, profile_id: uuid.UUID | None, filename: str) -> UserProfile:
         if profile_id is not None:
             profile = self._session.scalars(
                 select(UserProfile).where(
@@ -324,7 +318,7 @@ class ProfileService:
         session: Session,
         *,
         enqueue_extraction: EnqueueExtraction,
-        user_id: uuid.UUID ,
+        user_id: uuid.UUID,
     ) -> None:
         self._session = session
         self._enqueue = enqueue_extraction
@@ -341,9 +335,7 @@ class ProfileService:
         ).all()
         return [(profile, self._current_version(profile.id)) for profile in profiles]
 
-    def get(
-        self, profile_id: uuid.UUID
-    ) -> tuple[UserProfile, ProfileVersion | None] | None:
+    def get(self, profile_id: uuid.UUID) -> tuple[UserProfile, ProfileVersion | None] | None:
         profile = self._owned_profile(profile_id)
         if profile is None:
             return None
@@ -365,9 +357,7 @@ class ProfileService:
         profile.status = ProfileStatus.READY
         self._session.add(version)
         self._session.commit()
-        log.info(
-            "profile edited", profile_id=str(profile_id), version=version.version
-        )
+        log.info("profile edited", profile_id=str(profile_id), version=version.version)
         return profile, version
 
     def request_extraction(self, profile_id: uuid.UUID) -> None:
@@ -386,9 +376,7 @@ class ProfileService:
             .order_by(Resume.created_at.desc())
         ).first()
         if resume is None:
-            raise NoParsedResumeError(
-                f"profile {profile_id} has no successfully parsed resume"
-            )
+            raise NoParsedResumeError(f"profile {profile_id} has no successfully parsed resume")
         profile.status = ProfileStatus.EXTRACTING
         self._session.commit()
         log.info(
@@ -398,9 +386,7 @@ class ProfileService:
         )
         _enqueue_extraction(self._session, self._enqueue, profile, str(resume.id))
 
-    def finalize(
-        self, profile_id: uuid.UUID
-    ) -> tuple[UserProfile, ProfileVersion | None]:
+    def finalize(self, profile_id: uuid.UUID) -> tuple[UserProfile, ProfileVersion | None]:
         """Freeze a ``READY`` profile into the immutable ``FINALIZED`` state.
 
         Only ``READY`` profiles are finalizable; any other status (including
@@ -411,18 +397,14 @@ class ProfileService:
             raise ProfileNotFoundError(f"profile {profile_id} not found")
         self._session.refresh(profile, with_for_update=True)
         if profile.status != ProfileStatus.READY:
-            raise ProfileNotFinalizableError(
-                f"profile {profile_id} is {profile.status}, not ready"
-            )
+            raise ProfileNotFinalizableError(f"profile {profile_id} is {profile.status}, not ready")
         profile.status = ProfileStatus.FINALIZED
         profile.finalized_at = _utcnow()
         self._session.commit()
         log.info("profile finalized", profile_id=str(profile_id))
         return profile, self._current_version(profile_id)
 
-    def duplicate(
-        self, profile_id: uuid.UUID
-    ) -> tuple[UserProfile, ProfileVersion]:
+    def duplicate(self, profile_id: uuid.UUID) -> tuple[UserProfile, ProfileVersion]:
         """Fork a profile into a fresh, editable ``READY`` copy owned by the same user.
 
         Copies the source's latest version data as version 1 (source
@@ -453,9 +435,7 @@ class ProfileService:
         for link in self._session.scalars(
             select(ProfileSource).where(ProfileSource.profile_id == profile_id)
         ).all():
-            self._session.add(
-                ProfileSource(profile_id=copied.id, resume_id=link.resume_id)
-            )
+            self._session.add(ProfileSource(profile_id=copied.id, resume_id=link.resume_id))
         self._session.commit()
         log.info(
             "profile duplicated",
@@ -493,9 +473,7 @@ class ProfileService:
         for resume in orphaned:
             resume.deleted_at = now
         self._session.commit()
-        log.info(
-            "profile deleted", profile_id=str(profile_id), resumes=len(orphaned)
-        )
+        log.info("profile deleted", profile_id=str(profile_id), resumes=len(orphaned))
         return True
 
     def _owned_profile(self, profile_id: uuid.UUID) -> UserProfile | None:

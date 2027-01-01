@@ -23,15 +23,30 @@ from opencareerbazaar_shared.text import normalize_for_match
 
 _log = get_logger("normalization")
 
-_CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY",
-                     "₹": "INR", "C$": "CAD", "A$": "AUD", "CHF": "CHF"}
+_CURRENCY_SYMBOLS = {
+    "$": "USD",
+    "€": "EUR",
+    "£": "GBP",
+    "¥": "JPY",
+    "₹": "INR",
+    "C$": "CAD",
+    "A$": "AUD",
+    "CHF": "CHF",
+}
 _PERIOD_HINTS = {
-    "yearly": SalaryPeriod.YEARLY, "annual": SalaryPeriod.YEARLY,
-    "year": SalaryPeriod.YEARLY, "1 year": SalaryPeriod.YEARLY,
-    "monthly": SalaryPeriod.MONTHLY, "month": SalaryPeriod.MONTHLY,
-    "weekly": SalaryPeriod.WEEKLY, "week": SalaryPeriod.WEEKLY,
-    "daily": SalaryPeriod.DAILY, "day": SalaryPeriod.DAILY,
-    "hourly": SalaryPeriod.HOURLY, "hour": SalaryPeriod.HOURLY, "/u": SalaryPeriod.HOURLY,
+    "yearly": SalaryPeriod.YEARLY,
+    "annual": SalaryPeriod.YEARLY,
+    "year": SalaryPeriod.YEARLY,
+    "1 year": SalaryPeriod.YEARLY,
+    "monthly": SalaryPeriod.MONTHLY,
+    "month": SalaryPeriod.MONTHLY,
+    "weekly": SalaryPeriod.WEEKLY,
+    "week": SalaryPeriod.WEEKLY,
+    "daily": SalaryPeriod.DAILY,
+    "day": SalaryPeriod.DAILY,
+    "hourly": SalaryPeriod.HOURLY,
+    "hour": SalaryPeriod.HOURLY,
+    "/u": SalaryPeriod.HOURLY,
     "one_time": SalaryPeriod.ONE_TIME,
 }
 
@@ -84,9 +99,7 @@ def normalize_salary_from_ashby_compensation(comp: dict[str, Any]) -> Normalized
     has_equity = any(
         (c.get("compensationType") or "").lower().startswith("equity") for c in summary
     )
-    has_commission = any(
-        (c.get("compensationType") or "").lower() == "commission" for c in summary
-    )
+    has_commission = any((c.get("compensationType") or "").lower() == "commission" for c in summary)
 
     if salary_summary:
         result = NormalizedSalary(
@@ -123,9 +136,7 @@ def normalize_salary_from_regex(
     period_hint: str | None = None,
 ) -> NormalizedSalary:
     currency = (currency_code or "").upper() or _CURRENCY_SYMBOLS.get(currency_symbol or "")
-    period = (
-        _PERIOD_HINTS.get(normalize_for_match(period_hint)) if period_hint else None
-    )
+    period = _PERIOD_HINTS.get(normalize_for_match(period_hint)) if period_hint else None
     result = NormalizedSalary(
         salary_min=_to_decimal(raw_min),
         salary_max=_to_decimal(raw_max),

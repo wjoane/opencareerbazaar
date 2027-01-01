@@ -55,10 +55,16 @@ export function MatchingTable({
         <thead>
           <tr className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
             <th className="px-3 py-2 font-medium">Profile</th>
-            <th className="px-3 py-2 text-right font-medium">Labels (llm / model / fb)</th>
-            <th className="px-3 py-2 text-right font-medium">Outbox (q / prog / fail)</th>
+            <th className="px-3 py-2 text-right font-medium">
+              Labels (llm / model / fb)
+            </th>
+            <th className="px-3 py-2 text-right font-medium">
+              Outbox (q / prog / fail)
+            </th>
             <th className="px-3 py-2 font-medium">Active model</th>
-            <th className="px-3 py-2 text-right font-medium">Holdout MAE / R²</th>
+            <th className="px-3 py-2 text-right font-medium">
+              Holdout MAE / R²
+            </th>
             <th className="px-3 py-2 text-right font-medium">Model labels</th>
             <th className="px-3 py-2 font-medium">Last training</th>
             <th className="px-3 py-2 text-right font-medium">Pending drift</th>
@@ -70,16 +76,22 @@ export function MatchingTable({
             const drifted = row.pending_drift_count >= driftMinLabels;
             return (
               <tr key={row.profile_id} className="border-b last:border-b-0">
-                <td className="px-3 py-2 whitespace-nowrap font-medium">{row.profile_name}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {row.label_counts.llm} / {row.label_counts.model} / {row.label_counts.feedback}
+                <td className="px-3 py-2 whitespace-nowrap font-medium">
+                  {row.profile_name}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">
-                  {row.outbox_depth.queued} / {row.outbox_depth.in_progress} / {row.outbox_depth.failed}
+                  {row.label_counts.llm} / {row.label_counts.model} /{" "}
+                  {row.label_counts.feedback}
+                </td>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {row.outbox_depth.queued} / {row.outbox_depth.in_progress} /{" "}
+                  {row.outbox_depth.failed}
                 </td>
                 <td className="px-3 py-2">
                   {row.active_model ? (
-                    <span title={`Trained ${formatWhen(row.active_model.trained_at)}`}>
+                    <span
+                      title={`Trained ${formatWhen(row.active_model.trained_at)}`}
+                    >
                       {row.active_model.extractor}
                     </span>
                   ) : (

@@ -21,7 +21,11 @@ function hashIndex(input: string, mod: number): number {
 }
 
 export function PortalIcon({
-  filename, portalId, portalName, size = 28, className,
+  filename,
+  portalId,
+  portalName,
+  size = 28,
+  className,
 }: {
   filename: string | null;
   portalId: string;
@@ -58,7 +62,10 @@ export function PortalIcon({
       width={size}
       height={size}
       onError={() => setFailed(true)}
-      className={cn("rounded-full bg-white border-2 border-white object-cover", className)}
+      className={cn(
+        "rounded-full bg-white border-2 border-white object-cover",
+        className,
+      )}
       unoptimized
     />
   );

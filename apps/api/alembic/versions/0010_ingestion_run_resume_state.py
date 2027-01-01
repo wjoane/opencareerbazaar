@@ -5,6 +5,7 @@ Revises: 0009_enhancer_jobs
 Create Date: 2026-07-01 12:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union

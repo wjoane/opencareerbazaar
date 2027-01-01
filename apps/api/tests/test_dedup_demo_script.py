@@ -44,9 +44,7 @@ def _seed_pending(
 
     with factory() as s:
         portal = s.execute(
-            select(ing.IngestionPortal).where(
-                ing.IngestionPortal.portal_id == portal_slug
-            )
+            select(ing.IngestionPortal).where(ing.IngestionPortal.portal_id == portal_slug)
         ).scalar_one_or_none()
         if portal is None:
             portal = ing.IngestionPortal(portal_id=portal_slug, name=portal_slug)
@@ -147,9 +145,7 @@ def test_empty_queue_returns_2(session_factory, monkeypatch, tmp_path):
     assert code == 2
 
 
-def test_happy_path_returns_0_and_writes_summary(
-    session_factory, monkeypatch, tmp_path
-):
+def test_happy_path_returns_0_and_writes_summary(session_factory, monkeypatch, tmp_path):
     _seed_pending(session_factory, portal_slug="a", external_id="x1")
     _seed_pending(session_factory, portal_slug="a", external_id="x2")
     monkeypatch.setattr(dedup_demo, "get_session_factory", lambda: session_factory)
@@ -164,23 +160,21 @@ def test_happy_path_returns_0_and_writes_summary(
     assert summary["total_clusters"] == 2
 
     with session_factory() as s:
-        outstanding = s.execute(
-            select(cluster_models.DedupJob).where(
-                cluster_models.DedupJob.status == DedupJobStatus.PENDING
+        outstanding = (
+            s.execute(
+                select(cluster_models.DedupJob).where(
+                    cluster_models.DedupJob.status == DedupJobStatus.PENDING
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert outstanding == []
 
 
-def test_portal_filter_restricts_pending_selection(
-    session_factory, monkeypatch, tmp_path
-):
-    wanted_job, _ = _seed_pending(
-        session_factory, portal_slug="wanted", external_id="w"
-    )
-    skipped_job, _ = _seed_pending(
-        session_factory, portal_slug="skipped", external_id="s"
-    )
+def test_portal_filter_restricts_pending_selection(session_factory, monkeypatch, tmp_path):
+    wanted_job, _ = _seed_pending(session_factory, portal_slug="wanted", external_id="w")
+    skipped_job, _ = _seed_pending(session_factory, portal_slug="skipped", external_id="s")
     monkeypatch.setattr(dedup_demo, "get_session_factory", lambda: session_factory)
     _stub_service_assigning_cluster(monkeypatch)
 
@@ -192,9 +186,7 @@ def test_portal_filter_restricts_pending_selection(
         assert s.get(canonical.Job, skipped_job).cluster_id is None
 
 
-def test_reset_wipes_clusters_and_repends_dedup_jobs(
-    session_factory, monkeypatch, tmp_path
-):
+def test_reset_wipes_clusters_and_repends_dedup_jobs(session_factory, monkeypatch, tmp_path):
     """``--reset`` must restore the queue so jobs can be re-clustered."""
 
     _seed_pending(session_factory, portal_slug="a", external_id="x1")
@@ -238,9 +230,7 @@ def test_reset_wipes_clusters_and_repends_dedup_jobs(
         )
 
 
-def test_reset_with_no_pending_after_reset_drains(
-    session_factory, monkeypatch, tmp_path
-):
+def test_reset_with_no_pending_after_reset_drains(session_factory, monkeypatch, tmp_path):
     """Even when DedupJob rows already finished, --reset re-pends them."""
 
     job_id, _ = _seed_pending(

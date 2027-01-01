@@ -120,9 +120,7 @@ class MatchQueryService:
         self._require_owned_profile(profile_id)
 
         scored: int = self._s.execute(
-            select(func.count())
-            .select_from(MatchScore)
-            .where(MatchScore.profile_id == profile_id)
+            select(func.count()).select_from(MatchScore).where(MatchScore.profile_id == profile_id)
         ).scalar_one()
 
         status_counts = self._grouped_counts(
@@ -131,9 +129,7 @@ class MatchQueryService:
         pending = sum(status_counts.get(s, 0) for s in _PENDING_STATUSES)
         failed = status_counts.get(MatchScoringJobStatus.FAILED.value, 0)
 
-        by_source = self._grouped_counts(
-            MatchScore.source, MatchScore.profile_id, profile_id
-        )
+        by_source = self._grouped_counts(MatchScore.source, MatchScore.profile_id, profile_id)
 
         return MatchStatsResponse(
             scored=scored,
@@ -148,9 +144,7 @@ class MatchQueryService:
         """Count rows grouped by *key_col*, scoped to *profile_id*, str-keyed."""
         counts: dict[str, int] = {}
         for value, count in self._s.execute(
-            select(key_col, func.count())
-            .where(owner_col == profile_id)
-            .group_by(key_col)
+            select(key_col, func.count()).where(owner_col == profile_id).group_by(key_col)
         ).all():
             counts[str(value)] = count
         return counts
@@ -173,15 +167,11 @@ class MatchQueryService:
                     MatchScore.feedback != MatchFeedback.DISMISSED,
                 )
             )
-        return apply_cluster_filters(
-            stmt, filters, dialect=session_dialect(self._s)
-        )
+        return apply_cluster_filters(stmt, filters, dialect=session_dialect(self._s))
 
     def _load_filter(self, profile_id: uuid.UUID) -> ClusterFilters | None:
         row = self._s.scalars(
-            select(ProfileMatchFilter).where(
-                ProfileMatchFilter.profile_id == profile_id
-            )
+            select(ProfileMatchFilter).where(ProfileMatchFilter.profile_id == profile_id)
         ).first()
         if row is None:
             return None

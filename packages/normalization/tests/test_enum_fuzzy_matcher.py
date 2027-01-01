@@ -18,6 +18,7 @@ def test_defaults_are_one_and_five() -> None:
 
 def test_defaults_are_frozen() -> None:
     import dataclasses
+
     defaults = EnumFuzzyDefaults()
     try:
         defaults.max_l_dist = 2  # type: ignore[misc]
@@ -41,7 +42,10 @@ def test_exact_match_lowercase() -> None:
     matcher = EnumFuzzyMatcher(_mapping(**{"Full-time": "full_time"}), EnumFuzzyDefaults())
     result = matcher.match("full-time")
     assert result == MatchResult(
-        canonical="full_time", source_key="Full-time", mode="exact", distance=0,
+        canonical="full_time",
+        source_key="Full-time",
+        mode="exact",
+        distance=0,
     )
 
 
@@ -94,8 +98,8 @@ def test_fuzzy_miss_beyond_global_max_l_dist() -> None:
 
 def test_min_length_blocks_fuzzy_for_short_input() -> None:
     matcher = EnumFuzzyMatcher(_mapping(**{"part_time": "part_time"}), EnumFuzzyDefaults())
-    assert matcher.match("part") is None            # len 4 < 5, gated
-    assert matcher.match("part_time") is not None   # exact still works
+    assert matcher.match("part") is None  # len 4 < 5, gated
+    assert matcher.match("part_time") is not None  # exact still works
 
 
 def test_min_length_uses_global_default() -> None:
@@ -103,8 +107,8 @@ def test_min_length_uses_global_default() -> None:
         _mapping(**{"abcdefghi": "x"}),
         EnumFuzzyDefaults(max_l_dist=1, min_length=7),
     )
-    assert matcher.match("abcdef") is None           # len 6 < 7, gated
-    assert matcher.match("abcdefXhi") is not None    # len 9, distance 1, allowed
+    assert matcher.match("abcdef") is None  # len 6 < 7, gated
+    assert matcher.match("abcdefXhi") is not None  # len 9, distance 1, allowed
 
 
 def test_global_max_l_dist_zero_is_exact_only() -> None:
@@ -117,12 +121,14 @@ def test_global_max_l_dist_zero_is_exact_only() -> None:
 
 
 def test_tie_break_prefers_first_declared_rule() -> None:
-    field = EnumFieldMapping.model_validate({
-        "mappings": {
-            "abcde": {"canonical": "first"},
-            "abxde": {"canonical": "second"},
-        },
-    })
+    field = EnumFieldMapping.model_validate(
+        {
+            "mappings": {
+                "abcde": {"canonical": "first"},
+                "abxde": {"canonical": "second"},
+            },
+        }
+    )
     matcher = EnumFuzzyMatcher(field, EnumFuzzyDefaults(max_l_dist=2, min_length=4))
     result = matcher.match("abqde")  # distance 1 from both
     assert result is not None
@@ -130,12 +136,14 @@ def test_tie_break_prefers_first_declared_rule() -> None:
 
 
 def test_lower_distance_wins_over_first_declared() -> None:
-    field = EnumFieldMapping.model_validate({
-        "mappings": {
-            "alpha":  {"canonical": "first"},   # distance 2 from "alphaxy"
-            "alphax": {"canonical": "second"},  # distance 1 from "alphaxy"
-        },
-    })
+    field = EnumFieldMapping.model_validate(
+        {
+            "mappings": {
+                "alpha": {"canonical": "first"},  # distance 2 from "alphaxy"
+                "alphax": {"canonical": "second"},  # distance 1 from "alphaxy"
+            },
+        }
+    )
     matcher = EnumFuzzyMatcher(field, EnumFuzzyDefaults(max_l_dist=3, min_length=4))
     result = matcher.match("alphaxy")
     assert result is not None
@@ -159,22 +167,26 @@ def test_internal_whitespace_collapsed_before_match() -> None:
 
 
 def test_duplicate_source_keys_that_normalize_identically_raise() -> None:
-    field = EnumFieldMapping.model_validate({
-        "mappings": {
-            "Resume": {"canonical": "resume"},
-            "résumé": {"canonical": "resume"},
+    field = EnumFieldMapping.model_validate(
+        {
+            "mappings": {
+                "Resume": {"canonical": "resume"},
+                "résumé": {"canonical": "resume"},
+            }
         }
-    })
+    )
     with pytest.raises(ValueError, match="normalize"):
         EnumFuzzyMatcher(field, EnumFuzzyDefaults())
 
 
 def test_duplicate_source_keys_with_different_canonicals_raise() -> None:
-    field = EnumFieldMapping.model_validate({
-        "mappings": {
-            "Full Time": {"canonical": "full_time"},
-            "full  time": {"canonical": "permanent"},
+    field = EnumFieldMapping.model_validate(
+        {
+            "mappings": {
+                "Full Time": {"canonical": "full_time"},
+                "full  time": {"canonical": "permanent"},
+            }
         }
-    })
+    )
     with pytest.raises(ValueError, match="normalize"):
         EnumFuzzyMatcher(field, EnumFuzzyDefaults())

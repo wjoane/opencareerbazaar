@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Container } from "./container";
 import { Menu } from "lucide-react";
 import { useCurrentUser } from "@/features/auth/hooks";
@@ -16,11 +21,23 @@ const NAV = [
 ];
 
 /** Navigation link that marks itself when its section is on screen. */
-function NavLink({ href, label, className }: { href: string; label: string; className: string }) {
+function NavLink({
+  href,
+  label,
+  className,
+}: {
+  href: string;
+  label: string;
+  className: string;
+}) {
   const pathname = usePathname();
   const active = pathname === href || pathname?.startsWith(`${href}/`);
   return (
-    <Link href={href} aria-current={active ? "page" : undefined} className={className}>
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={className}
+    >
       {label}
     </Link>
   );
@@ -77,7 +94,11 @@ export function Header() {
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <nav className="flex flex-col gap-3 mt-6 text-base">
               {navWithAuth.map((n) => (
-                <NavLink key={n.href} {...n} className="aria-[current]:font-semibold" />
+                <NavLink
+                  key={n.href}
+                  {...n}
+                  className="aria-[current]:font-semibold"
+                />
               ))}
               {!user && !isPending && (
                 <>

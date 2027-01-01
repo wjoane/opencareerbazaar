@@ -237,17 +237,13 @@ class MatchScoringDispatchService:
 
     def _load_filter(self, profile_id: uuid.UUID) -> ClusterFilters | None:
         row = self._s.scalars(
-            select(ProfileMatchFilter).where(
-                ProfileMatchFilter.profile_id == profile_id
-            )
+            select(ProfileMatchFilter).where(ProfileMatchFilter.profile_id == profile_id)
         ).first()
         if row is None:
             return None
         return ClusterFilters.model_validate(row.filters)
 
-    def _unscored_matching_select(
-        self, profile_id: uuid.UUID, filters: ClusterFilters
-    ) -> Any:
+    def _unscored_matching_select(self, profile_id: uuid.UUID, filters: ClusterFilters) -> Any:
         """Select ``JobCluster.id`` matching *filters* with no ``match_scores`` row.
 
         The shared core of both dispatch paths: backfill adds a newest-first cap,
@@ -277,9 +273,7 @@ class MatchScoringDispatchService:
         )
         return list(self._s.scalars(stmt).all())
 
-    def _insert_jobs(
-        self, profile_id: uuid.UUID, cluster_ids: list[uuid.UUID]
-    ) -> list[uuid.UUID]:
+    def _insert_jobs(self, profile_id: uuid.UUID, cluster_ids: list[uuid.UUID]) -> list[uuid.UUID]:
         insert = self._insert_construct()
         now = datetime.now(tz=timezone.utc)
         rows = [

@@ -78,9 +78,7 @@ class RidgeMatchTrainer:
         self._feedback_sample_weight = feedback_sample_weight
         self._holdout_fraction = holdout_fraction
 
-    def train(
-        self, profile: ProfileDoc, examples: Sequence[TrainingExample]
-    ) -> TrainingResult:
+    def train(self, profile: ProfileDoc, examples: Sequence[TrainingExample]) -> TrainingResult:
         train, holdout = self._split(examples)
         if not train or not holdout:
             raise InsufficientTrainingDataError(
@@ -94,10 +92,7 @@ class RidgeMatchTrainer:
         x_train = extractor.transform([example.job for example in train])
         y_train = np.array([example.label for example in train], dtype=float)
         sample_weight = np.array(
-            [
-                self._feedback_sample_weight if example.is_feedback else 1.0
-                for example in train
-            ],
+            [self._feedback_sample_weight if example.is_feedback else 1.0 for example in train],
             dtype=float,
         )
 

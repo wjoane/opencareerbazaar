@@ -67,9 +67,7 @@ def test_scraper_fetches_detail_template(tmp_path) -> None:
         "https://api.example.com/board/abc",
         {"text": "Backend Engineer"},
     )
-    driver = JsonApiScraperDriver(
-        http, clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc)
-    )
+    driver = JsonApiScraperDriver(http, clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc))
     job = ScrapeListingJob(
         portal_id="demo",
         listing_url="https://example.com/jobs/abc",
@@ -92,9 +90,7 @@ def test_scraper_uses_detail_select_from_cache(tmp_path) -> None:
         "https://api.example.com/board",
         {"jobs": [{"id": "abc", "title": "Frontend Engineer"}]},
     )
-    driver = JsonApiScraperDriver(
-        http, clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc)
-    )
+    driver = JsonApiScraperDriver(http, clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc))
     job = ScrapeListingJob(
         portal_id="demo",
         listing_url="https://example.com/jobs/abc",
@@ -153,7 +149,12 @@ def test_scraper_raises_for_4xx(tmp_path) -> None:
 
     http.register(
         "https://api.example.com/board/abc",
-        HttpResponse(status_code=404, final_url="https://api.example.com/board/abc", headers={}, content=b"not found"),
+        HttpResponse(
+            status_code=404,
+            final_url="https://api.example.com/board/abc",
+            headers={},
+            content=b"not found",
+        ),
     )
     driver = JsonApiScraperDriver(http, clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc))
     job = ScrapeListingJob(

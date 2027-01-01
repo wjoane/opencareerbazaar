@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { PaginationBar, computePageItems } from "@/features/jobs/components/pagination-bar";
+import {
+  PaginationBar,
+  computePageItems,
+} from "@/features/jobs/components/pagination-bar";
 
 describe("computePageItems", () => {
   it("returns 1..n when n <= 7", () => {
@@ -29,7 +32,9 @@ describe("<PaginationBar>", () => {
     expect(screen.getByRole("button", { name: /last/i })).toBeDisabled();
   });
   it("renders compact form on mobile prop", () => {
-    render(<PaginationBar current={3} total={12} onChange={() => {}} compact />);
+    render(
+      <PaginationBar current={3} total={12} onChange={() => {}} compact />,
+    );
     expect(screen.getByText("3 / 12")).toBeInTheDocument();
   });
 });

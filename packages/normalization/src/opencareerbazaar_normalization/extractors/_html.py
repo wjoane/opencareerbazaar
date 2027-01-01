@@ -10,9 +10,33 @@ from bs4 import BeautifulSoup
 from opencareerbazaar_shared.text import repair_mojibake
 
 _ALLOWED_TAGS = [
-    "p", "br", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6",
-    "strong", "em", "b", "i", "u", "code", "pre", "blockquote", "a",
-    "table", "thead", "tbody", "tr", "th", "td", "img",
+    "p",
+    "br",
+    "ul",
+    "ol",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "strong",
+    "em",
+    "b",
+    "i",
+    "u",
+    "code",
+    "pre",
+    "blockquote",
+    "a",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
+    "img",
 ]
 _ALLOWED_ATTRS = {"a": ["href", "title"], "img": ["src", "alt", "title"]}
 _DROP_TAGS = ("script", "style", "iframe", "object", "embed", "noscript")
@@ -41,6 +65,9 @@ def sanitize_html(html: str) -> str:
     for tag in soup.find_all(_DROP_TAGS):
         tag.decompose()
     cleaned: str = bleach.clean(
-        str(soup), tags=_ALLOWED_TAGS, attributes=_ALLOWED_ATTRS, strip=True,
+        str(soup),
+        tags=_ALLOWED_TAGS,
+        attributes=_ALLOWED_ATTRS,
+        strip=True,
     )
     return cleaned

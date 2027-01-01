@@ -19,7 +19,11 @@ _AGENT = "opencareerbazaar-ingestion/0.1 (+https://opencareerbazaar.org)"
         ("User-agent: *\nDisallow:", "/anything", True),
         ("", "/anything", True),
         ("User-agent: other\nDisallow: /", "/a", True),
-        ("User-agent: *\nAllow: /\n\nUser-agent: opencareerbazaar-ingestion\nDisallow: /a", "/a", False),
+        (
+            "User-agent: *\nAllow: /\n\nUser-agent: opencareerbazaar-ingestion\nDisallow: /a",
+            "/a",
+            False,
+        ),
         ("User-agent: other\nUser-agent: *\nDisallow: /a # note", "/a", False),
         ("User-agent: *\nDisallow: /s\u00f8k", "/s%C3%B8k", False),
     ],

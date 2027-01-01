@@ -22,8 +22,15 @@ export default async function JobsPage({
   });
 
   let parsed;
-  try { parsed = parseSearchParams(urlSp); }
-  catch { parsed = { filters: {}, sort: { field: "posted_at" as const, direction: "desc" as const }, page: 1 }; }
+  try {
+    parsed = parseSearchParams(urlSp);
+  } catch {
+    parsed = {
+      filters: {},
+      sort: { field: "posted_at" as const, direction: "desc" as const },
+      page: 1,
+    };
+  }
 
   const queryClient = makeQueryClient();
   try {
@@ -41,7 +48,9 @@ export default async function JobsPage({
       <main className="flex-1">
         <Container className="pt-8 pb-2">
           <h1 className="text-2xl font-semibold">Latest jobs across portals</h1>
-          <p className="text-sm text-muted-foreground mt-1">Aggregated, deduplicated, and ranked by posting date.</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Aggregated, deduplicated, and ranked by posting date.
+          </p>
         </Container>
         <HydrationBoundary state={dehydrate(queryClient)}>
           <ClusterList />

@@ -4,6 +4,7 @@ Pure, stdlib-only. Used by the company resolver to match employers by
 website domain while ignoring shared applicant-tracking-system /
 aggregator hosts (which would otherwise merge unrelated employers).
 """
+
 from __future__ import annotations
 
 from urllib.parse import urlparse
@@ -14,16 +15,18 @@ from opencareerbazaar_deduplication.ats_registry import ATS_REGISTRY
 # scraper yet) but must still suppress the company domain-match tier. Hosts that
 # became templatable (ashby, lever, greenhouse, smartrecruiters, recruitee,
 # workable) are contributed via the registry below instead of being listed here.
-_EXTRA_DENYLIST_HOSTS: frozenset[str] = frozenset({
-    "bamboohr.com",
-    "breezy.hr",
-    "workday.com",
-    "myworkdayjobs.com",
-    "teamtailor.com",
-    "personio.com",
-    "jobvite.com",
-    "icims.com",
-})
+_EXTRA_DENYLIST_HOSTS: frozenset[str] = frozenset(
+    {
+        "bamboohr.com",
+        "breezy.hr",
+        "workday.com",
+        "myworkdayjobs.com",
+        "teamtailor.com",
+        "personio.com",
+        "jobvite.com",
+        "icims.com",
+    }
+)
 
 # Templatable systems contribute their hosts via the registry so the two never
 # drift; the rest are listed above. Subdomains are covered by

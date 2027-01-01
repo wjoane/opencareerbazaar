@@ -30,10 +30,7 @@ def test_canonicalize_drops_default_port() -> None:
 
 
 def test_canonicalize_keeps_nondefault_port() -> None:
-    assert (
-        canonicalize_url("http://localhost:8080/jobs/1")
-        == "http://localhost:8080/jobs/1"
-    )
+    assert canonicalize_url("http://localhost:8080/jobs/1") == "http://localhost:8080/jobs/1"
 
 
 def test_canonicalize_strips_tracking_params_and_sorts() -> None:
@@ -58,8 +55,6 @@ def test_canonicalize_drops_fragment() -> None:
 
 
 def test_canonicalize_is_idempotent() -> None:
-    once = canonicalize_url(
-        "HTTPS://Careers.Example.COM/jobs/123/?utm_source=x&team=eng#frag"
-    )
+    once = canonicalize_url("HTTPS://Careers.Example.COM/jobs/123/?utm_source=x&team=eng#frag")
     twice = canonicalize_url(once)
     assert once == twice

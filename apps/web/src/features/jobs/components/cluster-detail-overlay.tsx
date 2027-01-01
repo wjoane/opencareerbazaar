@@ -19,10 +19,20 @@ export function ClusterDetailOverlay({ id }: { id: string }) {
           <DialogTitle>Job cluster details</DialogTitle>
         </VisuallyHidden>
         <div className="flex items-center justify-between border-b px-4 sm:px-6 h-12 shrink-0">
-          <Button variant="ghost" size="sm" onClick={close} aria-label="Back to results">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={close}
+            aria-label="Back to results"
+          >
             <ChevronLeft className="h-4 w-4 mr-1" /> Back to results
           </Button>
-          <Button variant="ghost" size="icon" onClick={close} aria-label="Close">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={close}
+            aria-label="Close"
+          >
             <X className="h-5 w-5" />
           </Button>
         </div>

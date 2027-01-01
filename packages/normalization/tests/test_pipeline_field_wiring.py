@@ -8,8 +8,11 @@ from opencareerbazaar_shared.enums import Seniority, WfaPolicy
 
 def _envelope(raw: dict) -> dict:
     return {
-        "portal_id": "p", "external_id": "e", "canonical_url": "http://x/1",
-        "content_hash": "sha256:abc", "raw": raw,
+        "portal_id": "p",
+        "external_id": "e",
+        "canonical_url": "http://x/1",
+        "content_hash": "sha256:abc",
+        "raw": raw,
     }
 
 
@@ -67,10 +70,14 @@ def test_decimal_in_range_flows():
 
 
 def test_coercion_failure_is_flagged_invalid():
-    cfg = FieldMappingConfig.model_validate({"fields": {
-        "title": [{"strategy": "jsonpath", "path": "raw.title"}],
-        "work_from_anywhere": [{"strategy": "jsonpath", "path": "raw.wfa"}],
-    }})
+    cfg = FieldMappingConfig.model_validate(
+        {
+            "fields": {
+                "title": [{"strategy": "jsonpath", "path": "raw.title"}],
+                "work_from_anywhere": [{"strategy": "jsonpath", "path": "raw.wfa"}],
+            }
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
         envelope=_envelope({"title": "Eng", "wfa": "definitely"}), config=cfg
     )

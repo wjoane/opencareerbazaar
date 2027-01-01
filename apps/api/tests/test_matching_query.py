@@ -30,8 +30,7 @@ from opencareerbazaar_deduplication import MatchReason
 from opencareerbazaar_shared.enums import Seniority
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 
@@ -218,9 +217,7 @@ def test_pagination_limits_and_offsets(db: Session, user: User) -> None:
         cluster = _cluster(db, title=f"C{idx}")
         _score(db, profile, cluster, score=f"0.{900 - idx * 100:03d}")
 
-    page = _service(db, user).list_matches(
-        profile.id, page=ClusterPage(limit=1, offset=1)
-    )
+    page = _service(db, user).list_matches(profile.id, page=ClusterPage(limit=1, offset=1))
     assert page.total == 3
     assert page.limit == 1
     assert page.offset == 1
@@ -239,11 +236,7 @@ def test_no_stored_filter_shows_all_scored(db: Session, user: User) -> None:
 
 def test_invalid_stored_filter_raises(db: Session, user: User) -> None:
     profile = _profile(db, user)
-    db.add(
-        ProfileMatchFilter(
-            profile_id=profile.id, filters={"seniority": ["no_such_level"]}
-        )
-    )
+    db.add(ProfileMatchFilter(profile_id=profile.id, filters={"seniority": ["no_such_level"]}))
     db.commit()
     with pytest.raises(InvalidStoredFilterError):
         _service(db, user).list_matches(profile.id, page=_page())

@@ -88,7 +88,10 @@ _PAGE = """
 def test_html_scraper_extracts_css_ld_and_literal(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://board.example.com/jobs/abc-001", _html_response("https://board.example.com/jobs/abc-001", _PAGE))
+    http.register(
+        "https://board.example.com/jobs/abc-001",
+        _html_response("https://board.example.com/jobs/abc-001", _PAGE),
+    )
     driver = HtmlScraperDriver(http, clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc))
     job = ScrapeListingJob(
         portal_id="htmlboard",
@@ -121,7 +124,10 @@ def test_html_scraper_rejects_path_string_specs(tmp_path) -> None:
     path.write_text(bad_yaml, encoding="utf-8")
     portal = load_portal_config(path, env={}).portals[0]
     http = FakeHttpClient()
-    http.register("https://board.example.com/jobs/x", _html_response("https://board.example.com/jobs/x", _PAGE))
+    http.register(
+        "https://board.example.com/jobs/x",
+        _html_response("https://board.example.com/jobs/x", _PAGE),
+    )
     driver = HtmlScraperDriver(http, clock=lambda: datetime(2026, 5, 14, tzinfo=timezone.utc))
     job = ScrapeListingJob(
         portal_id="htmlboard",
@@ -139,11 +145,17 @@ def test_html_scraper_rejects_path_string_specs(tmp_path) -> None:
 
 def test_join_combines_several_selectors_and_lists() -> None:
     soup = BeautifulSoup("<p>Oslo</p><p>Norway</p><i>1</i>", "lxml")
-    raw, paths, partial = _apply_html_field_map(soup, [], {
-        "place": {"join": [{"selector": "p", "multiple": True}, {"selector": "b"},
-                           {"literal": "x"}], "separator": ", "},
-        "nothing": {"join": [{"selector": "b"}]},
-    })
+    raw, paths, partial = _apply_html_field_map(
+        soup,
+        [],
+        {
+            "place": {
+                "join": [{"selector": "p", "multiple": True}, {"selector": "b"}, {"literal": "x"}],
+                "separator": ", ",
+            },
+            "nothing": {"join": [{"selector": "b"}]},
+        },
+    )
     assert raw == {"place": "Oslo, Norway, x", "nothing": None}
     assert paths["place"] == "<join>"
     assert partial is True
