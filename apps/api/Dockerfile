@@ -13,9 +13,9 @@ RUN apt-get update \
 # Dependencies come before the code, so that a code change does not reinstall
 # them. ``playwright install`` downloads Chromium and the system libraries it
 # needs; browser-driven portals fail without it.
-COPY constraints.txt /constraints.txt
+COPY constraints.txt constraints-dev.txt /
 RUN pip install --upgrade pip \
-    && pip install --no-deps -r /constraints.txt \
+    && pip install --resume-retries 5 --no-deps -r /constraints.txt \
     && playwright install --with-deps chromium
 
 COPY apps/api /app
@@ -30,11 +30,10 @@ COPY packages /packages
 # Real deployments either mount a portals.yml over /app/config or
 # override PORTALS_CONFIG_PATH to a path provisioned at deploy time.
 COPY config/portals.example.yml /app/config/portals.example.yml
-COPY tests /tests
 
 # One command, so that pip finds the in-repo packages locally instead of on
 # PyPI. A dependency that is missing in constraints.txt is installed here.
-ENV PIP_CONSTRAINT=/constraints.txt
+ENV PIP_CONSTRAINT="/constraints.txt /constraints-dev.txt"
 RUN pip install \
     -e /packages/shared \
     -e /packages/llm_gateway \
@@ -45,11 +44,12 @@ RUN pip install \
     -e /packages/enhancement \
     -e /packages/documents \
     -e /packages/matching \
-    -e .[dev]
+    -e .
 
 FROM base AS development
+RUN pip install -e .[dev]
+COPY tests /tests
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
 FROM base AS production
-RUN pip install gunicorn
 CMD ["gunicorn", "app.main:app", "-k", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8000", "--workers", "2"]

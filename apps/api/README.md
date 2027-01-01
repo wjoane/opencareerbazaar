@@ -78,5 +78,6 @@ testing a portal config or scraper driver without spinning up Docker.
 ## Dependency versions
 
 `constraints.txt` in the repository root fixes the exact version of every Python
-dependency. The Dockerfile applies it to all installs. After adding or updating a
+dependency; `constraints-dev.txt` does the same for the tools that only the development
+image has. The Dockerfile applies both to all installs. After adding or updating a
 dependency, rebuild the image and refresh the file as described at its top.

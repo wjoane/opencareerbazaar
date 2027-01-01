@@ -1,0 +1,83 @@
+# Overrides for a server; see docs/specs/M35-ci-cd.md §9. Use it together with
+# docker-compose.yml. Needs in .env: OCB_VERSION (commit ID), OCB_HOME (server
+# folder), SITE_ADDRESS, SITE_USER and SITE_PASSWORD_HASH.
+# Only Caddy is public. The other ports are for SSH tunnels.
+x-backend: &backend
+  image: ghcr.io/wjoane/opencareerbazaar-backend:${OCB_VERSION:?}
+  build:
+    target: production
+  restart: unless-stopped
+  volumes:
+    - ${OCB_HOME:?}/config/portals.yml:/app/config/portals.yml:ro
+    - ${OCB_HOME:?}/logs:/var/log/opencareerbazaar
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+      SITE_USER: ${SITE_USER:?}
+      SITE_PASSWORD_HASH: ${SITE_PASSWORD_HASH:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ${OCB_HOME:?}/caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - opencareerbazaar
+
+  api:
+    <<: *backend
+    environment:
+      # Login limits need the visitor's address. Only Caddy can reach the API from outside.
+      FORWARDED_ALLOW_IPS: "*"
+
+  worker:
+    <<: *backend
+
+  scraper-worker:
+    <<: *backend
+
+  scheduler:
+    <<: *backend
+
+  web:
+    image: ghcr.io/wjoane/opencareerbazaar-frontend:${OCB_VERSION:?}
+    build:
+      target: production
+    restart: unless-stopped
+    # The web app needs API_BASE_URL only, not the passwords and keys.
+    env_file: !reset []
+
+  postgres:
+    restart: unless-stopped
+
+  redis:
+    restart: unless-stopped
+
+  minio:
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9001:9001"
+
+  litellm:
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+
+  mlflow:
+    image: ghcr.io/wjoane/opencareerbazaar-mlflow:${OCB_VERSION:?}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  # Servers use no local model.
+  ollama:
+    profiles: ["future"]
+
+volumes:
+  caddy_data:
+  caddy_config:

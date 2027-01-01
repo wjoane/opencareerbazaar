@@ -280,8 +280,8 @@ the contract (`packages/<name>/README.md`). Prompts live in
   scraping, normalization, and enhancement blocks. Reference:
   [`config/portals-yml-reference.md`](config/portals-yml-reference.md).
 - Compose: `docker-compose.yml` (base) + `docker-compose.dev.yml` (hot
-  reload, bind mounts) + `docker-compose.prod.yml` (deployment rehearsal;
-  not a hardened production setup).
+  reload, bind mounts) + `docker-compose.server.yml` (servers: published
+  images behind Caddy) or `docker-compose.ci.yml` (checks on GitHub).
 
 ## Testing
 
@@ -314,7 +314,6 @@ The short version of day-to-day operations:
   [`packages/shared/README.md`](packages/shared/README.md).
 - Every schema change ships as an Alembic migration; `make db-migrate`
   applies, `make db-revision msg="..."` creates.
-- `make prod-up` / `make prod-down` rehearse the production overlay.
 
 ## Troubleshooting
 
