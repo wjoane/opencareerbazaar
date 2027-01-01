@@ -10,6 +10,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential curl git \
     && rm -rf /var/lib/apt/lists/*
 
+COPY constraints.txt /constraints.txt
+ENV PIP_CONSTRAINT=/constraints.txt
 COPY apps/api /app
 COPY packages /packages
 # Ship ONLY the example portals config — never the admin-supplied

@@ -1,14 +1,15 @@
 # API application
 
-Status: Core features implemented (auth, cluster search, profiles; ranking/applications planned).
+Status: Core features implemented (auth, cluster search, profiles, matching; applications planned).
 
 The API application is the backend entry point for OpenCareerBazaar. Today it exposes:
 - `GET /health`, cluster search/detail endpoints (`POST /api/v1/clusters/search`, `GET /api/v1/clusters/{cluster_id}`)
 - User authentication (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`)
 - Resume/profile routes (upload, extraction, editing, finalize/duplicate lifecycle, and the per-profile match filter — see [`docs/matching.md`](../../docs/matching.md))
+- Matches with scores, statistics and feedback for a finalized profile (`/api/v1/profiles/{profile_id}/matches`)
 - Read-only admin monitoring endpoints under `/api/v1/admin` (admin role only; see the root README's HTTP section)
 
-It also runs the full background pipeline — ingestion, normalization, deduplication, and enhancement workers. Product routes for rankings, applications, and generated documents are planned.
+It also runs the full background pipeline — ingestion, normalization, deduplication, and enhancement workers — plus profile extraction and matching. Product routes for applications and generated documents are planned.
 
 ## Responsibilities
 
@@ -73,3 +74,9 @@ testing a portal config or scraper driver without spinning up Docker.
 - Cross-service tests live in `tests/integration`.
 - Tests must not call real LLMs by default.
 - Use fake LLM clients and fixed fixtures for deterministic tests.
+
+## Dependency versions
+
+`constraints.txt` in the repository root fixes the exact version of every Python
+dependency. The Dockerfile applies it to all installs. After adding or updating a
+dependency, rebuild the image and refresh the file as described at its top.

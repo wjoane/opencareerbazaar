@@ -266,7 +266,8 @@ lint-deduplication:
 	$(_dev_cmd) exec api python -m vulture /packages/deduplication/src /app/app --min-confidence 80 --exclude /app/app/services/documents/object_store.py
 
 format:
-	$(_dev_cmd) exec api ruff format .
+	$(_dev_cmd) exec api ruff format . /packages
+	$(_dev_cmd) exec api ruff format --config pyproject.toml /tests /scripts
 	$(_dev_cmd) exec web npm run format
 
 # --- Demo (dev compose stack, Postgres + MinIO/S3 backed) ---

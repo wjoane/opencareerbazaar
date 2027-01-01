@@ -232,7 +232,7 @@ discovery:
   # --- common ---
   pagination: { ... }                    # see below
   browser: { ... }                       # see below — JS-rendered indexes
-  interval_minutes: 60                   # advisory; the scheduler will read this later
+  interval_minutes: 60                   # ignored: intervals are global, see DISCOVERY_* in .env-example
   max_listings: 50                       # cap emitted listings — incremental runs only
 ```
 
@@ -682,10 +682,8 @@ Canonical values (the right-hand side) **must** be one of the values listed in
 `NormalizedJobVersion` will reject the value at the Pydantic / SQLAlchemy
 boundary.
 
-The current MVP only routes `employment_type` and `remote_policy`
-through enums on the assembled output. Other enum-mapped fields (e.g.
-`contract_term`) are extracted and recorded in `extraction_metadata` but
-not yet wired into the canonical record — the design holds the slot.
+For `employment_type` and `contract_term`, a value that is not in the
+canonical list is stored as empty, so map every value the portal uses.
 
 ### Target fields
 
@@ -716,7 +714,7 @@ on `NormalizedJobVersion`.
 | `salary_min_raw`     | string                              | Free-text salary lower bound (regex extractor output). Combined with `salary_max_raw` / portal-specific currency + period hints.       |
 | `salary_max_raw`     | string                              | Free-text salary upper bound. Optional; if absent the min is reported alone.                                                           |
 | `languages_html`     | HTML string                         | Fed to `normalizers.language.parse_actiris_languages_html` to produce `NormalizedLanguage` rows. (Actiris-shaped block today.)         |
-| `contract_term`      | enum (extracted only)               | Recorded in `extraction_metadata`; not yet assembled onto the row.                                                                     |
+| `contract_term`      | enum value                          | Coerced into `ContractTerm` — the extracted value **must** be a canonical value, or the field stays empty.                             |
 
 > The `salary_*_raw` and salary-period hint plumbing is currently
 > hard-coded to use `€` + `hourly` for `portal_id == "actiris-brussels"`.

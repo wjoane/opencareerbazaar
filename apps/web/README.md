@@ -46,7 +46,8 @@ Status: MVP shipped (M6); profile page added (M23).
   chart. Gated by admin role (M25: role-based session auth); unauthenticated
   users see a login screen. Data auto-refreshes every 10 s. Not linked from
   the public nav.
-- Stub pages: About, How it works, FAQ, Contact, Privacy, Terms, Cookies, For employers, Sign in / Sign up / Reset password (auth deferred)
+- Stub pages: About, How it works, FAQ, Contact, Privacy, Terms, Cookies, For employers, Reset password (needs email delivery)
+- `/auth/sign-in` and `/auth/sign-up`: working forms (`src/features/auth/`)
 - Auth routing: `src/middleware.ts` gates `/jobs`, `/profile`, `/matches`,
   `/account` (change password), and `/admin`, redirecting to `/auth/sign-in?next=<path>`; everything else (`/`,
   the stub pages, `/auth/*`) is public. Sign-in and sign-up land on `next`, or

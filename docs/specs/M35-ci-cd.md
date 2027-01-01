@@ -1,6 +1,6 @@
 # M35 — CI/CD: GitHub, automatic checks and deployment
 
-**Status:** Specified, not implemented (interview of 31 December 2026)
+**Status:** T1 and T2 done on 1 January 2027, T3 is next (interview of 31 December 2026)
 **Branches:** `feature/M35-ci-cd` for the plan, T1 and T2; one branch per pull request
 from T4 on, see [§12](#12-tasks)
 
@@ -43,9 +43,9 @@ were approved with the plan.
 
 | # | Decision | Choice |
 |---|---|---|
-| 1 | Repository | Public, personal account, GitHub Free |
+| 1 | Repository | Public, `opencareerbazaar/opencareerbazaar`: an organization on GitHub Free |
 | 2 | First push | Only `master`. Older branches, including `production`, stay local |
-| 3 | License | AGPL-3.0, in place before the first push |
+| 3 | License | AGPL, version 3 only (`AGPL-3.0-only`), in place before the first push |
 | 4 | Formatting | One commit formats the whole repository, then the bot is switched on |
 | 5 | Test server | A new rented VPS with Docker Compose |
 | 6 | Production | **Deferred.** Later the same deployment as test, with a manual trigger |
@@ -104,8 +104,14 @@ New files:
    AGPL-3.0.
 3. Scan the history of `master` with gitleaks.
 
-A first check on 31 December 2026 found no real API keys, tokens or `.env` files.
-Two results need no action, but must be known:
+Results on 1 January 2027:
+
+- **Licenses:** every installed Python and npm dependency is compatible.
+- **Secrets:** gitleaks reports 13 findings, all false: prompt names (`prompt_key`) and
+  test values. Repeat the scan right before the push.
+- **Addresses:** all commits on `master` use `git@wjoane.me`.
+
+Two things need no action, but must be known:
 
 - `apps/api/tests/test_error_utils.py` contains a fake AWS key as test data.
 - Some default passwords from `.env-example` are in the history. **No server may
@@ -195,7 +201,8 @@ On 31 December 2026, 262 of 432 Python files did not match `ruff format`, and
 1. Pin `ruff` and `prettier` to one exact version everywhere.
 2. Extend `make format` to `packages/`, `tests/` and `scripts/`.
 3. Format everything in one commit that contains nothing else.
-4. Add that commit to `.git-blame-ignore-revs` in the next commit.
+4. Add that commit to `.git-blame-ignore-revs` in the next commit. Use the commit ID on
+   `master`, so do this while merging.
 
 This must reach `master` unsquashed, before the rules exist, because a squash merge
 would change the commit ID.
@@ -206,9 +213,9 @@ A merge to `master` builds and pushes three images:
 
 | Image | Used by |
 |---|---|
-| `ghcr.io/<owner>/opencareerbazaar-backend` | API, workers, scheduler, migrations |
-| `ghcr.io/<owner>/opencareerbazaar-frontend` | Web |
-| `ghcr.io/<owner>/opencareerbazaar-mlflow` | MLflow |
+| `ghcr.io/opencareerbazaar/opencareerbazaar-backend` | API, workers, scheduler, migrations |
+| `ghcr.io/opencareerbazaar/opencareerbazaar-frontend` | Web |
+| `ghcr.io/opencareerbazaar/opencareerbazaar-mlflow` | MLflow |
 
 Each image is tagged with the full commit ID. An unchanged image is rebuilt from
 the cache, so all three always exist for a version. There is no `latest` tag: a
@@ -225,8 +232,6 @@ any key. `.dockerignore` already excludes the first two; CI checks it.
 | Next.js fixes the `/api` target when the image is built, so it would call `localhost:8088` | `apps/web/next.config.mjs` | On servers, Caddy sends `/api/*` directly to the API. Server-side requests keep using `API_BASE_URL` at runtime |
 | Login limits see the proxy's address instead of the visitor's | `apps/api/app/routers/auth.py` | The API trusts the forwarded address from Caddy. The API port is not published, so nobody else can set it |
 | Production image contains test and lint tools | `apps/api/Dockerfile` | Install `[dev]` and copy `tests/` only in the `development` stage |
-| Python dependencies have no lock file | `apps/api/Dockerfile` | A committed constraints file with exact versions |
-| `npm install` may change versions | `apps/web/Dockerfile` | `npm ci` |
 | Moving tags for MinIO, LiteLLM, Ollama and Qdrant | `docker-compose.yml` | Pin exact versions |
 | MinIO, LiteLLM and MLflow ports are public | `docker-compose.prod.yml` | Not published in `docker-compose.server.yml` |
 
@@ -479,7 +484,7 @@ the test server.
 
 To be confirmed during implementation:
 
-- the owner's GitHub account name, for the image addresses;
+- that the organization name `opencareerbazaar` is still free on GitHub;
 - that the owner controls `opencareerbazaar.org`;
 - the VPS provider;
 - which free AI providers join the router;

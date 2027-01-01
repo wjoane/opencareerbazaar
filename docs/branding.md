@@ -93,6 +93,6 @@ Quick searches on 1 January 2027, **not legal clearance**:
 Before the public launch:
 
 - [ ] Register the three domains
-- [ ] Create the GitHub organization `opencareerbazaar`, or decide to use a personal account
+- [ ] Create the GitHub organization `opencareerbazaar`
 - [ ] Search the Benelux trademark register
 - [ ] Ask a trademark lawyer

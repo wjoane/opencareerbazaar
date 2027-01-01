@@ -25,8 +25,8 @@ in the [README](../README.md) and the component READMEs.
 
 Spec: [M35-ci-cd.md](specs/M35-ci-cd.md)
 
-- [ ] Open-source license (AGPL-3.0), contribution and security notes
-- [ ] Pin the formatters and format the whole repository once
+- [x] Open-source license (AGPL-3.0), contribution and security notes
+- [x] Pin the formatters and format the whole repository once
 - [ ] First push to GitHub, after checking the history for secrets and personal data
 - [ ] Checks on every pull request: format (with bot commit), lint, tests and
       integration tests; merging is blocked until they pass
@@ -34,14 +34,14 @@ Spec: [M35-ci-cd.md](specs/M35-ci-cd.md)
 - [ ] Test server: automatic deployment after each merge, with automatic restore.
       It collects from all enabled portals until production starts
 - [ ] More free providers in the AI router, to handle that volume without local models
-- [ ] Correct outdated docs:
+- [x] Correct outdated docs:
   - `README.md`: diagram shows labeling, training and scoring as planned
   - `README.md`: owner of `packages/matching` is marked as planned
   - `apps/api/README.md`: rankings are listed as planned
   - `apps/web/README.md`: sign-in and sign-up are listed as stubs
   - `config/portals-yml-reference.md`: `contract_term` and `interval_minutes`
   - `docs/matching.md`: the matches view is called planned
-- [ ] Remove settings from `.env-example` that no code reads, or mark their milestone
+- [x] Remove settings from `.env-example` that no code reads, or mark their milestone
 
 ### M36: Data deletion and account recovery
 

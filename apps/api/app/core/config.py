@@ -8,7 +8,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: str = "development"
-    project_name: str = "opencareerbazaar"
     cors_allowed_origins: list[str] = ["http://localhost:3000"]
 
     @field_validator("cors_allowed_origins", mode="before")
