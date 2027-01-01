@@ -43,7 +43,7 @@ were approved with the plan.
 
 | # | Decision | Choice |
 |---|---|---|
-| 1 | Repository | Public, `opencareerbazaar/opencareerbazaar`: an organization on GitHub Free |
+| 1 | Repository | Public, `wjoane/opencareerbazaar`: personal account, GitHub Free |
 | 2 | First push | Only `master`. Older branches, including `production`, stay local |
 | 3 | License | AGPL, version 3 only (`AGPL-3.0-only`), in place before the first push |
 | 4 | Formatting | One commit formats the whole repository, then the bot is switched on |
@@ -213,9 +213,9 @@ A merge to `master` builds and pushes three images:
 
 | Image | Used by |
 |---|---|
-| `ghcr.io/opencareerbazaar/opencareerbazaar-backend` | API, workers, scheduler, migrations |
-| `ghcr.io/opencareerbazaar/opencareerbazaar-frontend` | Web |
-| `ghcr.io/opencareerbazaar/opencareerbazaar-mlflow` | MLflow |
+| `ghcr.io/wjoane/opencareerbazaar-backend` | API, workers, scheduler, migrations |
+| `ghcr.io/wjoane/opencareerbazaar-frontend` | Web |
+| `ghcr.io/wjoane/opencareerbazaar-mlflow` | MLflow |
 
 Each image is tagged with the full commit ID. An unchanged image is rebuilt from
 the cache, so all three always exist for a version. There is no `latest` tag: a
@@ -484,7 +484,6 @@ the test server.
 
 To be confirmed during implementation:
 
-- that the organization name `opencareerbazaar` is still free on GitHub;
 - that the owner controls `opencareerbazaar.org`;
 - the VPS provider;
 - which free AI providers join the router;
