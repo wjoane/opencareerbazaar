@@ -42,6 +42,8 @@ GitHub runs the same checks, and a pull request can be merged only when all pass
 the formatting is wrong on a branch of this repository, a bot commits the fix: run
 `git pull` before your next push. In a fork, run `make format` yourself.
 
+CodeRabbit, an AI, also reviews each pull request. Fix its findings, or answer why not.
+
 You may use AI tools. You are responsible for the result: read it, understand it and
 test it before you submit it.
 

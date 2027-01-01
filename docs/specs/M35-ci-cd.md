@@ -88,7 +88,6 @@ New files:
 | `.github/workflows/ci.yml` | Checks on pull requests |
 | `.github/rulesets/main.json` | Rules for `main`, to import in the GitHub settings |
 | `docker-compose.ci.yml` | Runs the checks on the code inside the images |
-| `.github/workflows/ai-review.yml` | AI review of each new pull request (T9) |
 | `.github/workflows/deploy.yml` | Build, deploy to test after a merge |
 | `docker-compose.server.yml` | Server overrides: registry images, proxy, no public service ports |
 | `infra/caddy/Caddyfile` | HTTPS, password, maintenance page |
@@ -219,22 +218,24 @@ hiding this one would also hide the real changes of M35.
 
 ### 7.3 AI review
 
-When a pull request is opened, or changes from draft to ready, an AI reviews it
-automatically (T9):
+[CodeRabbit](https://www.coderabbit.ai/oss) reviews every pull request automatically when it
+is opened, and again after each push (T9). It is free for public repositories and needs no
+secret. It also works without a file in this repository: automatic review is its default,
+and it reads the rules in `AGENTS.md`.
 
-- It follows the "Code review conventions" of `AGENTS.md` and comments on the changed lines.
-- It only advises. It is not a required check, cannot approve or merge, and cannot push.
+- It only advises. It is not a required check, and its automatic approvals stay off.
 - The owner reads every finding, and fixes it or answers it, before merging.
-- Code and comments in a pull request can contain instructions for the AI. It therefore
-  gets read access to the code and may write comments, nothing else.
-- Code is sent to the provider. It is public anyway.
+- Code is sent to CodeRabbit. It is public anyway.
 
-The provider is still to be chosen:
+Limits:
 
-| Option | For | Against |
-|---|---|---|
-| [Claude Code Action](https://github.com/anthropics/claude-code-action) (recommended) | Runs in our own workflow with our own rules | Needs a repository secret, and uses the owner's Claude plan or API credit. No review for forks, because they get no secrets |
-| [CodeRabbit](https://www.coderabbit.ai/oss) | Free for public repositories; no secret needed | Another company's app gets access to the repository; its limits can change |
+- **Access:** the app asks for write access to code, workflows and pull requests, for
+  features that we do not use. Install it for this repository only. The rules for `main`
+  (§6.2) also apply to it.
+- **Size:** free reviews cover [100 to 300 files](https://docs.coderabbit.ai/management/plans.md#rate-limits)
+  per pull request. M35 changes about 430, but only about 55 of them by more than formatting.
+  For M35, open a second pull request against a temporary branch that is `main` plus the
+  formatting, ask for a review there with `@coderabbitai review`, and close it unmerged.
 
 ## 8. Images
 
@@ -477,7 +478,7 @@ Let's Encrypt; GitHub Actions to the servers over SSH.
 | T6 | `ocb-deploy`, `deploy.sh` and their tests (§10) | Agent |
 | T7 | Rent the VPS, DNS, server setup, `.secrets` (§9) | Owner, with a guide in `docs/operations.md` |
 | T8 | Deploy workflow, runbook, final checks | Agent; owner adds environment secrets |
-| T9 | Automatic AI review of new pull requests (§7.3) | Agent; owner chooses the provider and adds its access |
+| T9 | Automatic AI review with CodeRabbit (§7.3) | Owner installs the app before the first pull request |
 
 Order: T1 → T2 → T3 → T4 → T5 → T6 → T9 → T7 → T8. T7 can start at any time.
 
@@ -487,8 +488,7 @@ reviewed, and it is squash merged. Consequences:
 
 - Proofs 1, 2 and 4 of §13 are shown on that pull request or on test pull requests that
   are closed afterwards.
-- The AI review starts to work with the M35 pull request itself, if the chosen provider
-  allows a workflow that is not on `main` yet. Otherwise it starts with the next one.
+- M35 is too large for a free AI review, so it is reviewed through a second pull request (§7.3).
 - `deploy.yml` runs for the first time with the merge, so the proofs on the server follow it.
 
 Also update: `README.md` ("There is no CI yet"), `infra/README.md`, `.env-example`,

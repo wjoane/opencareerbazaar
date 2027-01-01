@@ -30,7 +30,7 @@ Spec: [M35-ci-cd.md](specs/M35-ci-cd.md)
 - [x] First push to GitHub, after checking the history for secrets and personal data
 - [ ] Checks on every pull request: format (with bot commit), lint, tests and
       integration tests; merging is blocked until they pass
-- [ ] Automatic AI review of every new pull request
+- [ ] Automatic AI review of every new pull request, by CodeRabbit
 - [ ] Production-ready images, published to GitHub's registry
 - [ ] Test server: automatic deployment after each merge, with automatic restore.
       It collects from all enabled portals until production starts
