@@ -62,7 +62,10 @@ export function MatchesView() {
     return (
       <p className="py-16 text-center text-muted-foreground">
         Matches are computed for finalized profiles.{" "}
-        <Link href="/profile" className="text-primary underline-offset-4 hover:underline">
+        <Link
+          href="/profile"
+          className="text-primary underline-offset-4 hover:underline"
+        >
           Finalize a profile
         </Link>{" "}
         to get started.
@@ -78,12 +81,14 @@ export function MatchesView() {
           value={profileId}
           onChange={selectProfile}
         />
-        {profileId ? <StatsBanner key={profileId} profileId={profileId} /> : null}
+        {profileId ? (
+          <StatsBanner key={profileId} profileId={profileId} />
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         Scores are computed by sending a redacted version of your profile —
-        name, email, phone number, and links removed — to external LLM
-        providers via the free-LLM pool.
+        name, email, phone number, and links removed — to external LLM providers
+        via the free-LLM pool.
       </p>
       {profileId ? (
         <ProfileMatches
@@ -128,7 +133,11 @@ function ProfileMatches({
       return (
         <p role="alert" className="text-sm text-destructive">
           The saved match filter for this profile is no longer valid — re-save
-          it on the <Link href="/profile" className="underline">profile page</Link>.
+          it on the{" "}
+          <Link href="/profile" className="underline">
+            profile page
+          </Link>
+          .
         </p>
       );
     }
@@ -153,8 +162,8 @@ function ProfileMatches({
       </label>
       <p className="text-sm text-muted-foreground">
         {data.total} match{data.total === 1 ? "" : "es"} listed. Jobs outside
-        your current filter{includeDismissed ? "" : " and dismissed matches"} are
-        not shown.
+        your current filter{includeDismissed ? "" : " and dismissed matches"}{" "}
+        are not shown.
       </p>
       <MatchList
         profileId={profileId}

@@ -37,13 +37,22 @@ def test_normalized_job_version_minimal_valid() -> None:
 def test_normalized_job_version_partial_flag_requires_errors() -> None:
     with pytest.raises(ValidationError, match="partial"):
         contracts.NormalizedJobVersion(
-            portal_id="x", external_id="y", canonical_url="https://x", content_hash="h",
-            normalizer_version="0", normalization_status=enums.NormalizationStatus.COMPLETED,
+            portal_id="x",
+            external_id="y",
+            canonical_url="https://x",
+            content_hash="h",
+            normalizer_version="0",
+            normalization_status=enums.NormalizationStatus.COMPLETED,
             normalized_at=datetime.now(tz=timezone.utc),
-            title="t", description_markdown="d", source_url="https://x",
+            title="t",
+            description_markdown="d",
+            source_url="https://x",
             company=contracts.NormalizedCompany(name="X"),
-            fingerprint_hash="h2", fingerprint_loose="h3", extraction_metadata={},
-            partial=True, extraction_errors=[],
+            fingerprint_hash="h2",
+            fingerprint_loose="h3",
+            extraction_metadata={},
+            partial=True,
+            extraction_errors=[],
         )
 
 
@@ -68,11 +77,20 @@ def test_normalized_language_cefr_breakdown() -> None:
 def test_salary_min_must_be_le_max() -> None:
     with pytest.raises(ValidationError):
         contracts.NormalizedJobVersion(
-            portal_id="x", external_id="y", canonical_url="https://x", content_hash="h",
-            normalizer_version="0", normalization_status=enums.NormalizationStatus.COMPLETED,
+            portal_id="x",
+            external_id="y",
+            canonical_url="https://x",
+            content_hash="h",
+            normalizer_version="0",
+            normalization_status=enums.NormalizationStatus.COMPLETED,
             normalized_at=datetime.now(tz=timezone.utc),
-            title="t", description_markdown="d", source_url="https://x",
+            title="t",
+            description_markdown="d",
+            source_url="https://x",
             company=contracts.NormalizedCompany(name="X"),
-            fingerprint_hash="h2", fingerprint_loose="h3", extraction_metadata={},
-            salary_min=100_000, salary_max=50_000,
+            fingerprint_hash="h2",
+            fingerprint_loose="h3",
+            extraction_metadata={},
+            salary_min=100_000,
+            salary_max=50_000,
         )

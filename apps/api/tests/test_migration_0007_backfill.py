@@ -10,6 +10,7 @@ both must drop shared ATS/aggregator hosts, or a backfilled row would persist a
 denylisted host while a freshly-resolved row stores ``NULL``. These tests pin
 that equivalence and exercise the batched backfill itself.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -23,8 +24,7 @@ from opencareerbazaar_deduplication import company_domain
 from opencareerbazaar_shared.text import normalize_company_name
 
 _MIGRATION_PATH = (
-    Path(__file__).resolve().parents[1]
-    / "alembic" / "versions" / "0007_company_match_keys.py"
+    Path(__file__).resolve().parents[1] / "alembic" / "versions" / "0007_company_match_keys.py"
 )
 
 
@@ -39,14 +39,26 @@ def _migration_module():
 # The same golden inputs the shared normalizer pins in test_text, so a change to
 # either side without the other is caught here.
 _NAMES = [
-    "Acme, Inc.", "ACME GmbH", "Acme Co., Ltd.", "Señor Tacos S.A.",
-    "Acme Software Solutions", "Limited", "  Spaced   Out  Corp  ",
-    "Foo & Bar, LLC", "Globex",
+    "Acme, Inc.",
+    "ACME GmbH",
+    "Acme Co., Ltd.",
+    "Señor Tacos S.A.",
+    "Acme Software Solutions",
+    "Limited",
+    "  Spaced   Out  Corp  ",
+    "Foo & Bar, LLC",
+    "Globex",
 ]
 
 _URLS = [
-    None, "", "   ", "https://www.acme.com/careers", "http://acme.com",
-    "acme.com/jobs/1", "https://careers.acme.com", "not a url",
+    None,
+    "",
+    "   ",
+    "https://www.acme.com/careers",
+    "http://acme.com",
+    "acme.com/jobs/1",
+    "https://careers.acme.com",
+    "not a url",
     # A shared ATS host: both helpers must drop it to ``None``.
     "https://boards.greenhouse.io/acme",
 ]
@@ -63,18 +75,22 @@ def test_migration_domain_matches_shared(url: str | None) -> None:
 
 
 def test_backfill_populates_match_key_and_domain(db) -> None:
-    db.add_all([
-        canonical.Company(
-            name_canonical="acme, inc.", display_name="Acme, Inc.",
-            website_url="https://www.acme.com/careers",
-        ),
-        canonical.Company(name_canonical="globex", display_name="Globex"),
-        # An ATS host must not be persisted as an employer domain.
-        canonical.Company(
-            name_canonical="initech", display_name="Initech",
-            website_url="https://boards.greenhouse.io/initech",
-        ),
-    ])
+    db.add_all(
+        [
+            canonical.Company(
+                name_canonical="acme, inc.",
+                display_name="Acme, Inc.",
+                website_url="https://www.acme.com/careers",
+            ),
+            canonical.Company(name_canonical="globex", display_name="Globex"),
+            # An ATS host must not be persisted as an employer domain.
+            canonical.Company(
+                name_canonical="initech",
+                display_name="Initech",
+                website_url="https://boards.greenhouse.io/initech",
+            ),
+        ]
+    )
     db.flush()
 
     _migration_module()._backfill_company_identity(db.connection())

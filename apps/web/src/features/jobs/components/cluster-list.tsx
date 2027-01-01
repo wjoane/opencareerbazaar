@@ -13,7 +13,12 @@ import { AdvancedFiltersSheet } from "./advanced-filters-sheet";
 import { ActiveFilters } from "./active-filters";
 import { searchClusters } from "../api";
 import { useIsMobile } from "@/lib/use-is-mobile";
-import { parseSearchParams, toSearchParams, toApiRequest, type FilterState } from "../filter-schema";
+import {
+  parseSearchParams,
+  toSearchParams,
+  toApiRequest,
+  type FilterState,
+} from "../filter-schema";
 
 const PAGE_SIZE = 20;
 
@@ -21,8 +26,17 @@ export function ClusterList() {
   const router = useRouter();
   const sp = useSearchParams();
   const state = useMemo(() => {
-    try { return parseSearchParams(sp ? new URLSearchParams(sp.toString()) : new URLSearchParams()); }
-    catch { return { filters: {}, sort: { field: "posted_at" as const, direction: "desc" as const }, page: 1 }; }
+    try {
+      return parseSearchParams(
+        sp ? new URLSearchParams(sp.toString()) : new URLSearchParams(),
+      );
+    } catch {
+      return {
+        filters: {},
+        sort: { field: "posted_at" as const, direction: "desc" as const },
+        page: 1,
+      };
+    }
   }, [sp]);
 
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -35,8 +49,16 @@ export function ClusterList() {
   });
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
-  const advancedCount = Object.keys(state.filters).filter((k) =>
-    !["q", "portal_ids", "employment_type", "remote_policy", "country_iso2", "seniority"].includes(k),
+  const advancedCount = Object.keys(state.filters).filter(
+    (k) =>
+      ![
+        "q",
+        "portal_ids",
+        "employment_type",
+        "remote_policy",
+        "country_iso2",
+        "seniority",
+      ].includes(k),
   ).length;
 
   const navigate = (next: FilterState) => {
@@ -56,7 +78,10 @@ export function ClusterList() {
         open={advancedOpen}
         state={state}
         onOpenChange={setAdvancedOpen}
-        onApply={(s) => { setAdvancedOpen(false); navigate(s); }}
+        onApply={(s) => {
+          setAdvancedOpen(false);
+          navigate(s);
+        }}
       />
       <Container className="py-6">
         <JobSearch
@@ -65,24 +90,39 @@ export function ClusterList() {
         />
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <p className="text-sm text-muted-foreground">
-            {data ? `${data.total} job${data.total === 1 ? "" : "s"}` : "Loading…"}
+            {data
+              ? `${data.total} job${data.total === 1 ? "" : "s"}`
+              : "Loading…"}
           </p>
           <ActiveFilters state={state} onChange={navigate} />
         </div>
         {isError && (
-          <div role="alert" className="rounded border border-destructive/60 bg-destructive/10 p-4">
-            Couldn&apos;t load jobs. <Button variant="link" onClick={() => refetch()}>Retry</Button>
+          <div
+            role="alert"
+            className="rounded border border-destructive/60 bg-destructive/10 p-4"
+          >
+            Couldn&apos;t load jobs.{" "}
+            <Button variant="link" onClick={() => refetch()}>
+              Retry
+            </Button>
           </div>
         )}
         {isFetching && !data && (
           <div className="space-y-3">
-            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
+            {Array.from({ length: 8 }).map((_, i) => (
+              <Skeleton key={i} className="h-24 rounded-lg" />
+            ))}
           </div>
         )}
         {data && data.items.length === 0 && (
           <div className="text-center py-16 text-muted-foreground">
             <p>No jobs match these filters.</p>
-            <Button variant="link" onClick={() => navigate({ filters: {}, sort: state.sort, page: 1 })}>
+            <Button
+              variant="link"
+              onClick={() =>
+                navigate({ filters: {}, sort: state.sort, page: 1 })
+              }
+            >
               Clear all filters
             </Button>
           </div>
@@ -90,7 +130,9 @@ export function ClusterList() {
         {data && data.items.length > 0 && (
           <ul className="space-y-3 sm:space-y-4">
             {data.items.map((item) => (
-              <li key={item.id}><ClusterRow data={item} /></li>
+              <li key={item.id}>
+                <ClusterRow data={item} />
+              </li>
             ))}
           </ul>
         )}

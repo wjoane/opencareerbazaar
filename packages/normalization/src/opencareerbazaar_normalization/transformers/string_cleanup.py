@@ -6,7 +6,11 @@ import re
 import unicodedata
 
 from opencareerbazaar_shared.logging import get_logger
-from opencareerbazaar_shared.text import collapse_blank_lines, collapse_inline_whitespace, repair_mojibake
+from opencareerbazaar_shared.text import (
+    collapse_blank_lines,
+    collapse_inline_whitespace,
+    repair_mojibake,
+)
 
 _log = get_logger("normalization")
 

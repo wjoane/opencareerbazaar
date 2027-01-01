@@ -13,22 +13,32 @@ class RegexExtractor:
 
     def extract(self, spec: FieldStrategy, ctx: ExtractorContext) -> ExtractionResult:
         if not spec.pattern:
-            return ExtractionResult(found=False, strategy=self.name,
-                                    error="regex strategy requires 'pattern'")
+            return ExtractionResult(
+                found=False, strategy=self.name, error="regex strategy requires 'pattern'"
+            )
         if not spec.path:
-            return ExtractionResult(found=False, strategy=self.name,
-                                    error="regex strategy requires 'path' to the source string")
+            return ExtractionResult(
+                found=False,
+                strategy=self.name,
+                error="regex strategy requires 'path' to the source string",
+            )
         haystack = _resolve_path(spec.path, ctx)
         if not isinstance(haystack, str):
-            return ExtractionResult(found=False, strategy=self.name,
-                                    source_path=spec.path,
-                                    error=f"path {spec.path!r} did not resolve to a string")
+            return ExtractionResult(
+                found=False,
+                strategy=self.name,
+                source_path=spec.path,
+                error=f"path {spec.path!r} did not resolve to a string",
+            )
         match = re.search(spec.pattern, haystack)
         if not match:
-            return ExtractionResult(found=False, strategy=self.name,
-                                    source_path=f"regex:{spec.pattern} on {spec.path}")
+            return ExtractionResult(
+                found=False, strategy=self.name, source_path=f"regex:{spec.pattern} on {spec.path}"
+            )
         value = match.group(1) if match.groups() else match.group(0)
         return ExtractionResult(
-            found=True, raw_value=value, strategy=self.name,
+            found=True,
+            raw_value=value,
+            strategy=self.name,
             source_path=f"regex:{spec.pattern} on {spec.path}",
         )

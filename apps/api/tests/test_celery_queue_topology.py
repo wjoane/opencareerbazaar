@@ -10,6 +10,7 @@ in ``docker-compose.yml`` (``worker`` and ``scraper-worker``). Keep the two in s
 this test fails if a routed queue has no consumer, or a consumer references a queue
 no task is routed to.
 """
+
 from app.workers.celery_app import celery_app
 
 CONSUMED_QUEUES = {

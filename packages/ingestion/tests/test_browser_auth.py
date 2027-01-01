@@ -71,9 +71,7 @@ def test_listing_browser_factory_propagates_bearer_auth(tmp_path, monkeypatch) -
         browser.close()
 
 
-def test_listing_browser_factory_scopes_auth_to_portal_origin(
-    tmp_path, monkeypatch
-) -> None:
+def test_listing_browser_factory_scopes_auth_to_portal_origin(tmp_path, monkeypatch) -> None:
     """The browser must know which origin can legitimately see Authorization.
 
     Without an ``auth_origin``, the Playwright context's
@@ -97,9 +95,7 @@ def test_listing_browser_factory_scopes_auth_to_portal_origin(
         browser.close()
 
 
-def test_listing_browser_factory_routes_through_crawler_policy(
-    tmp_path, monkeypatch
-) -> None:
+def test_listing_browser_factory_routes_through_crawler_policy(tmp_path, monkeypatch) -> None:
     """Browser navigations must consult the same policy that guards httpx GETs.
 
     ``DiscoveryService._build_listing_browser`` reads the policy off the
@@ -124,9 +120,7 @@ def test_listing_browser_factory_routes_through_crawler_policy(
         browser.close()
 
 
-def test_playwright_scraper_fetcher_scopes_auth_and_uses_policy(
-    tmp_path, monkeypatch
-) -> None:
+def test_playwright_scraper_fetcher_scopes_auth_and_uses_policy(tmp_path, monkeypatch) -> None:
     """Same wiring contract for the per-listing Playwright scraper driver."""
 
     path = tmp_path / "p.yml"

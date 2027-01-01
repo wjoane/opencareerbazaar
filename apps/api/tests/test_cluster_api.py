@@ -50,6 +50,7 @@ def _utcnow() -> datetime:
 
 def _make_cluster(session: Session, **kwargs: object) -> JobCluster:
     from opencareerbazaar_deduplication import MatchReason
+
     defaults: dict[str, object] = dict(
         match_reason=MatchReason.SINGLETON,
         merge_strategy="recency_fill",
@@ -366,9 +367,7 @@ def test_filter_education_min_ordinal(db: Session) -> None:
     db.commit()
 
     result = ClusterQueryService(db).search(
-        ClusterSearchRequest(
-            filters=ClusterFilters(education_min=EducationLevel.MASTER)
-        )
+        ClusterSearchRequest(filters=ClusterFilters(education_min=EducationLevel.MASTER))
     )
 
     assert result.total == 2
@@ -382,9 +381,7 @@ def test_filter_education_min_none_excluded(db: Session) -> None:
     db.commit()
 
     result = ClusterQueryService(db).search(
-        ClusterSearchRequest(
-            filters=ClusterFilters(education_min=EducationLevel.BACHELOR)
-        )
+        ClusterSearchRequest(filters=ClusterFilters(education_min=EducationLevel.BACHELOR))
     )
 
     assert result.total == 1
@@ -588,9 +585,7 @@ def test_filter_language_code_only_matches_any_level(db: Session) -> None:
 
     result = ClusterQueryService(db).search(
         ClusterSearchRequest(
-            filters=ClusterFilters(
-                languages=[LanguageFilter(language_iso639_1="en")]
-            )
+            filters=ClusterFilters(languages=[LanguageFilter(language_iso639_1="en")])
         )
     )
 
@@ -848,8 +843,12 @@ def test_get_cluster_detail_multiple_members(db: Session) -> None:
     portal_b = _make_portal(db, portal_id="portal-b", name="Portal B")
     company = _make_company(db)
     cluster = _make_cluster(db, title="Multi-portal Job", member_count=2)
-    _make_job(db, cluster=cluster, portal=portal_a, company=company, url="https://portal-a.com/job/1")
-    _make_job(db, cluster=cluster, portal=portal_b, company=company, url="https://portal-b.com/job/1")
+    _make_job(
+        db, cluster=cluster, portal=portal_a, company=company, url="https://portal-a.com/job/1"
+    )
+    _make_job(
+        db, cluster=cluster, portal=portal_b, company=company, url="https://portal-b.com/job/1"
+    )
     db.commit()
 
     result = ClusterQueryService(db).get(cluster.id)

@@ -97,9 +97,17 @@ def test_language_of_listing_coercer_guards_the_column():
 
 def test_registry_covers_expected_fields():
     assert set(CANONICAL_FIELD_COERCERS) == {
-        "language_of_listing", "seniority", "work_from_anywhere", "wfa_days_per_year",
-        "timezone_overlap_hours", "relocation_offered", "visa_sponsorship",
-        "experience_min_years", "experience_max_years", "education_min", "skills",
+        "language_of_listing",
+        "seniority",
+        "work_from_anywhere",
+        "wfa_days_per_year",
+        "timezone_overlap_hours",
+        "relocation_offered",
+        "visa_sponsorship",
+        "experience_min_years",
+        "experience_max_years",
+        "education_min",
+        "skills",
     }
     assert CANONICAL_FIELD_COERCERS["education_min"]("bachelor") is EducationLevel.BACHELOR
     assert CANONICAL_FIELD_COERCERS["seniority"]("senior") is Seniority.SENIOR
@@ -115,9 +123,15 @@ def test_enhancement_field_coercers_superset_of_canonical():
     assert set(CANONICAL_FIELD_COERCERS).issubset(ENHANCEMENT_FIELD_COERCERS)
     # The _assemble-only fields are added.
     for f in (
-        "employment_type", "contract_term", "remote_policy",
-        "category", "job_team", "job_department", "skills_raw",
-        "salary_equity", "salary_commission",
+        "employment_type",
+        "contract_term",
+        "remote_policy",
+        "category",
+        "job_team",
+        "job_department",
+        "skills_raw",
+        "salary_equity",
+        "salary_commission",
     ):
         assert f in ENHANCEMENT_FIELD_COERCERS
 
@@ -137,8 +151,10 @@ def test_enhancement_coercers_canonicalize_and_reject():
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        ("Customer Support, English, and Case Management",
-         ["Customer Support", "English", "Case Management"]),
+        (
+            "Customer Support, English, and Case Management",
+            ["Customer Support", "English", "Case Management"],
+        ),
         ("Python, Go and Rust", ["Python", "Go", "Rust"]),
         ("Facebook Paid Ads and Google Ads", ["Facebook Paid Ads", "Google Ads"]),
         ("Research and Development, Sales", ["Research and Development", "Sales"]),

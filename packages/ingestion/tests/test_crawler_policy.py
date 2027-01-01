@@ -67,8 +67,12 @@ def test_rate_limit_paces_consecutive_gets(tmp_path) -> None:
 
     portal = _portal(tmp_path, rpm=60)
     http = FakeHttpClient()
-    http.register("https://board.example.com/a", HttpResponse(200, "https://board.example.com/a", {}, b"ok"))
-    http.register("https://board.example.com/b", HttpResponse(200, "https://board.example.com/b", {}, b"ok"))
+    http.register(
+        "https://board.example.com/a", HttpResponse(200, "https://board.example.com/a", {}, b"ok")
+    )
+    http.register(
+        "https://board.example.com/b", HttpResponse(200, "https://board.example.com/b", {}, b"ok")
+    )
     clock = _Clock()
 
     client = PolicyHttpClient(
@@ -89,13 +93,20 @@ def test_rate_limit_paces_consecutive_gets(tmp_path) -> None:
 def test_rate_limit_no_sleep_when_interval_already_elapsed(tmp_path) -> None:
     portal = _portal(tmp_path, rpm=60)
     http = FakeHttpClient()
-    http.register("https://board.example.com/a", HttpResponse(200, "https://board.example.com/a", {}, b"ok"))
-    http.register("https://board.example.com/b", HttpResponse(200, "https://board.example.com/b", {}, b"ok"))
+    http.register(
+        "https://board.example.com/a", HttpResponse(200, "https://board.example.com/a", {}, b"ok")
+    )
+    http.register(
+        "https://board.example.com/b", HttpResponse(200, "https://board.example.com/b", {}, b"ok")
+    )
     clock = _Clock()
 
     client = PolicyHttpClient(
-        http, portal, respect_robots=False,
-        monotonic=clock.monotonic, sleep=clock.sleep,
+        http,
+        portal,
+        respect_robots=False,
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
     )
     client.get("https://board.example.com/a")
     clock.now = 2.0  # simulate 2 seconds of unrelated work

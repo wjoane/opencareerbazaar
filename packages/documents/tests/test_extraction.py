@@ -36,9 +36,7 @@ def test_happy_path_returns_validated_profile() -> None:
 
 
 def test_reply_wrapped_in_fences_still_parses() -> None:
-    client = DeterministicFakeCompletionClient(
-        default_response=f"```json\n{VALID_REPLY}\n```"
-    )
+    client = DeterministicFakeCompletionClient(default_response=f"```json\n{VALID_REPLY}\n```")
     result = _pipeline(client).run(RESUME_TEXT)
     assert result.profile is not None
 

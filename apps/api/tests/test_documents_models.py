@@ -55,14 +55,18 @@ def test_profile_version_unique_per_profile(db: Session) -> None:
     assert profile.status == ProfileStatus.EMPTY
     db.add(
         ProfileVersion(
-            profile_id=profile.id, version=1, data={"summary": "a"},
+            profile_id=profile.id,
+            version=1,
+            data={"summary": "a"},
             source=ProfileVersionSource.MANUAL_EDIT,
         )
     )
     db.commit()
     db.add(
         ProfileVersion(
-            profile_id=profile.id, version=1, data={"summary": "b"},
+            profile_id=profile.id,
+            version=1,
+            data={"summary": "b"},
             source=ProfileVersionSource.MANUAL_EDIT,
         )
     )
@@ -104,8 +108,11 @@ def test_profile_source_links_resume(db: Session) -> None:
     user = _make_user(db)
     profile = UserProfile(user_id=user.id, name="Main")
     resume = Resume(
-        user_id=user.id, original_filename="cv.pdf", content_type="application/pdf",
-        file_size_bytes=1, storage_key="k",
+        user_id=user.id,
+        original_filename="cv.pdf",
+        content_type="application/pdf",
+        file_size_bytes=1,
+        storage_key="k",
     )
     db.add_all([profile, resume])
     db.commit()
@@ -116,7 +123,9 @@ def test_profile_source_links_resume(db: Session) -> None:
 
 
 def test_user_email_unique(db: Session) -> None:
-    password_hash = "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    password_hash = (
+        "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    )
     db.add(User(email="dup@example.com", password_hash=password_hash))
     db.commit()
     db.add(User(email="dup@example.com", password_hash=password_hash))

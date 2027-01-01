@@ -93,9 +93,7 @@ def _run_normalization_pipeline(
             completion_client=completion_client,
             completion_model=settings.default_chat_model,
         )
-        return pipeline.run(
-            envelope=envelope, config=config, company_name=company_name
-        )
+        return pipeline.run(envelope=envelope, config=config, company_name=company_name)
 
 
 _AtsRuntime = tuple[dict[str, str], frozenset[str]]
@@ -135,8 +133,12 @@ def _ats_runtime(path: Path) -> _AtsRuntime:
 
 
 def _ats_detection_for(
-    session: Session, *, portal_id: str, configs: dict[str, FieldMappingConfig],
-    envelope: dict[str, Any], runtime: _AtsRuntime,
+    session: Session,
+    *,
+    portal_id: str,
+    configs: dict[str, FieldMappingConfig],
+    envelope: dict[str, Any],
+    runtime: _AtsRuntime,
 ) -> AtsDetectionResult:
     """Compute the pre-normalization ATS skip decision for a scraped listing."""
     ats_systems, active_ats = runtime
@@ -151,7 +153,10 @@ def _ats_detection_for(
 
 
 def _board_company(
-    session: Session, *, snapshot: ing.RawListingSnapshot, ats_system: str | None,
+    session: Session,
+    *,
+    snapshot: ing.RawListingSnapshot,
+    ats_system: str | None,
 ) -> Company | None:
     """The company whose ATS board this snapshot was scraped from, if any."""
     if ats_system is None or snapshot.scrape_job_uid is None:
@@ -163,17 +168,26 @@ def _board_company(
 
 
 def _normalize_and_persist(  # noqa: PLR0913
-    session: Session, *, envelope: dict[str, Any], config: FieldMappingConfig,
-    normalizer_version: str, norm_job: ing.NormalizerJob, company: Company | None,
+    session: Session,
+    *,
+    envelope: dict[str, Any],
+    config: FieldMappingConfig,
+    normalizer_version: str,
+    norm_job: ing.NormalizerJob,
+    company: Company | None,
 ) -> JobVersion | None:
     """Normalize one listing and store it under ``company`` when its owner is known."""
     nv = _run_normalization_pipeline(
-        envelope=envelope, config=config, normalizer_version=normalizer_version,
+        envelope=envelope,
+        config=config,
+        normalizer_version=normalizer_version,
         company_name=company.display_name if company else None,
     )
     return NormalizationService(session).persist(
-        nv=nv, normalizer_job_uid=norm_job.id,
-        raw_snapshot_uid=norm_job.raw_snapshot_uid, company=company,
+        nv=nv,
+        normalizer_job_uid=norm_job.id,
+        raw_snapshot_uid=norm_job.raw_snapshot_uid,
+        company=company,
     )
 
 
@@ -229,8 +243,11 @@ def normalize_listing_callable(  # noqa: PLR0913
 
             runtime = _ats_runtime(config_path)
             detection = _ats_detection_for(
-                s, portal_id=portal.portal_id, configs=configs,
-                envelope=envelope, runtime=runtime,
+                s,
+                portal_id=portal.portal_id,
+                configs=configs,
+                envelope=envelope,
+                runtime=runtime,
             )
             if detection.skipped:
                 norm_job.status = "skipped"
@@ -238,16 +255,23 @@ def normalize_listing_callable(  # noqa: PLR0913
                 s.commit()
                 task_log.info(
                     "normalization skipped (ATS detected)",
-                    normalizer_job_id=str(job_uid), reason=detection.reason,
-                    ats_system=detection.ats_system, ats_slug=detection.ats_slug,
+                    normalizer_job_id=str(job_uid),
+                    reason=detection.reason,
+                    ats_system=detection.ats_system,
+                    ats_slug=detection.ats_slug,
                 )
                 return
 
             version = _normalize_and_persist(
-                s, envelope=envelope, config=configs[portal.portal_id],
-                normalizer_version=normalizer_version, norm_job=norm_job,
+                s,
+                envelope=envelope,
+                config=configs[portal.portal_id],
+                normalizer_version=normalizer_version,
+                norm_job=norm_job,
                 company=_board_company(
-                    s, snapshot=snapshot, ats_system=runtime[0].get(portal.portal_id),
+                    s,
+                    snapshot=snapshot,
+                    ats_system=runtime[0].get(portal.portal_id),
                 ),
             )
             norm_job.status = "completed"

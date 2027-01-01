@@ -197,9 +197,7 @@ def _job(external_id: str = "1001") -> ScrapeListingJob:
 def test_rss_scraper_extracts_fields(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = _http()
-    driver = RssFeedScraperDriver(
-        http, clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc)
-    )
+    driver = RssFeedScraperDriver(http, clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc))
     result = driver.scrape(_job("1001"), portal)
     assert result.raw["title"] == "Senior Backend Engineer"
     assert "Build distributed systems" in result.raw["description_html"]
@@ -236,18 +234,21 @@ def test_rss_scraper_reuses_cached_feed(tmp_path, passthrough_policy) -> None:
 def test_rss_scraper_raises_when_id_not_in_feed(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = _http()
-    driver = RssFeedScraperDriver(
-        http, clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc)
-    )
+    driver = RssFeedScraperDriver(http, clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc))
     with pytest.raises(RuntimeError, match="could not find"):
         driver.scrape(_job("does-not-exist"), portal)
 
 
 def test_link_template_builds_the_page_url_for_feeds_with_only_an_id(tmp_path) -> None:
-    yaml_text = _PORTAL_YAML.replace(
-        'link_selector: "link"', 'link_selector: "guid"\n        link_template: "/job/{link}"', 1).replace(
-        'external_id_selector: "link"', 'external_id_selector: "guid"').replace(
-        'external_id_pattern: "-(?P<id>\\\\\\\\d+)$"\n', "")
+    yaml_text = (
+        _PORTAL_YAML.replace(
+            'link_selector: "link"',
+            'link_selector: "guid"\n        link_template: "/job/{link}"',
+            1,
+        )
+        .replace('external_id_selector: "link"', 'external_id_selector: "guid"')
+        .replace('external_id_pattern: "-(?P<id>\\\\\\\\d+)$"\n', "")
+    )
     assert "link_template" in yaml_text
     config = tmp_path / "p.yml"
     config.write_text(yaml_text, encoding="utf-8")

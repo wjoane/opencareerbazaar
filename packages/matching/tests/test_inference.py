@@ -37,9 +37,7 @@ def test_predictions_are_clipped_and_quantized() -> None:
         extractor=_FakeExtractor(),
         model=_FakeModel([1.5, -0.3, 0.4321]),
     )
-    predictions = MatchPredictor(pipeline).predict_many(
-        [_job("a"), _job("b"), _job("c")]
-    )
+    predictions = MatchPredictor(pipeline).predict_many([_job("a"), _job("b"), _job("c")])
     assert [p.score for p in predictions] == [
         Decimal("1.000"),
         Decimal("0.000"),

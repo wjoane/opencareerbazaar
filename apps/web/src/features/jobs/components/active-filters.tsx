@@ -6,7 +6,8 @@ import { toFilterChips } from "../filter-chips";
 import type { FilterState } from "../filter-schema";
 
 export function ActiveFilters({
-  state, onChange,
+  state,
+  onChange,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -23,7 +24,13 @@ export function ActiveFilters({
             type="button"
             aria-label={`Remove ${chip.label}`}
             className="rounded hover:bg-background/60"
-            onClick={() => onChange({ ...state, filters: chip.remove(state.filters), page: 1 })}
+            onClick={() =>
+              onChange({
+                ...state,
+                filters: chip.remove(state.filters),
+                page: 1,
+              })
+            }
           >
             <X className="h-3 w-3" />
           </button>

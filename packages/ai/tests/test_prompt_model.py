@@ -22,7 +22,9 @@ def test_render_substitutes_declared_vars():
 def test_undeclared_placeholder_rejected():
     with pytest.raises(ValidationError):
         PromptTemplate(
-            key="t/x", version=1, description="d",
+            key="t/x",
+            version=1,
+            description="d",
             input_vars=(),
             template="uses {extracted.foo}",
         )
@@ -31,7 +33,9 @@ def test_undeclared_placeholder_rejected():
 def test_declared_but_unused_var_rejected():
     with pytest.raises(ValidationError):
         PromptTemplate(
-            key="t/x", version=1, description="d",
+            key="t/x",
+            version=1,
+            description="d",
             input_vars=("extracted.foo",),
             template="no placeholders here",
         )
@@ -40,8 +44,11 @@ def test_declared_but_unused_var_rejected():
 def test_version_must_be_positive():
     with pytest.raises(ValidationError):
         PromptTemplate(
-            key="t/x", version=0, description="d",
-            input_vars=(), template="static",
+            key="t/x",
+            version=0,
+            description="d",
+            input_vars=(),
+            template="static",
         )
 
 

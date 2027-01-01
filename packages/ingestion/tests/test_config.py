@@ -49,19 +49,22 @@ def test_materialize_substitutes_site_only(tmp_path):
     portal = _load(tmp_path, _ATS_YAML)
     concrete = materialize_ats_portal(portal, "Deel")
     assert concrete.ats is None
-    assert concrete.discovery.start_urls == [
-        "/posting-api/job-board/Deel?includeCompensation=true"
-    ]
+    assert concrete.discovery.start_urls == ["/posting-api/job-board/Deel?includeCompensation=true"]
 
 
 def test_materialize_preserves_other_placeholders(tmp_path):
     portal = _load(tmp_path, _ATS_YAML)
-    portal = portal.model_copy(update={
-        "scraping": portal.scraping.model_copy(
-            update={"detail_url_template": "/posting/{site}/{external_id}",
-                    "input": "remote", "detail_select": None}
-        )
-    })
+    portal = portal.model_copy(
+        update={
+            "scraping": portal.scraping.model_copy(
+                update={
+                    "detail_url_template": "/posting/{site}/{external_id}",
+                    "input": "remote",
+                    "detail_select": None,
+                }
+            )
+        }
+    )
     concrete = materialize_ats_portal(portal, "Deel")
     assert concrete.scraping.detail_url_template == "/posting/Deel/{external_id}"
 

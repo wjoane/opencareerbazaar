@@ -5,6 +5,7 @@ Revises: 0007_company_match_keys
 Create Date: 2026-06-21 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union
@@ -21,9 +22,7 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     op.add_column("companies", sa.Column("ats_portal", sa.String(length=64), nullable=True))
     op.add_column("companies", sa.Column("ats_slug", sa.String(length=255), nullable=True))
-    op.create_index(
-        "ix_companies_ats_portal_slug", "companies", ["ats_portal", "ats_slug"]
-    )
+    op.create_index("ix_companies_ats_portal_slug", "companies", ["ats_portal", "ats_slug"])
 
 
 def downgrade() -> None:

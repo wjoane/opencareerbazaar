@@ -17,9 +17,22 @@ PIPELINE_ENUMS = [
     ("enum_cls", "expected_values"),
     [
         (enums.NormalizationStatus, {"pending", "completed", "failed"}),
-        (enums.ExtractionStrategy, {"jsonpath", "jmespath", "html_to_markdown",
-                                    "html_to_text", "regex", "css_selector", "xpath",
-                                    "enum_mapping", "heuristic", "llm", "literal"}),
+        (
+            enums.ExtractionStrategy,
+            {
+                "jsonpath",
+                "jmespath",
+                "html_to_markdown",
+                "html_to_text",
+                "regex",
+                "css_selector",
+                "xpath",
+                "enum_mapping",
+                "heuristic",
+                "llm",
+                "literal",
+            },
+        ),
         (enums.ValidationStatus, {"valid", "invalid", "missing", "skipped"}),
     ],
 )

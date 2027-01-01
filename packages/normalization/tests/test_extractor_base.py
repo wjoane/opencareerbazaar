@@ -10,7 +10,9 @@ def test_extractor_context_extracted_defaults_to_empty_dict() -> None:
 
 def test_extractor_context_extracted_accepts_initial_value() -> None:
     ctx = ExtractorContext(
-        raw={}, envelope={"raw": {}}, extracted={"title": "Senior Engineer"},
+        raw={},
+        envelope={"raw": {}},
+        extracted={"title": "Senior Engineer"},
     )
     assert ctx.extracted["title"] == "Senior Engineer"
 
@@ -22,14 +24,17 @@ def test_resolve_path_envelope_passthrough() -> None:
 
 def test_resolve_path_extracted_simple() -> None:
     ctx = ExtractorContext(
-        raw={}, envelope={"raw": {}}, extracted={"description_plain": "hello"},
+        raw={},
+        envelope={"raw": {}},
+        extracted={"description_plain": "hello"},
     )
     assert _resolve_path("extracted.description_plain", ctx) == "hello"
 
 
 def test_resolve_path_extracted_nested() -> None:
     ctx = ExtractorContext(
-        raw={}, envelope={"raw": {}},
+        raw={},
+        envelope={"raw": {}},
         extracted={"salary_ashby": {"currency": "EUR"}},
     )
     assert _resolve_path("extracted.salary_ashby.currency", ctx) == "EUR"
@@ -42,7 +47,8 @@ def test_resolve_path_extracted_missing_returns_none() -> None:
 
 def test_resolve_path_extracted_missing_nested_returns_none() -> None:
     ctx = ExtractorContext(
-        raw={}, envelope={"raw": {}},
+        raw={},
+        envelope={"raw": {}},
         extracted={"salary_ashby": {"currency": "EUR"}},
     )
     assert _resolve_path("extracted.salary_ashby.period", ctx) is None
@@ -55,7 +61,9 @@ def test_resolve_path_extracted_empty_suffix_returns_none() -> None:
 
 def test_resolve_path_extracted_traverses_through_non_dict_returns_none() -> None:
     ctx = ExtractorContext(
-        raw={}, envelope={"raw": {}}, extracted={"x": "not-a-dict"},
+        raw={},
+        envelope={"raw": {}},
+        extracted={"x": "not-a-dict"},
     )
     assert _resolve_path("extracted.x.y", ctx) is None
 
@@ -65,13 +73,16 @@ def test_regex_reads_from_extracted_field() -> None:
     from opencareerbazaar_normalization.extractors.regex import RegexExtractor
 
     ctx = ExtractorContext(
-        raw={}, envelope={"raw": {}},
+        raw={},
+        envelope={"raw": {}},
         extracted={"description_plain": "salary: $45000 per year"},
     )
     res = RegexExtractor().extract(
-        FieldStrategy(strategy="regex",
-                      path="extracted.description_plain",
-                      pattern=r"salary[:\s]+\$?([0-9,]+)"),
+        FieldStrategy(
+            strategy="regex",
+            path="extracted.description_plain",
+            pattern=r"salary[:\s]+\$?([0-9,]+)",
+        ),
         ctx,
     )
     assert res.found

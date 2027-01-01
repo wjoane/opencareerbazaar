@@ -138,26 +138,17 @@ def _build_summary(factory: sessionmaker[Session]) -> dict[str, Any]:
     size_buckets: Counter[str] = Counter()
     for c in clusters:
         size = c.member_count
-        bucket = (
-            "1" if size == 1
-            else "2" if size == 2
-            else "3-5" if size <= 5
-            else "6+"
-        )
+        bucket = "1" if size == 1 else "2" if size == 2 else "3-5" if size <= 5 else "6+"
         size_buckets[bucket] += 1
 
     reason_by_portal: dict[str, Counter[str]] = {}
     for reason, portal in joins:
-        reason_by_portal.setdefault(portal, Counter())[
-            reason.value if reason else "null"
-        ] += 1
+        reason_by_portal.setdefault(portal, Counter())[reason.value if reason else "null"] += 1
 
     return {
         "total_clusters": len(clusters),
         "cluster_size_histogram": dict(size_buckets),
-        "match_reason_by_portal": {
-            p: dict(counter) for p, counter in reason_by_portal.items()
-        },
+        "match_reason_by_portal": {p: dict(counter) for p, counter in reason_by_portal.items()},
     }
 
 

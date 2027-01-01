@@ -23,8 +23,7 @@ from typing import Any
 # is exercised via a session cookie, not a password login) so a static hash is
 # sufficient and keeps seeding cheap.
 PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 # skills 0.9 * 0.30 + experience 0.8 * 0.20 + location_remote 0.7 * 0.15
@@ -129,9 +128,7 @@ def make_user_with_session(s, *, email: str) -> tuple[Any, str]:
     return user, raw_token
 
 
-def make_owned_finalized_profile(
-    s, *, email: str, name: str = "Main"
-) -> tuple[uuid.UUID, str]:
+def make_owned_finalized_profile(s, *, email: str, name: str = "Main") -> tuple[uuid.UUID, str]:
     """Seed a finalized profile owned by a freshly-sessioned user.
 
     Returns ``(profile_id, raw_token)`` for driving the user-scoped matches and

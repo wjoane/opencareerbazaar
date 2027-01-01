@@ -58,31 +58,40 @@ _pg_enum_existing = _pg_enum_ref
 class JobCluster(Base):
     __tablename__ = "job_clusters"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     match_reason: Mapped[MatchReason] = mapped_column(
-        _pg_enum_new(MatchReason, "match_reason_enum"), nullable=False,
+        _pg_enum_new(MatchReason, "match_reason_enum"),
+        nullable=False,
     )
     merge_strategy: Mapped[str] = mapped_column(String(64), nullable=False)
     fingerprint_strict: Mapped[str | None] = mapped_column(Text, nullable=True)
     fingerprint_loose: Mapped[str] = mapped_column(Text, nullable=False)
     member_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     merged_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow,
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
     )
     enhanced_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     enhancer_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     enhancement_metadata: Mapped[dict[str, Any]] = mapped_column(
-        JSONB().with_variant(JSON, "sqlite"), nullable=False, default=dict,
+        JSONB().with_variant(JSON, "sqlite"),
+        nullable=False,
+        default=dict,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow,
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow,
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
+        onupdate=_utcnow,
     )
 
     title: Mapped[str] = mapped_column(Text, nullable=False)
@@ -93,36 +102,43 @@ class JobCluster(Base):
     language_of_listing: Mapped[str | None] = mapped_column(String(2), nullable=True)
 
     employment_type: Mapped[EmploymentType | None] = mapped_column(
-        _pg_enum_existing(EmploymentType, "employment_type_enum"), nullable=True,
+        _pg_enum_existing(EmploymentType, "employment_type_enum"),
+        nullable=True,
     )
     contract_term: Mapped[ContractTerm | None] = mapped_column(
-        _pg_enum_existing(ContractTerm, "contract_term_enum"), nullable=True,
+        _pg_enum_existing(ContractTerm, "contract_term_enum"),
+        nullable=True,
     )
     seniority: Mapped[Seniority | None] = mapped_column(
-        _pg_enum_existing(Seniority, "seniority_enum"), nullable=True,
+        _pg_enum_existing(Seniority, "seniority_enum"),
+        nullable=True,
     )
     category: Mapped[str | None] = mapped_column(Text, nullable=True)
     job_team: Mapped[str | None] = mapped_column(Text, nullable=True)
     job_department: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     remote_policy: Mapped[RemotePolicy | None] = mapped_column(
-        _pg_enum_existing(RemotePolicy, "remote_policy_enum"), nullable=True,
+        _pg_enum_existing(RemotePolicy, "remote_policy_enum"),
+        nullable=True,
     )
     work_from_anywhere: Mapped[WfaPolicy | None] = mapped_column(
-        _pg_enum_existing(WfaPolicy, "wfa_policy_enum"), nullable=True,
+        _pg_enum_existing(WfaPolicy, "wfa_policy_enum"),
+        nullable=True,
     )
     wfa_days_per_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     timezone_overlap_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
     relocation_offered: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     visa_sponsorship: Mapped[VisaSponsorship | None] = mapped_column(
-        _pg_enum_existing(VisaSponsorship, "visa_sponsorship_enum"), nullable=True,
+        _pg_enum_existing(VisaSponsorship, "visa_sponsorship_enum"),
+        nullable=True,
     )
 
     salary_min: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     salary_max: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     salary_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
     salary_period: Mapped[SalaryPeriod | None] = mapped_column(
-        _pg_enum_existing(SalaryPeriod, "salary_period_enum"), nullable=True,
+        _pg_enum_existing(SalaryPeriod, "salary_period_enum"),
+        nullable=True,
     )
     salary_equity: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     salary_commission: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
@@ -130,17 +146,21 @@ class JobCluster(Base):
     experience_min_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1), nullable=True)
     experience_max_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1), nullable=True)
     education_min: Mapped[EducationLevel | None] = mapped_column(
-        _pg_enum_existing(EducationLevel, "education_level_enum"), nullable=True,
+        _pg_enum_existing(EducationLevel, "education_level_enum"),
+        nullable=True,
     )
     skills: Mapped[list[str] | None] = mapped_column(
-        ARRAY(Text).with_variant(JSON, "sqlite"), nullable=True,
+        ARRAY(Text).with_variant(JSON, "sqlite"),
+        nullable=True,
     )
 
     locations: Mapped[list["JobClusterLocation"]] = relationship(
-        back_populates="cluster", cascade="all, delete-orphan",
+        back_populates="cluster",
+        cascade="all, delete-orphan",
     )
     languages: Mapped[list["JobClusterLanguage"]] = relationship(
-        back_populates="cluster", cascade="all, delete-orphan",
+        back_populates="cluster",
+        cascade="all, delete-orphan",
     )
 
     __table_args__ = (
@@ -168,12 +188,12 @@ class JobCluster(Base):
 class JobClusterLocation(Base):
     __tablename__ = "job_cluster_locations"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     cluster_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("job_clusters.id", ondelete="CASCADE"),
-        nullable=False, index=True,
+        Uuid(as_uuid=True),
+        ForeignKey("job_clusters.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     country_iso2: Mapped[str | None] = mapped_column(String(2), nullable=True)
     region: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -187,22 +207,25 @@ class JobClusterLocation(Base):
 class JobClusterLanguage(Base):
     __tablename__ = "job_cluster_languages"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     cluster_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("job_clusters.id", ondelete="CASCADE"),
-        nullable=False, index=True,
+        Uuid(as_uuid=True),
+        ForeignKey("job_clusters.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     language_iso639_1: Mapped[str] = mapped_column(String(2), nullable=False)
     level: Mapped[CefrLevel | None] = mapped_column(
-        _pg_enum_existing(CefrLevel, "cefr_level_enum"), nullable=True,
+        _pg_enum_existing(CefrLevel, "cefr_level_enum"),
+        nullable=True,
     )
     requirement: Mapped[LanguageRequirement] = mapped_column(
-        _pg_enum_existing(LanguageRequirement, "language_requirement_enum"), nullable=False,
+        _pg_enum_existing(LanguageRequirement, "language_requirement_enum"),
+        nullable=False,
     )
     skills_breakdown: Mapped[dict[str, str] | None] = mapped_column(
-        JSONB().with_variant(JSON, "sqlite"), nullable=True,
+        JSONB().with_variant(JSON, "sqlite"),
+        nullable=True,
     )
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
 
@@ -210,7 +233,8 @@ class JobClusterLanguage(Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "cluster_id", "language_iso639_1",
+            "cluster_id",
+            "language_iso639_1",
             name="uq_job_cluster_languages_cluster_lang",
         ),
     )
@@ -219,25 +243,27 @@ class JobClusterLanguage(Base):
 class DedupJob(Base):
     __tablename__ = "dedup_jobs"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     job_version_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("job_versions.id", ondelete="CASCADE"),
-        nullable=False, unique=True,
+        Uuid(as_uuid=True),
+        ForeignKey("job_versions.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
     )
     status: Mapped[DedupJobStatus] = mapped_column(
-        _pg_enum_new(DedupJobStatus, "dedup_job_status_enum"), nullable=False,
+        _pg_enum_new(DedupJobStatus, "dedup_job_status_enum"),
+        nullable=False,
     )
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     enqueued_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow,
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
     )
     processed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
 
-    __table_args__ = (
-        Index("ix_dedup_jobs_status_enqueued", "status", "enqueued_at"),
-    )
+    __table_args__ = (Index("ix_dedup_jobs_status_enqueued", "status", "enqueued_at"),)

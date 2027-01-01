@@ -4,8 +4,10 @@ from app.core.config import Settings
 def test_llm_settings_defaults(monkeypatch):
     # Clear any values the container injects via .env so we assert the code defaults.
     for var in [
-        "LITELLM_BASE_URL", "LITELLM_MASTER_KEY",
-        "DEFAULT_CHAT_MODEL", "LLM_COMPLETION_TIMEOUT_SECONDS",
+        "LITELLM_BASE_URL",
+        "LITELLM_MASTER_KEY",
+        "DEFAULT_CHAT_MODEL",
+        "LLM_COMPLETION_TIMEOUT_SECONDS",
     ]:
         monkeypatch.delenv(var, raising=False)
     s = Settings(_env_file=None)

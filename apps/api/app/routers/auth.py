@@ -160,9 +160,7 @@ async def change_password(
         log.warn("change password rate limited")
         raise HTTPException(status_code=429, detail="Too many attempts") from err
     except InvalidCredentials as err:
-        raise HTTPException(
-            status_code=403, detail="Current password is incorrect"
-        ) from err
+        raise HTTPException(status_code=403, detail="Current password is incorrect") from err
     log.info("password changed", user_id=str(user.id))
 
 
@@ -192,7 +190,7 @@ async def logout(
     if token:
         AuthService(session, get_limiter(), get_hasher()).logout(token)
 
-    response = Response(content='{}', media_type="application/json")
+    response = Response(content="{}", media_type="application/json")
     clear_session_cookie(response)
     return response
 

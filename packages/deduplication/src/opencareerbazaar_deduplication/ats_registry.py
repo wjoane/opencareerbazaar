@@ -6,6 +6,7 @@ both *detect* (extract a company slug from a posting URL) and *scrape* via a
 templated portal. The deduplication domain denylist is derived from this
 registry's hosts — see ``company_identity.py``.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -36,7 +37,7 @@ def _first_path_segment(url: str) -> str | None:
 def _lever_slug(url: str) -> str | None:
     path = urlsplit(url).path.lstrip("/")
     if path.startswith("v0/postings/"):
-        path = path[len("v0/postings/"):]
+        path = path[len("v0/postings/") :]
     seg = path.split("/", 1)[0]
     return seg or None
 
@@ -74,9 +75,7 @@ ATS_REGISTRY: dict[str, AtsSystem] = {
     "ashby": AtsSystem("ashby", ("ashbyhq.com",), _first_path_segment),
     "lever": AtsSystem("lever", ("lever.co",), _lever_slug),
     "greenhouse": AtsSystem("greenhouse", ("greenhouse.io",), _greenhouse_slug),
-    "smartrecruiters": AtsSystem(
-        "smartrecruiters", ("smartrecruiters.com",), _first_path_segment
-    ),
+    "smartrecruiters": AtsSystem("smartrecruiters", ("smartrecruiters.com",), _first_path_segment),
     "recruitee": AtsSystem("recruitee", ("recruitee.com",), _recruitee_slug),
     "workable": AtsSystem("workable", ("workable.com",), _workable_slug),
 }

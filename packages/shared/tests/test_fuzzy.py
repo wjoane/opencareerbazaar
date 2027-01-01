@@ -130,5 +130,5 @@ def test_matcher_distance_helper_normalizes() -> None:
 def test_matcher_exact_short_input_matches_despite_min_length_gate() -> None:
     """Exact normalized pairs must match even when below min_length."""
     m = FuzzyStringMatcher(_ENUM_CFG)  # min_length=5
-    assert m.matches("PT", "PT") is True    # len 2, would fail the gate without exact check
-    assert m.matches("PT", "px") is False   # non-identical short pair still blocked
+    assert m.matches("PT", "PT") is True  # len 2, would fail the gate without exact check
+    assert m.matches("PT", "px") is False  # non-identical short pair still blocked

@@ -20,7 +20,8 @@ class JsonPathExtractor:
     def extract(self, spec: FieldStrategy, ctx: ExtractorContext) -> ExtractionResult:
         if not spec.path:
             return ExtractionResult(
-                found=False, strategy=self.name,
+                found=False,
+                strategy=self.name,
                 error="jsonpath strategy requires 'path'",
             )
         value: Any = _resolve_path(spec.path, ctx)

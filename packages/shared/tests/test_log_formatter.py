@@ -10,8 +10,14 @@ TS = datetime(2026, 5, 30, 14, 25, 43, 83_000)
 
 def _record(**kw):
     base = {
-        "timestamp": TS, "level": LogLevel.INFO, "component": "auth", "domain": "login",
-        "message": "User login succeeded", "context": {}, "correlation_id": None, "exc": None,
+        "timestamp": TS,
+        "level": LogLevel.INFO,
+        "component": "auth",
+        "domain": "login",
+        "message": "User login succeeded",
+        "context": {},
+        "correlation_id": None,
+        "exc": None,
     }
     base.update(kw)
     return LogRecord(**base)
@@ -29,12 +35,14 @@ def test_correlation_in_own_bracket_before_message():
 
 def test_context_rendered_at_end():
     line = LineFormatter().format(
-        _record(level=LogLevel.DEBUG, message="Validating login request",
-                context={"username": "jdoe", "method": "password"})
+        _record(
+            level=LogLevel.DEBUG,
+            message="Validating login request",
+            context={"username": "jdoe", "method": "password"},
+        )
     )
     assert line == (
-        "2026-05-30T14:25:43.083 DEBUG    Validating login request "
-        "[username=jdoe, method=password]"
+        "2026-05-30T14:25:43.083 DEBUG    Validating login request [username=jdoe, method=password]"
     )
 
 

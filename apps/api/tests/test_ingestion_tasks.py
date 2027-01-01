@@ -4,6 +4,7 @@ Focuses on behaviours the task layer adds on top of the M7 services —
 chiefly the safety guards needed for the scheduler ticks that run every
 hour (incremental) and day (full) in the dev compose stack.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,9 +20,7 @@ from app.workers.ingestion_tasks import (
 )
 
 
-def test_dispatch_full_no_ops_when_portals_config_missing(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_dispatch_full_no_ops_when_portals_config_missing(tmp_path: Path, monkeypatch) -> None:
     missing = tmp_path / "does-not-exist.yml"
     monkeypatch.setattr(settings, "portals_config_path", str(missing))
     monkeypatch.setattr(ingestion_tasks, "_missing_portals_paths_warned", set())
@@ -41,9 +40,7 @@ def test_dispatch_incremental_no_ops_when_portals_config_missing(
     assert result == {"due": 0, "dispatched": [], "reason": "config_missing"}
 
 
-def test_dispatch_warns_once_per_missing_path(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_dispatch_warns_once_per_missing_path(tmp_path: Path, monkeypatch) -> None:
     """Missing config emits one warning per distinct path regardless of how many ticks fire."""
     missing_a = tmp_path / "a.yml"
     missing_b = tmp_path / "b.yml"
@@ -62,15 +59,12 @@ def test_dispatch_warns_once_per_missing_path(
         assert logger_mock.warn.call_count == 2
 
         warned_paths = {
-            call.kwargs.get("portals_config_path")
-            for call in logger_mock.warn.call_args_list
+            call.kwargs.get("portals_config_path") for call in logger_mock.warn.call_args_list
         }
         assert warned_paths == {str(missing_a), str(missing_b)}
 
 
-def test_dispatch_rewarns_when_path_disappears_again(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_dispatch_rewarns_when_path_disappears_again(tmp_path: Path, monkeypatch) -> None:
     """missing → exists → missing should warn twice for the same path."""
     path = tmp_path / "portals.yml"
     monkeypatch.setattr(settings, "portals_config_path", str(path))
@@ -105,9 +99,7 @@ def test_dispatch_rewarns_when_path_disappears_again(
         assert logger_mock.warn.call_count == 2
 
 
-def test_dispatch_full_calls_full_discovery_for_due_portals(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_dispatch_full_calls_full_discovery_for_due_portals(tmp_path: Path, monkeypatch) -> None:
     path = tmp_path / "portals.yml"
     path.write_text("version: 1\nportals: []\n")
     monkeypatch.setattr(settings, "portals_config_path", str(path))
@@ -133,12 +125,8 @@ def test_dispatch_full_calls_full_discovery_for_due_portals(
     assert result["due"] == 2
     assert len(result["dispatched"]) == 2
     assert mock_send.call_count == 2
-    mock_send.assert_any_call(
-        args=("portal-a",), expires=full_scan_check_minutes * 60
-    )
-    mock_send.assert_any_call(
-        args=("portal-b",), expires=full_scan_check_minutes * 60
-    )
+    mock_send.assert_any_call(args=("portal-a",), expires=full_scan_check_minutes * 60)
+    mock_send.assert_any_call(args=("portal-b",), expires=full_scan_check_minutes * 60)
 
 
 def test_dispatch_incremental_calls_incremental_discovery_for_due_portals(
@@ -205,6 +193,7 @@ def test_run_full_discovery_logs_under_portal_domain(monkeypatch, log_records) -
 
 def test_dispatch_due_scrape_jobs_no_ops_when_config_missing(monkeypatch) -> None:
     import app.workers.ingestion_tasks as t
+
     monkeypatch.setattr(t.settings, "portals_config_path", "/nonexistent.yml")
     assert t.dispatch_due_scrape_jobs()["reason"] == "config_missing"
 
@@ -222,12 +211,15 @@ def test_finished_scrape_releases_the_next_one_when_the_portal_is_free(monkeypat
 
     dispatcher = SimpleNamespace(seconds_until_next_release=lambda _portal: 3.0)
     followed: list[tuple[tuple[str, ...], float]] = []
-    monkeypatch.setattr(t, "build_scrape_worker", lambda **_: SimpleNamespace(run_one=lambda *_: None))
+    monkeypatch.setattr(
+        t, "build_scrape_worker", lambda **_: SimpleNamespace(run_one=lambda *_: None)
+    )
     monkeypatch.setattr(t, "_portal_id_for_job", lambda _id: "p")
     monkeypatch.setattr(t, "_find_portal", lambda _pid: SimpleNamespace(id="p"))
     monkeypatch.setattr(t, "build_dispatch_service", lambda **_: dispatcher)
     monkeypatch.setattr(
-        t.dispatch_next_scrape_job, "apply_async",
+        t.dispatch_next_scrape_job,
+        "apply_async",
         lambda *, args, countdown: followed.append((args, countdown)),
     )
 

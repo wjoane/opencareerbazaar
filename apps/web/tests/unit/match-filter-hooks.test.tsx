@@ -31,7 +31,11 @@ describe("match-filter api client", () => {
 
   it("PUT sends the filters as the raw request body", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({ profile_id: "p1", filters: SAVED_FILTERS, updated_at: "2026-02-01T00:00:00Z" }),
+      jsonResponse({
+        profile_id: "p1",
+        filters: SAVED_FILTERS,
+        updated_at: "2026-02-01T00:00:00Z",
+      }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -44,7 +48,9 @@ describe("match-filter api client", () => {
   });
 
   it("DELETE resolves on a 204 response with an empty body", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(deleteMatchFilter("p1")).resolves.toBeUndefined();
@@ -70,7 +76,11 @@ describe("match-filter hooks", () => {
         );
       }
       return Promise.resolve(
-        jsonResponse({ profile_id: "p1", filters: SAVED_FILTERS, updated_at: "2026-02-01T00:00:00Z" }),
+        jsonResponse({
+          profile_id: "p1",
+          filters: SAVED_FILTERS,
+          updated_at: "2026-02-01T00:00:00Z",
+        }),
       );
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -88,14 +98,22 @@ describe("match-filter hooks", () => {
     mutation.result.current.mutate(edited);
     await waitFor(() => expect(mutation.result.current.isSuccess).toBe(true));
 
-    const putCall = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+    const putCall = fetchMock.mock.calls.find(
+      ([, init]) => init?.method === "PUT",
+    );
     expect(putCall).toBeDefined();
     expect(JSON.parse(putCall![1]!.body as string)).toEqual(edited);
-    expect(client.getQueryData(["match-filter", "p1"])).toMatchObject({ filters: edited });
+    expect(client.getQueryData(["match-filter", "p1"])).toMatchObject({
+      filters: edited,
+    });
   });
 
   it("treats a 404 as no saved filter and resolves to null", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ detail: "Match filter not found" }, 404));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse({ detail: "Match filter not found" }, 404),
+      );
     vi.stubGlobal("fetch", fetchMock);
     const { wrapper } = createWrapper();
 

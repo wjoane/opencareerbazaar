@@ -18,6 +18,7 @@ Revises: 0014_user_auth
 Create Date: 2026-07-12 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union
@@ -39,9 +40,7 @@ def upgrade() -> None:
     # PostgreSQL-only.
     if bind.dialect.name == "postgresql":
         with op.get_context().autocommit_block():
-            op.execute(
-                "ALTER TYPE profile_status_enum ADD VALUE IF NOT EXISTS 'finalized'"
-            )
+            op.execute("ALTER TYPE profile_status_enum ADD VALUE IF NOT EXISTS 'finalized'")
 
     op.add_column(
         "user_profiles",

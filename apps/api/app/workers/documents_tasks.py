@@ -62,9 +62,7 @@ def _default_pipeline_factory() -> ProfileExtractionPipeline:
     )
 
 
-def _load(
-    s: Session, resume_id: uuid.UUID, profile_id: uuid.UUID
-) -> tuple[Resume, UserProfile]:
+def _load(s: Session, resume_id: uuid.UUID, profile_id: uuid.UUID) -> tuple[Resume, UserProfile]:
     """Load the resume/profile pair, honoring soft deletion like the service layer.
 
     A soft-deleted profile is treated as missing: there is nothing to mark
@@ -76,11 +74,7 @@ def _load(
     profile = s.get(UserProfile, profile_id)
     if profile is None or profile.deleted_at is not None:
         raise _TargetMissing(f"profile {profile_id} not found")
-    if (
-        resume is None
-        or resume.deleted_at is not None
-        or not (resume.parsed_text or "").strip()
-    ):
+    if resume is None or resume.deleted_at is not None or not (resume.parsed_text or "").strip():
         _mark_failed(s, profile)
         raise _TargetMissing(f"resume {resume_id} not found or has no parsed text")
     return resume, profile

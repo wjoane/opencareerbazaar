@@ -19,7 +19,9 @@ describe("<Header>", () => {
     } as ReturnType<typeof useCurrentUser>);
     render(<Header />);
 
-    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Admin");
+    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(
+      "Admin",
+    );
   });
 
   it("names the phone menu for screen readers", async () => {
@@ -27,6 +29,8 @@ describe("<Header>", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
 
-    expect(await screen.findByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("dialog", { name: "Menu" }),
+    ).toBeInTheDocument();
   });
 });

@@ -99,7 +99,9 @@ export function setMatchFeedback(
   );
 }
 
-export function getMatchFilter(profileId: string): Promise<MatchFilterResponse> {
+export function getMatchFilter(
+  profileId: string,
+): Promise<MatchFilterResponse> {
   return apiFetch(`/api/v1/profiles/${profileId}/match-filter`);
 }
 

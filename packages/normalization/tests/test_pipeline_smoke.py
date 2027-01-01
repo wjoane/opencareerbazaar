@@ -14,18 +14,25 @@ from opencareerbazaar_normalization.extractors.enum_fuzzy import EnumFuzzyDefaul
 
 
 def test_lever_minimal() -> None:
-    cfg = FieldMappingConfig.model_validate({
-        "fields": {
-            "title":            [{"strategy": "jsonpath", "path": "raw.title"}],
-            "company_name":     [{"strategy": "jsonpath", "path": "raw.company"}],
-            "description_html": [{"strategy": "jsonpath", "path": "raw.description_html"}],
-            "apply_url":        [{"strategy": "jsonpath", "path": "raw.apply_url"}],
-            "posted_at":        [{"strategy": "jsonpath", "path": "raw.posted_at"}],
-            "primary_location": [{"strategy": "jsonpath", "path": "raw.location"}],
-            "employment_type":  [{"strategy": "enum_mapping", "path": "raw.commitment",
-                                  "mapping": {"Full-time": "full_time"}}],
-        },
-    })
+    cfg = FieldMappingConfig.model_validate(
+        {
+            "fields": {
+                "title": [{"strategy": "jsonpath", "path": "raw.title"}],
+                "company_name": [{"strategy": "jsonpath", "path": "raw.company"}],
+                "description_html": [{"strategy": "jsonpath", "path": "raw.description_html"}],
+                "apply_url": [{"strategy": "jsonpath", "path": "raw.apply_url"}],
+                "posted_at": [{"strategy": "jsonpath", "path": "raw.posted_at"}],
+                "primary_location": [{"strategy": "jsonpath", "path": "raw.location"}],
+                "employment_type": [
+                    {
+                        "strategy": "enum_mapping",
+                        "path": "raw.commitment",
+                        "mapping": {"Full-time": "full_time"},
+                    }
+                ],
+            },
+        }
+    )
     envelope = {
         "schema_version": 1,
         "portal_id": "lever-palantir",
@@ -60,12 +67,15 @@ def test_lever_minimal() -> None:
 
 def _employment_type_envelope(raw_commitment: str) -> dict:
     return {
-        "portal_id": "lever-palantir", "external_id": "abc",
+        "portal_id": "lever-palantir",
+        "external_id": "abc",
         "canonical_url": "https://jobs.lever.co/palantir/abc",
         "content_hash": "sha256:deadbeef",
         "raw": {
-            "title": "Senior Engineer", "company": "Palantir",
-            "description_html": "<p>Hello.</p>", "commitment": raw_commitment,
+            "title": "Senior Engineer",
+            "company": "Palantir",
+            "description_html": "<p>Hello.</p>",
+            "commitment": raw_commitment,
         },
     }
 
@@ -75,19 +85,24 @@ def test_inline_mapping_drives_normalization_end_to_end() -> None:
     exact-match shorthand that still inherits the global fuzzy defaults, so a
     near-miss (edit distance 1) resolves too."""
     base_fields = {
-        "title":            [{"strategy": "jsonpath", "path": "raw.title"}],
-        "company_name":     [{"strategy": "jsonpath", "path": "raw.company"}],
+        "title": [{"strategy": "jsonpath", "path": "raw.title"}],
+        "company_name": [{"strategy": "jsonpath", "path": "raw.company"}],
         "description_html": [{"strategy": "jsonpath", "path": "raw.description_html"}],
     }
-    cfg = FieldMappingConfig.model_validate({
-        "fields": {
-            **base_fields,
-            "employment_type": [
-                {"strategy": "enum_mapping", "path": "raw.commitment",
-                 "mapping": {"Full-time": "full_time", "Part-time": "part_time"}},
-            ],
-        },
-    })
+    cfg = FieldMappingConfig.model_validate(
+        {
+            "fields": {
+                **base_fields,
+                "employment_type": [
+                    {
+                        "strategy": "enum_mapping",
+                        "path": "raw.commitment",
+                        "mapping": {"Full-time": "full_time", "Part-time": "part_time"},
+                    },
+                ],
+            },
+        }
+    )
     pipeline = NormalizationPipeline(normalizer_version="0.1.0")
 
     exact = pipeline.run(envelope=_employment_type_envelope("Full-time"), config=cfg)
@@ -101,29 +116,42 @@ def test_global_max_dist_zero_disables_fuzzy() -> None:
     """The global enum edit-distance budget governs fuzziness pipeline-wide.
     Setting it to 0 makes enum matching exact-only, so a near-miss no longer
     resolves — there is no per-field/per-portal knob anymore."""
-    cfg = FieldMappingConfig.model_validate({
-        "fields": {
-            "title":            [{"strategy": "jsonpath", "path": "raw.title"}],
-            "company_name":     [{"strategy": "jsonpath", "path": "raw.company"}],
-            "description_html": [{"strategy": "jsonpath", "path": "raw.description_html"}],
-            "employment_type": [
-                {"strategy": "enum_mapping", "path": "raw.commitment",
-                 "mapping": {"Full-time": "full_time", "Part-time": "part_time"}},
-            ],
-        },
-    })
+    cfg = FieldMappingConfig.model_validate(
+        {
+            "fields": {
+                "title": [{"strategy": "jsonpath", "path": "raw.title"}],
+                "company_name": [{"strategy": "jsonpath", "path": "raw.company"}],
+                "description_html": [{"strategy": "jsonpath", "path": "raw.description_html"}],
+                "employment_type": [
+                    {
+                        "strategy": "enum_mapping",
+                        "path": "raw.commitment",
+                        "mapping": {"Full-time": "full_time", "Part-time": "part_time"},
+                    },
+                ],
+            },
+        }
+    )
     pipeline = NormalizationPipeline(
         normalizer_version="0.1.0",
         enum_fuzzy_defaults=EnumFuzzyDefaults(max_l_dist=0),
     )
 
-    assert pipeline.run(
-        envelope=_employment_type_envelope("Full-time"), config=cfg,
-    ).employment_type == EmploymentType.FULL_TIME
+    assert (
+        pipeline.run(
+            envelope=_employment_type_envelope("Full-time"),
+            config=cfg,
+        ).employment_type
+        == EmploymentType.FULL_TIME
+    )
     # With the global distance budget at 0, the near-miss no longer resolves.
-    assert pipeline.run(
-        envelope=_employment_type_envelope("Part-tim"), config=cfg,
-    ).employment_type is None
+    assert (
+        pipeline.run(
+            envelope=_employment_type_envelope("Part-tim"),
+            config=cfg,
+        ).employment_type
+        is None
+    )
 
 
 def test_invalid_url_flagged_invalid_and_emits_extraction_error() -> None:
@@ -135,17 +163,21 @@ def test_invalid_url_flagged_invalid_and_emits_extraction_error() -> None:
     """
     cfg = FieldMappingConfig(
         fields={
-            "title":            [FieldStrategy(strategy="jsonpath", path="raw.title")],
-            "company_name":     [FieldStrategy(strategy="jsonpath", path="raw.company")],
+            "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
+            "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
             "description_html": [FieldStrategy(strategy="jsonpath", path="raw.body_html")],
-            "apply_url":        [FieldStrategy(strategy="jsonpath", path="raw.apply_url")],
+            "apply_url": [FieldStrategy(strategy="jsonpath", path="raw.apply_url")],
         },
     )
     envelope = {
-        "portal_id": "p", "external_id": "x",
-        "canonical_url": "https://x", "content_hash": "h",
+        "portal_id": "p",
+        "external_id": "x",
+        "canonical_url": "https://x",
+        "content_hash": "h",
         "raw": {
-            "title": "T", "company": "C", "body_html": "<p>x</p>",
+            "title": "T",
+            "company": "C",
+            "body_html": "<p>x</p>",
             "apply_url": "javascript:alert(1)",
         },
     }
@@ -164,17 +196,21 @@ def test_invalid_url_flagged_invalid_and_emits_extraction_error() -> None:
 def test_valid_url_flagged_valid_and_records_normalized_value() -> None:
     cfg = FieldMappingConfig(
         fields={
-            "title":            [FieldStrategy(strategy="jsonpath", path="raw.title")],
-            "company_name":     [FieldStrategy(strategy="jsonpath", path="raw.company")],
+            "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
+            "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
             "description_html": [FieldStrategy(strategy="jsonpath", path="raw.body_html")],
-            "apply_url":        [FieldStrategy(strategy="jsonpath", path="raw.apply_url")],
+            "apply_url": [FieldStrategy(strategy="jsonpath", path="raw.apply_url")],
         },
     )
     envelope = {
-        "portal_id": "p", "external_id": "x",
-        "canonical_url": "https://x", "content_hash": "h",
+        "portal_id": "p",
+        "external_id": "x",
+        "canonical_url": "https://x",
+        "content_hash": "h",
         "raw": {
-            "title": "T", "company": "C", "body_html": "<p>x</p>",
+            "title": "T",
+            "company": "C",
+            "body_html": "<p>x</p>",
             "apply_url": "https://Example.COM/Apply?utm_source=x&id=1",
         },
     }
@@ -194,17 +230,21 @@ def test_derived_salary_currency_is_validated() -> None:
     salary_ashby field."""
     cfg = FieldMappingConfig(
         fields={
-            "title":            [FieldStrategy(strategy="jsonpath", path="raw.title")],
-            "company_name":     [FieldStrategy(strategy="jsonpath", path="raw.company")],
+            "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
+            "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
             "description_html": [FieldStrategy(strategy="jsonpath", path="raw.body_html")],
-            "salary_ashby":     [FieldStrategy(strategy="jsonpath", path="raw.compensation")],
+            "salary_ashby": [FieldStrategy(strategy="jsonpath", path="raw.compensation")],
         },
     )
     envelope = {
-        "portal_id": "ashby-demo", "external_id": "x",
-        "canonical_url": "https://x", "content_hash": "h",
+        "portal_id": "ashby-demo",
+        "external_id": "x",
+        "canonical_url": "https://x",
+        "content_hash": "h",
         "raw": {
-            "title": "T", "company": "C", "body_html": "<p>x</p>",
+            "title": "T",
+            "company": "C",
+            "body_html": "<p>x</p>",
             # Ashby compensation block; currencyCode is 3 letters (so
             # Pydantic accepts it) but it isn't a real ISO 4217 code.
             "compensation": {
@@ -212,7 +252,8 @@ def test_derived_salary_currency_is_validated() -> None:
                     {
                         "compensationType": "Salary",
                         "interval": "1 year",
-                        "minValue": 100000, "maxValue": 150000,
+                        "minValue": 100000,
+                        "maxValue": 150000,
                         "currencyCode": "ZZZ",
                     },
                 ],
@@ -227,8 +268,7 @@ def test_derived_salary_currency_is_validated() -> None:
     assert currency_meta["normalized_value"] == "ZZZ"
     assert currency_meta["source_path"] == "salary_ashby"
     assert any(
-        e.field == "salary_currency" and "ISO 4217" in e.reason
-        for e in nv.extraction_errors
+        e.field == "salary_currency" and "ISO 4217" in e.reason for e in nv.extraction_errors
     )
 
 
@@ -237,8 +277,8 @@ def test_pipeline_emits_fingerprint_loose() -> None:
 
     cfg = FieldMappingConfig(
         fields={
-            "title":            [FieldStrategy(strategy="jsonpath", path="raw.title")],
-            "company_name":     [FieldStrategy(strategy="jsonpath", path="raw.company")],
+            "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
+            "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
             "description_html": [FieldStrategy(strategy="jsonpath", path="raw.description_html")],
             "primary_location": [FieldStrategy(strategy="jsonpath", path="raw.location")],
         },
@@ -267,20 +307,24 @@ def test_pipeline_emits_fingerprint_loose() -> None:
 def test_missing_optional_field_records_error_and_continues() -> None:
     cfg = FieldMappingConfig(
         fields={
-            "title":            [FieldStrategy(strategy="jsonpath", path="raw.title")],
-            "company_name":     [FieldStrategy(strategy="jsonpath", path="raw.company")],
+            "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
+            "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
             "description_html": [FieldStrategy(strategy="jsonpath", path="raw.body_html")],
-            "salary_min_raw":   [FieldStrategy(strategy="regex",
-                                                path="raw.body_text",
-                                                pattern=r"\$\d+\.\d+/h")],
+            "salary_min_raw": [
+                FieldStrategy(strategy="regex", path="raw.body_text", pattern=r"\$\d+\.\d+/h")
+            ],
         },
     )
     envelope = {
-        "portal_id": "p", "external_id": "x",
-        "canonical_url": "https://x", "content_hash": "h",
+        "portal_id": "p",
+        "external_id": "x",
+        "canonical_url": "https://x",
+        "content_hash": "h",
         "raw": {
-            "title": "T", "company": "C",
-            "body_html": "<p>desc</p>", "body_text": "no salary mentioned",
+            "title": "T",
+            "company": "C",
+            "body_html": "<p>desc</p>",
+            "body_text": "no salary mentioned",
         },
     }
     pipeline = NormalizationPipeline(normalizer_version="0.1.0")

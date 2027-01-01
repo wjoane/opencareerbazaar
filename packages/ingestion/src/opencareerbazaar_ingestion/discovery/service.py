@@ -144,57 +144,90 @@ class DiscoveryService:
         self._listing_browser_factory = listing_browser_factory
 
     def run_full(
-        self, portal: PortalConfig, *,
+        self,
+        portal: PortalConfig,
+        *,
         on_page: OnPageCallback | None = None,
         resume_state: dict[str, Any] | None = None,
     ) -> DiscoveryRun:
         return self._run(
-            portal, portal.discovery, mode="full", seen_external_ids=None,
-            on_page=on_page, resume_state=resume_state,
+            portal,
+            portal.discovery,
+            mode="full",
+            seen_external_ids=None,
+            on_page=on_page,
+            resume_state=resume_state,
         )
 
     def run_incremental(
-        self, portal: PortalConfig, *,
+        self,
+        portal: PortalConfig,
+        *,
         seen_external_ids: set[str] | None = None,
         on_page: OnPageCallback | None = None,
         resume_state: dict[str, Any] | None = None,
     ) -> DiscoveryRun:
         return self._run(
-            portal, portal.discovery, mode="incremental",
+            portal,
+            portal.discovery,
+            mode="incremental",
             seen_external_ids=seen_external_ids or set(),
-            on_page=on_page, resume_state=resume_state,
+            on_page=on_page,
+            resume_state=resume_state,
         )
 
     def _request_headers(self, portal: PortalConfig) -> dict[str, str]:
         return build_request_headers(portal)
 
     def _run(
-        self, portal: PortalConfig, stage: DiscoveryStage, *,
-        mode: str, seen_external_ids: set[str] | None,
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        *,
+        mode: str,
+        seen_external_ids: set[str] | None,
         on_page: OnPageCallback | None = None,
         resume_state: dict[str, Any] | None = None,
     ) -> DiscoveryRun:
         run_id = self._run_id_factory()
         started_at = self._clock()
         get_logger("ingestion", portal.id).debug(
-            "discovery run started", portal_id=portal.id, mode=mode, run_id=run_id,
+            "discovery run started",
+            portal_id=portal.id,
+            mode=mode,
+            run_id=run_id,
         )
         if stage.requires_browser:
             return self._run_browser(
-                portal, stage, mode=mode, seen_external_ids=seen_external_ids,
-                run_id=run_id, started_at=started_at,
-                on_page=on_page, resume_state=resume_state,
+                portal,
+                stage,
+                mode=mode,
+                seen_external_ids=seen_external_ids,
+                run_id=run_id,
+                started_at=started_at,
+                on_page=on_page,
+                resume_state=resume_state,
             )
         return self._run_http(
-            portal, stage, mode=mode, seen_external_ids=seen_external_ids,
-            run_id=run_id, started_at=started_at,
-            on_page=on_page, resume_state=resume_state,
+            portal,
+            stage,
+            mode=mode,
+            seen_external_ids=seen_external_ids,
+            run_id=run_id,
+            started_at=started_at,
+            on_page=on_page,
+            resume_state=resume_state,
         )
 
     def _run_http(
-        self, portal: PortalConfig, stage: DiscoveryStage, *,
-        mode: str, seen_external_ids: set[str] | None,
-        run_id: str, started_at: datetime,
+        self,
+        portal: PortalConfig,
+        stage: DiscoveryStage,
+        *,
+        mode: str,
+        seen_external_ids: set[str] | None,
+        run_id: str,
+        started_at: datetime,
         on_page: OnPageCallback | None = None,
         resume_state: dict[str, Any] | None = None,
     ) -> DiscoveryRun:
@@ -214,26 +247,47 @@ class DiscoveryService:
             page_index_for_this = resume_page_index if index == resume_start_index else 0
             if self._walk_start_url(
                 _StartUrlWalk(
-                    portal=portal, stage=stage, start_url=start_url, start_url_index=index,
-                    max_pages=max_pages, state=state, on_page=on_page,
+                    portal=portal,
+                    stage=stage,
+                    start_url=start_url,
+                    start_url_index=index,
+                    max_pages=max_pages,
+                    state=state,
+                    on_page=on_page,
                 ),
-                strategy=strategy, log=log,
-                resume_next_url=next_url_for_this, resume_page_index=page_index_for_this,
+                strategy=strategy,
+                log=log,
+                resume_next_url=next_url_for_this,
+                resume_page_index=page_index_for_this,
             ):
                 break
 
         if resume_state is None:
             state.raise_if_unreachable()
-        log.info("discovery run complete", portal_id=portal.id, mode=mode,
-                 listings=len(state.listings), pages=len(state.fetched_urls))
+        log.info(
+            "discovery run complete",
+            portal_id=portal.id,
+            mode=mode,
+            listings=len(state.listings),
+            pages=len(state.fetched_urls),
+        )
         return DiscoveryRun(
-            portal_id=portal.id, mode=mode, run_id=run_id, started_at=started_at,
-            listings=state.listings, fetched_urls=state.fetched_urls,
+            portal_id=portal.id,
+            mode=mode,
+            run_id=run_id,
+            started_at=started_at,
+            listings=state.listings,
+            fetched_urls=state.fetched_urls,
         )
 
     def _walk_start_url(
-        self, walk: _StartUrlWalk, *, strategy: Any | None, log: Any,
-        resume_next_url: str | None, resume_page_index: int,
+        self,
+        walk: _StartUrlWalk,
+        *,
+        strategy: Any | None,
+        log: Any,
+        resume_next_url: str | None,
+        resume_page_index: int,
     ) -> bool:
         """Paginate one ``start_url``. Returns ``True`` if the run should stop entirely."""
 
@@ -252,14 +306,16 @@ class DiscoveryService:
             if current_url in self.fetch_cache:
                 response = self.fetch_cache[current_url]
             else:
-                response = self._http.get(
-                    current_url, headers=self._request_headers(portal)
-                )
+                response = self._http.get(current_url, headers=self._request_headers(portal))
                 self.fetch_cache[current_url] = response
 
             if response.status_code >= 400:
-                log.warn("page fetch failed", portal_id=portal.id,
-                         url=current_url, status_code=response.status_code)
+                log.warn(
+                    "page fetch failed",
+                    portal_id=portal.id,
+                    url=current_url,
+                    status_code=response.status_code,
+                )
                 state.record_fetch_error(response, current_url)
                 return False
             state.pages_loaded += 1
@@ -272,27 +328,31 @@ class DiscoveryService:
                 mode=state.mode,
                 seen=state.seen_external_ids,
             )
-            log.debug("page fetched", portal_id=portal.id,
-                      url=current_url, new_count=new_count)
+            log.debug("page fetched", portal_id=portal.id, url=current_url, new_count=new_count)
 
             if strategy is None or new_count == 0 or stop:
                 next_url = None
             else:
                 next_url = strategy.next_url(
-                    start_url=absolute_start, current_url=current_url,
-                    response=response, page_index=page_index,
+                    start_url=absolute_start,
+                    current_url=current_url,
+                    response=response,
+                    page_index=page_index,
                 )
                 if next_url == current_url:
                     next_url = None
 
             if walk.on_page is not None:
                 new_listings = state.listings[-new_count:] if new_count else []
-                walk.on_page(new_listings, {
-                    "start_url_index": walk.start_url_index,
-                    "next_url": next_url,
-                    "page_index": page_index + 1,
-                    "page": {"index": page_index, "url": current_url},
-                })
+                walk.on_page(
+                    new_listings,
+                    {
+                        "start_url_index": walk.start_url_index,
+                        "next_url": next_url,
+                        "page_index": page_index + 1,
+                        "page": {"index": page_index, "url": current_url},
+                    },
+                )
 
             if stop:
                 return _listing_cap_reached(stage, state.mode, state.listings)
@@ -347,11 +407,18 @@ class DiscoveryService:
                     continue
                 fast_forward = resume_page_index if index == resume_start_index else 0
                 walk = _StartUrlWalk(
-                    portal=portal, stage=stage, start_url=start_url, start_url_index=index,
-                    max_pages=max_pages, state=state, on_page=on_page,
+                    portal=portal,
+                    stage=stage,
+                    start_url=start_url,
+                    start_url_index=index,
+                    max_pages=max_pages,
+                    state=state,
+                    on_page=on_page,
                 )
                 if self._walk_start_url_browser(
-                    walk, browser=browser, browser_cfg=browser_cfg,
+                    walk,
+                    browser=browser,
+                    browser_cfg=browser_cfg,
                     fast_forward_pages=fast_forward,
                 ):
                     break
@@ -360,8 +427,12 @@ class DiscoveryService:
 
         if resume_state is None:
             state.raise_if_unreachable()
-        log.info("discovery run complete (browser)", portal_id=portal.id,
-                 mode=mode, listings=len(state.listings))
+        log.info(
+            "discovery run complete (browser)",
+            portal_id=portal.id,
+            mode=mode,
+            listings=len(state.listings),
+        )
         return DiscoveryRun(
             portal_id=portal.id,
             mode=mode,
@@ -372,8 +443,12 @@ class DiscoveryService:
         )
 
     def _walk_start_url_browser(
-        self, walk: _StartUrlWalk, *, browser: ListingPageBrowser,
-        browser_cfg: BrowserConfig, fast_forward_pages: int,
+        self,
+        walk: _StartUrlWalk,
+        *,
+        browser: ListingPageBrowser,
+        browser_cfg: BrowserConfig,
+        fast_forward_pages: int,
     ) -> bool:
         """Paginate one ``start_url`` via the browser. Returns ``True`` if the run should stop entirely."""
 
@@ -401,8 +476,13 @@ class DiscoveryService:
         # it would crash instead of harmlessly re-walking page 1.
         while page_index < fast_forward_pages and stage.pagination is not None:
             next_response = self._advance_browser_page(
-                browser=browser, stage=stage, browser_cfg=browser_cfg, response=response,
-                absolute_start=absolute_start, page_index=page_index, fetched_urls=state.fetched_urls,
+                browser=browser,
+                stage=stage,
+                browser_cfg=browser_cfg,
+                response=response,
+                absolute_start=absolute_start,
+                page_index=page_index,
+                fetched_urls=state.fetched_urls,
             )
             if next_response is None:
                 return False
@@ -428,11 +508,14 @@ class DiscoveryService:
             )
             if walk.on_page is not None:
                 new_listings = state.listings[-new_count:] if new_count else []
-                walk.on_page(new_listings, {
-                    "start_url_index": walk.start_url_index,
-                    "page_index": page_index + 1,
-                    "page": {"index": page_index, "url": response.final_url},
-                })
+                walk.on_page(
+                    new_listings,
+                    {
+                        "start_url_index": walk.start_url_index,
+                        "page_index": page_index + 1,
+                        "page": {"index": page_index, "url": response.final_url},
+                    },
+                )
             if stop:
                 return _listing_cap_reached(stage, state.mode, state.listings)
             if stage.pagination is None or new_count == 0:
@@ -475,9 +558,7 @@ class DiscoveryService:
             assert pagination.next_selector is not None
             clicked = browser.click_next(
                 pagination.next_selector,
-                wait_for_selector=(
-                    pagination.wait_for_selector or browser_cfg.wait_for_selector
-                ),
+                wait_for_selector=(pagination.wait_for_selector or browser_cfg.wait_for_selector),
                 timeout_ms=browser_cfg.navigation_timeout_ms,
             )
             if not clicked:
@@ -717,8 +798,7 @@ class DiscoveryService:
         # If a portal points items_path at a dict, callers can wrap it as a
         # single-element list; we do not silently coerce.
         raise TypeError(
-            f"items_path={items_path!r} did not resolve to a list "
-            f"(got {type(items).__name__})"
+            f"items_path={items_path!r} did not resolve to a list (got {type(items).__name__})"
         )
 
 
@@ -758,8 +838,6 @@ def _parse_datetime(value: object) -> datetime | None:
         except ValueError:
             return None
     return None
-
-
 
 
 def _resolve_rss_external_id(

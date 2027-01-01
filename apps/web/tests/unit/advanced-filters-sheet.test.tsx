@@ -3,7 +3,11 @@ import { render, screen } from "@testing-library/react";
 import { AdvancedFiltersSheet } from "@/features/jobs/components/advanced-filters-sheet";
 import type { FilterState } from "@/features/jobs/filter-schema";
 
-const baseState: FilterState = { filters: {}, sort: { field: "posted_at", direction: "desc" }, page: 1 };
+const baseState: FilterState = {
+  filters: {},
+  sort: { field: "posted_at", direction: "desc" },
+  page: 1,
+};
 
 function renderSheet(filters: FilterState["filters"] = {}) {
   return render(
@@ -30,11 +34,18 @@ describe("<AdvancedFiltersSheet>", () => {
   it("blocks Apply and shows an error when a skill is in both lists", () => {
     renderSheet({ skills: ["react"], skills_exclude: ["react"] });
     expect(screen.getByRole("button", { name: /^apply$/i })).toBeDisabled();
-    expect(screen.getByText(/both must-have and must-not-have/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/both must-have and must-not-have/i),
+    ).toBeInTheDocument();
   });
 
   it("blocks Apply and shows an error when salary min exceeds max", () => {
-    renderSheet({ salary_currency: "EUR", salary_period: "yearly", salary_min: 9000, salary_max: 1000 });
+    renderSheet({
+      salary_currency: "EUR",
+      salary_period: "yearly",
+      salary_min: 9000,
+      salary_max: 1000,
+    });
     expect(screen.getByRole("button", { name: /^apply$/i })).toBeDisabled();
     expect(screen.getByText(/less than or equal/i)).toBeInTheDocument();
   });

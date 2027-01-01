@@ -84,7 +84,9 @@ def test_login_uniform_error_for_wrong_password(client: TestClient) -> None:
     email = _unique_email()
     client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
 
-    resp = client.post("/api/v1/auth/login", json={"email": email, "password": "totally-wrong-password"})
+    resp = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "totally-wrong-password"}
+    )
     assert resp.status_code == 401
     assert resp.json()["detail"] == "invalid email or password"
 
@@ -118,7 +120,9 @@ def test_logout_revokes_the_session_row(client: TestClient) -> None:
     Regression test: a copied token must not work again after logout.
     """
     email = _unique_email()
-    register_resp = client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
+    register_resp = client.post(
+        "/api/v1/auth/register", json={"email": email, "password": PASSWORD}
+    )
     token = register_resp.cookies["ocb_session"]
 
     client.post("/api/v1/auth/logout")
@@ -143,10 +147,14 @@ def test_login_rate_limited_after_max_attempts(client: TestClient) -> None:
     email = _unique_email()
 
     for _ in range(settings.auth_rate_limit_attempts):
-        resp = client.post("/api/v1/auth/login", json={"email": email, "password": "wrong-password"})
+        resp = client.post(
+            "/api/v1/auth/login", json={"email": email, "password": "wrong-password"}
+        )
         assert resp.status_code == 401
 
-    limited_resp = client.post("/api/v1/auth/login", json={"email": email, "password": "wrong-password"})
+    limited_resp = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "wrong-password"}
+    )
     assert limited_resp.status_code == 429
 
 
@@ -190,9 +198,7 @@ def test_change_password_ends_other_sessions_and_keeps_this_one(client: TestClie
     fresh = TestClient(app)
     old_login = fresh.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
     assert old_login.status_code == 401
-    new_login = fresh.post(
-        "/api/v1/auth/login", json={"email": email, "password": new_password}
-    )
+    new_login = fresh.post("/api/v1/auth/login", json={"email": email, "password": new_password})
     assert new_login.status_code == 200
 
 

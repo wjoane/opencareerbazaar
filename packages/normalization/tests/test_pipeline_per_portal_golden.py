@@ -76,7 +76,8 @@ def _scrub(dump: dict[str, Any]) -> dict[str, Any]:
     errors = dump.get("extraction_errors")
     if isinstance(errors, list):
         dump["extraction_errors"] = [
-            err for err in errors
+            err
+            for err in errors
             if not (isinstance(err, dict) and err.get("reason") == _LLM_NOT_CONFIGURED)
         ]
     return dump

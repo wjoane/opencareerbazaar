@@ -10,7 +10,12 @@ const getBaseUrl = (): string => {
 };
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 const getCurrentPath = (): string => {
@@ -59,12 +64,17 @@ export async function apiFetch<T>(
       !window.location.pathname.startsWith("/auth/")
     ) {
       const currentPath = getCurrentPath();
-      const nextParam = currentPath ? `?next=${encodeURIComponent(currentPath)}` : "";
+      const nextParam = currentPath
+        ? `?next=${encodeURIComponent(currentPath)}`
+        : "";
       window.location.href = `/auth/sign-in${nextParam}`;
       // Prevent further execution while redirect happens
       return new Promise(() => {});
     }
-    throw new ApiError(response.status, `${response.status} ${response.statusText}`);
+    throw new ApiError(
+      response.status,
+      `${response.status} ${response.statusText}`,
+    );
   }
   if (response.status === 204) {
     return undefined as T;

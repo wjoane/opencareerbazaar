@@ -3,54 +3,56 @@ import pytest
 from app.services.ingestion._error_utils import _sanitize_error
 
 
-@pytest.mark.parametrize("error,must_contain,must_exclude", [
-    # Plain text — unchanged
-    ("Connection reset by peer", ["Connection reset by peer"], []),
-    # URL with no query string — unchanged
-    (
-        "HTTP 404 https://api.example.com/jobs/abc",
-        ["https://api.example.com/jobs/abc"],
-        [],
-    ),
-    # Non-sensitive query params preserved; sensitive value redacted
-    (
-        "HTTP 403 https://api.example.com/endpoint?api_key=mysecret&page=1",
-        ["page=1"],
-        ["mysecret"],
-    ),
-    # S3 presigned URL — signature redacted, non-sensitive param preserved
-    (
-        "NoSuchKey: https://s3.amazonaws.com/bucket/key"
-        "?X-Amz-Signature=FAKESIG&X-Amz-Expires=900",
-        ["X-Amz-Expires=900"],
-        ["FAKESIG"],
-    ),
-    # S3 credential redacted
-    (
-        "error https://s3.aws.com/b/k"
-        "?X-Amz-Credential=AKIAIOSFODNN7EXAMPLE&X-Amz-Expires=3600",
-        ["X-Amz-Expires=3600"],
-        ["AKIAIOSFODNN7EXAMPLE"],
-    ),
-    # Token param — redacted
-    (
-        "unauthorized https://api.example.com/v1?access_token=tok123&limit=50",
-        ["limit=50"],
-        ["tok123"],
-    ),
-    # Multiple URLs in one string — both sanitized
-    (
-        "retry https://a.example.com/?key=k1 then https://b.example.com/?key=k2",
-        [],
-        ["k1", "k2"],
-    ),
-    # URL embedded in parentheses — closing ')' must not be captured in URL
-    (
-        "error (https://api.example.com/?api_key=HIDDEN&page=2) retrying",
-        ["page=2", "retrying"],
-        ["HIDDEN"],
-    ),
-])
+@pytest.mark.parametrize(
+    "error,must_contain,must_exclude",
+    [
+        # Plain text — unchanged
+        ("Connection reset by peer", ["Connection reset by peer"], []),
+        # URL with no query string — unchanged
+        (
+            "HTTP 404 https://api.example.com/jobs/abc",
+            ["https://api.example.com/jobs/abc"],
+            [],
+        ),
+        # Non-sensitive query params preserved; sensitive value redacted
+        (
+            "HTTP 403 https://api.example.com/endpoint?api_key=mysecret&page=1",
+            ["page=1"],
+            ["mysecret"],
+        ),
+        # S3 presigned URL — signature redacted, non-sensitive param preserved
+        (
+            "NoSuchKey: https://s3.amazonaws.com/bucket/key"
+            "?X-Amz-Signature=FAKESIG&X-Amz-Expires=900",
+            ["X-Amz-Expires=900"],
+            ["FAKESIG"],
+        ),
+        # S3 credential redacted
+        (
+            "error https://s3.aws.com/b/k?X-Amz-Credential=AKIAIOSFODNN7EXAMPLE&X-Amz-Expires=3600",
+            ["X-Amz-Expires=3600"],
+            ["AKIAIOSFODNN7EXAMPLE"],
+        ),
+        # Token param — redacted
+        (
+            "unauthorized https://api.example.com/v1?access_token=tok123&limit=50",
+            ["limit=50"],
+            ["tok123"],
+        ),
+        # Multiple URLs in one string — both sanitized
+        (
+            "retry https://a.example.com/?key=k1 then https://b.example.com/?key=k2",
+            [],
+            ["k1", "k2"],
+        ),
+        # URL embedded in parentheses — closing ')' must not be captured in URL
+        (
+            "error (https://api.example.com/?api_key=HIDDEN&page=2) retrying",
+            ["page=2", "retrying"],
+            ["HIDDEN"],
+        ),
+    ],
+)
 def test_sanitize_error(error: str, must_contain: list, must_exclude: list) -> None:
     result = _sanitize_error(error)
     for fragment in must_contain:
@@ -71,6 +73,6 @@ def test_sanitize_before_truncation() -> None:
     padding = "x" * 1960
     secret_url = "https://api.example.com/?api_key=SECRET" + "Y" * 100
     error = padding + secret_url
-    assert "SECRET" in error[:2000]          # confirm the secret is in the raw window
+    assert "SECRET" in error[:2000]  # confirm the secret is in the raw window
     sanitized = _sanitize_error(error)
     assert "SECRET" not in sanitized[:2000]  # must be gone after sanitize

@@ -43,7 +43,9 @@ def session(tmp_path):
     eng.dispose()
 
 
-def _seed_cluster(session_factory, *, seniority=None, with_outbox: bool = True, portal_id: str = "test-portal") -> uuid.UUID:
+def _seed_cluster(
+    session_factory, *, seniority=None, with_outbox: bool = True, portal_id: str = "test-portal"
+) -> uuid.UUID:
     with session_factory() as s:
         # Create portal
         portal = IngestionPortal(
@@ -111,7 +113,8 @@ def test_fills_gap_and_completes(session, monkeypatch):
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
-        et, "_build_completion_client",
+        et,
+        "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(
             default_response=json.dumps({"seniority": "senior"})
         ),
@@ -119,7 +122,9 @@ def test_fills_gap_and_completes(session, monkeypatch):
     cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=CONFIG_PATH,
     )
 
     with session() as s:
@@ -136,10 +141,12 @@ def test_stated_languages_are_saved_as_rows_and_not_asked_again(session, monkeyp
 
     client = DeterministicFakeCompletionClient(
         default_response=json.dumps(
-            {"languages": [
-                {"language": "en", "level": "C1", "requirement": "required"},
-                {"language": "German", "level": None, "requirement": "preferred"},
-            ]}
+            {
+                "languages": [
+                    {"language": "en", "level": "C1", "requirement": "required"},
+                    {"language": "German", "level": None, "requirement": "preferred"},
+                ]
+            }
         )
     )
     monkeypatch.setattr(et, "_build_completion_client", lambda: client)
@@ -147,7 +154,9 @@ def test_stated_languages_are_saved_as_rows_and_not_asked_again(session, monkeyp
 
     for _ in range(2):
         et.enhance_cluster_callable(
-            cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+            cluster_id=str(cluster_id),
+            session_factory=session,
+            config_path=CONFIG_PATH,
         )
 
     with session() as s:
@@ -163,7 +172,8 @@ def test_prefilled_field_is_not_overwritten(session, monkeypatch):
     from opencareerbazaar_shared.enums import Seniority
 
     monkeypatch.setattr(
-        et, "_build_completion_client",
+        et,
+        "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(
             default_response=json.dumps({"seniority": "junior"})
         ),
@@ -171,7 +181,9 @@ def test_prefilled_field_is_not_overwritten(session, monkeypatch):
     cluster_id = _seed_cluster(session, seniority=Seniority.SENIOR, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=CONFIG_PATH,
     )
 
     with session() as s:
@@ -185,7 +197,8 @@ def test_stored_bound_outside_the_configured_fields_still_limits_a_range(
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
-        et, "_build_completion_client",
+        et,
+        "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(
             default_response=json.dumps({"salary_min": 60000, "seniority": "senior"})
         ),
@@ -204,7 +217,9 @@ def test_stored_bound_outside_the_configured_fields_still_limits_a_range(
     )
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=cfg,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=cfg,
     )
 
     with session() as s:
@@ -221,14 +236,14 @@ def test_no_enhancement_config_skips(session, monkeypatch, tmp_path):
     cfg = tmp_path / "portals.yml"
     # Portal exists but has no enhancement block
     cfg.write_text(
-        "portals:\n"
-        "  - id: test-portal\n"
-        "    name: Test Portal\n",
+        "portals:\n  - id: test-portal\n    name: Test Portal\n",
         encoding="utf-8",
     )
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=cfg,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=cfg,
     )
 
     with session() as s:
@@ -248,7 +263,9 @@ def test_permanent_llm_failure_leaves_gap_null_but_completes(session, monkeypatc
     cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=CONFIG_PATH,
     )
 
     with session() as s:
@@ -262,7 +279,8 @@ def test_coercion_error_recorded_in_enhancement_metadata(session, monkeypatch):
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
-        et, "_build_completion_client",
+        et,
+        "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(
             default_response=json.dumps({"seniority": "wizard"})
         ),
@@ -270,7 +288,9 @@ def test_coercion_error_recorded_in_enhancement_metadata(session, monkeypatch):
     cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=CONFIG_PATH,
     )
 
     with session() as s:
@@ -284,7 +304,8 @@ def test_missing_cluster_marks_failed_no_retry(session, monkeypatch):
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
-        et, "_build_completion_client",
+        et,
+        "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(default_response="{}"),
     )
     # An EnhancerJob whose cluster never existed: a permanent condition. The
@@ -295,7 +316,9 @@ def test_missing_cluster_marks_failed_no_retry(session, monkeypatch):
         s.commit()
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=CONFIG_PATH,
     )
 
     with session() as s:
@@ -318,7 +341,9 @@ def test_transient_llm_failure_marks_failed_and_reraises(session, monkeypatch):
     # A transient gateway failure must propagate so Celery autoretries.
     with pytest.raises(CompletionError):
         et.enhance_cluster_callable(
-            cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+            cluster_id=str(cluster_id),
+            session_factory=session,
+            config_path=CONFIG_PATH,
         )
 
     with session() as s:
@@ -332,7 +357,8 @@ def test_malformed_config_block_marks_failed_no_retry(session, monkeypatch, tmp_
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
-        et, "_build_completion_client",
+        et,
+        "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(default_response="{}"),
     )
     cluster_id = _seed_cluster(session)
@@ -350,7 +376,9 @@ def test_malformed_config_block_marks_failed_no_retry(session, monkeypatch, tmp_
     )
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=bad_cfg,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=bad_cfg,
     )
 
     with session() as s:
@@ -363,7 +391,8 @@ def test_missing_config_file_marks_failed_no_retry(session, monkeypatch):
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
-        et, "_build_completion_client",
+        et,
+        "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(default_response="{}"),
     )
     cluster_id = _seed_cluster(session, portal_id="test-portal")
@@ -371,7 +400,8 @@ def test_missing_config_file_marks_failed_no_retry(session, monkeypatch):
     # A missing portals config FILE is permanent: the callable returns normally
     # (no exception -> Celery does not autoretry) and marks the row failed.
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session,
+        cluster_id=str(cluster_id),
+        session_factory=session,
         config_path="/nonexistent/portals.yml",
     )
 
@@ -387,7 +417,8 @@ def test_enhancement_logs_under_enhancement_component(session, monkeypatch, log_
     import app.workers.enhancement_tasks as et
 
     monkeypatch.setattr(
-        et, "_build_completion_client",
+        et,
+        "_build_completion_client",
         lambda: DeterministicFakeCompletionClient(
             default_response=json.dumps({"seniority": "senior"})
         ),
@@ -395,7 +426,9 @@ def test_enhancement_logs_under_enhancement_component(session, monkeypatch, log_
     cluster_id = _seed_cluster(session, portal_id="lever-palantir")
 
     et.enhance_cluster_callable(
-        cluster_id=str(cluster_id), session_factory=session, config_path=CONFIG_PATH,
+        cluster_id=str(cluster_id),
+        session_factory=session,
+        config_path=CONFIG_PATH,
     )
 
     applied = [r for r in log_records if r.message == "enhancement applied"]

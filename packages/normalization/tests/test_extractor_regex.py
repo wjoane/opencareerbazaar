@@ -12,8 +12,7 @@ def _ctx(raw: dict) -> ExtractorContext:
 def test_extracts_first_match() -> None:
     ext = RegexExtractor()
     res = ext.extract(
-        FieldStrategy(strategy="regex", path="raw.body_text",
-                      pattern=r"€\s*([\d.,]+)\s*/\s*u"),
+        FieldStrategy(strategy="regex", path="raw.body_text", pattern=r"€\s*([\d.,]+)\s*/\s*u"),
         _ctx({"body_text": "Een loon vanaf €18,68/u + 11% ploegenpremie."}),
     )
     assert res.found

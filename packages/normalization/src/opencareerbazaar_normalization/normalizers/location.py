@@ -23,9 +23,57 @@ from ..contracts import NormalizedLocation
 _log = get_logger("normalization")
 
 _US_STATES = {
-    "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS",
-    "KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY",
-    "NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY","DC",
+    "AL",
+    "AK",
+    "AZ",
+    "AR",
+    "CA",
+    "CO",
+    "CT",
+    "DE",
+    "FL",
+    "GA",
+    "HI",
+    "ID",
+    "IL",
+    "IN",
+    "IA",
+    "KS",
+    "KY",
+    "LA",
+    "ME",
+    "MD",
+    "MA",
+    "MI",
+    "MN",
+    "MS",
+    "MO",
+    "MT",
+    "NE",
+    "NV",
+    "NH",
+    "NJ",
+    "NM",
+    "NY",
+    "NC",
+    "ND",
+    "OH",
+    "OK",
+    "OR",
+    "PA",
+    "RI",
+    "SC",
+    "SD",
+    "TN",
+    "TX",
+    "UT",
+    "VT",
+    "VA",
+    "WA",
+    "WV",
+    "WI",
+    "WY",
+    "DC",
 }
 _ANYWHERE_RE = re.compile(
     r"^\s*(anywhere(?:\s+in\s+the\s+world)?|worldwide|remote\s*-\s*worldwide|global)\s*$",
@@ -39,8 +87,12 @@ _POSTAL_PREFIX_RE = re.compile(r"^\s*\d{4,5}\s*[-–]\s*(.+)$")
 
 
 _COUNTRY_ALIASES = {
-    "uk": "GB", "south korea": "KR", "turkey": "TR",
-    "sverige": "SE", "norge": "NO", "danmark": "DK",
+    "uk": "GB",
+    "south korea": "KR",
+    "turkey": "TR",
+    "sverige": "SE",
+    "norge": "NO",
+    "danmark": "DK",
 }
 """Common names pycountry does not know, including those our Nordic sources use."""
 
@@ -64,7 +116,7 @@ def _normalize_remote_location(text: str) -> list[NormalizedLocation] | None:
     if remote_match is None:
         return None
 
-    rest = text[remote_match.end():].strip(" )")
+    rest = text[remote_match.end() :].strip(" )")
     country = _lookup_country(rest) if rest else None
     return [NormalizedLocation(raw_text=text, country_iso2=country, is_primary=True)]
 
@@ -78,12 +130,14 @@ def _normalize_postal_location(
     if postal_match is None:
         return None
 
-    return [NormalizedLocation(
-        raw_text=text,
-        country_iso2=country_hint,
-        city=postal_match.group(1).strip(),
-        is_primary=True,
-    )]
+    return [
+        NormalizedLocation(
+            raw_text=text,
+            country_iso2=country_hint,
+            city=postal_match.group(1).strip(),
+            is_primary=True,
+        )
+    ]
 
 
 def _normalize_us_city_state(
@@ -93,13 +147,15 @@ def _normalize_us_city_state(
     if len(parts) != 2 or len(parts[1]) != 2 or parts[1].upper() not in _US_STATES:
         return None
 
-    return [NormalizedLocation(
-        raw_text=text,
-        country_iso2="US",
-        region=parts[1].upper(),
-        city=parts[0],
-        is_primary=True,
-    )]
+    return [
+        NormalizedLocation(
+            raw_text=text,
+            country_iso2="US",
+            region=parts[1].upper(),
+            city=parts[0],
+            is_primary=True,
+        )
+    ]
 
 
 def _is_state(name: str, country: str) -> bool:
@@ -120,9 +176,15 @@ def _normalize_city_country(text: str, parts: list[str]) -> list[NormalizedLocat
     region = parts[1] if len(parts) == 3 else None
     if region is None and _is_state(parts[0], country):
         city, region = None, parts[0]
-    return [NormalizedLocation(
-        raw_text=text, country_iso2=country, region=region, city=city, is_primary=True,
-    )]
+    return [
+        NormalizedLocation(
+            raw_text=text,
+            country_iso2=country,
+            region=region,
+            city=city,
+            is_primary=True,
+        )
+    ]
 
 
 def _normalize_city_state_name(text: str, parts: list[str]) -> list[NormalizedLocation] | None:
@@ -131,10 +193,15 @@ def _normalize_city_state_name(text: str, parts: list[str]) -> list[NormalizedLo
         return None
     for country in _COUNTRIES_LISTED_BY_STATE:
         if _is_state(parts[1], country):
-            return [NormalizedLocation(
-                raw_text=text, country_iso2=country, region=parts[1], city=parts[0],
-                is_primary=True,
-            )]
+            return [
+                NormalizedLocation(
+                    raw_text=text,
+                    country_iso2=country,
+                    region=parts[1],
+                    city=parts[0],
+                    is_primary=True,
+                )
+            ]
     return None
 
 
@@ -147,7 +214,9 @@ def _normalize_country_list(text: str, parts: list[str]) -> list[NormalizedLocat
             countries.setdefault(country, part)
     return [
         NormalizedLocation(
-            raw_text=text if index == 0 else part, country_iso2=country, is_primary=index == 0,
+            raw_text=text if index == 0 else part,
+            country_iso2=country,
+            is_primary=index == 0,
         )
         for index, (country, part) in enumerate(countries.items())
     ]
@@ -156,9 +225,8 @@ def _normalize_country_list(text: str, parts: list[str]) -> list[NormalizedLocat
 def _normalize_place(text: str, country_hint: str | None) -> list[NormalizedLocation]:
     if _ANYWHERE_RE.match(text):
         return []
-    known_format = (
-        _normalize_remote_location(text)
-        or _normalize_postal_location(text, country_hint=country_hint)
+    known_format = _normalize_remote_location(text) or _normalize_postal_location(
+        text, country_hint=country_hint
     )
     if known_format is not None:
         return known_format
@@ -176,7 +244,9 @@ def _is_resolved(location: NormalizedLocation) -> bool:
 
 
 def normalize_locations(
-    raw: str | None, *, country_hint: str | None = None,
+    raw: str | None,
+    *,
+    country_hint: str | None = None,
 ) -> list[NormalizedLocation]:
     """Return the distinct places in ``raw``, the first one being primary.
 

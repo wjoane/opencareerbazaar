@@ -22,26 +22,29 @@ class EnumMappingExtractor:
     def extract(self, spec: FieldStrategy, ctx: ExtractorContext) -> ExtractionResult:
         if not spec.path:
             return ExtractionResult(
-                found=False, strategy=self.name,
+                found=False,
+                strategy=self.name,
                 error="enum_mapping strategy requires 'path'",
             )
         raw = _resolve_path(spec.path, ctx)
         if raw is None:
             return ExtractionResult(
-                found=False, strategy=self.name, source_path=spec.path,
+                found=False,
+                strategy=self.name,
+                source_path=spec.path,
             )
         if not isinstance(raw, str):
             return ExtractionResult(
-                found=False, strategy=self.name, source_path=spec.path,
-                error=(
-                    f"enum_mapping expects str at {spec.path!r}, "
-                    f"got {type(raw).__name__}"
-                ),
+                found=False,
+                strategy=self.name,
+                source_path=spec.path,
+                error=(f"enum_mapping expects str at {spec.path!r}, got {type(raw).__name__}"),
             )
         match = self._matcher.match(raw)
         if match is None:
             return ExtractionResult(
-                found=False, strategy=self.name,
+                found=False,
+                strategy=self.name,
                 source_path=f"enum_mapping:{spec.path}",
             )
         suffix = "exact" if match.mode == "exact" else f"fuzzy:dist={match.distance}"

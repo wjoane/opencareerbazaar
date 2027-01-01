@@ -15,6 +15,7 @@ Revises: 0019_matching_drift
 Create Date: 2026-12-31 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union
@@ -32,9 +33,7 @@ def upgrade() -> None:
     with op.batch_alter_table("scrape_jobs", schema=None) as batch_op:
         batch_op.add_column(sa.Column("ats_slug", sa.String(length=255), nullable=True))
     with op.batch_alter_table("companies", schema=None) as batch_op:
-        batch_op.add_column(
-            sa.Column("ats_verified_at", sa.DateTime(timezone=True), nullable=True)
-        )
+        batch_op.add_column(sa.Column("ats_verified_at", sa.DateTime(timezone=True), nullable=True))
 
 
 def downgrade() -> None:

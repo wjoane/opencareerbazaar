@@ -64,10 +64,7 @@ class ClusterQueryService:
             total=total,
             limit=request.page.limit,
             offset=request.page.offset,
-            items=[
-                to_cluster_summary(c, portals_by_cluster.get(c.id, []))
-                for c in rows
-            ],
+            items=[to_cluster_summary(c, portals_by_cluster.get(c.id, [])) for c in rows],
         )
 
     def portals(self) -> ClusterPortalsResponse:
@@ -102,11 +99,7 @@ class ClusterQueryService:
         if cluster is None:
             return None
 
-        jobs = (
-            self._s.execute(select(Job).where(Job.cluster_id == cluster_id))
-            .scalars()
-            .all()
-        )
+        jobs = self._s.execute(select(Job).where(Job.cluster_id == cluster_id)).scalars().all()
 
         portal_ids = list({j.portal_uid for j in jobs})
         portals_by_id = {
@@ -194,9 +187,7 @@ class ClusterQueryService:
         filter without resolving the dialect themselves; dispatch and other
         session-free callers use ``apply_cluster_filters`` directly.
         """
-        return apply_cluster_filters(
-            stmt, filters, dialect=session_dialect(self._s)
-        )
+        return apply_cluster_filters(stmt, filters, dialect=session_dialect(self._s))
 
     def _apply_sort(self, stmt: Any, sort: ClusterSort) -> Any:
         col = _SORT_COLUMNS[sort.field]

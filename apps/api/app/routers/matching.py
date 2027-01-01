@@ -42,9 +42,7 @@ def get_match_filter_service(
     user: User = Depends(get_current_user),
 ) -> MatchFilterService:
     dispatch = MatchScoringDispatchService(session, enqueue_score=enqueue_score_match)
-    return MatchFilterService(
-        session, user_id=user.id, enqueue_backfill=dispatch.backfill_profile
-    )
+    return MatchFilterService(session, user_id=user.id, enqueue_backfill=dispatch.backfill_profile)
 
 
 def get_match_query_service(
@@ -71,9 +69,7 @@ def get_match_filter(
     except MatchFilterNotFoundError as err:
         raise HTTPException(status_code=404, detail="Match filter not found") from err
     except InvalidStoredFilterError as err:
-        raise HTTPException(
-            status_code=422, detail=_STORED_FILTER_INVALID_DETAIL
-        ) from err
+        raise HTTPException(status_code=422, detail=_STORED_FILTER_INVALID_DETAIL) from err
     return MatchFilterResponse.from_model(model, filters)
 
 
@@ -118,9 +114,7 @@ def list_matches(
     except ProfileNotFoundError as err:
         raise HTTPException(status_code=404, detail="Profile not found") from err
     except InvalidStoredFilterError as err:
-        raise HTTPException(
-            status_code=422, detail=_STORED_FILTER_INVALID_DETAIL
-        ) from err
+        raise HTTPException(status_code=422, detail=_STORED_FILTER_INVALID_DETAIL) from err
 
 
 @router.get("/{profile_id}/matches/stats", response_model=MatchStatsResponse)

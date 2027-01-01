@@ -52,7 +52,7 @@ Status: MVP shipped (M6); profile page added (M23).
   the stub pages, `/auth/*`) is public. Sign-in and sign-up land on `next`, or
   `/jobs` by default; sign-out lands on `/`. In the browser a 401 from a feature
   call also redirects to sign-in — `me()` opts out of that (`redirectOn401:
-  false`), because its 401 is how the app learns nobody is signed in and
+false`), because its 401 is how the app learns nobody is signed in and
   redirecting would eject anonymous visitors from public pages.
 
 ## Stack

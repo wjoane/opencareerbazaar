@@ -95,11 +95,7 @@ def _resolve_cluster(s: Session, cluster_uid: uuid.UUID) -> cluster_models.JobCl
 
 def _get_cluster_portal_id(s: Session, cluster_uid: uuid.UUID) -> str:
     """Get the portal ID for a cluster by querying its member jobs."""
-    job = s.scalars(
-        select(Job)
-        .where(Job.cluster_id == cluster_uid)
-        .limit(1)
-    ).first()
+    job = s.scalars(select(Job).where(Job.cluster_id == cluster_uid).limit(1)).first()
     if job is None:
         raise _TargetMissing(f"no member jobs found for cluster {cluster_uid}")
 
@@ -118,9 +114,7 @@ def _run_enhancement(
             completion_client=client,
             completion_model=settings.default_chat_model,
         )
-        return pipeline.run(
-            cluster_fields=cluster_fields, content=content, config=config
-        )
+        return pipeline.run(cluster_fields=cluster_fields, content=content, config=config)
 
 
 def _to_language_rows(
@@ -195,8 +189,10 @@ def _process(
             enh_job.status = enh_models.EnhancerJobStatus.COMPLETED
             log.info(
                 "enhancement applied",
-                cluster_id=str(cluster_uid), portal_id=portal_id,
-                filled=len(result.updated), errors=len(result.errors),
+                cluster_id=str(cluster_uid),
+                portal_id=portal_id,
+                filled=len(result.updated),
+                errors=len(result.errors),
             )
         enh_job.completed_at = _utcnow()
         s.commit()
@@ -207,7 +203,8 @@ def _process(
         log.error(
             "enhancement permanently failed (no retry)",
             cluster_id=str(cluster_uid),
-            error_type=type(exc).__name__, exc=exc,
+            error_type=type(exc).__name__,
+            exc=exc,
         )
     except Exception as exc:  # noqa: BLE001
         s.rollback()
@@ -230,15 +227,16 @@ def enhance_cluster_callable(
 
     with session_factory() as s:
         enh_job = s.scalars(
-            select(enh_models.EnhancerJob).where(
-                enh_models.EnhancerJob.cluster_id == cluster_uid
-            )
+            select(enh_models.EnhancerJob).where(enh_models.EnhancerJob.cluster_id == cluster_uid)
         ).one()
         _begin_attempt(enh_job)
         s.commit()
         _process(
-            s, enh_job=enh_job, cluster_uid=cluster_uid,
-            config_path=config_path, enhancer_version=enhancer_version,
+            s,
+            enh_job=enh_job,
+            cluster_uid=cluster_uid,
+            config_path=config_path,
+            enhancer_version=enhancer_version,
         )
 
 

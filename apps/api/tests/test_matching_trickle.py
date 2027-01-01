@@ -34,8 +34,7 @@ from app.services.matching import MatchMaintenanceService
 from opencareerbazaar_deduplication import MatchReason
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 _BUDGET = 3
@@ -59,9 +58,7 @@ def _utcnow() -> datetime:
 
 
 def _new_profile(s, *, status: ProfileStatus = ProfileStatus.FINALIZED) -> UserProfile:
-    user = User(
-        email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH
-    )
+    user = User(email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH)
     s.add(user)
     s.flush()
     profile = UserProfile(user_id=user.id, name="Main", status=status)
@@ -122,10 +119,7 @@ def test_selects_least_confident_first(session):
         profile = _new_profile(s)
         _add_active_model(s, profile.id)
         # abs(score - 0.5): 0.9 -> 0.4, 0.4 -> 0.1, 0.5 -> 0.0, 0.7 -> 0.2.
-        ids = {
-            val: _add_score(s, profile.id, score=val)
-            for val in (0.9, 0.4, 0.5, 0.7)
-        }
+        ids = {val: _add_score(s, profile.id, score=val) for val in (0.9, 0.4, 0.5, 0.7)}
         s.commit()
         profile_id = profile.id
         # Least-confident first; the 0.9 row falls outside the budget of 3.
@@ -201,20 +195,12 @@ def test_due_only_when_window_elapsed(session):
         fresh = _new_profile(s)
         _add_active_model(s, fresh.id)
         _add_score(s, fresh.id, score=0.5)
-        s.add(
-            MatchTrickleState(
-                profile_id=fresh.id, last_run_at=_utcnow() - timedelta(hours=1)
-            )
-        )
+        s.add(MatchTrickleState(profile_id=fresh.id, last_run_at=_utcnow() - timedelta(hours=1)))
 
         stale = _new_profile(s)
         _add_active_model(s, stale.id)
         _add_score(s, stale.id, score=0.5)
-        s.add(
-            MatchTrickleState(
-                profile_id=stale.id, last_run_at=_utcnow() - timedelta(hours=25)
-            )
-        )
+        s.add(MatchTrickleState(profile_id=stale.id, last_run_at=_utcnow() - timedelta(hours=25)))
         s.commit()
         stale_id = stale.id
 

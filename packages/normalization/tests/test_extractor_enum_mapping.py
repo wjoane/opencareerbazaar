@@ -25,10 +25,10 @@ def _build_extractor(
 
 _REMOTE_MAPPINGS = {
     "TELECOMMUTE": "remote",
-    "REMOTE":      "remote",
+    "REMOTE": "remote",
     "hybrid work": "hybrid",
     "home office": "hybrid",
-    "onsite":      "onsite",
+    "onsite": "onsite",
 }
 
 
@@ -53,7 +53,8 @@ def test_case_insensitive_match() -> None:
 
 def test_fuzzy_match_with_global_defaults() -> None:
     ext = _build_extractor(
-        _REMOTE_MAPPINGS, defaults=EnumFuzzyDefaults(max_l_dist=1, min_length=5),
+        _REMOTE_MAPPINGS,
+        defaults=EnumFuzzyDefaults(max_l_dist=1, min_length=5),
     )
     res = ext.extract(
         FieldStrategy(strategy="enum_mapping", path="raw.kind"),
@@ -65,7 +66,8 @@ def test_fuzzy_match_with_global_defaults() -> None:
 
 def test_no_match_returns_not_found_with_enum_mapping_prefix() -> None:
     ext = _build_extractor(
-        _REMOTE_MAPPINGS, defaults=EnumFuzzyDefaults(max_l_dist=0, min_length=5),
+        _REMOTE_MAPPINGS,
+        defaults=EnumFuzzyDefaults(max_l_dist=0, min_length=5),
     )
     res = ext.extract(
         FieldStrategy(strategy="enum_mapping", path="raw.kind"),

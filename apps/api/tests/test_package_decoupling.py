@@ -38,9 +38,11 @@ LLM_PACKAGES = {"opencareerbazaar_ai", "opencareerbazaar_llm_gateway"}
 
 LLM_CONSUMER_PACKAGES = {"opencareerbazaar_normalization", ENHANCEMENT_PACKAGE}
 
-PUBLIC_API_ONLY_PACKAGES = (
-    PIPELINE_PACKAGES | {"opencareerbazaar_llm_gateway", ENHANCEMENT_PACKAGE, DOCUMENTS_PACKAGE}
-)
+PUBLIC_API_ONLY_PACKAGES = PIPELINE_PACKAGES | {
+    "opencareerbazaar_llm_gateway",
+    ENHANCEMENT_PACKAGE,
+    DOCUMENTS_PACKAGE,
+}
 
 PUBLIC_SUBMODULE_PREFIXES = ("opencareerbazaar_shared.", "opencareerbazaar_ai.prompts")
 
@@ -108,8 +110,8 @@ def test_documents_stays_out_of_the_job_pipeline() -> None:
         bad = _imported_top_levels(py_file) & forbidden
         if bad:
             offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
-    assert not offenders, (
-        "documents may depend only on shared/ai/llm_gateway:\n" + "\n".join(offenders)
+    assert not offenders, "documents may depend only on shared/ai/llm_gateway:\n" + "\n".join(
+        offenders
     )
 
 
@@ -122,8 +124,7 @@ def test_matching_stays_orm_and_app_free() -> None:
         if bad:
             offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
     assert not offenders, (
-        "matching must stay ORM-free and app-free (clients are injected):\n"
-        + "\n".join(offenders)
+        "matching must stay ORM-free and app-free (clients are injected):\n" + "\n".join(offenders)
     )
 
 
@@ -149,7 +150,9 @@ def test_shared_remains_a_leaf_package() -> None:
         bad = _imported_top_levels(py_file) & forbidden
         if bad:
             offenders.append(f"{py_file.relative_to(root)} -> {sorted(bad)}")
-    assert not offenders, "shared must not depend on pipeline or LLM packages:\n" + "\n".join(offenders)
+    assert not offenders, "shared must not depend on pipeline or LLM packages:\n" + "\n".join(
+        offenders
+    )
 
 
 @pytest.mark.parametrize("scan_root", [APP_ROOT, TESTS_ROOT], ids=["app", "tests"])
@@ -166,5 +169,6 @@ def test_app_uses_package_public_apis_only(scan_root: pathlib.Path) -> None:
                 continue
             offenders.append(f"{py_file.relative_to(scan_root.parent)} -> {module}")
     assert not offenders, (
-        "apps/api must import these packages via their top-level public API:\n" + "\n".join(offenders)
+        "apps/api must import these packages via their top-level public API:\n"
+        + "\n".join(offenders)
     )

@@ -10,13 +10,20 @@ def _config(fields):
 
 
 def test_extracts_company_apply_and_description():
-    config = _config({
-        "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
-        "apply_url": [FieldStrategy(strategy="jsonpath", path="raw.link")],
-        "description_html": [FieldStrategy(strategy="jsonpath", path="raw.body")],
-    })
-    envelope = {"raw": {"company": "Deel", "link": "https://jobs.ashbyhq.com/Deel/x",
-                        "body": "<a href='x'>apply</a>"}}
+    config = _config(
+        {
+            "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
+            "apply_url": [FieldStrategy(strategy="jsonpath", path="raw.link")],
+            "description_html": [FieldStrategy(strategy="jsonpath", path="raw.body")],
+        }
+    )
+    envelope = {
+        "raw": {
+            "company": "Deel",
+            "link": "https://jobs.ashbyhq.com/Deel/x",
+            "body": "<a href='x'>apply</a>",
+        }
+    }
     out = extract_detection_fields(envelope=envelope, config=config)
     assert out == DetectionFields(
         company_name="Deel",
@@ -26,9 +33,11 @@ def test_extracts_company_apply_and_description():
 
 
 def test_skips_llm_strategy_for_company_name():
-    config = _config({
-        "company_name": [FieldStrategy(strategy="llm", prompt_key="x")],
-    })
+    config = _config(
+        {
+            "company_name": [FieldStrategy(strategy="llm", prompt_key="x")],
+        }
+    )
     out = extract_detection_fields(envelope={"raw": {}}, config=config)
     assert out.company_name is None
 
@@ -39,9 +48,11 @@ def test_missing_fields_yield_none():
 
 
 def test_non_scalar_extracted_value_is_skipped():
-    config = _config({
-        "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
-    })
+    config = _config(
+        {
+            "company_name": [FieldStrategy(strategy="jsonpath", path="raw.company")],
+        }
+    )
     envelope = {"raw": {"company": {"nested": "Deel"}}}
     out = extract_detection_fields(envelope=envelope, config=config)
     assert out.company_name is None  # a dict is not a usable scalar detection value

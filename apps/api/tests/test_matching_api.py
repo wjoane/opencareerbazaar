@@ -113,9 +113,7 @@ def test_put_then_get_roundtrip(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "roundtrip@example.com")
     client.cookies.set("ocb_session", token)
 
-    put = client.put(
-        f"{BASE}/{profile_id}/match-filter", json={"seniority": ["senior"]}
-    )
+    put = client.put(f"{BASE}/{profile_id}/match-filter", json={"seniority": ["senior"]})
     assert put.status_code == 200, put.text
     assert put.json()["filters"]["seniority"] == ["senior"]
     assert put.json()["profile_id"] == profile_id
@@ -154,11 +152,7 @@ def test_second_put_replaces_no_duplicate(client, db: Session) -> None:
     )
     assert put2.status_code == 200
 
-    rows = (
-        db.query(ProfileMatchFilter)
-        .filter_by(profile_id=uuid.UUID(profile_id))
-        .all()
-    )
+    rows = db.query(ProfileMatchFilter).filter_by(profile_id=uuid.UUID(profile_id)).all()
     assert len(rows) == 1
     got = client.get(f"{BASE}/{profile_id}/match-filter").json()
     assert got["filters"].get("seniority") is None
@@ -182,9 +176,7 @@ def test_cross_user_access_returns_404(client, db: Session) -> None:
 
     assert other.get(f"{BASE}/{profile_id}/match-filter").status_code == 404
     assert (
-        other.put(
-            f"{BASE}/{profile_id}/match-filter", json={"seniority": ["mid"]}
-        ).status_code
+        other.put(f"{BASE}/{profile_id}/match-filter", json={"seniority": ["mid"]}).status_code
         == 404
     )
     assert other.delete(f"{BASE}/{profile_id}/match-filter").status_code == 404
@@ -205,11 +197,7 @@ def test_put_then_get_language_filter_roundtrip(client, db: Session) -> None:
     )
     assert put.status_code == 200, put.text
 
-    row = (
-        db.query(ProfileMatchFilter)
-        .filter_by(profile_id=uuid.UUID(profile_id))
-        .one()
-    )
+    row = db.query(ProfileMatchFilter).filter_by(profile_id=uuid.UUID(profile_id)).one()
     assert row.filters["languages"] == [
         {"language_iso639_1": "de", "level": "b2"},
         {"language_iso639_1": "en"},
@@ -231,9 +219,7 @@ def test_delete_returns_204_then_get_404(client, db: Session) -> None:
     assert client.get(f"{BASE}/{profile_id}/match-filter").status_code == 404
 
 
-def test_list_matches_returns_threshold_and_excludes_dismissed(
-    client, db: Session
-) -> None:
+def test_list_matches_returns_threshold_and_excludes_dismissed(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "matches@example.com")
     client.cookies.set("ocb_session", token)
     pid = uuid.UUID(profile_id)
@@ -283,10 +269,7 @@ def test_list_matches_invalid_stored_filter_returns_422(client, db: Session) -> 
 def test_list_matches_limit_over_100_returns_422(client, db: Session) -> None:
     profile_id, token = _owned_profile(db, "limit@example.com")
     client.cookies.set("ocb_session", token)
-    assert (
-        client.get(f"{BASE}/{profile_id}/matches", params={"limit": 200}).status_code
-        == 422
-    )
+    assert client.get(f"{BASE}/{profile_id}/matches", params={"limit": 200}).status_code == 422
 
 
 def test_matches_stats_reports_counts(client, db: Session) -> None:

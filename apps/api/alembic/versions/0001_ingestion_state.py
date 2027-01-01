@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-05-15 16:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union
@@ -44,9 +45,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("portal_uid", sa.Uuid(), nullable=False),
         sa.Column("mode", sa.String(length=32), nullable=False),
-        sa.Column(
-            "status", sa.String(length=32), nullable=False, server_default="running"
-        ),
+        sa.Column("status", sa.String(length=32), nullable=False, server_default="running"),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("error", sa.Text(), nullable=True),
@@ -75,13 +74,9 @@ def upgrade() -> None:
             server_default=sa.text("0"),
         ),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"),
     )
-    op.create_index(
-        "ix_ingestion_runs_portal_uid", "ingestion_runs", ["portal_uid"], unique=False
-    )
+    op.create_index("ix_ingestion_runs_portal_uid", "ingestion_runs", ["portal_uid"], unique=False)
     op.create_index(
         "ix_ingestion_runs_portal_started",
         "ingestion_runs",
@@ -101,9 +96,7 @@ def upgrade() -> None:
         sa.Column("external_id", sa.String(length=255), nullable=False),
         sa.Column("canonical_url", sa.String(length=2048), nullable=False),
         sa.Column("listing_url", sa.String(length=2048), nullable=False),
-        sa.Column(
-            "status", sa.String(length=32), nullable=False, server_default="active"
-        ),
+        sa.Column("status", sa.String(length=32), nullable=False, server_default="active"),
         sa.Column("first_seen_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("last_seen_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("last_scraped_at", sa.DateTime(timezone=True), nullable=True),
@@ -111,9 +104,7 @@ def upgrade() -> None:
         sa.Column("latest_content_hash", sa.String(length=128), nullable=True),
         sa.Column("latest_snapshot_uid", sa.Uuid(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"),
         sa.UniqueConstraint(
             "portal_uid",
             "external_id",
@@ -145,33 +136,23 @@ def upgrade() -> None:
         sa.Column("source_listing_ref_uid", sa.Uuid(), nullable=False),
         sa.Column("run_uid", sa.Uuid(), nullable=True),
         sa.Column("driver", sa.String(length=32), nullable=False),
-        sa.Column(
-            "status", sa.String(length=32), nullable=False, server_default="queued"
-        ),
+        sa.Column("status", sa.String(length=32), nullable=False, server_default="queued"),
         sa.Column("attempts", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("last_error", sa.Text(), nullable=True),
         sa.Column("scheduled_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
             ["source_listing_ref_uid"],
             ["source_listing_refs.id"],
             ondelete="CASCADE",
         ),
-        sa.ForeignKeyConstraint(
-            ["run_uid"], ["ingestion_runs.id"], ondelete="SET NULL"
-        ),
-        sa.UniqueConstraint(
-            "run_uid", "source_listing_ref_uid", name="uq_scrape_jobs_run_listing"
-        ),
+        sa.ForeignKeyConstraint(["run_uid"], ["ingestion_runs.id"], ondelete="SET NULL"),
+        sa.UniqueConstraint("run_uid", "source_listing_ref_uid", name="uq_scrape_jobs_run_listing"),
     )
-    op.create_index(
-        "ix_scrape_jobs_portal_uid", "scrape_jobs", ["portal_uid"], unique=False
-    )
+    op.create_index("ix_scrape_jobs_portal_uid", "scrape_jobs", ["portal_uid"], unique=False)
     op.create_index(
         "ix_scrape_jobs_source_listing_ref_uid",
         "scrape_jobs",
@@ -191,27 +172,19 @@ def upgrade() -> None:
         sa.Column("storage_key", sa.String(length=1024), nullable=False),
         sa.Column("content_hash", sa.String(length=128), nullable=False),
         sa.Column("http_status", sa.Integer(), nullable=True),
-        sa.Column(
-            "partial", sa.Boolean(), nullable=False, server_default=sa.false()
-        ),
+        sa.Column("partial", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("fetched_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("source_trace", sa.JSON(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
             ["source_listing_ref_uid"],
             ["source_listing_refs.id"],
             ondelete="CASCADE",
         ),
-        sa.ForeignKeyConstraint(
-            ["run_uid"], ["ingestion_runs.id"], ondelete="SET NULL"
-        ),
-        sa.ForeignKeyConstraint(
-            ["scrape_job_uid"], ["scrape_jobs.id"], ondelete="SET NULL"
-        ),
+        sa.ForeignKeyConstraint(["run_uid"], ["ingestion_runs.id"], ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(["scrape_job_uid"], ["scrape_jobs.id"], ondelete="SET NULL"),
     )
     op.create_index(
         "ix_raw_listing_snapshots_portal_uid",
@@ -258,18 +231,14 @@ def upgrade() -> None:
         sa.Column("portal_uid", sa.Uuid(), nullable=False),
         sa.Column("source_listing_ref_uid", sa.Uuid(), nullable=False),
         sa.Column("raw_snapshot_uid", sa.Uuid(), nullable=False),
-        sa.Column(
-            "status", sa.String(length=32), nullable=False, server_default="queued"
-        ),
+        sa.Column("status", sa.String(length=32), nullable=False, server_default="queued"),
         sa.Column("attempts", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("last_error", sa.Text(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["portal_uid"], ["ingestion_portals.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
             ["source_listing_ref_uid"],
             ["source_listing_refs.id"],
@@ -293,16 +262,12 @@ def upgrade() -> None:
         ["source_listing_ref_uid"],
         unique=False,
     )
-    op.create_index(
-        "ix_normalizer_jobs_status", "normalizer_jobs", ["status"], unique=False
-    )
+    op.create_index("ix_normalizer_jobs_status", "normalizer_jobs", ["status"], unique=False)
 
 
 def downgrade() -> None:
     op.drop_index("ix_normalizer_jobs_status", table_name="normalizer_jobs")
-    op.drop_index(
-        "ix_normalizer_jobs_source_listing_ref_uid", table_name="normalizer_jobs"
-    )
+    op.drop_index("ix_normalizer_jobs_source_listing_ref_uid", table_name="normalizer_jobs")
     op.drop_index("ix_normalizer_jobs_portal_uid", table_name="normalizer_jobs")
     op.drop_table("normalizer_jobs")
 
@@ -313,34 +278,22 @@ def downgrade() -> None:
             type_="foreignkey",
         )
 
-    op.drop_index(
-        "ix_raw_snapshots_listing_fetched", table_name="raw_listing_snapshots"
-    )
-    op.drop_index(
-        "ix_raw_listing_snapshots_content_hash", table_name="raw_listing_snapshots"
-    )
+    op.drop_index("ix_raw_snapshots_listing_fetched", table_name="raw_listing_snapshots")
+    op.drop_index("ix_raw_listing_snapshots_content_hash", table_name="raw_listing_snapshots")
     op.drop_index(
         "ix_raw_listing_snapshots_source_listing_ref_uid",
         table_name="raw_listing_snapshots",
     )
-    op.drop_index(
-        "ix_raw_listing_snapshots_portal_uid", table_name="raw_listing_snapshots"
-    )
+    op.drop_index("ix_raw_listing_snapshots_portal_uid", table_name="raw_listing_snapshots")
     op.drop_table("raw_listing_snapshots")
 
     op.drop_index("ix_scrape_jobs_status", table_name="scrape_jobs")
-    op.drop_index(
-        "ix_scrape_jobs_source_listing_ref_uid", table_name="scrape_jobs"
-    )
+    op.drop_index("ix_scrape_jobs_source_listing_ref_uid", table_name="scrape_jobs")
     op.drop_index("ix_scrape_jobs_portal_uid", table_name="scrape_jobs")
     op.drop_table("scrape_jobs")
 
-    op.drop_index(
-        "ix_source_listing_refs_portal_status", table_name="source_listing_refs"
-    )
-    op.drop_index(
-        "ix_source_listing_refs_portal_uid", table_name="source_listing_refs"
-    )
+    op.drop_index("ix_source_listing_refs_portal_status", table_name="source_listing_refs")
+    op.drop_index("ix_source_listing_refs_portal_uid", table_name="source_listing_refs")
     op.drop_table("source_listing_refs")
 
     op.drop_index("ix_ingestion_runs_portal_started", table_name="ingestion_runs")

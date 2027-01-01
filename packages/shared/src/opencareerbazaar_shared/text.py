@@ -90,12 +90,38 @@ def normalize_for_match(
 _COMPANY_PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
 
 # Trailing legal-form tokens dropped during company-identity matching.
-_LEGAL_SUFFIXES = frozenset({
-    "inc", "incorporated", "llc", "llp", "ltd", "limited", "corp",
-    "corporation", "co", "company", "gmbh", "ag", "sa", "nv", "bv",
-    "oy", "ab", "as", "plc", "pty", "srl", "sarl", "sl", "kg", "ug",
-    "kk", "pte", "spa",
-})
+_LEGAL_SUFFIXES = frozenset(
+    {
+        "inc",
+        "incorporated",
+        "llc",
+        "llp",
+        "ltd",
+        "limited",
+        "corp",
+        "corporation",
+        "co",
+        "company",
+        "gmbh",
+        "ag",
+        "sa",
+        "nv",
+        "bv",
+        "oy",
+        "ab",
+        "as",
+        "plc",
+        "pty",
+        "srl",
+        "sarl",
+        "sl",
+        "kg",
+        "ug",
+        "kk",
+        "pte",
+        "spa",
+    }
+)
 
 
 def is_url_safe_slug(value: str) -> bool:

@@ -48,9 +48,13 @@ def _make_run_demo_stub(completed_by_portal: dict[str, int]):
         completed = completed_by_portal.get(portal.id, 0)
         calls.append({"portal_id": portal.id, "mode": mode})
         return {
-            "portal_id": portal.id, "mode": mode, "status": "completed",
+            "portal_id": portal.id,
+            "mode": mode,
+            "status": "completed",
             "run_id": "00000000-0000-0000-0000-000000000001",
-            "enqueued": completed, "completed": completed, "failed": 0,
+            "enqueued": completed,
+            "completed": completed,
+            "failed": 0,
         }
 
     return _stub, calls
@@ -58,9 +62,7 @@ def _make_run_demo_stub(completed_by_portal: dict[str, int]):
 
 def test_unknown_portal_returns_2(monkeypatch, tmp_path):
     _patch_doc(monkeypatch, [_StubPortal("real-portal")])
-    code = ingest_demo.main(
-        ["--config", "x.yml", "--portal", "nope", "--out", str(tmp_path)]
-    )
+    code = ingest_demo.main(["--config", "x.yml", "--portal", "nope", "--out", str(tmp_path)])
     assert code == 2
 
 
@@ -98,9 +100,7 @@ def test_portal_filter_restricts_runs(monkeypatch, tmp_path):
     _patch_infra(monkeypatch)
     monkeypatch.setattr(ingest_demo, "run_demo", stub)
 
-    code = ingest_demo.main(
-        ["--config", "x.yml", "--portal", "b", "--out", str(tmp_path)]
-    )
+    code = ingest_demo.main(["--config", "x.yml", "--portal", "b", "--out", str(tmp_path)])
 
     assert code == 0
     assert [c["portal_id"] for c in calls] == ["b"]

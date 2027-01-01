@@ -89,12 +89,16 @@ describe("<SignInForm>", () => {
   });
 
   it("shows a generic error message on 401", async () => {
-    vi.mocked(login).mockRejectedValue(new ApiError(401, "invalid email or password"));
+    vi.mocked(login).mockRejectedValue(
+      new ApiError(401, "invalid email or password"),
+    );
 
     renderForm();
     await submit("a@example.com", "wrong-password");
 
-    expect(await screen.findByText(/invalid email or password/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/invalid email or password/i),
+    ).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -104,6 +108,8 @@ describe("<SignInForm>", () => {
     renderForm();
     await submit("a@example.com", "wrong-password");
 
-    expect(await screen.findByText(/too many login attempts/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/too many login attempts/i),
+    ).toBeInTheDocument();
   });
 });

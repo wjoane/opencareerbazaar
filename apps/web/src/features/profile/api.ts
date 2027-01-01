@@ -98,7 +98,10 @@ export function getProfile(id: string): Promise<ProfileResponse> {
   return apiFetch(`/api/v1/profiles/${id}`);
 }
 
-export function patchProfile(id: string, data: ProfileData): Promise<ProfileResponse> {
+export function patchProfile(
+  id: string,
+  data: ProfileData,
+): Promise<ProfileResponse> {
   return apiFetch(`/api/v1/profiles/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ data }),

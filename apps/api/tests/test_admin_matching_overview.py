@@ -53,7 +53,9 @@ class Seed:
     p2: uuid.UUID
 
 
-def _profile(db: Session, name: str, status: ProfileStatus, *, deleted: bool = False) -> UserProfile:
+def _profile(
+    db: Session, name: str, status: ProfileStatus, *, deleted: bool = False
+) -> UserProfile:
     user = User(email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH)
     db.add(user)
     db.flush()
@@ -123,7 +125,9 @@ def seed(db: Session) -> Seed:
     # P1 divergent drift labels (source=llm) newer than the model's trained_at:
     # they count as both llm labels and pending drift.
     for _ in range(2):
-        _score(db, p1.id, MatchScoreSource.LLM, score=1.0, model_predicted=0.0, label_updated_at=_AFTER)
+        _score(
+            db, p1.id, MatchScoreSource.LLM, score=1.0, model_predicted=0.0, label_updated_at=_AFTER
+        )
     # P1 remaining labels by source (no model prediction → not drift).
     _score(db, p1.id, MatchScoreSource.LLM)
     _score(db, p1.id, MatchScoreSource.MODEL)

@@ -159,9 +159,7 @@ def s3_store():
         endpoint_url=os.environ.get("S3_ENDPOINT_URL"),
         region_name=os.environ.get("S3_REGION", "us-east-1"),
         aws_access_key_id=os.environ.get("S3_ACCESS_KEY_ID", "minioadmin"),
-        aws_secret_access_key=os.environ.get(
-            "S3_SECRET_ACCESS_KEY", "minioadmin"
-        ),
+        aws_secret_access_key=os.environ.get("S3_SECRET_ACCESS_KEY", "minioadmin"),
         use_ssl=os.environ.get("S3_USE_SSL", "false").lower() == "true",
     )
     try:
@@ -180,9 +178,7 @@ def portals_yml(tmp_path: Path) -> Path:
 
 def _wire_http() -> FakeHttpClient:
     http = FakeHttpClient()
-    http.register_json(
-        "https://api.lever.co/v0/postings/demo-flow?mode=json", _BOARD
-    )
+    http.register_json("https://api.lever.co/v0/postings/demo-flow?mode=json", _BOARD)
     for item in _BOARD:
         http.register_json(
             f"https://api.lever.co/v0/postings/demo-flow/{item['id']}?mode=json",
@@ -212,8 +208,12 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
 
     def _stubbed_run_demo(p, *, mode, session_factory, http, store, spool, policy_factory=None):
         return _real_run_demo(
-            p, mode=mode, session_factory=session_factory,
-            http=_wire_http(), store=s3_store, spool=spool,
+            p,
+            mode=mode,
+            session_factory=session_factory,
+            http=_wire_http(),
+            store=s3_store,
+            spool=spool,
             policy_factory=_passthrough_policy,
         )
 
@@ -222,27 +222,19 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
     # 4. The normalize step's worker callable falls back to
     #    ``build_raw_artifact_store()``; point it at the same prefix the
     #    ingestion service wrote to.
-    monkeypatch.setattr(
-        normalization_tasks, "build_raw_artifact_store", lambda: s3_store
-    )
+    monkeypatch.setattr(normalization_tasks, "build_raw_artifact_store", lambda: s3_store)
 
     # ---- Stage 1: ingestion -------------------------------------------------
-    code = ingest_demo.main(
-        ["--config", str(portals_yml), "--out", str(tmp_path / "ingestion")]
-    )
+    code = ingest_demo.main(["--config", str(portals_yml), "--out", str(tmp_path / "ingestion")])
     assert code == 0, "ingest_demo must succeed against the seeded fake board"
 
     with session_factory() as s:
         portal_row = s.execute(
-            select(ing.IngestionPortal).where(
-                ing.IngestionPortal.portal_id == _PORTAL_ID
-            )
+            select(ing.IngestionPortal).where(ing.IngestionPortal.portal_id == _PORTAL_ID)
         ).scalar_one()
         norm_jobs = (
             s.execute(
-                select(ing.NormalizerJob).where(
-                    ing.NormalizerJob.portal_uid == portal_row.id
-                )
+                select(ing.NormalizerJob).where(ing.NormalizerJob.portal_uid == portal_row.id)
             )
             .scalars()
             .all()
@@ -265,26 +257,30 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
 
     with session_factory() as s:
         portal_row = s.execute(
-            select(ing.IngestionPortal).where(
-                ing.IngestionPortal.portal_id == _PORTAL_ID
-            )
+            select(ing.IngestionPortal).where(ing.IngestionPortal.portal_id == _PORTAL_ID)
         ).scalar_one()
         # Every job moved out of queued.
-        leftover = s.execute(
-            select(ing.NormalizerJob).where(
-                ing.NormalizerJob.portal_uid == portal_row.id,
-                ing.NormalizerJob.status == "queued",
+        leftover = (
+            s.execute(
+                select(ing.NormalizerJob).where(
+                    ing.NormalizerJob.portal_uid == portal_row.id,
+                    ing.NormalizerJob.status == "queued",
+                )
             )
-        ).scalars().all()
-        assert leftover == [], (
-            "normalize_demo left queued normalizer_jobs behind"
+            .scalars()
+            .all()
         )
+        assert leftover == [], "normalize_demo left queued normalizer_jobs behind"
 
-        versions = s.execute(
-            select(canonical.JobVersion)
-            .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
-            .where(canonical.Job.portal_uid == portal_row.id)
-        ).scalars().all()
+        versions = (
+            s.execute(
+                select(canonical.JobVersion)
+                .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
+                .where(canonical.Job.portal_uid == portal_row.id)
+            )
+            .scalars()
+            .all()
+        )
         assert len(versions) == len(_BOARD), (
             "normalize_demo did not produce one JobVersion per listing"
         )
@@ -293,21 +289,24 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
         # directly): it persists one pending dedup_jobs row per completed
         # JobVersion. The cluster-keyed enhancer_jobs outbox stays empty
         # until dedup runs and assigns a cluster.
-        dedup_pending = s.execute(
-            select(cluster_models.DedupJob)
-            .join(
-                canonical.JobVersion,
-                canonical.JobVersion.id == cluster_models.DedupJob.job_version_id,
+        dedup_pending = (
+            s.execute(
+                select(cluster_models.DedupJob)
+                .join(
+                    canonical.JobVersion,
+                    canonical.JobVersion.id == cluster_models.DedupJob.job_version_id,
+                )
+                .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
+                .where(
+                    canonical.Job.portal_uid == portal_row.id,
+                    cluster_models.DedupJob.status == "pending",
+                )
             )
-            .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
-            .where(
-                canonical.Job.portal_uid == portal_row.id,
-                cluster_models.DedupJob.status == "pending",
-            )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(dedup_pending) == len(_BOARD), (
-            "normalize_demo did not produce one pending dedup_jobs row per "
-            "completed JobVersion"
+            "normalize_demo did not produce one pending dedup_jobs row per completed JobVersion"
         )
 
         enhancer_before_dedup = s.execute(select(enhancement.EnhancerJob)).scalars().all()
@@ -330,35 +329,40 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
     cluster_ids: list[uuid.UUID] = []
     with session_factory() as s:
         portal_row = s.execute(
-            select(ing.IngestionPortal).where(
-                ing.IngestionPortal.portal_id == _PORTAL_ID
-            )
+            select(ing.IngestionPortal).where(ing.IngestionPortal.portal_id == _PORTAL_ID)
         ).scalar_one()
-        outstanding = s.execute(
-            select(cluster_models.DedupJob)
-            .join(
-                canonical.JobVersion,
-                canonical.JobVersion.id == cluster_models.DedupJob.job_version_id,
+        outstanding = (
+            s.execute(
+                select(cluster_models.DedupJob)
+                .join(
+                    canonical.JobVersion,
+                    canonical.JobVersion.id == cluster_models.DedupJob.job_version_id,
+                )
+                .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
+                .where(
+                    canonical.Job.portal_uid == portal_row.id,
+                    cluster_models.DedupJob.status.in_(("pending", "in_progress")),
+                )
             )
-            .join(canonical.Job, canonical.Job.id == canonical.JobVersion.job_id)
-            .where(
-                canonical.Job.portal_uid == portal_row.id,
-                cluster_models.DedupJob.status.in_(("pending", "in_progress")),
-            )
-        ).scalars().all()
-        assert outstanding == [], (
-            "dedup_demo did not finish every pending dedup_jobs row"
+            .scalars()
+            .all()
         )
+        assert outstanding == [], "dedup_demo did not finish every pending dedup_jobs row"
 
-        jobs = s.execute(
-            select(canonical.Job)
-            .join(canonical.JobVersion, canonical.JobVersion.job_id == canonical.Job.id)
-            .where(
-                canonical.Job.portal_uid == portal_row.id,
-                canonical.JobVersion.is_current.is_(True),
-                canonical.JobVersion.normalization_status == NormalizationStatus.COMPLETED,
+        jobs = (
+            s.execute(
+                select(canonical.Job)
+                .join(canonical.JobVersion, canonical.JobVersion.job_id == canonical.Job.id)
+                .where(
+                    canonical.Job.portal_uid == portal_row.id,
+                    canonical.JobVersion.is_current.is_(True),
+                    canonical.JobVersion.normalization_status == NormalizationStatus.COMPLETED,
+                )
             )
-        ).scalars().unique().all()
+            .scalars()
+            .unique()
+            .all()
+        )
         assert all(job.cluster_id is not None for job in jobs), (
             "dedup_demo did not assign cluster_id to every completed Job"
         )
@@ -366,12 +370,16 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
 
         # dedup_demo hands off to enhancement: one queued enhancer_jobs row
         # per cluster it (re)merged.
-        enhancer_queued = s.execute(
-            select(enhancement.EnhancerJob).where(
-                enhancement.EnhancerJob.cluster_id.in_(cluster_ids),
-                enhancement.EnhancerJob.status == "queued",
+        enhancer_queued = (
+            s.execute(
+                select(enhancement.EnhancerJob).where(
+                    enhancement.EnhancerJob.cluster_id.in_(cluster_ids),
+                    enhancement.EnhancerJob.status == "queued",
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(enhancer_queued) == len(set(cluster_ids)), (
             "dedup_demo did not produce one queued enhancer_jobs row per cluster"
         )
@@ -385,15 +393,17 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
     with session_factory() as s:
         # The test portal has no enhancement block, so every row is SKIPPED
         # (no LLM call) rather than completed, but none are left pending.
-        enhancer_leftover = s.execute(
-            select(enhancement.EnhancerJob).where(
-                enhancement.EnhancerJob.cluster_id.in_(cluster_ids),
-                enhancement.EnhancerJob.status.in_(("queued", "in_progress")),
+        enhancer_leftover = (
+            s.execute(
+                select(enhancement.EnhancerJob).where(
+                    enhancement.EnhancerJob.cluster_id.in_(cluster_ids),
+                    enhancement.EnhancerJob.status.in_(("queued", "in_progress")),
+                )
             )
-        ).scalars().all()
-        assert enhancer_leftover == [], (
-            "enhance_demo left unfinished enhancer_jobs behind"
+            .scalars()
+            .all()
         )
+        assert enhancer_leftover == [], "enhance_demo left unfinished enhancer_jobs behind"
 
     # The script writes its summary artifact under the requested --out.
     assert (tmp_path / "ingestion" / "_summary.json").is_file()
@@ -404,9 +414,7 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
     # Sanity: the run_id baked into the ingestion summary parses as a UUID.
     import json
 
-    runs = json.loads(
-        (tmp_path / "ingestion" / "_summary.json").read_text()
-    )["runs"]
+    runs = json.loads((tmp_path / "ingestion" / "_summary.json").read_text())["runs"]
     for run in runs:
         uuid.UUID(run["run_id"])
     _ = portal  # ensure portal config is recognised as used

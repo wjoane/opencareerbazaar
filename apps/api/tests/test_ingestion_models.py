@@ -153,9 +153,7 @@ def test_models_round_trip(engine: Engine) -> None:
     with Session(engine, future=True) as session:
         loaded = session.query(SourceListingRef).one()
         assert loaded.latest_snapshot is not None
-        assert loaded.latest_snapshot.storage_key == (
-            "demo/2026/05/15/abc123/snap-1.json"
-        )
+        assert loaded.latest_snapshot.storage_key == ("demo/2026/05/15/abc123/snap-1.json")
         assert session.query(NormalizerJob).count() == 1
 
 
@@ -340,13 +338,18 @@ def test_ingestion_run_has_resume_state(engine: Engine) -> None:
     Base.metadata.create_all(engine)
     with Session(engine, future=True) as session:
         portal = IngestionPortal(
-            portal_id="resume-demo", name="Resume Demo", enabled=True,
-            created_at=_utc(), updated_at=_utc(),
+            portal_id="resume-demo",
+            name="Resume Demo",
+            enabled=True,
+            created_at=_utc(),
+            updated_at=_utc(),
         )
         session.add(portal)
         session.flush()
         run = IngestionRun(
-            portal_uid=portal.id, mode="full", started_at=_utc(),
+            portal_uid=portal.id,
+            mode="full",
+            started_at=_utc(),
             resume_state={"start_url_index": 0, "next_url": "https://example.com/page/2"},
         )
         session.add(run)
@@ -358,8 +361,11 @@ def test_ingestion_run_resume_state_nullable(engine: Engine) -> None:
     Base.metadata.create_all(engine)
     with Session(engine, future=True) as session:
         portal = IngestionPortal(
-            portal_id="resume-demo-2", name="Resume Demo 2", enabled=True,
-            created_at=_utc(), updated_at=_utc(),
+            portal_id="resume-demo-2",
+            name="Resume Demo 2",
+            enabled=True,
+            created_at=_utc(),
+            updated_at=_utc(),
         )
         session.add(portal)
         session.flush()
@@ -374,14 +380,19 @@ def test_scrape_job_new_columns_default(db):
     db.add(portal)
     db.flush()
     ref = SourceListingRef(
-        portal_uid=portal.id, external_id="x1",
-        canonical_url="https://e/x1", listing_url="https://e/x1",
+        portal_uid=portal.id,
+        external_id="x1",
+        canonical_url="https://e/x1",
+        listing_url="https://e/x1",
     )
     db.add(ref)
     db.flush()
     job = ScrapeJob(
-        portal_uid=portal.id, source_listing_ref_uid=ref.id,
-        driver="json_api", kind="remote", input_ref="https://e/x1",
+        portal_uid=portal.id,
+        source_listing_ref_uid=ref.id,
+        driver="json_api",
+        kind="remote",
+        input_ref="https://e/x1",
     )
     db.add(job)
     db.commit()
@@ -399,16 +410,32 @@ def test_open_job_unique_per_listing(db):
     db.add(portal)
     db.flush()
     ref = SourceListingRef(
-        portal_uid=portal.id, external_id="x1",
-        canonical_url="https://e/x1", listing_url="https://e/x1",
+        portal_uid=portal.id,
+        external_id="x1",
+        canonical_url="https://e/x1",
+        listing_url="https://e/x1",
     )
     db.add(ref)
     db.flush()
-    db.add(ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
-                     driver="json_api", kind="remote", input_ref="u"))
+    db.add(
+        ScrapeJob(
+            portal_uid=portal.id,
+            source_listing_ref_uid=ref.id,
+            driver="json_api",
+            kind="remote",
+            input_ref="u",
+        )
+    )
     db.commit()
-    db.add(ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
-                     driver="json_api", kind="remote", input_ref="u"))
+    db.add(
+        ScrapeJob(
+            portal_uid=portal.id,
+            source_listing_ref_uid=ref.id,
+            driver="json_api",
+            kind="remote",
+            input_ref="u",
+        )
+    )
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
@@ -419,18 +446,32 @@ def test_open_job_index_allows_requeue_after_completion(db):
     db.add(portal)
     db.flush()
     ref = SourceListingRef(
-        portal_uid=portal.id, external_id="x1",
-        canonical_url="https://e/x1", listing_url="https://e/x1",
+        portal_uid=portal.id,
+        external_id="x1",
+        canonical_url="https://e/x1",
+        listing_url="https://e/x1",
     )
     db.add(ref)
     db.flush()
-    first = ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
-                      driver="json_api", kind="remote", input_ref="u",
-                      status="completed")
+    first = ScrapeJob(
+        portal_uid=portal.id,
+        source_listing_ref_uid=ref.id,
+        driver="json_api",
+        kind="remote",
+        input_ref="u",
+        status="completed",
+    )
     db.add(first)
     db.commit()
-    db.add(ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
-                     driver="json_api", kind="remote", input_ref="u"))
+    db.add(
+        ScrapeJob(
+            portal_uid=portal.id,
+            source_listing_ref_uid=ref.id,
+            driver="json_api",
+            kind="remote",
+            input_ref="u",
+        )
+    )
     db.commit()  # no IntegrityError: only one *open* job exists
 
 
@@ -440,13 +481,18 @@ def test_scrape_job_requires_input_ref(db):
     db.add(portal)
     db.flush()
     ref = SourceListingRef(
-        portal_uid=portal.id, external_id="x1",
-        canonical_url="https://e/x1", listing_url="https://e/x1",
+        portal_uid=portal.id,
+        external_id="x1",
+        canonical_url="https://e/x1",
+        listing_url="https://e/x1",
     )
     db.add(ref)
     db.flush()
-    db.add(ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id,
-                     driver="json_api", kind="remote"))  # no input_ref
+    db.add(
+        ScrapeJob(
+            portal_uid=portal.id, source_listing_ref_uid=ref.id, driver="json_api", kind="remote"
+        )
+    )  # no input_ref
     with pytest.raises(IntegrityError):
         db.commit()
 
@@ -489,5 +535,6 @@ def test_enhancer_job_round_trips():
         s.add(enh_models.EnhancerJob(cluster_id=cluster.id))
         import pytest
         from sqlalchemy.exc import IntegrityError
+
         with pytest.raises(IntegrityError):
             s.commit()

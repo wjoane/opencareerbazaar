@@ -12,7 +12,9 @@ const FALLBACK_MESSAGE =
 
 /** Maps a stable backend `parse_error` reason code to a user-presentable message. */
 export function parseFailureMessage(reason: string | null): string {
-  return (reason ? PARSE_ERROR_MESSAGES[reason] : undefined) ?? FALLBACK_MESSAGE;
+  return (
+    (reason ? PARSE_ERROR_MESSAGES[reason] : undefined) ?? FALLBACK_MESSAGE
+  );
 }
 
 export function ParseFailureNotice({ reason }: { reason: string | null }) {

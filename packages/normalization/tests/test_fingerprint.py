@@ -6,14 +6,22 @@ from opencareerbazaar_normalization.fingerprint import (
 
 def test_fingerprint_is_deterministic() -> None:
     a = compute_fingerprint(
-        title="Senior Engineer", company_name="Palantir",
-        primary_country="US", primary_city="Seattle",
-        salary_min=120000, salary_max=180000, salary_currency="USD",
+        title="Senior Engineer",
+        company_name="Palantir",
+        primary_country="US",
+        primary_city="Seattle",
+        salary_min=120000,
+        salary_max=180000,
+        salary_currency="USD",
     )
     b = compute_fingerprint(
-        title="Senior Engineer", company_name="Palantir",
-        primary_country="US", primary_city="Seattle",
-        salary_min=120000, salary_max=180000, salary_currency="USD",
+        title="Senior Engineer",
+        company_name="Palantir",
+        primary_country="US",
+        primary_city="Seattle",
+        salary_min=120000,
+        salary_max=180000,
+        salary_currency="USD",
     )
     assert a == b
     assert a.startswith("sha256:")
@@ -88,7 +96,10 @@ def test_loose_fingerprint_case_and_whitespace_insensitive() -> None:
 
 def test_loose_fingerprint_has_sha256_prefix() -> None:
     fp = compute_loose_fingerprint(
-        title="t", company_name="c", primary_country="US", primary_city="X",
+        title="t",
+        company_name="c",
+        primary_country="US",
+        primary_city="X",
     )
     assert fp.startswith("sha256:")
     assert len(fp) == len("sha256:") + 64
@@ -103,10 +114,16 @@ def test_loose_fingerprint_differs_from_strict() -> None:
     # Same inputs to both, no salary → values still differ because the
     # hashed parts list has a different length / shape.
     loose = compute_loose_fingerprint(
-        title="t", company_name="c", primary_country="US", primary_city="X",
+        title="t",
+        company_name="c",
+        primary_country="US",
+        primary_city="X",
     )
     strict = compute_fingerprint(
-        title="t", company_name="c", primary_country="US", primary_city="X",
+        title="t",
+        company_name="c",
+        primary_country="US",
+        primary_city="X",
     )
     assert loose != strict
 

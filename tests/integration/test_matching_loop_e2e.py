@@ -67,9 +67,7 @@ _FIT_FEATURES = {
 @pytest.fixture(scope="module")
 def session_factory(throwaway_db):
     engine = throwaway_db("_matching_loop_e2e")
-    return sessionmaker(
-        bind=engine, future=True, autoflush=False, expire_on_commit=False
-    )
+    return sessionmaker(bind=engine, future=True, autoflush=False, expire_on_commit=False)
 
 
 @pytest.fixture(autouse=True)
@@ -221,9 +219,7 @@ def test_full_matching_loop_survives_every_stage(session_factory, monkeypatch):
         mt.score_match_callable(str(job_id), session_factory=session_factory)
 
     with session_factory() as s:
-        llm_scores = s.scalars(
-            select(MatchScore).where(MatchScore.profile_id == profile_id)
-        ).all()
+        llm_scores = s.scalars(select(MatchScore).where(MatchScore.profile_id == profile_id)).all()
         assert len(llm_scores) == _MIN_LABELS
         assert all(r.source == MatchScoreSource.LLM for r in llm_scores)
 
@@ -345,9 +341,7 @@ def test_full_matching_loop_survives_every_stage(session_factory, monkeypatch):
             )
         ).scalar_one()
         assert active_count == 1
-        retired = s.scalars(
-            select(MatchModel).where(MatchModel.id == first_model_id)
-        ).one()
+        retired = s.scalars(select(MatchModel).where(MatchModel.id == first_model_id)).one()
         assert retired.status == MatchModelStatus.RETIRED
 
         relabelled = s.scalars(

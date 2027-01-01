@@ -56,7 +56,10 @@ _SITEMAP_XML = """<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 def test_sitemap_xml_discovery_extracts_listings(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://example.com/sitemap.xml", _xml_response("https://example.com/sitemap.xml", _SITEMAP_XML))
+    http.register(
+        "https://example.com/sitemap.xml",
+        _xml_response("https://example.com/sitemap.xml", _SITEMAP_XML),
+    )
     service = DiscoveryService(
         http,
         clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc),
@@ -75,7 +78,10 @@ def test_max_listings_zero_means_no_cap(tmp_path) -> None:
     path.write_text(yaml_text, encoding="utf-8")
     portal = load_portal_config(path, env={}).portals[0]
     http = FakeHttpClient()
-    http.register("https://example.com/sitemap.xml", _xml_response("https://example.com/sitemap.xml", _SITEMAP_XML))
+    http.register(
+        "https://example.com/sitemap.xml",
+        _xml_response("https://example.com/sitemap.xml", _SITEMAP_XML),
+    )
     service = DiscoveryService(
         http,
         clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc),
@@ -89,7 +95,10 @@ def test_full_run_ignores_max_listings(tmp_path) -> None:
     """A full sweep must discover everything, regardless of max_listings."""
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://example.com/sitemap.xml", _xml_response("https://example.com/sitemap.xml", _SITEMAP_XML))
+    http.register(
+        "https://example.com/sitemap.xml",
+        _xml_response("https://example.com/sitemap.xml", _SITEMAP_XML),
+    )
     service = DiscoveryService(
         http,
         clock=lambda: datetime(2026, 5, 15, tzinfo=timezone.utc),

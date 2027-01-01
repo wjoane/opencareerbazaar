@@ -101,7 +101,9 @@ export function useMatchFilter(profileId: string, enabled = true) {
 
 /** A changed filter changes which jobs are pending and which matches are listed. */
 function invalidateMatches(queryClient: QueryClient, profileId: string) {
-  void queryClient.invalidateQueries({ queryKey: matchStatsQueryKey(profileId) });
+  void queryClient.invalidateQueries({
+    queryKey: matchStatsQueryKey(profileId),
+  });
   void queryClient.invalidateQueries({ queryKey: ["matches", profileId] });
 }
 
@@ -155,7 +157,8 @@ export function useMatchStats(profileId: string) {
   const query = useQuery({
     queryKey: matchStatsQueryKey(profileId),
     queryFn: () => getMatchStats(profileId),
-    refetchInterval: ({ state }) => (state.data?.pending ? STATS_POLL_MS : false),
+    refetchInterval: ({ state }) =>
+      state.data?.pending ? STATS_POLL_MS : false,
   });
 
   const scored = query.data?.scored;

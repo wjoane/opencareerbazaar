@@ -2,9 +2,5 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": ["src/components/ui/**/*.{ts,tsx}"],
   "ignore": [".next/**"],
-  "ignoreDependencies": [
-    "eslint",
-    "eslint-config-next",
-    "@eslint/eslintrc"
-  ]
+  "ignoreDependencies": ["eslint", "eslint-config-next", "@eslint/eslintrc"]
 }

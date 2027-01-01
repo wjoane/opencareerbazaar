@@ -29,9 +29,7 @@ def test_accented_and_plain_company_share_one_row(db: Session) -> None:
         if existing is None:
             db.add(canonical.Company(name_canonical=key, display_name=raw_name))
             db.flush()
-    count = db.execute(
-        select(func.count()).select_from(canonical.Company)
-    ).scalar_one()
+    count = db.execute(select(func.count()).select_from(canonical.Company)).scalar_one()
     assert count == 1
 
 
@@ -45,17 +43,13 @@ def test_upsert_company_merges_legal_suffix_variants(db: Session) -> None:
     second = svc._upsert_company(_nv("Acme"))
     db.flush()
     assert first.id == second.id
-    count = db.execute(
-        select(func.count()).select_from(canonical.Company)
-    ).scalar_one()
+    count = db.execute(select(func.count()).select_from(canonical.Company)).scalar_one()
     assert count == 1
 
 
 def test_upsert_company_fills_website_and_domain(db: Session) -> None:
     svc = NormalizationService(db)
-    company = svc._upsert_company(
-        _nv("Globex", website_url="https://www.globex.com/careers")
-    )
+    company = svc._upsert_company(_nv("Globex", website_url="https://www.globex.com/careers"))
     db.flush()
     assert company.website_url == "https://www.globex.com/careers"
     assert company.domain == "globex.com"

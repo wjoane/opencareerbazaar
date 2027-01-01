@@ -47,9 +47,7 @@ class LLMExtractor:
         prompt, version, model_override = prepared
         model = model_override or self._model
         if model is None:
-            return ExtractionResult(
-                found=False, strategy=self.name, error="no model configured"
-            )
+            return ExtractionResult(found=False, strategy=self.name, error="no model configured")
 
         started = perf_counter()
         try:
@@ -58,8 +56,10 @@ class LLMExtractor:
             )
         except LLMGatewayError as err:
             log.warn(
-                "llm extraction failed", prompt_key=spec.prompt_key,
-                model=model, error_type=type(err).__name__,
+                "llm extraction failed",
+                prompt_key=spec.prompt_key,
+                model=model,
+                error_type=type(err).__name__,
             )
             return ExtractionResult(found=False, strategy=self.name, error=str(err))
         elapsed_ms = round((perf_counter() - started) * 1000)
@@ -67,18 +67,24 @@ class LLMExtractor:
         text = (text or "").strip()
         if not text:
             log.debug(
-                "llm extraction empty", prompt_key=spec.prompt_key,
-                model=model, latency_ms=elapsed_ms,
+                "llm extraction empty",
+                prompt_key=spec.prompt_key,
+                model=model,
+                latency_ms=elapsed_ms,
             )
             return ExtractionResult(
                 found=False, strategy=self.name, source_path=f"llm:{spec.prompt_key}"
             )
         log.debug(
-            "llm extraction ok", prompt_key=spec.prompt_key,
-            model=model, latency_ms=elapsed_ms,
+            "llm extraction ok",
+            prompt_key=spec.prompt_key,
+            model=model,
+            latency_ms=elapsed_ms,
         )
         return ExtractionResult(
-            found=True, raw_value=text, strategy=self.name,
+            found=True,
+            raw_value=text,
+            strategy=self.name,
             source_path=f"llm:{spec.prompt_key}@v{version}",
         )
 
@@ -107,7 +113,9 @@ class LLMExtractor:
             resolved = _resolve_path(var, ctx)
             if _is_blank(resolved):
                 return ExtractionResult(
-                    found=False, strategy=self.name, source_path=var,
+                    found=False,
+                    strategy=self.name,
+                    source_path=var,
                     error=f"llm input {var!r} is blank",
                 )
             values[var] = str(resolved)

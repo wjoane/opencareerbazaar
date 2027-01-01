@@ -30,29 +30,62 @@ def _load(name: str) -> dict:
 @pytest.mark.parametrize(
     "fixture, portal_id, expectations",
     [
-        ("raw_lever.json", "lever-palantir", {
-            "title_truthy": True, "company_truthy": True,
-        }),
-        ("raw_ashby.json", "ashby-demo", {
-            "title_truthy": True, "company_truthy": True,
-        }),
-        ("raw_realworkfromanywhere.json", "realworkfromanywhere", {
-            "title_truthy": True, "company_truthy": True,
-        }),
-        ("raw_workew.json", "workew", {
-            "title_truthy": True, "company_truthy": True,
-        }),
-        ("raw_remotive.json", "remotive", {
-            "title_truthy": True, "company_truthy": True,
-        }),
-        ("raw_weworkremotely.json", "weworkremotely", {
-            "title_truthy": True,
-        }),
-        ("raw_actiris.json", "actiris-brussels", {
-            "title_truthy": True,
-            "contract_term": "fixed_term",
-            "employment_type": "full_time",
-        }),
+        (
+            "raw_lever.json",
+            "lever-palantir",
+            {
+                "title_truthy": True,
+                "company_truthy": True,
+            },
+        ),
+        (
+            "raw_ashby.json",
+            "ashby-demo",
+            {
+                "title_truthy": True,
+                "company_truthy": True,
+            },
+        ),
+        (
+            "raw_realworkfromanywhere.json",
+            "realworkfromanywhere",
+            {
+                "title_truthy": True,
+                "company_truthy": True,
+            },
+        ),
+        (
+            "raw_workew.json",
+            "workew",
+            {
+                "title_truthy": True,
+                "company_truthy": True,
+            },
+        ),
+        (
+            "raw_remotive.json",
+            "remotive",
+            {
+                "title_truthy": True,
+                "company_truthy": True,
+            },
+        ),
+        (
+            "raw_weworkremotely.json",
+            "weworkremotely",
+            {
+                "title_truthy": True,
+            },
+        ),
+        (
+            "raw_actiris.json",
+            "actiris-brussels",
+            {
+                "title_truthy": True,
+                "contract_term": "fixed_term",
+                "employment_type": "full_time",
+            },
+        ),
     ],
 )
 def test_pipeline_per_portal(configs, fixture, portal_id, expectations) -> None:

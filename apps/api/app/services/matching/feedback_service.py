@@ -119,9 +119,7 @@ class MatchFeedbackService:
         score.feedback = None
         score.feedback_at = None
 
-    def _load_score(
-        self, profile_id: uuid.UUID, cluster_id: uuid.UUID
-    ) -> MatchScore:
+    def _load_score(self, profile_id: uuid.UUID, cluster_id: uuid.UUID) -> MatchScore:
         score = self._s.scalars(
             select(MatchScore).where(
                 MatchScore.profile_id == profile_id,

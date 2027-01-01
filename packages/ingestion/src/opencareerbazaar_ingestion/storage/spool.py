@@ -5,6 +5,7 @@ that discovery splits out of a single feed, keyed by a transport-only key.
 The scraper reads and then deletes them. Filesystem backend for demos/tests,
 S3/MinIO backend for the worker stack.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

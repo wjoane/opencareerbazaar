@@ -32,7 +32,9 @@ export const COUNTRIES: readonly Country[] = [
   { code: "NZ", name: "New Zealand", flag: "🇳🇿" },
 ];
 
-export function countryByCode(code: string | null | undefined): Country | undefined {
+export function countryByCode(
+  code: string | null | undefined,
+): Country | undefined {
   if (!code) return undefined;
   return COUNTRIES.find((c) => c.code === code.toUpperCase());
 }

@@ -30,17 +30,25 @@ describe("toStatusSlices", () => {
 
 describe("statusColor", () => {
   it("maps equivalent terminal-success statuses to the same color", () => {
-    expect(statusColor("completed", "light")).toBe(statusColor("done", "light"));
-    expect(statusColor("completed", "light")).toBe(statusColor("active", "light"));
+    expect(statusColor("completed", "light")).toBe(
+      statusColor("done", "light"),
+    );
+    expect(statusColor("completed", "light")).toBe(
+      statusColor("active", "light"),
+    );
   });
 
   it("keeps failure distinct from success in both modes", () => {
     for (const mode of ["light", "dark"] as const) {
-      expect(statusColor("failed", mode)).not.toBe(statusColor("completed", mode));
+      expect(statusColor("failed", mode)).not.toBe(
+        statusColor("completed", mode),
+      );
     }
   });
 
   it("falls back to the waiting gray for unknown statuses", () => {
-    expect(statusColor("mystery", "light")).toBe(statusColor("queued", "light"));
+    expect(statusColor("mystery", "light")).toBe(
+      statusColor("queued", "light"),
+    );
   });
 });

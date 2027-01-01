@@ -127,9 +127,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         with factory() as s:
             status = s.scalars(
-                select(ing.NormalizerJob.status).where(
-                    ing.NormalizerJob.id == job_id
-                )
+                select(ing.NormalizerJob.status).where(ing.NormalizerJob.id == job_id)
             ).one()
         if status == "completed":
             completed += 1

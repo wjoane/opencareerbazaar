@@ -71,11 +71,21 @@ def test_join_skips_missing_parts() -> None:
 
 def test_join_over_each_item_of_a_list() -> None:
     raw, _, _ = apply_field_map(
-        {"intro": "<p>Hi</p>", "lists": [{"text": "A", "content": "1"}, {"text": "B", "content": "2"}]},
-        {"body": {"join": [
-            "intro",
-            {"each": "lists", "join": [{"literal": "<h3>"}, "text", {"literal": "</h3>"}, "content"]},
-        ]}},
+        {
+            "intro": "<p>Hi</p>",
+            "lists": [{"text": "A", "content": "1"}, {"text": "B", "content": "2"}],
+        },
+        {
+            "body": {
+                "join": [
+                    "intro",
+                    {
+                        "each": "lists",
+                        "join": [{"literal": "<h3>"}, "text", {"literal": "</h3>"}, "content"],
+                    },
+                ]
+            }
+        },
     )
     assert raw["body"] == "<p>Hi</p><h3>A</h3>1<h3>B</h3>2"
 

@@ -34,12 +34,15 @@ class HtmlToMarkdownExtractor:
 
     def extract(self, spec: FieldStrategy, ctx: ExtractorContext) -> ExtractionResult:
         if not spec.path:
-            return ExtractionResult(found=False, strategy=self.name,
-                                    error="html_to_markdown strategy requires 'path'")
+            return ExtractionResult(
+                found=False, strategy=self.name, error="html_to_markdown strategy requires 'path'"
+            )
         html = _resolve_path(spec.path, ctx)
         if not isinstance(html, str) or not html.strip():
             return ExtractionResult(found=False, strategy=self.name, source_path=spec.path)
         return ExtractionResult(
-            found=True, raw_value=_clean(html), strategy=self.name,
+            found=True,
+            raw_value=_clean(html),
+            strategy=self.name,
             source_path=f"html_to_markdown:{spec.path}",
         )

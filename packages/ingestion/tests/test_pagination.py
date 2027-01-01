@@ -57,7 +57,9 @@ def test_incremental_walks_until_max_pages(tmp_path) -> None:
     """max_pages only bounds incremental runs."""
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("a")))
+    http.register(
+        "https://board.example.com/", _html_response("https://board.example.com/", _card("a"))
+    )
     http.register(
         "https://board.example.com/page/2",
         _html_response("https://board.example.com/page/2", _card("b")),
@@ -89,7 +91,9 @@ def test_full_run_ignores_max_pages_and_stops_only_when_empty(tmp_path) -> None:
     """A full sweep paginates past max_pages, stopping only on an empty page."""
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("a")))
+    http.register(
+        "https://board.example.com/", _html_response("https://board.example.com/", _card("a"))
+    )
     http.register(
         "https://board.example.com/page/2",
         _html_response("https://board.example.com/page/2", _card("b")),
@@ -121,7 +125,9 @@ def test_full_run_ignores_max_pages_and_stops_only_when_empty(tmp_path) -> None:
 def test_page_param_stops_when_empty(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("a")))
+    http.register(
+        "https://board.example.com/", _html_response("https://board.example.com/", _card("a"))
+    )
     http.register(
         "https://board.example.com/page/2",
         _html_response("https://board.example.com/page/2", _card("b")),
@@ -144,7 +150,9 @@ def test_page_param_stops_when_empty(tmp_path) -> None:
 def test_page_param_stops_on_4xx(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("a")))
+    http.register(
+        "https://board.example.com/", _html_response("https://board.example.com/", _card("a"))
+    )
     http.register(
         "https://board.example.com/page/2",
         _html_response("https://board.example.com/page/2", "not found", status=404),
@@ -160,8 +168,8 @@ def test_page_param_stops_on_4xx(tmp_path) -> None:
 
 def test_next_link_strategy(tmp_path) -> None:
     yaml_text = _HTML_PORTAL_YAML.replace(
-        "      pagination:\n        strategy: page_param\n        url_template: \"/page/{page}\"\n        start_page: 2\n        max_pages: 4",
-        "      pagination:\n        strategy: next_link\n        next_selector: \"a.next\"\n        max_pages: 5",
+        '      pagination:\n        strategy: page_param\n        url_template: "/page/{page}"\n        start_page: 2\n        max_pages: 4',
+        '      pagination:\n        strategy: next_link\n        next_selector: "a.next"\n        max_pages: 5',
     )
     portal = _portal(tmp_path, yaml_text)
     http = FakeHttpClient()
@@ -195,7 +203,10 @@ def test_next_link_strategy(tmp_path) -> None:
 def test_pagination_stops_when_page_yields_no_new(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("a") + _card("b")))
+    http.register(
+        "https://board.example.com/",
+        _html_response("https://board.example.com/", _card("a") + _card("b")),
+    )
     # page 2 returns the same job-cards as page 1 (a common broken-pagination
     # behavior) — stop_when_empty (new-listings semantics) should halt.
     http.register(
@@ -222,7 +233,10 @@ def test_pagination_dedupes_overlapping_pages(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = FakeHttpClient()
     # Same job appears on / and on /page/2 — should be emitted once.
-    http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("a") + _card("b")))
+    http.register(
+        "https://board.example.com/",
+        _html_response("https://board.example.com/", _card("a") + _card("b")),
+    )
     http.register(
         "https://board.example.com/page/2",
         _html_response("https://board.example.com/page/2", _card("b") + _card("c")),
@@ -247,7 +261,10 @@ def test_pagination_dedupes_overlapping_pages(tmp_path) -> None:
 def test_incremental_stop_when_seen_halts_pagination(tmp_path) -> None:
     portal = _portal(tmp_path)
     http = FakeHttpClient()
-    http.register("https://board.example.com/", _html_response("https://board.example.com/", _card("new1") + _card("seen-id")))
+    http.register(
+        "https://board.example.com/",
+        _html_response("https://board.example.com/", _card("new1") + _card("seen-id")),
+    )
     # page 2 should never be fetched because stop_when_seen fires on page 1.
     http.register(
         "https://board.example.com/page/2",
@@ -264,7 +281,9 @@ def test_incremental_stop_when_seen_halts_pagination(tmp_path) -> None:
 
 
 def _two_feeds(tmp_path):
-    return _portal(tmp_path, _HTML_PORTAL_YAML.replace('start_urls: ["/"]', 'start_urls: ["/a", "/b"]'))
+    return _portal(
+        tmp_path, _HTML_PORTAL_YAML.replace('start_urls: ["/"]', 'start_urls: ["/a", "/b"]')
+    )
 
 
 def test_seen_listing_ends_only_its_own_start_url(tmp_path) -> None:
@@ -273,10 +292,10 @@ def test_seen_listing_ends_only_its_own_start_url(tmp_path) -> None:
     for feed, slug in (("a", "old"), ("b", "new")):
         url = f"https://board.example.com/{feed}"
         http.register(url, _html_response(url, _card(slug)))
-    http.register("https://board.example.com/page/2",
-                  _html_response("https://board.example.com/page/2", ""))
-    run = DiscoveryService(http).run_incremental(
-        _two_feeds(tmp_path), seen_external_ids={"old"})
+    http.register(
+        "https://board.example.com/page/2", _html_response("https://board.example.com/page/2", "")
+    )
+    run = DiscoveryService(http).run_incremental(_two_feeds(tmp_path), seen_external_ids={"old"})
     assert [listing.external_id for listing in run.listings] == ["new"]
 
 
@@ -291,10 +310,14 @@ def test_run_fails_when_no_start_url_answers(tmp_path) -> None:
 
 def test_run_continues_when_one_start_url_answers(tmp_path) -> None:
     http = FakeHttpClient()
-    http.register("https://board.example.com/a",
-                  _html_response("https://board.example.com/a", "denied", status=403))
-    http.register("https://board.example.com/b",
-                  _html_response("https://board.example.com/b", _card("x")))
-    http.register("https://board.example.com/page/2",
-                  _html_response("https://board.example.com/page/2", ""))
+    http.register(
+        "https://board.example.com/a",
+        _html_response("https://board.example.com/a", "denied", status=403),
+    )
+    http.register(
+        "https://board.example.com/b", _html_response("https://board.example.com/b", _card("x"))
+    )
+    http.register(
+        "https://board.example.com/page/2", _html_response("https://board.example.com/page/2", "")
+    )
     assert len(DiscoveryService(http).run_full(_two_feeds(tmp_path)).listings) == 1

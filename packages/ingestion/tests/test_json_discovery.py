@@ -40,7 +40,11 @@ def test_full_scan_yields_listings(tmp_path) -> None:
     http.register_json(
         "https://api.example.com/board",
         [
-            {"id": "1", "url": "https://api.example.com/jobs/1", "publishedAt": "2026-05-01T00:00:00Z"},
+            {
+                "id": "1",
+                "url": "https://api.example.com/jobs/1",
+                "publishedAt": "2026-05-01T00:00:00Z",
+            },
             {"id": "2", "url": "/jobs/2"},
         ],
     )

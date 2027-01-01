@@ -65,6 +65,7 @@ def _find_portal(portal_id: str) -> PortalConfig:
 def _portal_id_for_job(scrape_job_id: str) -> str | None:
     from app.db import get_session_factory
     from app.models import IngestionPortal, ScrapeJob
+
     sf = get_session_factory()
     with sf() as session:
         job = session.get(ScrapeJob, uuid.UUID(scrape_job_id))
@@ -89,8 +90,12 @@ def dispatch_due_full_scans() -> dict[str, Any]:
         return {"due": 0, "dispatched": [], "reason": "config_missing"}
     due_ids = build_scheduler_service().find_due_portal_ids(portals, "full")
     dispatched = [
-        {"portal_id": pid, "task_id": run_portal_full_discovery.apply_async(
-            args=(pid,), expires=full_scan_check_minutes * 60).id}
+        {
+            "portal_id": pid,
+            "task_id": run_portal_full_discovery.apply_async(
+                args=(pid,), expires=full_scan_check_minutes * 60
+            ).id,
+        }
         for pid in due_ids
     ]
     logger.info("dispatch_due_full_scans", due=len(due_ids), dispatched=len(dispatched))
@@ -111,8 +116,12 @@ def dispatch_due_incremental_scans() -> dict[str, Any]:
         return {"due": 0, "dispatched": [], "reason": "config_missing"}
     due_ids = build_scheduler_service().find_due_portal_ids(portals, "incremental")
     dispatched = [
-        {"portal_id": pid, "task_id": run_portal_incremental_discovery.apply_async(
-            args=(pid,), expires=settings.discovery_incremental_interval_minutes * 60).id}
+        {
+            "portal_id": pid,
+            "task_id": run_portal_incremental_discovery.apply_async(
+                args=(pid,), expires=settings.discovery_incremental_interval_minutes * 60
+            ).id,
+        }
         for pid in due_ids
     ]
     logger.info("dispatch_due_incremental_scans", due=len(due_ids), dispatched=len(dispatched))
@@ -131,10 +140,18 @@ def run_portal_full_discovery(portal_id: str) -> dict[str, Any]:
     portal = _find_portal(portal_id)
     summary = build_discovery_service().run_for_portal(portal, mode="full")
     get_logger("ingestion", portal_id).info(
-        "discovery complete", portal_id=portal_id, run_id=str(summary.run_id),
-        discovered=summary.discovered, enqueued=summary.enqueued)
-    return {"run_id": str(summary.run_id), "portal_id": portal_id,
-            "discovered": summary.discovered, "enqueued": summary.enqueued}
+        "discovery complete",
+        portal_id=portal_id,
+        run_id=str(summary.run_id),
+        discovered=summary.discovered,
+        enqueued=summary.enqueued,
+    )
+    return {
+        "run_id": str(summary.run_id),
+        "portal_id": portal_id,
+        "discovered": summary.discovered,
+        "enqueued": summary.enqueued,
+    }
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -149,10 +166,18 @@ def run_portal_incremental_discovery(portal_id: str) -> dict[str, Any]:
     portal = _find_portal(portal_id)
     summary = build_discovery_service().run_for_portal(portal, mode="incremental")
     get_logger("ingestion", portal_id).info(
-        "discovery complete", portal_id=portal_id, run_id=str(summary.run_id),
-        discovered=summary.discovered, enqueued=summary.enqueued)
-    return {"run_id": str(summary.run_id), "portal_id": portal_id,
-            "discovered": summary.discovered, "enqueued": summary.enqueued}
+        "discovery complete",
+        portal_id=portal_id,
+        run_id=str(summary.run_id),
+        discovered=summary.discovered,
+        enqueued=summary.enqueued,
+    )
+    return {
+        "run_id": str(summary.run_id),
+        "portal_id": portal_id,
+        "discovered": summary.discovered,
+        "enqueued": summary.enqueued,
+    }
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -190,9 +215,7 @@ def dispatch_next_scrape_job(portal_id: str) -> dict[str, Any]:
     configured rate instead of one job per beat tick. The tick only has to start
     idle portals.
     """
-    dispatched = build_dispatch_service(send=_send_scrape).dispatch_portal(
-        _find_portal(portal_id)
-    )
+    dispatched = build_dispatch_service(send=_send_scrape).dispatch_portal(_find_portal(portal_id))
     return {"dispatched": dispatched}
 
 

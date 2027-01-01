@@ -10,7 +10,13 @@ import { JobSearch } from "@/features/jobs/components/job-search";
 
 function renderSearch(filters: ClusterFilters) {
   vi.mocked(listClusterPortals).mockResolvedValue({
-    portals: [{ portal_id: "remotive", portal_name: "Remotive", portal_icon_filename: null }],
+    portals: [
+      {
+        portal_id: "remotive",
+        portal_name: "Remotive",
+        portal_icon_filename: null,
+      },
+    ],
   });
   const onChange = vi.fn();
   render(
@@ -27,9 +33,15 @@ describe("<JobSearch>", () => {
   it("searches on Enter and keeps the other filters", async () => {
     const onChange = renderSearch({ seniority: ["senior"] });
 
-    await userEvent.type(screen.getByLabelText("Search jobs"), " python kafka {Enter}");
+    await userEvent.type(
+      screen.getByLabelText("Search jobs"),
+      " python kafka {Enter}",
+    );
 
-    expect(onChange).toHaveBeenCalledWith({ seniority: ["senior"], q: "python kafka" });
+    expect(onChange).toHaveBeenCalledWith({
+      seniority: ["senior"],
+      q: "python kafka",
+    });
   });
 
   it("clears the keywords when the field is emptied", async () => {
@@ -45,7 +57,9 @@ describe("<JobSearch>", () => {
     const onChange = renderSearch({});
 
     await userEvent.click(screen.getByRole("button", { name: /portal/i }));
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Remotive" }));
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: "Remotive" }),
+    );
 
     expect(onChange).toHaveBeenCalledWith({ portal_ids: ["remotive"] });
   });

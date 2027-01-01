@@ -7,7 +7,9 @@ from opencareerbazaar_normalization.extractors.html_to_text import HtmlToTextExt
 
 def _ctx(raw: dict | None = None, extracted: dict | None = None) -> ExtractorContext:
     return ExtractorContext(
-        raw=raw or {}, envelope={"raw": raw or {}}, extracted=extracted or {},
+        raw=raw or {},
+        envelope={"raw": raw or {}},
+        extracted=extracted or {},
     )
 
 
@@ -29,8 +31,9 @@ def test_strips_script_and_style_contents() -> None:
     ext = HtmlToTextExtractor()
     res = ext.extract(
         FieldStrategy(strategy="html_to_text", path="raw.description_html"),
-        _ctx({"description_html":
-              "<p>safe</p><script>alert(1)</script><style>p{color:red}</style>"}),
+        _ctx(
+            {"description_html": "<p>safe</p><script>alert(1)</script><style>p{color:red}</style>"}
+        ),
     )
     assert res.found
     assert "safe" in res.raw_value
@@ -98,9 +101,11 @@ def test_pipeline_knows_html_to_text_strategy() -> None:
 
 
 def _plain(html: str) -> str:
-    return HtmlToTextExtractor().extract(
-        FieldStrategy(strategy="html_to_text", path="raw.body"), _ctx({"body": html})
-    ).raw_value
+    return (
+        HtmlToTextExtractor()
+        .extract(FieldStrategy(strategy="html_to_text", path="raw.body"), _ctx({"body": html}))
+        .raw_value
+    )
 
 
 def test_decodes_markup_that_was_escaped_as_a_whole() -> None:

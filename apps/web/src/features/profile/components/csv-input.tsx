@@ -11,7 +11,10 @@ interface CsvInputProps {
 }
 
 function splitCsv(text: string): string[] {
-  return text.split(",").map((item) => item.trim()).filter(Boolean);
+  return text
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 /**

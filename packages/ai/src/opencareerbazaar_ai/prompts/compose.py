@@ -60,9 +60,7 @@ class EnhancementPromptBuilder:
         # The scaffold states the null/refusal convention once for all fields, so
         # each line only carries the field's instruction (+ its allowed values).
         if tmpl.allowed_outputs:
-            options = ", ".join(
-                v for v in tmpl.allowed_outputs if v != tmpl.refusal_output
-            )
+            options = ", ".join(v for v in tmpl.allowed_outputs if v != tmpl.refusal_output)
             return f"- {field}: {tmpl.description} Allowed values: {options}."
         return f"- {field}: {tmpl.description}"
 

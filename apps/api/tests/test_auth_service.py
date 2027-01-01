@@ -70,10 +70,14 @@ def test_register_creates_user_and_valid_session(db: Session) -> None:
 def test_register_rejects_duplicate_email_case_insensitively(db: Session) -> None:
     """register() raises UserAlreadyExists regardless of email casing."""
     service = _make_service(db)
-    service.register(email="dup@example.com", password="a-long-enough-password", client_ip=CLIENT_IP)
+    service.register(
+        email="dup@example.com", password="a-long-enough-password", client_ip=CLIENT_IP
+    )
 
     with pytest.raises(UserAlreadyExists):
-        service.register(email="DUP@example.com", password="another-long-password", client_ip=CLIENT_IP)
+        service.register(
+            email="DUP@example.com", password="another-long-password", client_ip=CLIENT_IP
+        )
 
 
 def test_register_raises_rate_limited(db: Session) -> None:
@@ -81,7 +85,9 @@ def test_register_raises_rate_limited(db: Session) -> None:
     service = _make_service(db, limiter=_DenyLimiter())
 
     with pytest.raises(RateLimited):
-        service.register(email="blocked@example.com", password="a-long-enough-password", client_ip=CLIENT_IP)
+        service.register(
+            email="blocked@example.com", password="a-long-enough-password", client_ip=CLIENT_IP
+        )
 
     assert db.query(User).count() == 0
 
@@ -118,7 +124,9 @@ def test_register_maps_unique_constraint_race_to_user_already_exists(db: Session
 def test_login_succeeds_with_correct_password(db: Session) -> None:
     """login() returns the user and a session token that resolves back to them."""
     service = _make_service(db)
-    user, _ = service.register(email="login@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    user, _ = service.register(
+        email="login@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
 
     logged_in_user, raw_token = service.login(
         email="login@example.com", password="correct-password-1", client_ip=CLIENT_IP
@@ -156,7 +164,9 @@ def test_login_raises_rate_limited(db: Session) -> None:
 def test_login_rehashes_password_when_hasher_requests_it(db: Session) -> None:
     """login() transparently rehashes the password when Argon2 parameters changed."""
     service = _make_service(db)
-    user, _ = service.register(email="rehash@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    user, _ = service.register(
+        email="rehash@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
     old_hash = user.password_hash
 
     class _AlwaysNeedsRehash(PasswordHasher):
@@ -173,7 +183,9 @@ def test_login_rehashes_password_when_hasher_requests_it(db: Session) -> None:
 def test_logout_deletes_the_session_row(db: Session) -> None:
     """logout() removes the session row so the token no longer resolves."""
     service = _make_service(db)
-    _, raw_token = service.register(email="logout@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    _, raw_token = service.register(
+        email="logout@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
     assert service.resolve_session(raw_token) is not None
 
     service.logout(raw_token)
@@ -191,7 +203,9 @@ def test_resolve_session_returns_none_for_unknown_token(db: Session) -> None:
 def test_resolve_session_returns_none_and_deletes_expired_session(db: Session) -> None:
     """An expired session resolves to None and is cleaned up."""
     service = _make_service(db)
-    user, raw_token = service.register(email="expired@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    user, raw_token = service.register(
+        email="expired@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
 
     session_row = db.query(UserSession).filter_by(user_id=user.id).one()
     session_row.expires_at = _utcnow() - timedelta(seconds=1)
@@ -208,7 +222,9 @@ def test_resolve_session_handles_naive_expires_at(db: Session) -> None:
     TypeError; resolve_session must coerce it first.
     """
     service = _make_service(db)
-    user, raw_token = service.register(email="naive@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    user, raw_token = service.register(
+        email="naive@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
 
     session_row = db.query(UserSession).filter_by(user_id=user.id).one()
     session_row.expires_at = session_row.expires_at.replace(tzinfo=None)
@@ -222,7 +238,9 @@ def test_resolve_session_handles_naive_expires_at(db: Session) -> None:
 def test_resolve_session_returns_none_when_user_deleted(db: Session) -> None:
     """A session row whose user no longer exists resolves to None and is cleaned up."""
     service = _make_service(db)
-    user, raw_token = service.register(email="ghost@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    user, raw_token = service.register(
+        email="ghost@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
 
     db.query(UserSession).filter_by(user_id=user.id).delete()
     db.query(User).filter_by(id=user.id).delete()
@@ -245,7 +263,9 @@ def test_resolve_session_returns_none_when_user_deleted(db: Session) -> None:
 def test_resolve_session_bumps_rolling_expiry_past_half_ttl(db: Session) -> None:
     """A session with less than half its TTL left gets its expiry pushed out."""
     service = _make_service(db)
-    user, raw_token = service.register(email="rolling@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    user, raw_token = service.register(
+        email="rolling@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
 
     session_row = db.query(UserSession).filter_by(user_id=user.id).one()
     session_row.expires_at = _utcnow() + timedelta(seconds=10)
@@ -261,7 +281,9 @@ def test_resolve_session_bumps_rolling_expiry_past_half_ttl(db: Session) -> None
 def test_resolve_session_does_not_bump_expiry_within_first_half_of_ttl(db: Session) -> None:
     """A fresh session's expiry is left untouched (no unnecessary writes)."""
     service = _make_service(db)
-    user, raw_token = service.register(email="fresh@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    user, raw_token = service.register(
+        email="fresh@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
 
     session_row = db.query(UserSession).filter_by(user_id=user.id).one()
     original_expiry = session_row.expires_at
@@ -275,7 +297,9 @@ def test_resolve_session_does_not_bump_expiry_within_first_half_of_ttl(db: Sessi
 def test_login_prunes_expired_sessions_for_the_user(db: Session) -> None:
     """A stale expired session for the user is pruned on the next successful login."""
     service = _make_service(db)
-    user, _ = service.register(email="prune@example.com", password="correct-password-1", client_ip=CLIENT_IP)
+    user, _ = service.register(
+        email="prune@example.com", password="correct-password-1", client_ip=CLIENT_IP
+    )
 
     stale = UserSession(
         user_id=user.id,

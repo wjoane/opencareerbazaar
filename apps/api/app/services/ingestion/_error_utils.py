@@ -13,6 +13,7 @@ params use different names in every major API we integrate with. If a future
 portal uses "key" for a non-sensitive value, the over-redaction only affects
 diagnostic text, not correctness.
 """
+
 from __future__ import annotations
 
 import re
@@ -40,8 +41,7 @@ def _redact_url_match(m: re.Match[str]) -> str:
             return url
         params = parse_qs(parsed.query, keep_blank_values=True)
         cleaned = {
-            k: ["REDACTED"] if _SENSITIVE_PARAM_RE.search(k) else v
-            for k, v in params.items()
+            k: ["REDACTED"] if _SENSITIVE_PARAM_RE.search(k) else v for k, v in params.items()
         }
         return urlunparse(parsed._replace(query=urlencode(cleaned, doseq=True)))
     except Exception:  # noqa: BLE001

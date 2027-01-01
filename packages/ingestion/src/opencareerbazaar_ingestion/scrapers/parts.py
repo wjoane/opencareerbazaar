@@ -5,6 +5,7 @@ Remote portals do not use this module — the consumer reuses the existing
 driver.scrape() for them. Only feed_split drivers (json_api with detail_select,
 rss_feed) are handled here.
 """
+
 from __future__ import annotations
 
 import json

@@ -115,7 +115,11 @@ def test_logger_without_domain_follows_the_portal_scope():
         log.info("inside again")
     log.info("after")
     assert [r.domain for r in sink.records] == [
-        "general", "remotive", "weworkremotely", "remotive", "general",
+        "general",
+        "remotive",
+        "weworkremotely",
+        "remotive",
+        "general",
     ]
 
 

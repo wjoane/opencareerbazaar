@@ -68,9 +68,7 @@ class MatchFilterService:
         self._require_owned_profile(profile_id)
         row = self._filter_for(profile_id)
         if row is None:
-            raise MatchFilterNotFoundError(
-                f"profile {profile_id} has no match filter"
-            )
+            raise MatchFilterNotFoundError(f"profile {profile_id} has no match filter")
         try:
             filters = ClusterFilters.model_validate(row.filters)
         except ValidationError as err:
@@ -132,7 +130,5 @@ class MatchFilterService:
 
     def _filter_for(self, profile_id: uuid.UUID) -> ProfileMatchFilter | None:
         return self._session.scalars(
-            select(ProfileMatchFilter).where(
-                ProfileMatchFilter.profile_id == profile_id
-            )
+            select(ProfileMatchFilter).where(ProfileMatchFilter.profile_id == profile_id)
         ).first()

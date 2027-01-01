@@ -181,7 +181,8 @@ class PlaywrightListingPageBrowser(PlaywrightClientBase):
         if button is None or button.is_disabled():
             self._log.debug(
                 "next button missing or disabled; pagination exhausted",
-                selector=selector, url=self._page.url,
+                selector=selector,
+                url=self._page.url,
             )
             return False
 
@@ -224,8 +225,10 @@ class PlaywrightListingPageBrowser(PlaywrightClientBase):
             except Exception as err:  # noqa: BLE001
                 self._log.debug(
                     "no new listings after click; treating pagination as exhausted",
-                    selector=wait_for_selector, listing_count=pre_count,
-                    url=self._page.url, exc=err,
+                    selector=wait_for_selector,
+                    listing_count=pre_count,
+                    url=self._page.url,
+                    exc=err,
                 )
                 return False
 

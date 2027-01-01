@@ -5,6 +5,7 @@ Revises: 0012_users_resumes_profiles
 Create Date: 2026-07-07 12:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union

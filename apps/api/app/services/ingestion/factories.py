@@ -51,12 +51,14 @@ def _install_lifecycle_rule(s3_client: object, bucket: str, prefix: str, ttl_sec
         s3_client.put_bucket_lifecycle_configuration(  # type: ignore[attr-defined]
             Bucket=bucket,
             LifecycleConfiguration={
-                "Rules": [{
-                    "ID": "spool-ttl",
-                    "Status": "Enabled",
-                    "Filter": {"Prefix": f"{prefix}/" if prefix else ""},
-                    "Expiration": {"Days": days},
-                }],
+                "Rules": [
+                    {
+                        "ID": "spool-ttl",
+                        "Status": "Enabled",
+                        "Filter": {"Prefix": f"{prefix}/" if prefix else ""},
+                        "Expiration": {"Days": days},
+                    }
+                ],
             },
         )
     except Exception as err:  # noqa: BLE001
@@ -69,11 +71,14 @@ def build_spool_store() -> S3SpoolStore | FilesystemSpoolStore:
         client = build_s3_client()
         ensure_bucket(client, settings.scrape_spool_bucket, log)
         _install_lifecycle_rule(
-            client, settings.scrape_spool_bucket,
-            settings.scrape_spool_prefix, settings.scrape_spool_ttl_seconds,
+            client,
+            settings.scrape_spool_bucket,
+            settings.scrape_spool_prefix,
+            settings.scrape_spool_ttl_seconds,
         )
-        return S3SpoolStore(client, bucket=settings.scrape_spool_bucket,
-                            prefix=settings.scrape_spool_prefix)
+        return S3SpoolStore(
+            client, bucket=settings.scrape_spool_bucket, prefix=settings.scrape_spool_prefix
+        )
     return FilesystemSpoolStore(settings.scrape_spool_root)
 
 
@@ -95,8 +100,9 @@ def build_raw_artifact_store() -> S3ArtifactStore:
     """
     s3 = build_s3_client()
     ensure_bucket(s3, settings.s3_bucket_raw, log)
-    return S3ArtifactStore(s3, bucket=settings.s3_bucket_raw,
-                           prefix=settings.ingestion_artifact_prefix)
+    return S3ArtifactStore(
+        s3, bucket=settings.s3_bucket_raw, prefix=settings.ingestion_artifact_prefix
+    )
 
 
 def build_scrape_worker(
@@ -107,10 +113,13 @@ def build_scrape_worker(
     s3 = build_s3_client()
     ensure_bucket(s3, settings.s3_bucket_raw, log)
     return ScrapeWorkerService(
-        session_factory=get_session_factory(), http=HttpxClient(timeout_seconds=http_timeout_seconds),
-        store=S3ArtifactStore(s3, bucket=settings.s3_bucket_raw,
-                              prefix=settings.ingestion_artifact_prefix),
-        spool=build_spool_store(), worker_id=f"{socket.gethostname()}:{os.getpid()}",
+        session_factory=get_session_factory(),
+        http=HttpxClient(timeout_seconds=http_timeout_seconds),
+        store=S3ArtifactStore(
+            s3, bucket=settings.s3_bucket_raw, prefix=settings.ingestion_artifact_prefix
+        ),
+        spool=build_spool_store(),
+        worker_id=f"{socket.gethostname()}:{os.getpid()}",
         max_attempts=settings.scrape_job_max_attempts,
         backoff_base=settings.scrape_retry_backoff_base_seconds,
         backoff_cap=settings.scrape_retry_backoff_cap_seconds,
@@ -121,13 +130,13 @@ def build_scrape_worker(
 
 def build_dispatch_service(send: Callable[[uuid.UUID], None]) -> ScrapeDispatchService:
     return ScrapeDispatchService(
-        session_factory=get_session_factory(), send=send,
-        lease_seconds=settings.scrape_lease_seconds, batch_size=settings.scrape_dispatch_batch_size,
+        session_factory=get_session_factory(),
+        send=send,
+        lease_seconds=settings.scrape_lease_seconds,
+        batch_size=settings.scrape_dispatch_batch_size,
     )
 
 
 def build_scheduler_service() -> PortalSchedulerService:
     """Lightweight portal-scheduling service. Only needs DB access, no S3."""
     return PortalSchedulerService(session_factory=get_session_factory())
-
-

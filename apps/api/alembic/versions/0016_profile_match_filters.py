@@ -13,6 +13,7 @@ Revises: 0015_profile_finalization
 Create Date: 2026-07-12 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union
@@ -40,12 +41,8 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["profile_id"], ["user_profiles.id"], ondelete="CASCADE"
-        ),
-        sa.UniqueConstraint(
-            "profile_id", name="uq_profile_match_filters_profile_id"
-        ),
+        sa.ForeignKeyConstraint(["profile_id"], ["user_profiles.id"], ondelete="CASCADE"),
+        sa.UniqueConstraint("profile_id", name="uq_profile_match_filters_profile_id"),
     )
 
 

@@ -40,13 +40,14 @@ class MatcherTier(Protocol):
     """
 
     @property
-    def name(self) -> MatchReason:
-        ...
+    def name(self) -> MatchReason: ...
 
     def find_candidates(
-        self, *, version: canonical.JobVersion, session: Session,
-    ) -> list[canonical.Job]:
-        ...
+        self,
+        *,
+        version: canonical.JobVersion,
+        session: Session,
+    ) -> list[canonical.Job]: ...
 
 
 class UrlMatcherTier:
@@ -55,17 +56,24 @@ class UrlMatcherTier:
     name: MatchReason = MatchReason.URL
 
     def find_candidates(
-        self, *, version: canonical.JobVersion, session: Session,
+        self,
+        *,
+        version: canonical.JobVersion,
+        session: Session,
     ) -> list[canonical.Job]:
         self_job = session.get(canonical.Job, version.job_id)
         if self_job is None or not self_job.canonical_url:
             return []
-        rows = session.execute(
-            select(canonical.Job).where(
-                canonical.Job.canonical_url == self_job.canonical_url,
-                canonical.Job.id != self_job.id,
+        rows = (
+            session.execute(
+                select(canonical.Job).where(
+                    canonical.Job.canonical_url == self_job.canonical_url,
+                    canonical.Job.id != self_job.id,
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return list(rows)
 
 
@@ -75,7 +83,10 @@ class StrictFingerprintTier:
     name: MatchReason = MatchReason.FINGERPRINT_STRICT
 
     def find_candidates(
-        self, *, version: canonical.JobVersion, session: Session,
+        self,
+        *,
+        version: canonical.JobVersion,
+        session: Session,
     ) -> list[canonical.Job]:
         if not version.fingerprint_hash:
             return []
@@ -98,7 +109,10 @@ class LooseFingerprintTier:
     name: MatchReason = MatchReason.FINGERPRINT_LOOSE
 
     def find_candidates(
-        self, *, version: canonical.JobVersion, session: Session,
+        self,
+        *,
+        version: canonical.JobVersion,
+        session: Session,
     ) -> list[canonical.Job]:
         if not version.fingerprint_loose:
             return []
@@ -143,7 +157,10 @@ class FuzzyTitleTier:
         self._min_length = min_length
 
     def find_candidates(
-        self, *, version: canonical.JobVersion, session: Session,
+        self,
+        *,
+        version: canonical.JobVersion,
+        session: Session,
     ) -> list[canonical.Job]:
         self_job = session.get(canonical.Job, version.job_id)
         if self_job is None:
@@ -205,21 +222,28 @@ class TieredMatcher:
         title_threshold: int = DEFAULT_SIMILARITY_THRESHOLD,
         min_length: int = DEFAULT_MIN_LENGTH,
     ) -> "TieredMatcher":
-        return cls((
-            UrlMatcherTier(),
-            StrictFingerprintTier(),
-            LooseFingerprintTier(),
-            FuzzyTitleTier(threshold=title_threshold, min_length=min_length),
-        ))
+        return cls(
+            (
+                UrlMatcherTier(),
+                StrictFingerprintTier(),
+                LooseFingerprintTier(),
+                FuzzyTitleTier(threshold=title_threshold, min_length=min_length),
+            )
+        )
 
     def find_or_create(
-        self, *, version: canonical.JobVersion, session: Session, portal_id: str = "general",
+        self,
+        *,
+        version: canonical.JobVersion,
+        session: Session,
+        portal_id: str = "general",
     ) -> tuple[cluster_models.JobCluster, MatchReason]:
         for tier in self._tiers:
             candidates = tier.find_candidates(version=version, session=session)
             if not candidates:
-                self._logger_for(portal_id).debug("tier produced no candidates",
-                          version_id=str(version.id), tier=tier.name.value)
+                self._logger_for(portal_id).debug(
+                    "tier produced no candidates", version_id=str(version.id), tier=tier.name.value
+                )
                 continue
 
             # Lock self + candidates in deterministic order so concurrent
@@ -241,31 +265,45 @@ class TieredMatcher:
             # changed between the first discovery and lock acquisition.
             locked_ids = set(locked)
             revalidated = [
-                c for c in tier.find_candidates(version=version, session=session)
+                c
+                for c in tier.find_candidates(version=version, session=session)
                 if c.id in locked_ids
             ]
             if not revalidated:
-                self._logger_for(portal_id).debug("tier candidates voided after lock",
-                          version_id=str(version.id), tier=tier.name.value,
-                          candidates_before=len(candidates), candidates_after=0)
+                self._logger_for(portal_id).debug(
+                    "tier candidates voided after lock",
+                    version_id=str(version.id),
+                    tier=tier.name.value,
+                    candidates_before=len(candidates),
+                    candidates_after=0,
+                )
                 continue
 
             clustered = [locked[c.id] for c in revalidated if locked[c.id].cluster_id is not None]
             if not clustered:
                 continue
             picked = self._pick_cluster(clustered, session=session)
-            self._logger_for(portal_id).debug("cluster matched via tier", version_id=str(version.id),
-                      tier=tier.name.value, cluster_id=str(picked.id),
-                      candidate_count=len(revalidated))
+            self._logger_for(portal_id).debug(
+                "cluster matched via tier",
+                version_id=str(version.id),
+                tier=tier.name.value,
+                cluster_id=str(picked.id),
+                candidate_count=len(revalidated),
+            )
             return picked, tier.name
         singleton = self._create_singleton(version=version, session=session)
-        self._logger_for(portal_id).debug("no tier matched, singleton created",
-                  version_id=str(version.id), cluster_id=str(singleton.id))
+        self._logger_for(portal_id).debug(
+            "no tier matched, singleton created",
+            version_id=str(version.id),
+            cluster_id=str(singleton.id),
+        )
         return singleton, MatchReason.SINGLETON
 
     @staticmethod
     def _pick_cluster(
-        candidates: list[canonical.Job], *, session: Session,
+        candidates: list[canonical.Job],
+        *,
+        session: Session,
     ) -> cluster_models.JobCluster:
         """Cluster with the most matched members wins; ties → lowest UUID."""
 
@@ -273,7 +311,8 @@ class TieredMatcher:
             c.cluster_id for c in candidates if c.cluster_id is not None
         )
         ((winner_id, _),) = sorted(
-            counts.items(), key=lambda kv: (-kv[1], str(kv[0])),
+            counts.items(),
+            key=lambda kv: (-kv[1], str(kv[0])),
         )[:1]
         cluster_obj = session.get(cluster_models.JobCluster, winner_id)
         assert cluster_obj is not None, "cluster_id on Job pointed to a missing JobCluster"
@@ -281,16 +320,20 @@ class TieredMatcher:
 
     @staticmethod
     def _create_singleton(
-        *, version: canonical.JobVersion, session: Session,
+        *,
+        version: canonical.JobVersion,
+        session: Session,
     ) -> cluster_models.JobCluster:
         now = datetime.now(tz=timezone.utc)
         cluster_obj = cluster_models.JobCluster(
             match_reason=MatchReason.SINGLETON,
-            merge_strategy="pending",   # filled in by the merge step
+            merge_strategy="pending",  # filled in by the merge step
             fingerprint_strict=version.fingerprint_hash,
             fingerprint_loose=version.fingerprint_loose,
             member_count=1,
-            merged_at=now, created_at=now, updated_at=now,
+            merged_at=now,
+            created_at=now,
+            updated_at=now,
             title=version.title,
             description_markdown=version.description_markdown,
         )

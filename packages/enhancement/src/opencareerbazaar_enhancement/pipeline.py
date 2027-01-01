@@ -67,9 +67,7 @@ class EnhancementResult:
 
 
 def _error(reason: str, field: str = "_enhancement") -> ExtractionError:
-    return ExtractionError(
-        field=field, reason=reason, strategies_attempted=[_ENHANCEMENT_STRATEGY]
-    )
+    return ExtractionError(field=field, reason=reason, strategies_attempted=[_ENHANCEMENT_STRATEGY])
 
 
 def _inverted_range_fields(
@@ -118,41 +116,60 @@ class EnhancementPipeline:
         try:
             composed = self._builder.build(config.prompt_key, gaps, content)
         except PromptError as err:
-            log.warn("enhancement prompt build failed", prompt_key=config.prompt_key,
-                     error_type=type(err).__name__)
+            log.warn(
+                "enhancement prompt build failed",
+                prompt_key=config.prompt_key,
+                error_type=type(err).__name__,
+            )
             return EnhancementResult(errors=[_error("prompt could not be composed")])
         model = composed.model or self._model
 
-        log.debug("enhancement prompt", prompt_key=config.prompt_key, model=model,
-                  prompt_chars=len(composed.prompt))
+        log.debug(
+            "enhancement prompt",
+            prompt_key=config.prompt_key,
+            model=model,
+            prompt_chars=len(composed.prompt),
+        )
 
         started = perf_counter()
         try:
             text = self._client.complete_text(
-                model=model, prompt=composed.prompt,
+                model=model,
+                prompt=composed.prompt,
                 timeout_seconds=config.timeout_seconds,
             )
         except LLMGatewayError as err:
-            log.warn("enhancement llm failed", prompt_key=config.prompt_key,
-                     model=model, error_type=type(err).__name__,
-                     transient=is_transient(err))
+            log.warn(
+                "enhancement llm failed",
+                prompt_key=config.prompt_key,
+                model=model,
+                error_type=type(err).__name__,
+                transient=is_transient(err),
+            )
             if is_transient(err):
                 raise
             return EnhancementResult(errors=[_error(str(err))])
         elapsed_ms = round((perf_counter() - started) * 1000)
 
-        log.debug("enhancement response", prompt_key=config.prompt_key, model=model,
-                  latency_ms=elapsed_ms, response=text)
+        log.debug(
+            "enhancement response",
+            prompt_key=config.prompt_key,
+            model=model,
+            latency_ms=elapsed_ms,
+            response=text,
+        )
 
         parsed = parse_json_object(text or "")
         if parsed is None:
-            log.warn("enhancement response not a json object",
-                     prompt_key=config.prompt_key, model=model, latency_ms=elapsed_ms)
+            log.warn(
+                "enhancement response not a json object",
+                prompt_key=config.prompt_key,
+                model=model,
+                latency_ms=elapsed_ms,
+            )
             return EnhancementResult(errors=[_error("response was not a JSON object")])
 
-        return self._fill(
-            cluster_fields, gaps, parsed, config, model, elapsed_ms, composed
-        )
+        return self._fill(cluster_fields, gaps, parsed, config, model, elapsed_ms, composed)
 
     def _fill(
         self,
@@ -196,8 +213,14 @@ class EnhancementPipeline:
             del updated[fld], meta[fld]
             errors.append(_error("enhancement range has its minimum above its maximum", fld))
 
-        log.info("enhancement complete", prompt_key=config.prompt_key, model=model,
-                 latency_ms=elapsed_ms, gaps=len(gaps), filled=len(updated))
+        log.info(
+            "enhancement complete",
+            prompt_key=config.prompt_key,
+            model=model,
+            latency_ms=elapsed_ms,
+            gaps=len(gaps),
+            filled=len(updated),
+        )
         return EnhancementResult(updated=updated, meta=meta, errors=errors)
 
 

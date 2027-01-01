@@ -9,7 +9,9 @@ describe("isSafeHttpUrl", () => {
 
   it("rejects javascript: and other unsafe schemes", () => {
     expect(isSafeHttpUrl("javascript:alert(1)")).toBe(false);
-    expect(isSafeHttpUrl("data:text/html,<script>alert(1)</script>")).toBe(false);
+    expect(isSafeHttpUrl("data:text/html,<script>alert(1)</script>")).toBe(
+      false,
+    );
     expect(isSafeHttpUrl("vbscript:msgbox(1)")).toBe(false);
     expect(isSafeHttpUrl("file:///etc/passwd")).toBe(false);
   });

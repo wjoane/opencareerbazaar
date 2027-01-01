@@ -26,7 +26,8 @@ export function ChangePasswordForm() {
   const [next, setNext] = useState("");
 
   const mutation = useMutation({
-    mutationFn: () => changePassword({ current_password: current, new_password: next }),
+    mutationFn: () =>
+      changePassword({ current_password: current, new_password: next }),
     onSuccess: () => {
       setCurrent("");
       setNext("");
@@ -66,7 +67,8 @@ export function ChangePasswordForm() {
           required
         />
         <p className="text-xs text-muted-foreground">
-          At least {MIN_LENGTH} characters. Your other devices will be signed out.
+          At least {MIN_LENGTH} characters. Your other devices will be signed
+          out.
         </p>
       </div>
       {mutation.isError ? (

@@ -100,6 +100,4 @@ class PlaywrightScraperDriver(BaseScraperDriver):
         soup = BeautifulSoup(response.text, "lxml")
         ld_blobs = _parse_jsonld_blocks(soup)
         raw, paths, partial = _apply_html_field_map(soup, ld_blobs, portal.scraping.fields)
-        return self._build_result(
-            job=job, response=response, raw=raw, paths=paths, partial=partial
-        )
+        return self._build_result(job=job, response=response, raw=raw, paths=paths, partial=partial)

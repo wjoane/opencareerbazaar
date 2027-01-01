@@ -84,10 +84,11 @@ Structured plain-text file logging. One line per event at
 
 ```python
 from opencareerbazaar_shared.logging import get_logger
-log = get_logger("ingestion", "workew")   # domain = portal id, or "general"
-log = get_logger("normalization")         # portal of the current portal_log_scope, else "general"
+
+log = get_logger("ingestion", "workew")  # domain = portal id, or "general"
+log = get_logger("normalization")  # portal of the current portal_log_scope, else "general"
 log.info("scan complete", jobs=42)
-log.error("scrape failed", exc=err)        # one-line error="..."; traceback only at TRACE verbosity
+log.error("scrape failed", exc=err)  # one-line error="..."; traceback only at TRACE verbosity
 ```
 
 - Levels: `trace/debug/info/warn/error/fatal`.

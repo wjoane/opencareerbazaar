@@ -19,19 +19,33 @@ from ..contracts import NormalizedLanguage
 _LANG_MAP = {
     normalize_for_match(k): v
     for k, v in {
-        "francais": "fr", "neerlandais": "nl", "anglais": "en",
-        "allemand": "de", "espagnol": "es", "italien": "it", "portugais": "pt",
-        "french": "fr", "dutch": "nl", "english": "en", "german": "de",
-        "spanish": "es", "italian": "it", "portuguese": "pt",
+        "francais": "fr",
+        "neerlandais": "nl",
+        "anglais": "en",
+        "allemand": "de",
+        "espagnol": "es",
+        "italien": "it",
+        "portugais": "pt",
+        "french": "fr",
+        "dutch": "nl",
+        "english": "en",
+        "german": "de",
+        "spanish": "es",
+        "italian": "it",
+        "portuguese": "pt",
     }.items()
 }
 _SKILL_MAP = {
     normalize_for_match(k): v
     for k, v in {
-        "comprendre": "understand", "ecrire": "write",
-        "lire": "read", "parler": "speak",
-        "understand": "understand", "write": "write",
-        "read": "read", "speak": "speak",
+        "comprendre": "understand",
+        "ecrire": "write",
+        "lire": "read",
+        "parler": "speak",
+        "understand": "understand",
+        "write": "write",
+        "read": "read",
+        "speak": "speak",
     }.items()
 }
 _CEFR_RE = re.compile(r"\b(A1|A2|B1|B2|C1|C2)\b", re.IGNORECASE)
@@ -81,11 +95,13 @@ def parse_actiris_languages_html(html: str | None) -> list[NormalizedLanguage]:
                     skills_breakdown[skill_key] = cefr_match.group(1).lower()
         levels = [CefrLevel(v) for v in skills_breakdown.values()]
         overall = _min_cefr(levels)
-        out.append(NormalizedLanguage(
-            language_iso639_1=iso,
-            level=overall,
-            requirement=_requirement_from_hint(hint),
-            skills_breakdown=skills_breakdown or None,
-            raw_text=title,
-        ))
+        out.append(
+            NormalizedLanguage(
+                language_iso639_1=iso,
+                level=overall,
+                requirement=_requirement_from_hint(hint),
+                skills_breakdown=skills_breakdown or None,
+                raw_text=title,
+            )
+        )
     return out

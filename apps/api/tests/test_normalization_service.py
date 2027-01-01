@@ -70,8 +70,15 @@ def _make_nv(content_hash: str = "sha256:abc") -> NormalizedJobVersion:
         fingerprint_hash="sha256:fp",
         fingerprint_loose="sha256:lp",
         extraction_metadata={"title": {"strategy": "jsonpath"}},
-        locations=[NormalizedLocation(raw_text="Seattle, WA", country_iso2="US",
-                                       region="WA", city="Seattle", is_primary=True)],
+        locations=[
+            NormalizedLocation(
+                raw_text="Seattle, WA",
+                country_iso2="US",
+                region="WA",
+                city="Seattle",
+                is_primary=True,
+            )
+        ],
     )
 
 
@@ -92,17 +99,26 @@ def test_first_persist_creates_company_job_and_version(session) -> None:
 
 def test_persist_preserves_display_name_on_domain_match(session) -> None:
     s, portal, listing, snapshot, norm_job = session
-    s.add(canonical.Company(
-        name_canonical="palantir technologies",
-        display_name="Palantir Technologies",
-        match_key="palantir technologies", domain="palantir.com",
-    ))
+    s.add(
+        canonical.Company(
+            name_canonical="palantir technologies",
+            display_name="Palantir Technologies",
+            match_key="palantir technologies",
+            domain="palantir.com",
+        )
+    )
     s.flush()
-    nv = _make_nv().model_copy(update={"company": NormalizedCompany(
-        name="Palantir", website_url="https://www.palantir.com/careers")})
+    nv = _make_nv().model_copy(
+        update={
+            "company": NormalizedCompany(
+                name="Palantir", website_url="https://www.palantir.com/careers"
+            )
+        }
+    )
 
     NormalizationService(s).persist(
-        nv=nv, normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id)
+        nv=nv, normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id
+    )
 
     company = s.scalars(select(canonical.Company)).one()
     # Domain-tier match with a genuinely different name -> name is NOT overwritten.
@@ -111,13 +127,18 @@ def test_persist_preserves_display_name_on_domain_match(session) -> None:
 
 def test_persist_refreshes_display_name_on_same_identity(session) -> None:
     s, portal, listing, snapshot, norm_job = session
-    s.add(canonical.Company(
-        name_canonical="palantir", display_name="palantir", match_key="palantir",
-    ))
+    s.add(
+        canonical.Company(
+            name_canonical="palantir",
+            display_name="palantir",
+            match_key="palantir",
+        )
+    )
     s.flush()
 
     NormalizationService(s).persist(
-        nv=_make_nv(), normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id)
+        nv=_make_nv(), normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id
+    )
 
     company = s.scalars(select(canonical.Company)).one()
     # Same normalized identity -> keep the freshest display form.
@@ -137,8 +158,12 @@ def test_same_content_hash_is_noop(session) -> None:
 def test_new_content_hash_flips_is_current(session) -> None:
     s, portal, listing, snapshot, norm_job = session
     svc = NormalizationService(s)
-    svc.persist(nv=_make_nv("sha256:v1"), normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id)
-    svc.persist(nv=_make_nv("sha256:v2"), normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id)
+    svc.persist(
+        nv=_make_nv("sha256:v1"), normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id
+    )
+    svc.persist(
+        nv=_make_nv("sha256:v2"), normalizer_job_uid=norm_job.id, raw_snapshot_uid=snapshot.id
+    )
 
     versions = s.scalars(select(canonical.JobVersion)).all()
     assert len(versions) == 2

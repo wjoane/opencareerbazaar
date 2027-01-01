@@ -74,17 +74,11 @@ async def upload_resume(
     except ProfileNotFoundError as err:
         raise HTTPException(status_code=404, detail="Profile not found") from err
     except ProfileFinalizedError as err:
-        raise HTTPException(
-            status_code=409, detail="Profile is finalized and immutable"
-        ) from err
+        raise HTTPException(status_code=409, detail="Profile is finalized and immutable") from err
     except StorageUnavailableError as err:
-        raise HTTPException(
-            status_code=503, detail="Document storage unavailable"
-        ) from err
+        raise HTTPException(status_code=503, detail="Document storage unavailable") from err
     except ExtractionEnqueueError as err:
-        raise HTTPException(
-            status_code=503, detail="Extraction queue unavailable"
-        ) from err
+        raise HTTPException(status_code=503, detail="Extraction queue unavailable") from err
     return UploadResumeResponse(
         resume=ResumeResponse.from_model(resume),
         profile=ProfileResponse.from_pair(profile, None),
