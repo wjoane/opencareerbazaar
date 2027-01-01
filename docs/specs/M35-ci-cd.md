@@ -2,8 +2,7 @@
 
 **Status:** T1 to T3 done on 1 January 2027; T4 to T6 and the files of T7 and T8 are
 written and tested locally, and wait for their first run on GitHub and a server (interview of 31 December 2026)
-**Branches:** `feature/M35-ci-cd` for the plan, T1 and T2; one branch per pull request
-from T4 on, see [§12](#12-tasks)
+**Branch:** `feature/M35-ci-cd-deployment`, one pull request at the end, see [§12](#12-tasks)
 
 ## 1. Context
 
@@ -86,10 +85,10 @@ New files:
 | File | Purpose |
 |---|---|
 | `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md` | Open-source basics |
-| `.git-blame-ignore-revs` | Hides the formatting commit from `git blame` |
 | `.github/workflows/ci.yml` | Checks on pull requests |
 | `.github/rulesets/main.json` | Rules for `main`, to import in the GitHub settings |
 | `docker-compose.ci.yml` | Runs the checks on the code inside the images |
+| `.github/workflows/ai-review.yml` | AI review of each new pull request (T9) |
 | `.github/workflows/deploy.yml` | Build, deploy to test after a merge |
 | `docker-compose.server.yml` | Server overrides: registry images, proxy, no public service ports |
 | `infra/caddy/Caddyfile` | HTTPS, password, maintenance page |
@@ -213,11 +212,29 @@ On 31 December 2026, 262 of 432 Python files did not match `ruff format`, and
 1. Pin `ruff` and `prettier` to one exact version everywhere.
 2. Extend `make format` to `packages/`, `tests/` and `scripts/`.
 3. Format everything in one commit that contains nothing else.
-4. Add that commit to `.git-blame-ignore-revs` in the next commit. Use the commit ID on
-   `main`, so do this while merging.
 
-This must reach `main` unsquashed, before the rules exist, because a squash merge
-would change the commit ID.
+The milestone is squash merged, so `main` has no separate formatting commit and `git blame`
+shows the M35 commit for the lines it reformatted. Git can hide whole commits only, and
+hiding this one would also hide the real changes of M35.
+
+### 7.3 AI review
+
+When a pull request is opened, or changes from draft to ready, an AI reviews it
+automatically (T9):
+
+- It follows the "Code review conventions" of `AGENTS.md` and comments on the changed lines.
+- It only advises. It is not a required check, cannot approve or merge, and cannot push.
+- The owner reads every finding, and fixes it or answers it, before merging.
+- Code and comments in a pull request can contain instructions for the AI. It therefore
+  gets read access to the code and may write comments, nothing else.
+- Code is sent to the provider. It is public anyway.
+
+The provider is still to be chosen:
+
+| Option | For | Against |
+|---|---|---|
+| [Claude Code Action](https://github.com/anthropics/claude-code-action) (recommended) | Runs in our own workflow with our own rules | Needs a repository secret, and uses the owner's Claude plan or API credit. No review for forks, because they get no secrets |
+| [CodeRabbit](https://www.coderabbit.ai/oss) | Free for public repositories; no secret needed | Another company's app gets access to the repository; its limits can change |
 
 ## 8. Images
 
@@ -460,11 +477,19 @@ Let's Encrypt; GitHub Actions to the servers over SSH.
 | T6 | `ocb-deploy`, `deploy.sh` and their tests (§10) | Agent |
 | T7 | Rent the VPS, DNS, server setup, `.secrets` (§9) | Owner, with a guide in `docs/operations.md` |
 | T8 | Deploy workflow, runbook, final checks | Agent; owner adds environment secrets |
+| T9 | Automatic AI review of new pull requests (§7.3) | Agent; owner chooses the provider and adds its access |
 
-Order: T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8. T1 and T2 are made on
-`feature/M35-ci-cd` and merged into `main` locally before the first push, while the
-rules do not exist yet. The formatting commit is added to `main` as its own commit,
-not squashed with other changes. T4 to T8 each go through a pull request. T7 can start at any time.
+Order: T1 → T2 → T3 → T4 → T5 → T6 → T9 → T7 → T8. T7 can start at any time.
+
+The whole milestone is made on one branch with one commit per task. `main` stays at the
+end of M43 until M35 is ready. Then the branch is pushed, one pull request is opened and
+reviewed, and it is squash merged. Consequences:
+
+- Proofs 1, 2 and 4 of §13 are shown on that pull request or on test pull requests that
+  are closed afterwards.
+- The AI review starts to work with the M35 pull request itself, if the chosen provider
+  allows a workflow that is not on `main` yet. Otherwise it starts with the next one.
+- `deploy.yml` runs for the first time with the merge, so the proofs on the server follow it.
 
 Also update: `README.md` ("There is no CI yet"), `infra/README.md`, `.env-example`,
 and the branch rules in `AGENTS.md`, which describe a local squash merge.

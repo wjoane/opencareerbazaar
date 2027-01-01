@@ -127,7 +127,10 @@ Act as a principal software engineer experienced in architecture, design pattern
 
 - Use a feature branch with an incremental number for new features (feature/M<#>-short-description)
 - Use a bugfix branch with an incremental number for bug fixes (bugfix/M<#>-short-description)
+- Use one branch per milestone and one commit per task. Work locally, and push only when something on GitHub needs it.
+- When the milestone is finished, push the branch and open one pull request. `main` does not change before that.
 - Changes reach `main` only through a pull request with passing checks, as a squash merge. Keep the feature/ bugfix branches unchanged after the merge.
+- Read the AI review of the pull request. Fix or answer every finding before the merge.
 - A bot may commit formatting to the branch of a pull request. Pull before the next push.
 
 ## Security conventions

@@ -30,6 +30,7 @@ Spec: [M35-ci-cd.md](specs/M35-ci-cd.md)
 - [x] First push to GitHub, after checking the history for secrets and personal data
 - [ ] Checks on every pull request: format (with bot commit), lint, tests and
       integration tests; merging is blocked until they pass
+- [ ] Automatic AI review of every new pull request
 - [ ] Production-ready images, published to GitHub's registry
 - [ ] Test server: automatic deployment after each merge, with automatic restore.
       It collects from all enabled portals until production starts
@@ -80,7 +81,7 @@ Research and direction:
 - [ ] Writing style in the interface, and what to avoid
 - [ ] Link it from `AGENTS.md`, `branding.md` and `apps/web/README.md`
 
-Implementation, one pull request per step:
+Implementation, one commit per step:
 
 - [ ] Theme values in `globals.css` and `tailwind.config.ts`, then the shared components
       in `components/ui`
