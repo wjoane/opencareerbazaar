@@ -1,4 +1,4 @@
-<!-- Title: what changes, in one line. It becomes the commit message on main. -->
+<!-- Title: what changes, in one line. It becomes the title of the commit on main. -->
 
 ## Why
 
@@ -22,6 +22,16 @@
 - **Dependencies or outbound connections:** what was added, why, and its license
 - **Steps by hand:** anything to do before or after the merge
 - **Known gaps:** what this does not solve
+
+## Squash commit message
+
+<!-- The text of the commit on main, below its title. Whoever merges pastes it into the merge
+     dialog, in place of the list of commits that GitHub suggests. In a few lines: what changes
+     and why, for someone who reads the history later. Keep the Co-Authored-By lines. -->
+
+```text
+
+```
 
 ## Checklist
 
