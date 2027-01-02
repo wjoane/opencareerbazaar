@@ -6,8 +6,15 @@ from opencareerbazaar_shared.text import normalize_for_match
 
 _TRUE = {"true", "yes", "y", "1", "on", "enabled", "offered", "available"}
 _FALSE = {
-    "false", "no", "n", "0", "off", "disabled",
-    "not_offered", "not offered", "unavailable",
+    "false",
+    "no",
+    "n",
+    "0",
+    "off",
+    "disabled",
+    "not_offered",
+    "not offered",
+    "unavailable",
 }
 
 

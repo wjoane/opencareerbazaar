@@ -9,7 +9,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { fetchPipelineSummary, fetchPortals, fetchRunPages, fetchRuns } from "../api";
+import {
+  fetchPipelineSummary,
+  fetchPortals,
+  fetchRunPages,
+  fetchRuns,
+} from "../api";
 import { LoadError } from "./load-error";
 import { PagesPanel } from "./pages-panel";
 import { RunsTable } from "./runs-table";
@@ -49,7 +54,9 @@ export function PipelineDashboard() {
     refetchInterval: POLL_MS,
   });
 
-  const firstError = [portals, summary, runs, pages].find((q) => q.isError)?.error;
+  const firstError = [portals, summary, runs, pages].find(
+    (q) => q.isError,
+  )?.error;
 
   const selectPortal = (value: string) => {
     setPortalUid(value === ALL_PORTALS ? null : value);
@@ -83,14 +90,19 @@ export function PipelineDashboard() {
             <SelectContent>
               {(runs.data?.runs ?? []).map((run) => (
                 <SelectItem key={run.id} value={run.id}>
-                  {new Date(run.started_at).toLocaleString()} · {run.mode} · {run.status}
+                  {new Date(run.started_at).toLocaleString()} · {run.mode} ·{" "}
+                  {run.status}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         )}
         {(portalUid || runUid) && (
-          <Button variant="ghost" size="sm" onClick={() => selectPortal(ALL_PORTALS)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => selectPortal(ALL_PORTALS)}
+          >
             Clear filters
           </Button>
         )}
@@ -109,12 +121,27 @@ export function PipelineDashboard() {
 
       {summary.data && (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-          <StatusDonut title="Discovery · listings" counts={summary.data.listing_statuses} />
-          <StatusDonut title="Discovery · runs" counts={summary.data.run_statuses} />
+          <StatusDonut
+            title="Discovery · listings"
+            counts={summary.data.listing_statuses}
+          />
+          <StatusDonut
+            title="Discovery · runs"
+            counts={summary.data.run_statuses}
+          />
           <StatusDonut title="Scraping" counts={summary.data.scrape_statuses} />
-          <StatusDonut title="Normalization" counts={summary.data.normalizer_statuses} />
-          <StatusDonut title="Deduplication" counts={summary.data.dedup_statuses} />
-          <StatusDonut title="Enhancement" counts={summary.data.enhancer_statuses} />
+          <StatusDonut
+            title="Normalization"
+            counts={summary.data.normalizer_statuses}
+          />
+          <StatusDonut
+            title="Deduplication"
+            counts={summary.data.dedup_statuses}
+          />
+          <StatusDonut
+            title="Enhancement"
+            counts={summary.data.enhancer_statuses}
+          />
         </div>
       )}
 

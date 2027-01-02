@@ -71,8 +71,7 @@ def test_classify_blank_list() -> None:
 
 
 def test_classify_error() -> None:
-    res = ExtractionResult(found=False, strategy="regex",
-                           error="path did not resolve to a string")
+    res = ExtractionResult(found=False, strategy="regex", error="path did not resolve to a string")
     assert _classify(res) == "error"
 
 
@@ -87,27 +86,37 @@ def test_classify_ok_with_false() -> None:
 
 
 def test_classify_error_takes_precedence_over_found_true() -> None:
-    res = ExtractionResult(found=True, raw_value="x", strategy="regex",
-                           error="(not expected in practice — extractors don't set both)")
+    res = ExtractionResult(
+        found=True,
+        raw_value="x",
+        strategy="regex",
+        error="(not expected in practice — extractors don't set both)",
+    )
     assert _classify(res) == "ok"
 
 
 def _envelope(raw: dict) -> dict:
     return {
-        "portal_id": "test", "external_id": "x", "canonical_url": "https://e.example",
-        "content_hash": "sha256:test", "raw": raw,
+        "portal_id": "test",
+        "external_id": "x",
+        "canonical_url": "https://e.example",
+        "content_hash": "sha256:test",
+        "raw": raw,
     }
 
 
 def test_fall_through_on_miss() -> None:
-    cfg = FieldMappingConfig(fields={
-        "title": [
-            FieldStrategy(strategy="jsonpath", path="raw.headline"),  # missing -> miss
-            FieldStrategy(strategy="jsonpath", path="raw.title"),     # present -> ok
-        ],
-    })
+    cfg = FieldMappingConfig(
+        fields={
+            "title": [
+                FieldStrategy(strategy="jsonpath", path="raw.headline"),  # missing -> miss
+                FieldStrategy(strategy="jsonpath", path="raw.title"),  # present -> ok
+            ],
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
-        envelope=_envelope({"title": "Senior Engineer"}), config=cfg,
+        envelope=_envelope({"title": "Senior Engineer"}),
+        config=cfg,
     )
     assert nv.title == "Senior Engineer"
     attempts = nv.extraction_metadata["title"]["attempts"]
@@ -116,12 +125,14 @@ def test_fall_through_on_miss() -> None:
 
 
 def test_fall_through_on_blank_string() -> None:
-    cfg = FieldMappingConfig(fields={
-        "title": [
-            FieldStrategy(strategy="jsonpath", path="raw.headline"),  # "" -> blank
-            FieldStrategy(strategy="jsonpath", path="raw.title"),     # ok
-        ],
-    })
+    cfg = FieldMappingConfig(
+        fields={
+            "title": [
+                FieldStrategy(strategy="jsonpath", path="raw.headline"),  # "" -> blank
+                FieldStrategy(strategy="jsonpath", path="raw.title"),  # ok
+            ],
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
         envelope=_envelope({"headline": "   ", "title": "Backend Eng"}),
         config=cfg,
@@ -132,13 +143,16 @@ def test_fall_through_on_blank_string() -> None:
 
 
 def test_fall_through_on_extractor_error() -> None:
-    cfg = FieldMappingConfig(fields={
-        "title": [
-            FieldStrategy(strategy="regex", path="raw.headline",
-                          pattern=r"^(.+)$"),  # path resolves to dict -> error
-            FieldStrategy(strategy="jsonpath", path="raw.title"),  # ok
-        ],
-    })
+    cfg = FieldMappingConfig(
+        fields={
+            "title": [
+                FieldStrategy(
+                    strategy="regex", path="raw.headline", pattern=r"^(.+)$"
+                ),  # path resolves to dict -> error
+                FieldStrategy(strategy="jsonpath", path="raw.title"),  # ok
+            ],
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
         envelope=_envelope({"headline": {"nested": "x"}, "title": "Lead Eng"}),
         config=cfg,
@@ -149,11 +163,14 @@ def test_fall_through_on_extractor_error() -> None:
 
 
 def test_attempts_recorded_even_when_first_strategy_wins() -> None:
-    cfg = FieldMappingConfig(fields={
-        "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
-    })
+    cfg = FieldMappingConfig(
+        fields={
+            "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
-        envelope=_envelope({"title": "T"}), config=cfg,
+        envelope=_envelope({"title": "T"}),
+        config=cfg,
     )
     attempts = nv.extraction_metadata["title"]["attempts"]
     assert len(attempts) == 1
@@ -162,14 +179,17 @@ def test_attempts_recorded_even_when_first_strategy_wins() -> None:
 
 
 def test_all_strategies_fail_records_error() -> None:
-    cfg = FieldMappingConfig(fields={
-        "title": [
-            FieldStrategy(strategy="jsonpath", path="raw.headline"),
-            FieldStrategy(strategy="jsonpath", path="raw.subject"),
-        ],
-    })
+    cfg = FieldMappingConfig(
+        fields={
+            "title": [
+                FieldStrategy(strategy="jsonpath", path="raw.headline"),
+                FieldStrategy(strategy="jsonpath", path="raw.subject"),
+            ],
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
-        envelope=_envelope({}), config=cfg,
+        envelope=_envelope({}),
+        config=cfg,
     )
     assert nv.title == "(missing title)"
     assert any(err.field == "title" for err in nv.extraction_errors)
@@ -185,11 +205,14 @@ def test_single_blank_strategy_is_treated_as_missing() -> None:
     field to be marked valid in extraction_metadata and added to
     `extracted` despite being empty.
     """
-    cfg = FieldMappingConfig(fields={
-        "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
-    })
+    cfg = FieldMappingConfig(
+        fields={
+            "title": [FieldStrategy(strategy="jsonpath", path="raw.title")],
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
-        envelope=_envelope({"title": "   "}), config=cfg,
+        envelope=_envelope({"title": "   "}),
+        config=cfg,
     )
     assert nv.title == "(missing title)"
     err = next(e for e in nv.extraction_errors if e.field == "title")
@@ -201,14 +224,17 @@ def test_single_blank_strategy_is_treated_as_missing() -> None:
 
 def test_final_blank_after_miss_is_treated_as_missing() -> None:
     """When the last strategy returns blank after earlier misses, the field is missing."""
-    cfg = FieldMappingConfig(fields={
-        "title": [
-            FieldStrategy(strategy="jsonpath", path="raw.headline"),
-            FieldStrategy(strategy="jsonpath", path="raw.title"),
-        ],
-    })
+    cfg = FieldMappingConfig(
+        fields={
+            "title": [
+                FieldStrategy(strategy="jsonpath", path="raw.headline"),
+                FieldStrategy(strategy="jsonpath", path="raw.title"),
+            ],
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
-        envelope=_envelope({"title": ""}), config=cfg,
+        envelope=_envelope({"title": ""}),
+        config=cfg,
     )
     assert nv.title == "(missing title)"
     err = next(e for e in nv.extraction_errors if e.field == "title")
@@ -220,16 +246,19 @@ def test_final_blank_after_miss_is_treated_as_missing() -> None:
 
 def test_blank_result_does_not_leak_into_extracted_for_downstream_reads() -> None:
     """A blank-only field must not populate ctx.extracted so recursive reads see a miss."""
-    cfg = FieldMappingConfig(fields={
-        "description_plain": [
-            FieldStrategy(strategy="jsonpath", path="raw.body"),  # blank
-        ],
-        "summary": [
-            FieldStrategy(strategy="jsonpath", path="extracted.description_plain"),
-        ],
-    })
+    cfg = FieldMappingConfig(
+        fields={
+            "description_plain": [
+                FieldStrategy(strategy="jsonpath", path="raw.body"),  # blank
+            ],
+            "summary": [
+                FieldStrategy(strategy="jsonpath", path="extracted.description_plain"),
+            ],
+        }
+    )
     nv = NormalizationPipeline(normalizer_version="t").run(
-        envelope=_envelope({"body": "   "}), config=cfg,
+        envelope=_envelope({"body": "   "}),
+        config=cfg,
     )
     err_fields = {err.field for err in nv.extraction_errors}
     assert "description_plain" in err_fields

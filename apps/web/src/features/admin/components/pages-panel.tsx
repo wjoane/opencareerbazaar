@@ -35,10 +35,23 @@ export function PagesPanel({ pages }: { pages: PageStat[] }) {
       <h3 className="text-sm font-medium">New listings per page</h3>
       <div className="mt-2 h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
+          <BarChart
+            data={data}
+            margin={{ top: 8, right: 8, bottom: 0, left: -24 }}
+          >
             <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
-            <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              axisLine={false}
+              fontSize={11}
+            />
+            <YAxis
+              allowDecimals={false}
+              tickLine={false}
+              axisLine={false}
+              fontSize={11}
+            />
             <Tooltip
               cursor={{ fill: "hsl(var(--accent))" }}
               formatter={(value: number) => [value, "new listings"]}

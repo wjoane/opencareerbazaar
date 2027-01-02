@@ -81,17 +81,21 @@ def test_full_insert_roundtrip(engine) -> None:
         s.add(version)
         s.flush()
 
-        s.add(canonical.JobLocation(
-            job_version_id=version.id,
-            raw_text="Anywhere in the World",
-            is_primary=True,
-        ))
-        s.add(canonical.JobLanguage(
-            job_version_id=version.id,
-            language_iso639_1="en",
-            requirement="required",
-            raw_text="English required",
-        ))
+        s.add(
+            canonical.JobLocation(
+                job_version_id=version.id,
+                raw_text="Anywhere in the World",
+                is_primary=True,
+            )
+        )
+        s.add(
+            canonical.JobLanguage(
+                job_version_id=version.id,
+                language_iso639_1="en",
+                requirement="required",
+                raw_text="English required",
+            )
+        )
         s.commit()
 
         loaded = s.get(canonical.JobVersion, version.id)

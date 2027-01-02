@@ -74,9 +74,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def _enhance(
-    factory: sessionmaker[Session], cluster_id: uuid.UUID, config_path: str | None
-) -> str:
+def _enhance(factory: sessionmaker[Session], cluster_id: uuid.UUID, config_path: str | None) -> str:
     """Run one job and return the status it ended in.
 
     The callable marks its row failed before raising, so an exception is only
@@ -123,9 +121,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     log.info("found queued enhancer_jobs", count=len(targets))
-    statuses = {
-        cluster_id: _enhance(factory, cluster_id, args.config) for cluster_id in targets
-    }
+    statuses = {cluster_id: _enhance(factory, cluster_id, args.config) for cluster_id in targets}
     for cluster_id, status in statuses.items():
         if status == EnhancerJobStatus.FAILED:
             log.info("retrying failed enhancer_job", cluster_id=str(cluster_id))

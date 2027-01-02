@@ -12,7 +12,11 @@ def test_empty_profile_is_valid() -> None:
 def test_llm_shaped_payload_validates() -> None:
     profile = ProfileData.model_validate(
         {
-            "contact": {"name": "Jane Doe", "email": "jane@example.com", "links": ["https://x.dev"]},
+            "contact": {
+                "name": "Jane Doe",
+                "email": "jane@example.com",
+                "links": ["https://x.dev"],
+            },
             "summary": "Senior engineer.",
             "work_experience": [
                 {

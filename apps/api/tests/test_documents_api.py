@@ -43,8 +43,12 @@ def client(db: Session):
 
     def _resume_service(current_user: User = Depends(get_current_user)):
         return ResumeService(
-            db, object_store=FakeStore(), bucket="test", max_size_bytes=1024 * 1024,
-            enqueue_extraction=lambda r, p: enqueued.append((r, p)), user_id=current_user.id,
+            db,
+            object_store=FakeStore(),
+            bucket="test",
+            max_size_bytes=1024 * 1024,
+            enqueue_extraction=lambda r, p: enqueued.append((r, p)),
+            user_id=current_user.id,
         )
 
     def _profile_service(current_user: User = Depends(get_current_user)):
@@ -83,9 +87,7 @@ def test_upload_parses_and_enqueues(client) -> None:
 
 def test_upload_rejects_bad_type(client) -> None:
     test_client, _ = client
-    response = test_client.post(
-        "/api/v1/resumes", files={"file": ("cv.txt", b"hi", "text/plain")}
-    )
+    response = test_client.post("/api/v1/resumes", files={"file": ("cv.txt", b"hi", "text/plain")})
     assert response.status_code == 422
     assert response.json()["detail"]["reason"] == "unsupported_type"
 
@@ -149,7 +151,14 @@ def test_reextract_without_resume_is_409(client, db: Session) -> None:
 
 @pytest.mark.parametrize(
     ("date", "status"),
-    [("2020-03", 200), ("2020", 200), (None, 200), ("2020-13", 422), ("March 2020", 422), ("", 422)],
+    [
+        ("2020-03", 200),
+        ("2020", 200),
+        (None, 200),
+        ("2020-13", 422),
+        ("March 2020", 422),
+        ("", 422),
+    ],
 )
 def test_profile_patch_checks_work_dates(client, date: str | None, status: int) -> None:
     test_client, _ = client
@@ -163,9 +172,7 @@ def test_profile_patch_checks_work_dates(client, date: str | None, status: int) 
 
 def _ready_profile_id(test_client: TestClient) -> str:
     profile_id = _upload(test_client)["profile"]["id"]
-    patch = test_client.patch(
-        f"/api/v1/profiles/{profile_id}", json={"data": {"summary": "ready"}}
-    )
+    patch = test_client.patch(f"/api/v1/profiles/{profile_id}", json={"data": {"summary": "ready"}})
     assert patch.status_code == 200, patch.text
     return profile_id
 
@@ -179,9 +186,7 @@ def test_finalize_ready_profile_then_immutable(client) -> None:
     assert finalize.json()["status"] == "finalized"
     assert finalize.json()["finalized_at"] is not None
 
-    patch = test_client.patch(
-        f"/api/v1/profiles/{profile_id}", json={"data": {"summary": "edit"}}
-    )
+    patch = test_client.patch(f"/api/v1/profiles/{profile_id}", json={"data": {"summary": "edit"}})
     assert patch.status_code == 409
 
     extract = test_client.post(f"/api/v1/profiles/{profile_id}/extract")
@@ -240,8 +245,12 @@ def test_upload_declared_size_precheck_rejects(client, db: Session) -> None:
     test_client, _ = client
     user = db.query(User).filter_by(email="api@example.com").one()
     app.dependency_overrides[get_resume_service] = lambda: UploadNeverReachedService(
-        db, object_store=FakeStore(), bucket="test", max_size_bytes=1024,
-        enqueue_extraction=lambda r, p: None, user_id=user.id,
+        db,
+        object_store=FakeStore(),
+        bucket="test",
+        max_size_bytes=1024,
+        enqueue_extraction=lambda r, p: None,
+        user_id=user.id,
     )
     oversized = b"PK\x03\x04" + b"0" * 2048
     response = test_client.post(
@@ -268,27 +277,25 @@ class FailingStore:
         raise RuntimeError("storage down")
 
 
-def test_upload_storage_failure_is_503_without_committed_rows(
-    client, db: Session
-) -> None:
+def test_upload_storage_failure_is_503_without_committed_rows(client, db: Session) -> None:
     test_client, _ = client
     user = db.query(User).filter_by(email="api@example.com").one()
     app.dependency_overrides[get_resume_service] = lambda: ResumeService(
-        db, object_store=FailingStore(), bucket="test", max_size_bytes=1024 * 1024,
-        enqueue_extraction=lambda r, p: None, user_id=user.id,
+        db,
+        object_store=FailingStore(),
+        bucket="test",
+        max_size_bytes=1024 * 1024,
+        enqueue_extraction=lambda r, p: None,
+        user_id=user.id,
     )
     data = docx_with_text(["Jane Doe"])
-    response = test_client.post(
-        "/api/v1/resumes", files={"file": ("cv.docx", data, DOCX_TYPE)}
-    )
+    response = test_client.post("/api/v1/resumes", files={"file": ("cv.docx", data, DOCX_TYPE)})
     assert response.status_code == 503
     assert response.json()["detail"] == "Document storage unavailable"
     assert db.query(Resume).count() == 0
 
 
-def test_upload_enqueue_failure_is_503_and_leaves_profile_retryable(
-    client, db: Session
-) -> None:
+def test_upload_enqueue_failure_is_503_and_leaves_profile_retryable(client, db: Session) -> None:
     """A broker outage must not strand the profile in ``extracting``.
 
     The resume is already stored and committed at that point, so the upload
@@ -302,13 +309,15 @@ def test_upload_enqueue_failure_is_503_and_leaves_profile_retryable(
         raise RuntimeError("broker down")
 
     app.dependency_overrides[get_resume_service] = lambda: ResumeService(
-        db, object_store=FakeStore(), bucket="test", max_size_bytes=1024 * 1024,
-        enqueue_extraction=_broken_enqueue, user_id=user.id,
+        db,
+        object_store=FakeStore(),
+        bucket="test",
+        max_size_bytes=1024 * 1024,
+        enqueue_extraction=_broken_enqueue,
+        user_id=user.id,
     )
     data = docx_with_text(["Jane Doe"])
-    response = test_client.post(
-        "/api/v1/resumes", files={"file": ("cv.docx", data, DOCX_TYPE)}
-    )
+    response = test_client.post("/api/v1/resumes", files={"file": ("cv.docx", data, DOCX_TYPE)})
     assert response.status_code == 503
     assert response.json()["detail"] == "Extraction queue unavailable"
     assert db.query(UserProfile).one().status.value == "extraction_failed"

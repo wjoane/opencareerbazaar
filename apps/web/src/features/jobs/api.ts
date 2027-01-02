@@ -1,19 +1,64 @@
 import { apiFetch } from "@/lib/api-client";
 
-export type EmploymentType = "full_time" | "part_time" | "contract" | "internship" | "temporary" | "freelance" | "volunteer";
-export type Seniority = "intern" | "junior" | "mid" | "senior" | "lead" | "principal" | "staff" | "director" | "executive";
+export type EmploymentType =
+  | "full_time"
+  | "part_time"
+  | "contract"
+  | "internship"
+  | "temporary"
+  | "freelance"
+  | "volunteer";
+export type Seniority =
+  | "intern"
+  | "junior"
+  | "mid"
+  | "senior"
+  | "lead"
+  | "principal"
+  | "staff"
+  | "director"
+  | "executive";
 export type RemotePolicy = "remote" | "hybrid" | "onsite";
-export type ContractTerm = "permanent" | "fixed_term" | "temporary" | "seasonal" | "apprenticeship";
+export type ContractTerm =
+  | "permanent"
+  | "fixed_term"
+  | "temporary"
+  | "seasonal"
+  | "apprenticeship";
 export type VisaSponsorship = "offered" | "not_offered" | "case_by_case";
-export type EducationLevel = "none" | "high_school" | "associate" | "bachelor" | "master" | "phd";
-export type SalaryPeriod = "yearly" | "monthly" | "weekly" | "daily" | "hourly" | "one_time";
+export type EducationLevel =
+  | "none"
+  | "high_school"
+  | "associate"
+  | "bachelor"
+  | "master"
+  | "phd";
+export type SalaryPeriod =
+  | "yearly"
+  | "monthly"
+  | "weekly"
+  | "daily"
+  | "hourly"
+  | "one_time";
 export type CefrLevel = "a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native";
 
 export type IncludeUnknownField =
-  | "employment_type" | "seniority" | "remote_policy" | "contract_term"
-  | "visa_sponsorship" | "education_min" | "salary" | "country" | "skills" | "language";
+  | "employment_type"
+  | "seniority"
+  | "remote_policy"
+  | "contract_term"
+  | "visa_sponsorship"
+  | "education_min"
+  | "salary"
+  | "country"
+  | "skills"
+  | "language";
 
-export type SortField = "posted_at" | "member_count" | "salary_min" | "created_at";
+export type SortField =
+  | "posted_at"
+  | "member_count"
+  | "salary_min"
+  | "created_at";
 export type SortDirection = "asc" | "desc";
 
 export interface LanguageFilter {
@@ -141,14 +186,18 @@ interface ClusterDetailResponse {
   updated_at: string;
 }
 
-export function searchClusters(req: ClusterSearchRequest): Promise<ClusterSearchResponse> {
+export function searchClusters(
+  req: ClusterSearchRequest,
+): Promise<ClusterSearchResponse> {
   return apiFetch<ClusterSearchResponse>("/api/v1/clusters/search", {
     method: "POST",
     body: JSON.stringify(req),
   });
 }
 
-export function listClusterPortals(): Promise<{ portals: ClusterSourcePortalSummary[] }> {
+export function listClusterPortals(): Promise<{
+  portals: ClusterSourcePortalSummary[];
+}> {
   return apiFetch("/api/v1/clusters/portals");
 }
 

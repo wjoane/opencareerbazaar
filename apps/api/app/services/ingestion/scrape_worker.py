@@ -5,6 +5,7 @@ spool part), map fields, write a raw snapshot only when content changes, enqueue
 a normalizer job on content change, then mark the job completed / failed /
 requeued-with-backoff.
 """
+
 from __future__ import annotations
 
 import json
@@ -87,11 +88,19 @@ def _as_utc(dt: datetime) -> datetime:
 
 class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
     def __init__(  # pylint: disable=too-many-arguments
-        self, *, session_factory: sessionmaker[Session], http: HttpClient,
-        store: RawArtifactStore, spool: SpoolStore,
-        registry: DriverRegistry | None = None, clock: Callable[[], datetime] = _utcnow,
-        policy_factory: PolicyFactory | None = None, worker_id: str = "worker",
-        max_attempts: int = 5, backoff_base: int = 60, backoff_cap: int = 3600,
+        self,
+        *,
+        session_factory: sessionmaker[Session],
+        http: HttpClient,
+        store: RawArtifactStore,
+        spool: SpoolStore,
+        registry: DriverRegistry | None = None,
+        clock: Callable[[], datetime] = _utcnow,
+        policy_factory: PolicyFactory | None = None,
+        worker_id: str = "worker",
+        max_attempts: int = 5,
+        backoff_base: int = 60,
+        backoff_cap: int = 3600,
         lease_seconds: int = 600,
         enqueue_normalization: Callable[[str], object] | None = None,
     ) -> None:
@@ -139,8 +148,9 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
                 .execution_options(synchronize_session=False)
             )
             if claim.rowcount == 0:  # type: ignore[attr-defined]
-                self._logger_for(portal_id).debug("claim skipped (already claimed or expired)",
-                                                  scrape_job_id=str(scrape_job_id))
+                self._logger_for(portal_id).debug(
+                    "claim skipped (already claimed or expired)", scrape_job_id=str(scrape_job_id)
+                )
                 return
             job = session.get(ScrapeJob, scrape_job_id)
             assert job is not None
@@ -157,30 +167,41 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             listing_url = input_ref if kind == "remote" else listing.listing_url
             listing_external_id = listing.external_id
             sjob = ScrapeListingJob(
-                portal_id=portal.id, listing_url=listing_url,
-                canonical_url=listing.canonical_url, external_id=listing.external_id,
-                source_page_url=job.source_page_url, driver=portal.scraping.driver,
+                portal_id=portal.id,
+                listing_url=listing_url,
+                canonical_url=listing.canonical_url,
+                external_id=listing.external_id,
+                source_page_url=job.source_page_url,
+                driver=portal.scraping.driver,
                 run_id=str(job.run_uid) if job.run_uid else "scrape",
             )
             session.commit()
 
-        self._logger_for(portal_id).debug("scrape started", scrape_job_id=str(scrape_job_id),
-                                          kind=kind, portal_id=portal_id,
-                                          external_id=listing_external_id, attempt=attempts)
+        self._logger_for(portal_id).debug(
+            "scrape started",
+            scrape_job_id=str(scrape_job_id),
+            kind=kind,
+            portal_id=portal_id,
+            external_id=listing_external_id,
+            attempt=attempts,
+        )
 
         try:
             with portal_log_scope(portal_id):
                 scrape = self._produce(kind, input_ref, sjob, portal)
         except PermanentScrapeError as exc:
-            self._finalize_failure(scrape_job_id, str(exc), attempts,
-                                   portal_id=portal_id, force_permanent=True)
+            self._finalize_failure(
+                scrape_job_id, str(exc), attempts, portal_id=portal_id, force_permanent=True
+            )
             return
         except Exception as exc:  # noqa: BLE001 - boundary: classify + record
             self._finalize_failure(scrape_job_id, str(exc), attempts, portal_id=portal_id)
             return
         self._finalize_success(scrape_job_id, ref_id, kind, input_ref, scrape, portal_id)
 
-    def _produce(self, kind: str, input_ref: str, sjob: ScrapeListingJob, portal: PortalConfig) -> RawScrapeResult:
+    def _produce(
+        self, kind: str, input_ref: str, sjob: ScrapeListingJob, portal: PortalConfig
+    ) -> RawScrapeResult:
         if kind == "spool":
             try:
                 raw = self._spool.open_part(input_ref)
@@ -199,9 +220,11 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
         fetch_portal = portal
         if portal.scraping.detail_url_template is not None:
             fetch_portal = portal.model_copy(
-                update={"scraping": portal.scraping.model_copy(
-                    update={"detail_url_template": input_ref}
-                )}
+                update={
+                    "scraping": portal.scraping.model_copy(
+                        update={"detail_url_template": input_ref}
+                    )
+                }
             )
         policy_http = self._policy_factory(portal, self._http)
         try:
@@ -232,36 +255,60 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             raise RuntimeError(f"HTTP {response.status_code} from {url}")
         return response.json()
 
-    def _finalize_success(self, job_id: uuid.UUID, ref_id: uuid.UUID, kind: str, input_ref: str, scrape: RawScrapeResult, portal_id: str) -> None:
+    def _finalize_success(
+        self,
+        job_id: uuid.UUID,
+        ref_id: uuid.UUID,
+        kind: str,
+        input_ref: str,
+        scrape: RawScrapeResult,
+        portal_id: str,
+    ) -> None:
         now = self._clock()
         normalizer_job_id: uuid.UUID | None = None
         with self._sf() as session:
             job = session.get(ScrapeJob, job_id)
             assert job is not None
             if job.locked_by != self._worker_id:
-                self._logger_for(portal_id).debug("finalization skipped (lease reclaimed)",
-                                                  scrape_job_id=str(job_id))
+                self._logger_for(portal_id).debug(
+                    "finalization skipped (lease reclaimed)", scrape_job_id=str(job_id)
+                )
                 return  # lease was reclaimed by dispatcher; skip stale finalization
             listing = session.get(SourceListingRef, ref_id)
             assert listing is not None
             if listing.latest_content_hash != scrape.content_hash:
                 snapshot = self._store.put(scrape)
                 snap_row = P.record_snapshot(
-                    session, portal_uid=job.portal_uid, listing=listing, run_id=job.run_uid,
-                    scrape_job_id=job.id, storage_key=snapshot.storage_key, scrape=scrape, now=now,
+                    session,
+                    portal_uid=job.portal_uid,
+                    listing=listing,
+                    run_id=job.run_uid,
+                    scrape_job_id=job.id,
+                    storage_key=snapshot.storage_key,
+                    scrape=scrape,
+                    now=now,
                 )
                 normalizer_job_id = P.link_latest_and_normalizer(
-                    session, listing, portal_uid=job.portal_uid, snapshot_uid=snap_row.id,
-                    content_hash=scrape.content_hash, now=now,
+                    session,
+                    listing,
+                    portal_uid=job.portal_uid,
+                    snapshot_uid=snap_row.id,
+                    content_hash=scrape.content_hash,
+                    now=now,
                 )
-                self._logger_for(portal_id).info("new snapshot stored", scrape_job_id=str(job_id),
-                                                 external_id=listing.external_id,
-                                                 storage_key=snapshot.storage_key)
+                self._logger_for(portal_id).info(
+                    "new snapshot stored",
+                    scrape_job_id=str(job_id),
+                    external_id=listing.external_id,
+                    storage_key=snapshot.storage_key,
+                )
             else:
                 listing.last_checked_at = scrape.fetched_at
-                self._logger_for(portal_id).debug("content unchanged, skipping snapshot",
-                                                  scrape_job_id=str(job_id),
-                                                  external_id=listing.external_id)
+                self._logger_for(portal_id).debug(
+                    "content unchanged, skipping snapshot",
+                    scrape_job_id=str(job_id),
+                    external_id=listing.external_id,
+                )
             job.status = "completed"
             job.completed_at = now
             job.lease_expires_at = None
@@ -280,10 +327,19 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             self._logger_for(portal_id).warn(
                 "normalization enqueue failed; the queued NormalizerJob will be "
                 "redriven by drain_stalled_outboxes",
-                normalizer_job_id=str(normalizer_job_id), exc=exc,
+                normalizer_job_id=str(normalizer_job_id),
+                exc=exc,
             )
 
-    def _finalize_failure(self, job_id: uuid.UUID, error: str, attempts: int, *, force_permanent: bool = False, portal_id: str = "general") -> None:
+    def _finalize_failure(
+        self,
+        job_id: uuid.UUID,
+        error: str,
+        attempts: int,
+        *,
+        force_permanent: bool = False,
+        portal_id: str = "general",
+    ) -> None:
         now = self._clock()
         gone, permanent = _classify_error(error)
         if force_permanent:
@@ -292,8 +348,9 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             job = session.get(ScrapeJob, job_id)
             assert job is not None
             if job.locked_by != self._worker_id:
-                self._logger_for(portal_id).debug("finalization skipped (lease reclaimed)",
-                                                  scrape_job_id=str(job_id))
+                self._logger_for(portal_id).debug(
+                    "finalization skipped (lease reclaimed)", scrape_job_id=str(job_id)
+                )
                 return  # lease was reclaimed by dispatcher; skip stale finalization
             listing = session.get(SourceListingRef, job.source_listing_ref_uid)
             assert listing is not None
@@ -304,21 +361,29 @@ class ScrapeWorkerService:  # pylint: disable=too-many-instance-attributes
             if not permanent and attempts < job.max_attempts:
                 job.status = "queued"
                 job.available_at = now + timedelta(seconds=self._backoff(attempts))
-                self._logger_for(portal_id).warn("job requeued with backoff",
-                                                 scrape_job_id=str(job_id),
-                                                 external_id=listing.external_id,
-                                                 attempt=attempts, error=error[:200])
+                self._logger_for(portal_id).warn(
+                    "job requeued with backoff",
+                    scrape_job_id=str(job_id),
+                    external_id=listing.external_id,
+                    attempt=attempts,
+                    error=error[:200],
+                )
             else:
                 job.status = "failed"
                 if gone and listing.status != "inactive":
                     listing.status = "inactive"
-                    self._logger_for(portal_id).warn("listing marked inactive (gone)",
-                                                     scrape_job_id=str(job_id),
-                                                     external_id=listing.external_id)
-                self._logger_for(portal_id).error("job permanently failed",
-                                                  scrape_job_id=str(job_id),
-                                                  external_id=listing.external_id,
-                                                  attempt=attempts, error=error[:200])
+                    self._logger_for(portal_id).warn(
+                        "listing marked inactive (gone)",
+                        scrape_job_id=str(job_id),
+                        external_id=listing.external_id,
+                    )
+                self._logger_for(portal_id).error(
+                    "job permanently failed",
+                    scrape_job_id=str(job_id),
+                    external_id=listing.external_id,
+                    attempt=attempts,
+                    error=error[:200],
+                )
             kind, input_ref, terminal = job.kind, job.input_ref, job.status == "failed"
             session.commit()
         if terminal and kind == "spool":

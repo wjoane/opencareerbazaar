@@ -90,8 +90,7 @@ def _seed(session_factory: sessionmaker[Session]) -> dict[str, object]:
         profile_id, token = make_owned_finalized_profile(s, email="fb-e2e@example.com")
 
         clusters = {
-            role: make_cluster(f"{role} backend role")
-            for role in ("down", "dismiss", "clear")
+            role: make_cluster(f"{role} backend role") for role in ("down", "dismiss", "clear")
         }
         s.add_all(clusters.values())
         s.flush()
@@ -136,10 +135,7 @@ def _score_all(session_factory: sessionmaker[Session], monkeypatch) -> dict[uuid
         mt.score_match_callable(str(job_id), session_factory=session_factory)
 
     with session_factory() as s:
-        return {
-            row.cluster_id: row.id
-            for row in s.scalars(select(MatchScoringJob)).all()
-        }
+        return {row.cluster_id: row.id for row in s.scalars(select(MatchScoringJob)).all()}
 
 
 def _post_feedback(client: TestClient, token: str, profile_id, cluster_id, feedback):
@@ -170,9 +166,7 @@ def test_feedback_invariants_end_to_end(client, session_factory, monkeypatch) ->
 
     # Baseline: all three pairs scored by the LLM path at the expected overall.
     with session_factory() as s:
-        scores = s.scalars(
-            select(MatchScore).where(MatchScore.profile_id == profile_id)
-        ).all()
+        scores = s.scalars(select(MatchScore).where(MatchScore.profile_id == profile_id)).all()
         assert len(scores) == 3
         assert all(row.score == EXPECTED_SCORE for row in scores)
         assert all(row.source == MatchScoreSource.LLM for row in scores)
@@ -184,9 +178,7 @@ def test_feedback_invariants_end_to_end(client, session_factory, monkeypatch) ->
     assert down_resp.json()["source"] == "feedback"
 
     # Re-run the scoring worker on the same (already-scored) pair.
-    mt.score_match_callable(
-        str(jobs_by_cluster[ids["down"]]), session_factory=session_factory
-    )
+    mt.score_match_callable(str(jobs_by_cluster[ids["down"]]), session_factory=session_factory)
     with session_factory() as s:
         row = s.scalars(
             select(MatchScore).where(
@@ -237,9 +229,7 @@ def test_feedback_invariants_end_to_end(client, session_factory, monkeypatch) ->
     reticked = mt.dispatch_match_scoring_callable(session_factory=session_factory)
     assert reticked == []
     with session_factory() as s:
-        total_jobs = s.execute(
-            select(func.count()).select_from(MatchScoringJob)
-        ).scalar_one()
+        total_jobs = s.execute(select(func.count()).select_from(MatchScoringJob)).scalar_one()
         assert total_jobs == 3
         down_jobs = s.execute(
             select(func.count())
@@ -252,9 +242,7 @@ def test_feedback_invariants_end_to_end(client, session_factory, monkeypatch) ->
         assert down_jobs == 1
 
     # --- Invariant 4: clearing feedback restores the recomputed overall. ---
-    assert (
-        _post_feedback(client, token, profile_id, ids["clear"], "down").status_code == 200
-    )
+    assert _post_feedback(client, token, profile_id, ids["clear"], "down").status_code == 200
     cleared = _post_feedback(client, token, profile_id, ids["clear"], None)
     assert cleared.status_code == 200, cleared.text
     body = cleared.json()

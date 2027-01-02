@@ -90,7 +90,10 @@ def test_null_dimensions_preserved_as_none() -> None:
 def test_missing_core_judgement_raises_parse_error(missing: str) -> None:
     """Without both, an unrelated job could rank on location or language alone."""
     subscores: dict[str, float | None] = {
-        "skills": 0.2, "experience": 0.2, "location_remote": 1.0, missing: None,
+        "skills": 0.2,
+        "experience": 0.2,
+        "location_remote": 1.0,
+        missing: None,
     }
     response = json.dumps({"subscores": subscores, "rationale": "Not stated."})
 
@@ -121,9 +124,7 @@ def test_missing_required_key_raises_parse_error() -> None:
 
 def test_rationale_over_cap_raises_parse_error() -> None:
     rationale = "x" * 2001
-    response = (
-        '{"subscores": {"skills": 0.5, "experience": 0.5}, "rationale": "' + rationale + '"}'
-    )
+    response = '{"subscores": {"skills": 0.5, "experience": 0.5}, "rationale": "' + rationale + '"}'
 
     with pytest.raises(MatchScoringParseError):
         _score(response)

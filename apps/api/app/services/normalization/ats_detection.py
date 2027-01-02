@@ -4,6 +4,7 @@ Decides whether a scraped aggregator listing should be skipped because its
 employer is ingested via a templated ATS board. Flush-only — the caller owns
 the transaction.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -44,8 +45,13 @@ class AtsDetectionService:
         self._s = session
 
     def detect(
-        self, *, is_ats_portal: bool, active_ats_systems: set[str],
-        envelope: dict[str, Any], config: FieldMappingConfig, canonical_url: str,
+        self,
+        *,
+        is_ats_portal: bool,
+        active_ats_systems: set[str],
+        envelope: dict[str, Any],
+        config: FieldMappingConfig,
+        canonical_url: str,
     ) -> AtsDetectionResult:
         if is_ats_portal:
             return _CONTINUE  # ATS boards are authoritative; never self-skip
@@ -59,13 +65,14 @@ class AtsDetectionService:
         if on_ats is None:
             return _CONTINUE  # continue path creates no company (persist does)
         return AtsDetectionResult(
-            skipped=True, reason="company already on ATS", company_id=on_ats.id,
-            ats_system=on_ats.ats_portal, ats_slug=on_ats.ats_slug,
+            skipped=True,
+            reason="company already on ATS",
+            company_id=on_ats.id,
+            ats_system=on_ats.ats_portal,
+            ats_slug=on_ats.ats_slug,
         )
 
-    def _detect_from_link(
-        self, hit: AtsHit, company_name: str | None
-    ) -> AtsDetectionResult:
+    def _detect_from_link(self, hit: AtsHit, company_name: str | None) -> AtsDetectionResult:
         """Register the linked board, and skip only if that board supplies the job.
 
         A company holds one board and is never re-bound. When it already holds a
@@ -83,13 +90,14 @@ class AtsDetectionService:
         if company.ats_verified_at is None:
             return _CONTINUE
         return AtsDetectionResult(
-            skipped=True, reason="ATS link detected", company_id=company.id,
-            ats_system=hit.system_id, ats_slug=hit.slug,
+            skipped=True,
+            reason="ATS link detected",
+            company_id=company.id,
+            ats_system=hit.system_id,
+            ats_slug=hit.slug,
         )
 
-    def _lookup_on_ats(
-        self, name: str | None, active: set[str]
-    ) -> canonical.Company | None:
+    def _lookup_on_ats(self, name: str | None, active: set[str]) -> canonical.Company | None:
         """Existing company with a verified board on an *active* ATS, by match_key.
 
         Forward-only dedup never merges rows, so several companies can share a
@@ -110,15 +118,16 @@ class AtsDetectionService:
         match_key = normalize_company_name(name)
         if not match_key:
             return None
-        rows = self._s.execute(
-            select(canonical.Company)
-            .where(canonical.Company.match_key == match_key)
-            .order_by(canonical.Company.id)
-        ).scalars().all()
-        bound = [
-            c for c in rows
-            if c.ats_portal in active and c.ats_verified_at is not None
-        ]
+        rows = (
+            self._s.execute(
+                select(canonical.Company)
+                .where(canonical.Company.match_key == match_key)
+                .order_by(canonical.Company.id)
+            )
+            .scalars()
+            .all()
+        )
+        bound = [c for c in rows if c.ats_portal in active and c.ats_verified_at is not None]
         if not bound:
             return None
         if len({c.domain for c in rows if c.domain is not None}) > 1:

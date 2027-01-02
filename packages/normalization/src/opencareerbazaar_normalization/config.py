@@ -41,8 +41,7 @@ class FieldStrategy(BaseModel):
     def _strategy_known(cls, v: str) -> str:
         if v not in {s.value for s in ExtractionStrategy}:
             raise ValueError(
-                f"unknown strategy {v!r}; allowed: "
-                f"{sorted(s.value for s in ExtractionStrategy)}"
+                f"unknown strategy {v!r}; allowed: {sorted(s.value for s in ExtractionStrategy)}"
             )
         return v
 
@@ -85,8 +84,7 @@ class EnumFieldMapping(BaseModel):
         if not isinstance(v, dict):
             return v
         return {
-            k: ({"canonical": entry} if isinstance(entry, str) else entry)
-            for k, entry in v.items()
+            k: ({"canonical": entry} if isinstance(entry, str) else entry) for k, entry in v.items()
         }
 
     @field_validator("mappings")
@@ -244,9 +242,7 @@ def _load_portal_blocks_cached(
     return _load_portal_blocks(path_str, key, model)
 
 
-def _load_cached(
-    path: str | Path, key: str, model: type[_PortalBlock]
-) -> dict[str, _PortalBlock]:
+def _load_cached(path: str | Path, key: str, model: type[_PortalBlock]) -> dict[str, _PortalBlock]:
     p = Path(path)
     mtime = p.stat().st_mtime  # raises FileNotFoundError if missing (a permanent error)
     return dict(_load_portal_blocks_cached(str(p), mtime, key, model))

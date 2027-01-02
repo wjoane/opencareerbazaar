@@ -27,9 +27,7 @@ def test_enhancement_config_rejects_unknown_field():
 
 def test_enhancement_config_rejects_empty_fields():
     with pytest.raises(ValueError):
-        EnhancementConfig.model_validate(
-            {"prompt_key": "enhancement/default", "fields": []}
-        )
+        EnhancementConfig.model_validate({"prompt_key": "enhancement/default", "fields": []})
 
 
 def test_enhancement_config_rejects_unknown_scaffold():
@@ -118,4 +116,4 @@ def test_example_config_loads_without_error():
     # Verify the loader can read the config file without crashing
     # The result may be None if the portal doesn't have an enhancement block
     config = load_enhancement_config(cfg_path, "lever-palantir")
-    assert config is None or hasattr(config, 'fields')
+    assert config is None or hasattr(config, "fields")

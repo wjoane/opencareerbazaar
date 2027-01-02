@@ -67,16 +67,18 @@ def _service(
 
 def test_upload_rejects_empty_file(db: Session, user: User) -> None:
     with pytest.raises(ResumeValidationError) as excinfo:
-        _service(db, user, []).upload(
-            filename="cv.pdf", content_type=PDF_CONTENT_TYPE, data=b""
-        )
+        _service(db, user, []).upload(filename="cv.pdf", content_type=PDF_CONTENT_TYPE, data=b"")
     assert excinfo.value.reason == "empty_file"
 
 
 def test_upload_rejects_oversized_file(db: Session, user: User) -> None:
     service = ResumeService(
-        db, object_store=FakeStore(), bucket="b", max_size_bytes=10,
-        enqueue_extraction=lambda *a: None, user_id=user.id,
+        db,
+        object_store=FakeStore(),
+        bucket="b",
+        max_size_bytes=10,
+        enqueue_extraction=lambda *a: None,
+        user_id=user.id,
     )
     with pytest.raises(ResumeValidationError) as excinfo:
         service.upload(filename="cv.pdf", content_type=PDF_CONTENT_TYPE, data=PDF_BYTES)
@@ -85,9 +87,7 @@ def test_upload_rejects_oversized_file(db: Session, user: User) -> None:
 
 def test_upload_rejects_unsupported_type(db: Session, user: User) -> None:
     with pytest.raises(ResumeValidationError) as excinfo:
-        _service(db, user, []).upload(
-            filename="cv.txt", content_type="text/plain", data=b"hello"
-        )
+        _service(db, user, []).upload(filename="cv.txt", content_type="text/plain", data=b"hello")
     assert excinfo.value.reason == "unsupported_type"
 
 
@@ -107,9 +107,7 @@ def test_upload_rejects_wrong_magic_bytes(db: Session, user: User) -> None:
     assert excinfo.value.reason == "content_mismatch"
 
 
-def test_upload_parse_failure_records_reason_and_skips_extraction(
-    db: Session, user: User
-) -> None:
+def test_upload_parse_failure_records_reason_and_skips_extraction(db: Session, user: User) -> None:
     enqueued: list = []
     store = FakeStore()
     resume, profile = _service(db, user, enqueued, store).upload(
@@ -124,12 +122,14 @@ def test_upload_parse_failure_records_reason_and_skips_extraction(
 
 def test_upload_happy_path_creates_profile_and_enqueues(db: Session, user: User) -> None:
     import sys
+
     sys.path.insert(0, "/packages/documents/tests")
     from fixtures import pdf_with_text
 
     enqueued: list = []
     resume, profile = _service(db, user, enqueued).upload(
-        filename="cv.pdf", content_type=PDF_CONTENT_TYPE,
+        filename="cv.pdf",
+        content_type=PDF_CONTENT_TYPE,
         data=pdf_with_text("Jane Doe Senior Engineer"),
     )
     assert resume.parse_status == ResumeParseStatus.PARSED
@@ -141,10 +141,9 @@ def test_upload_happy_path_creates_profile_and_enqueues(db: Session, user: User)
     assert [link.resume_id for link in links] == [resume.id]
 
 
-def test_upload_marks_profile_failed_when_enqueue_is_unavailable(
-    db: Session, user: User
-) -> None:
+def test_upload_marks_profile_failed_when_enqueue_is_unavailable(db: Session, user: User) -> None:
     import sys
+
     sys.path.insert(0, "/packages/documents/tests")
     from fixtures import pdf_with_text
 
@@ -161,7 +160,8 @@ def test_upload_marks_profile_failed_when_enqueue_is_unavailable(
     )
     with pytest.raises(ExtractionEnqueueError):
         service.upload(
-            filename="cv.pdf", content_type=PDF_CONTENT_TYPE,
+            filename="cv.pdf",
+            content_type=PDF_CONTENT_TYPE,
             data=pdf_with_text("Jane Doe Senior Engineer"),
         )
 
@@ -173,7 +173,9 @@ def test_upload_marks_profile_failed_when_enqueue_is_unavailable(
 def test_upload_into_missing_profile_raises(db: Session, user: User) -> None:
     with pytest.raises(ProfileNotFoundError):
         _service(db, user, []).upload(
-            filename="cv.pdf", content_type=PDF_CONTENT_TYPE, data=PDF_BYTES,
+            filename="cv.pdf",
+            content_type=PDF_CONTENT_TYPE,
+            data=PDF_BYTES,
             profile_id=uuid.uuid4(),
         )
 
@@ -385,8 +387,12 @@ def test_duplicate_creates_editable_copy_and_leaves_original_finalized(
 def _profile_with_resume(db: Session, user: User) -> tuple[UserProfile, Resume]:
     profile = UserProfile(user_id=user.id, name="Main", status=ProfileStatus.EMPTY)
     resume = Resume(
-        user_id=user.id, original_filename="cv.pdf", content_type=PDF_CONTENT_TYPE,
-        file_size_bytes=1, storage_key="k", parsed_text="Jane Doe",
+        user_id=user.id,
+        original_filename="cv.pdf",
+        content_type=PDF_CONTENT_TYPE,
+        file_size_bytes=1,
+        storage_key="k",
+        parsed_text="Jane Doe",
         parse_status=ResumeParseStatus.PARSED,
     )
     db.add_all([profile, resume])

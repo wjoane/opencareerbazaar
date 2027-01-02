@@ -25,23 +25,23 @@ in the [README](../README.md) and the component READMEs.
 
 Spec: [M35-ci-cd.md](specs/M35-ci-cd.md)
 
-- [ ] Open-source license (AGPL-3.0), contribution and security notes
-- [ ] Pin the formatters and format the whole repository once
-- [ ] First push to GitHub, after checking the history for secrets and personal data
+- [x] Open-source license (AGPL-3.0), contribution and security notes
+- [x] Pin the formatters and format the whole repository once
+- [x] First push to GitHub, after checking the history for secrets and personal data
 - [ ] Checks on every pull request: format (with bot commit), lint, tests and
       integration tests; merging is blocked until they pass
+- [ ] Automatic AI review of every new pull request, by CodeRabbit
 - [ ] Production-ready images, published to GitHub's registry
 - [ ] Test server: automatic deployment after each merge, with automatic restore.
       It collects from all enabled portals until production starts
-- [ ] More free providers in the AI router, to handle that volume without local models
-- [ ] Correct outdated docs:
+- [x] Correct outdated docs:
   - `README.md`: diagram shows labeling, training and scoring as planned
   - `README.md`: owner of `packages/matching` is marked as planned
   - `apps/api/README.md`: rankings are listed as planned
   - `apps/web/README.md`: sign-in and sign-up are listed as stubs
   - `config/portals-yml-reference.md`: `contract_term` and `interval_minutes`
   - `docs/matching.md`: the matches view is called planned
-- [ ] Remove settings from `.env-example` that no code reads, or mark their milestone
+- [x] Remove settings from `.env-example` that no code reads, or mark their milestone
 
 ### M36: Data deletion and account recovery
 
@@ -80,7 +80,7 @@ Research and direction:
 - [ ] Writing style in the interface, and what to avoid
 - [ ] Link it from `AGENTS.md`, `branding.md` and `apps/web/README.md`
 
-Implementation, one pull request per step:
+Implementation, one commit per step:
 
 - [ ] Theme values in `globals.css` and `tailwind.config.ts`, then the shared components
       in `components/ui`
@@ -115,6 +115,8 @@ The skills can give conflicting advice. `DESIGN.md` decides once it exists.
 
 ### M40: Operations hardening
 
+- [ ] More free providers in the AI router, if the test server shows that the free limits
+      are too low for all portals ([M35 spec, §9.4](specs/M35-ci-cd.md#94-portals))
 - [ ] Backups and restore checks
 - [ ] Metrics, traces and dashboards
 - [ ] Log rotation, retention and shipping

@@ -55,7 +55,7 @@ def test_missing_env_var_raises(tmp_path: Path) -> None:
 def test_duplicate_portal_ids_rejected(tmp_path: Path) -> None:
     yaml_text = _VALID_YAML.replace(
         "portals:",
-        "portals:\n  - id: demo\n    name: Demo dup\n    base_url: https://x\n    default_driver: json_api\n    discovery: { start_urls: [\"/x\"], external_id_path: id, listing_url_path: url }\n    scraping:\n      driver: json_api\n      detail_url_template: \"/x/{external_id}\"\n      fields: { title: title }",
+        'portals:\n  - id: demo\n    name: Demo dup\n    base_url: https://x\n    default_driver: json_api\n    discovery: { start_urls: ["/x"], external_id_path: id, listing_url_path: url }\n    scraping:\n      driver: json_api\n      detail_url_template: "/x/{external_id}"\n      fields: { title: title }',
     )
     path = _write(tmp_path, yaml_text)
     with pytest.raises(Exception):
@@ -64,7 +64,7 @@ def test_duplicate_portal_ids_rejected(tmp_path: Path) -> None:
 
 def test_discovery_requires_start_urls(tmp_path: Path) -> None:
     bad = _VALID_YAML.replace(
-        "discovery:\n      start_urls: [\"/jobs\"]\n      items_path: \"$\"\n      external_id_path: \"id\"\n      listing_url_path: \"url\"",
+        'discovery:\n      start_urls: ["/jobs"]\n      items_path: "$"\n      external_id_path: "id"\n      listing_url_path: "url"',
         "discovery: {}",
     )
     path = _write(tmp_path, bad)
@@ -74,7 +74,7 @@ def test_discovery_requires_start_urls(tmp_path: Path) -> None:
 
 def test_scraping_requires_template_or_select(tmp_path: Path) -> None:
     bad = _VALID_YAML.replace(
-        "      detail_url_template: \"/jobs/{external_id}\"\n      fields:",
+        '      detail_url_template: "/jobs/{external_id}"\n      fields:',
         "      fields:",
     )
     path = _write(tmp_path, bad)
@@ -96,7 +96,9 @@ def test_portal_id_must_be_slug(tmp_path: Path) -> None:
 
 
 def test_enabled_portals_filter(tmp_path: Path) -> None:
-    text = _VALID_YAML + """
+    text = (
+        _VALID_YAML
+        + """
   - id: disabled-portal
     name: Disabled
     enabled: false
@@ -112,6 +114,7 @@ def test_enabled_portals_filter(tmp_path: Path) -> None:
       fields:
         title: "title"
 """
+    )
     path = _write(tmp_path, text)
     doc = load_portal_config(path, env={"UA": "ua"})
     assert [p.id for p in doc.enabled_portals()] == ["demo"]
@@ -172,6 +175,7 @@ def test_portal_icon_invalid_rejected(tmp_path: Path, bad_icon: str) -> None:
 
 def _scraping(**kw):
     from opencareerbazaar_ingestion.config import ScrapingConfig
+
     base = {"driver": "json_api", "fields": {"title": "text"}}
     base.update(kw)
     return ScrapingConfig(**base)
@@ -184,12 +188,14 @@ def test_scraping_input_defaults_to_remote():
 
 def test_feed_split_requires_detail_select():
     from pydantic import ValidationError
+
     with pytest.raises(ValidationError, match="feed_split"):
         _scraping(input="feed_split", detail_url_template="/feed")
 
 
 def test_feed_split_accepts_detail_select():
     from opencareerbazaar_ingestion.config import DetailSelect
+
     cfg = _scraping(
         input="feed_split",
         detail_select=DetailSelect(items_path="jobs", id_path="id"),
@@ -200,6 +206,7 @@ def test_feed_split_accepts_detail_select():
 def test_remote_detail_select_without_template_rejected():
     from opencareerbazaar_ingestion.config import DetailSelect
     from pydantic import ValidationError
+
     with pytest.raises(ValidationError, match="detail_url_template"):
         _scraping(
             input="remote",
@@ -209,6 +216,7 @@ def test_remote_detail_select_without_template_rejected():
 
 def test_feed_split_detail_select_without_template_accepted():
     from opencareerbazaar_ingestion.config import DetailSelect
+
     cfg = _scraping(
         input="feed_split",
         detail_select=DetailSelect(items_path="jobs", id_path="id"),
@@ -221,6 +229,7 @@ def test_json_api_feed_split_without_detail_select_rejected():
     """json_api + feed_split with only feed (no detail_select) must fail validation."""
     from opencareerbazaar_ingestion.config import FeedSelect
     from pydantic import ValidationError
+
     with pytest.raises(ValidationError, match="detail_select"):
         _scraping(
             driver="json_api",
@@ -233,6 +242,7 @@ def test_rss_feed_split_without_feed_rejected():
     """rss_feed + feed_split with only detail_select (no feed) must fail validation."""
     from opencareerbazaar_ingestion.config import DetailSelect
     from pydantic import ValidationError
+
     with pytest.raises(ValidationError, match="feed"):
         _scraping(
             driver="rss_feed",
@@ -244,6 +254,7 @@ def test_rss_feed_split_without_feed_rejected():
 def test_unsupported_driver_feed_split_rejected():
     """Drivers other than json_api and rss_feed must not be paired with feed_split."""
     from pydantic import ValidationError
+
     with pytest.raises(ValidationError, match="feed_split"):
         _scraping(
             driver="html_scraper",

@@ -15,7 +15,11 @@ from opencareerbazaar_ingestion import (
 )
 from app.db.base import Base
 from app.models import (
-    IngestionPortal, NormalizerJob, RawListingSnapshot, ScrapeJob, SourceListingRef,
+    IngestionPortal,
+    NormalizerJob,
+    RawListingSnapshot,
+    ScrapeJob,
+    SourceListingRef,
 )
 from app.services.ingestion.scrape_worker import ScrapeWorkerService, _classify_error
 
@@ -36,8 +40,12 @@ portals:
 
 
 def _sf():
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True,
-                           connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     with engine.begin() as c:
         c.exec_driver_sql("PRAGMA foreign_keys = ON")
     Base.metadata.create_all(engine)
@@ -57,14 +65,20 @@ def _seed_remote_job(sf, when, status="in_progress", locked_by="dispatcher"):
         portal = IngestionPortal(portal_id="lever-test", name="Lever Test")
         s.add(portal)
         s.flush()
-        ref = SourceListingRef(portal_uid=portal.id, external_id="a",
-                               canonical_url="https://jobs.lever.co/a",
-                               listing_url="https://jobs.lever.co/a")
+        ref = SourceListingRef(
+            portal_uid=portal.id,
+            external_id="a",
+            canonical_url="https://jobs.lever.co/a",
+            listing_url="https://jobs.lever.co/a",
+        )
         s.add(ref)
         s.flush()
         job = ScrapeJob(
-            portal_uid=portal.id, source_listing_ref_uid=ref.id, driver="json_api",
-            status=status, kind="remote",
+            portal_uid=portal.id,
+            source_listing_ref_uid=ref.id,
+            driver="json_api",
+            status=status,
+            kind="remote",
             input_ref="https://api.lever.co/v0/postings/lever/a?mode=json",
             lease_expires_at=when.replace(year=2030),
             locked_by=locked_by,
@@ -76,9 +90,17 @@ def _seed_remote_job(sf, when, status="in_progress", locked_by="dispatcher"):
 
 def _worker(sf, store, spool, http, when, enqueue_normalization=None):
     return ScrapeWorkerService(
-        session_factory=sf, http=http, store=store, spool=spool,
-        clock=lambda: when, policy_factory=lambda portal, h: h, worker_id="w1",
-        max_attempts=5, backoff_base=60, backoff_cap=3600, lease_seconds=600,
+        session_factory=sf,
+        http=http,
+        store=store,
+        spool=spool,
+        clock=lambda: when,
+        policy_factory=lambda portal, h: h,
+        worker_id="w1",
+        max_attempts=5,
+        backoff_base=60,
+        backoff_cap=3600,
+        lease_seconds=600,
         enqueue_normalization=enqueue_normalization,
     )
 
@@ -88,11 +110,16 @@ def _run_remote_job(tmp_path, enqueue_normalization):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     job_id, _ = _seed_remote_job(sf, when)
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
-                       {"id": "a", "text": "Engineer"})
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever/a?mode=json", {"id": "a", "text": "Engineer"}
+    )
     _worker(
-        sf, FilesystemArtifactStore(tmp_path / "raw"),
-        FilesystemSpoolStore(tmp_path / "spool"), http, when, enqueue_normalization,
+        sf,
+        FilesystemArtifactStore(tmp_path / "raw"),
+        FilesystemSpoolStore(tmp_path / "spool"),
+        http,
+        when,
+        enqueue_normalization,
     ).run_one(job_id, _portal(tmp_path))
     return sf, job_id
 
@@ -119,8 +146,9 @@ def test_remote_job_completes_and_enqueues_normalizer(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     job_id, ref_id = _seed_remote_job(sf, when)
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
-                       {"id": "a", "text": "Engineer"})
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever/a?mode=json", {"id": "a", "text": "Engineer"}
+    )
     store = FilesystemArtifactStore(tmp_path / "raw")
     spool = FilesystemSpoolStore(tmp_path / "spool")
     _worker(sf, store, spool, http, when).run_one(job_id, _portal(tmp_path))
@@ -137,29 +165,45 @@ def test_spool_job_reads_part_and_deletes_it(tmp_path):
         portal = IngestionPortal(portal_id="lever-test", name="Lever Test")
         s.add(portal)
         s.flush()
-        ref = SourceListingRef(portal_uid=portal.id, external_id="a",
-                               canonical_url="https://jobs.lever.co/a",
-                               listing_url="https://jobs.lever.co/a")
+        ref = SourceListingRef(
+            portal_uid=portal.id,
+            external_id="a",
+            canonical_url="https://jobs.lever.co/a",
+            listing_url="https://jobs.lever.co/a",
+        )
         s.add(ref)
         s.flush()
         spool = FilesystemSpoolStore(tmp_path / "spool")
-        spool.put_part("lever-test/r/a.part", json.dumps({"id": "a", "title": "Eng"}).encode(),
-                       content_type="application/octet-stream")
-        job = ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id, driver="json_api",
-                        status="in_progress", kind="spool", input_ref="lever-test/r/a.part",
-                        lease_expires_at=when.replace(year=2030), locked_by="dispatcher")
+        spool.put_part(
+            "lever-test/r/a.part",
+            json.dumps({"id": "a", "title": "Eng"}).encode(),
+            content_type="application/octet-stream",
+        )
+        job = ScrapeJob(
+            portal_uid=portal.id,
+            source_listing_ref_uid=ref.id,
+            driver="json_api",
+            status="in_progress",
+            kind="spool",
+            input_ref="lever-test/r/a.part",
+            lease_expires_at=when.replace(year=2030),
+            locked_by="dispatcher",
+        )
         s.add(job)
         s.commit()
         job_id = job.id
     # feed_split portal config so map_part runs
     feed_yaml = _REMOTE_YAML.replace("input: remote", "input: feed_split").replace(
         'detail_url_template: "/v0/postings/lever/{external_id}?mode=json"',
-        'detail_select: { items_path: "jobs", id_path: "id" }')
+        'detail_select: { items_path: "jobs", id_path: "id" }',
+    )
     p = tmp_path / "f.yml"
     p.write_text(feed_yaml, encoding="utf-8")
     portal_cfg = load_portal_config(p, env={}).portals[0]
     store = FilesystemArtifactStore(tmp_path / "raw")
-    _worker(sf, store, FilesystemSpoolStore(tmp_path / "spool"), FakeHttpClient(), when).run_one(job_id, portal_cfg)
+    _worker(sf, store, FilesystemSpoolStore(tmp_path / "spool"), FakeHttpClient(), when).run_one(
+        job_id, portal_cfg
+    )
     with sf() as s:
         assert s.get(ScrapeJob, job_id).status == "completed"
     with pytest.raises(Exception):
@@ -178,7 +222,9 @@ def test_transient_failure_requeues_with_backoff(tmp_path):
         job = s.get(ScrapeJob, job_id)
         assert job.status == "queued"
         assert job.attempts == 1
-        available = job.available_at.replace(tzinfo=None) if job.available_at.tzinfo else job.available_at
+        available = (
+            job.available_at.replace(tzinfo=None) if job.available_at.tzinfo else job.available_at
+        )
         assert available > when.replace(tzinfo=None)
 
 
@@ -198,8 +244,9 @@ def test_remote_job_honours_stored_input_ref_after_config_change(tmp_path):
     # Register a response only for the stored input_ref, NOT for the new template URL.
     # If the driver fetched from the new template it would get nothing → job would fail.
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
-                       {"id": "a", "text": "Engineer"})
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever/a?mode=json", {"id": "a", "text": "Engineer"}
+    )
     store = FilesystemArtifactStore(tmp_path / "raw")
     spool = FilesystemSpoolStore(tmp_path / "spool")
     _worker(sf, store, spool, http, when).run_one(job_id, portal_new)
@@ -218,8 +265,9 @@ def test_unchanged_hash_skips_artifact(tmp_path):
 
     def _http() -> FakeHttpClient:
         h = FakeHttpClient()
-        h.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
-                        {"id": "a", "text": "Engineer"})
+        h.register_json(
+            "https://api.lever.co/v0/postings/lever/a?mode=json", {"id": "a", "text": "Engineer"}
+        )
         return h
 
     _worker(sf, store, spool, _http(), when).run_one(job_id, portal)
@@ -230,8 +278,11 @@ def test_unchanged_hash_skips_artifact(tmp_path):
     with sf() as s:
         ref = s.get(SourceListingRef, ref_id)
         job2 = ScrapeJob(
-            portal_uid=ref.portal_uid, source_listing_ref_uid=ref_id,
-            driver="json_api", status="in_progress", kind="remote",
+            portal_uid=ref.portal_uid,
+            source_listing_ref_uid=ref_id,
+            driver="json_api",
+            status="in_progress",
+            kind="remote",
             input_ref="https://api.lever.co/v0/postings/lever/a?mode=json",
             lease_expires_at=when.replace(year=2030),
             locked_by="dispatcher",
@@ -266,8 +317,13 @@ def test_url_path_number_not_classified_as_permanent(tmp_path):
     sf = _sf()
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     job_id, _ = _seed_remote_job(sf, when, status="in_progress", locked_by="w1")
-    worker = _worker(sf, FilesystemArtifactStore(tmp_path / "raw"),
-                     FilesystemSpoolStore(tmp_path / "spool"), FakeHttpClient(), when)
+    worker = _worker(
+        sf,
+        FilesystemArtifactStore(tmp_path / "raw"),
+        FilesystemSpoolStore(tmp_path / "spool"),
+        FakeHttpClient(),
+        when,
+    )
     worker._finalize_failure(job_id, "Connection reset for https://example.com/jobs/4000", 1)
     with sf() as s:
         assert s.get(ScrapeJob, job_id).status == "queued"  # retried, not permanently failed
@@ -278,8 +334,13 @@ def test_rate_limit_429_is_not_permanent(tmp_path):
     sf = _sf()
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     job_id, _ = _seed_remote_job(sf, when, status="in_progress", locked_by="w1")
-    worker = _worker(sf, FilesystemArtifactStore(tmp_path / "raw"),
-                     FilesystemSpoolStore(tmp_path / "spool"), FakeHttpClient(), when)
+    worker = _worker(
+        sf,
+        FilesystemArtifactStore(tmp_path / "raw"),
+        FilesystemSpoolStore(tmp_path / "spool"),
+        FakeHttpClient(),
+        when,
+    )
     worker._finalize_failure(job_id, "scrape failed: HTTP 429", 1)
     with sf() as s:
         assert s.get(ScrapeJob, job_id).status == "queued"
@@ -306,8 +367,9 @@ def test_duplicate_celery_message_is_a_noop(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     job_id, _ = _seed_remote_job(sf, when, status="in_progress", locked_by="another-worker")
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
-                       {"id": "a", "text": "Engineer"})
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever/a?mode=json", {"id": "a", "text": "Engineer"}
+    )
     store = FilesystemArtifactStore(tmp_path / "raw")
     spool = FilesystemSpoolStore(tmp_path / "spool")
     _worker(sf, store, spool, http, when).run_one(job_id, _portal(tmp_path))
@@ -324,8 +386,13 @@ def test_stale_worker_cannot_overwrite_reclaimed_job(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     # Dispatcher reclaimed the job (locked_by=None) while a stale worker tries to fail it.
     job_id, _ = _seed_remote_job(sf, when, status="in_progress", locked_by=None)
-    worker = _worker(sf, FilesystemArtifactStore(tmp_path / "raw"),
-                     FilesystemSpoolStore(tmp_path / "spool"), FakeHttpClient(), when)
+    worker = _worker(
+        sf,
+        FilesystemArtifactStore(tmp_path / "raw"),
+        FilesystemSpoolStore(tmp_path / "spool"),
+        FakeHttpClient(),
+        when,
+    )
     worker._finalize_failure(job_id, "transient error", 1)
     with sf() as s:
         job = s.get(ScrapeJob, job_id)
@@ -340,23 +407,31 @@ def test_missing_spool_part_fails_immediately(tmp_path):
         portal = IngestionPortal(portal_id="lever-test", name="Lever Test")
         s.add(portal)
         s.flush()
-        ref = SourceListingRef(portal_uid=portal.id, external_id="a",
-                               canonical_url="https://jobs.lever.co/a",
-                               listing_url="https://jobs.lever.co/a")
+        ref = SourceListingRef(
+            portal_uid=portal.id,
+            external_id="a",
+            canonical_url="https://jobs.lever.co/a",
+            listing_url="https://jobs.lever.co/a",
+        )
         s.add(ref)
         s.flush()
         job = ScrapeJob(
-            portal_uid=portal.id, source_listing_ref_uid=ref.id, driver="json_api",
-            status="in_progress", kind="spool",
+            portal_uid=portal.id,
+            source_listing_ref_uid=ref.id,
+            driver="json_api",
+            status="in_progress",
+            kind="spool",
             input_ref="lever-test/missing/a.part",
-            lease_expires_at=when.replace(year=2030), locked_by="dispatcher",
+            lease_expires_at=when.replace(year=2030),
+            locked_by="dispatcher",
         )
         s.add(job)
         s.commit()
         job_id = job.id
     feed_yaml = _REMOTE_YAML.replace("input: remote", "input: feed_split").replace(
         'detail_url_template: "/v0/postings/lever/{external_id}?mode=json"',
-        'detail_select: { items_path: "jobs", id_path: "id" }')
+        'detail_select: { items_path: "jobs", id_path: "id" }',
+    )
     p = tmp_path / "f.yml"
     p.write_text(feed_yaml, encoding="utf-8")
     portal_cfg = load_portal_config(p, env={}).portals[0]
@@ -400,15 +475,22 @@ def test_expired_lease_claim_is_a_noop(tmp_path):
         portal = IngestionPortal(portal_id="lever-test", name="Lever Test")
         s.add(portal)
         s.flush()
-        ref = SourceListingRef(portal_uid=portal.id, external_id="a",
-                               canonical_url="https://jobs.lever.co/a",
-                               listing_url="https://jobs.lever.co/a")
+        ref = SourceListingRef(
+            portal_uid=portal.id,
+            external_id="a",
+            canonical_url="https://jobs.lever.co/a",
+            listing_url="https://jobs.lever.co/a",
+        )
         s.add(ref)
         s.flush()
         from datetime import timedelta
+
         job = ScrapeJob(
-            portal_uid=portal.id, source_listing_ref_uid=ref.id, driver="json_api",
-            status="in_progress", kind="remote",
+            portal_uid=portal.id,
+            source_listing_ref_uid=ref.id,
+            driver="json_api",
+            status="in_progress",
+            kind="remote",
             input_ref="https://api.lever.co/v0/postings/lever/a?mode=json",
             lease_expires_at=when - timedelta(seconds=1),  # expired
             locked_by="dispatcher",
@@ -417,8 +499,9 @@ def test_expired_lease_claim_is_a_noop(tmp_path):
         s.commit()
         job_id = job.id
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
-                       {"id": "a", "text": "Engineer"})
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever/a?mode=json", {"id": "a", "text": "Engineer"}
+    )
     store = FilesystemArtifactStore(tmp_path / "raw")
     spool = FilesystemSpoolStore(tmp_path / "spool")
     _worker(sf, store, spool, http, when).run_one(job_id, _portal(tmp_path))
@@ -437,30 +520,42 @@ def test_spool_json_decode_error_fails_permanently(tmp_path):
         portal = IngestionPortal(portal_id="lever-test", name="Lever Test")
         s.add(portal)
         s.flush()
-        ref = SourceListingRef(portal_uid=portal.id, external_id="a",
-                               canonical_url="https://jobs.lever.co/a",
-                               listing_url="https://jobs.lever.co/a")
+        ref = SourceListingRef(
+            portal_uid=portal.id,
+            external_id="a",
+            canonical_url="https://jobs.lever.co/a",
+            listing_url="https://jobs.lever.co/a",
+        )
         s.add(ref)
         s.flush()
         spool = FilesystemSpoolStore(tmp_path / "spool")
-        spool.put_part("lever-test/r/a.part", b"not valid json {{{",
-                       content_type="application/octet-stream")
+        spool.put_part(
+            "lever-test/r/a.part", b"not valid json {{{", content_type="application/octet-stream"
+        )
         job = ScrapeJob(
-            portal_uid=portal.id, source_listing_ref_uid=ref.id, driver="json_api",
-            status="in_progress", kind="spool", input_ref="lever-test/r/a.part",
-            lease_expires_at=when.replace(year=2030), locked_by="dispatcher",
+            portal_uid=portal.id,
+            source_listing_ref_uid=ref.id,
+            driver="json_api",
+            status="in_progress",
+            kind="spool",
+            input_ref="lever-test/r/a.part",
+            lease_expires_at=when.replace(year=2030),
+            locked_by="dispatcher",
         )
         s.add(job)
         s.commit()
         job_id = job.id
     feed_yaml = _REMOTE_YAML.replace("input: remote", "input: feed_split").replace(
         'detail_url_template: "/v0/postings/lever/{external_id}?mode=json"',
-        'detail_select: { items_path: "jobs", id_path: "id" }')
+        'detail_select: { items_path: "jobs", id_path: "id" }',
+    )
     p = tmp_path / "f.yml"
     p.write_text(feed_yaml, encoding="utf-8")
     portal_cfg = load_portal_config(p, env={}).portals[0]
     store = FilesystemArtifactStore(tmp_path / "raw")
-    _worker(sf, store, FilesystemSpoolStore(tmp_path / "spool"), FakeHttpClient(), when).run_one(job_id, portal_cfg)
+    _worker(sf, store, FilesystemSpoolStore(tmp_path / "spool"), FakeHttpClient(), when).run_one(
+        job_id, portal_cfg
+    )
     with sf() as s:
         job = s.get(ScrapeJob, job_id)
         assert job.status == "failed"  # permanent — bad spool bytes won't change on retry
@@ -492,14 +587,13 @@ def test_remote_field_map_type_error_fails_permanently(tmp_path):
     when = datetime(2026, 5, 30, tzinfo=timezone.utc)
     job_id, _ = _seed_remote_job(sf, when)
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
-                       {"id": "a", "text": "Engineer"})
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever/a?mode=json", {"id": "a", "text": "Engineer"}
+    )
     portal = _portal(tmp_path)
     # Inject an invalid field spec (int value → TypeError in apply_field_map).
     portal_bad = portal.model_copy(
-        update={"scraping": portal.scraping.model_copy(
-            update={"fields": {"title": 42}}
-        )}
+        update={"scraping": portal.scraping.model_copy(update={"fields": {"title": 42}})}
     )
     store = FilesystemArtifactStore(tmp_path / "raw")
     spool = FilesystemSpoolStore(tmp_path / "spool")
@@ -514,26 +608,30 @@ def test_remote_field_map_type_error_fails_permanently(tmp_path):
 # _classify_error unit tests
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("error,expected_gone,expected_permanent", [
-    # HTTP gone codes → gone + permanent
-    ("HTTP 404 Not Found", True, True),
-    ("HTTP 410 Gone", True, True),
-    # Other 4xx (except 429) → not gone, but permanent
-    ("HTTP 403 Forbidden", False, True),
-    ("HTTP 400 Bad Request", False, True),
-    ("HTTP 422 Unprocessable", False, True),
-    # 429 → transient (not permanent, not gone)
-    ("HTTP 429 Too Many Requests", False, False),
-    # 5xx → transient
-    ("HTTP 500 Internal Server Error", False, False),
-    ("HTTP 503 Service Unavailable", False, False),
-    # Spool/parse errors → permanent via pattern match, not HTTP
-    ("spool part not found: lever/run/a.part", False, True),
-    ("no cached feed for listing 'x'", False, True),
-    # Unknown / non-HTTP errors → transient
-    ("Connection reset by peer", False, False),
-    ("timeout reading response", False, False),
-])
+
+@pytest.mark.parametrize(
+    "error,expected_gone,expected_permanent",
+    [
+        # HTTP gone codes → gone + permanent
+        ("HTTP 404 Not Found", True, True),
+        ("HTTP 410 Gone", True, True),
+        # Other 4xx (except 429) → not gone, but permanent
+        ("HTTP 403 Forbidden", False, True),
+        ("HTTP 400 Bad Request", False, True),
+        ("HTTP 422 Unprocessable", False, True),
+        # 429 → transient (not permanent, not gone)
+        ("HTTP 429 Too Many Requests", False, False),
+        # 5xx → transient
+        ("HTTP 500 Internal Server Error", False, False),
+        ("HTTP 503 Service Unavailable", False, False),
+        # Spool/parse errors → permanent via pattern match, not HTTP
+        ("spool part not found: lever/run/a.part", False, True),
+        ("no cached feed for listing 'x'", False, True),
+        # Unknown / non-HTTP errors → transient
+        ("Connection reset by peer", False, False),
+        ("timeout reading response", False, False),
+    ],
+)
 def test_classify_error(error: str, expected_gone: bool, expected_permanent: bool) -> None:
     gone, permanent = _classify_error(error)
     assert gone == expected_gone
@@ -568,11 +666,13 @@ def test_ats_job_is_mapped_with_the_board_it_came_from(tmp_path):
     config = tmp_path / "p.yml"
     config.write_text(_ATS_YAML, encoding="utf-8")
     http = FakeHttpClient()
-    http.register_json("https://api.lever.co/v0/postings/lever/a?mode=json",
-                       {"id": "a", "text": "Engineer"})
+    http.register_json(
+        "https://api.lever.co/v0/postings/lever/a?mode=json", {"id": "a", "text": "Engineer"}
+    )
     store = FilesystemArtifactStore(tmp_path / "raw")
     _worker(sf, store, FilesystemSpoolStore(tmp_path / "spool"), http, when).run_one(
-        job_id, load_portal_config(config, env={}).portals[0])
+        job_id, load_portal_config(config, env={}).portals[0]
+    )
     with sf() as s:
         key = s.scalar(select(RawListingSnapshot.storage_key))
     assert store.get(key).raw["company"] == "acme"
@@ -613,7 +713,8 @@ def test_feed_job_is_completed_from_its_detail_endpoint(tmp_path, status, job_st
     http.register(url, HttpResponse(status, url, {}, b'{"text": "The full ad"}'))
     store = FilesystemArtifactStore(tmp_path / "raw")
     _worker(sf, store, spool, http, when).run_one(
-        job_id, load_portal_config(config, env={}).portals[0])
+        job_id, load_portal_config(config, env={}).portals[0]
+    )
     with sf() as s:
         assert s.get(ScrapeJob, job_id).status == job_status
         key = s.scalar(select(RawListingSnapshot.storage_key))

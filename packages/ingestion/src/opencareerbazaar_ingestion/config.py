@@ -125,9 +125,7 @@ class PaginationConfig(_Strict):
         if self.strategy == "page_param" and not self.url_template:
             raise ValueError("pagination.url_template is required for strategy=page_param")
         if self.strategy in ("next_link", "click_button") and not self.next_selector:
-            raise ValueError(
-                f"pagination.next_selector is required for strategy={self.strategy}"
-            )
+            raise ValueError(f"pagination.next_selector is required for strategy={self.strategy}")
         return self
 
 
@@ -269,9 +267,7 @@ class DiscoveryStage(_Strict):
                 "listing_links, or rss_items"
             )
         if not any(modes):
-            raise ValueError(
-                "discovery stage requires JSON paths, listing_links, or rss_items"
-            )
+            raise ValueError("discovery stage requires JSON paths, listing_links, or rss_items")
         return self
 
     @property
@@ -326,9 +322,7 @@ class ScrapingConfig(_Strict):
     @model_validator(mode="after")
     def _validate_input_mode(self) -> "ScrapingConfig":
         if self.detail_url_template is None and self.detail_select is None:
-            raise ValueError(
-                "scraping must define detail_url_template or detail_select"
-            )
+            raise ValueError("scraping must define detail_url_template or detail_select")
         if self.enrich_url_template is not None and (
             self.input != "feed_split" or self.driver != "json_api"
         ):
@@ -341,9 +335,7 @@ class ScrapingConfig(_Strict):
                     "scraping.input=feed_split with driver=json_api requires detail_select"
                 )
             if self.driver == "rss_feed" and self.feed is None:
-                raise ValueError(
-                    "scraping.input=feed_split with driver=rss_feed requires feed"
-                )
+                raise ValueError("scraping.input=feed_split with driver=rss_feed requires feed")
             if self.driver not in ("json_api", "rss_feed"):
                 raise ValueError(
                     f"scraping.input=feed_split is not supported for driver {self.driver!r}"
@@ -449,6 +441,7 @@ class PortalConfigDocument(_Strict):
 
 def _resolve_env(value: Any, env: dict[str, str]) -> Any:
     if isinstance(value, str):
+
         def replace(match: re.Match[str]) -> str:
             name = match.group(1)
             if name not in env:

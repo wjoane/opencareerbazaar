@@ -21,8 +21,7 @@ from opencareerbazaar_shared.enums import EmploymentType, Seniority
 from _support import configure_sqlite_savepoints
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 
@@ -129,11 +128,7 @@ def test_get_missing_profile_raises_not_found(db: Session, user: User) -> None:
 
 def test_stored_filter_that_no_longer_validates_raises(db: Session, user: User) -> None:
     profile = _profile(db, user)
-    db.add(
-        ProfileMatchFilter(
-            profile_id=profile.id, filters={"seniority": ["no_such_level"]}
-        )
-    )
+    db.add(ProfileMatchFilter(profile_id=profile.id, filters={"seniority": ["no_such_level"]}))
     db.commit()
     with pytest.raises(InvalidStoredFilterError):
         _service(db, user).get(profile.id)
@@ -142,9 +137,7 @@ def test_stored_filter_that_no_longer_validates_raises(db: Session, user: User) 
 def test_put_on_finalized_profile_enqueues_backfill(db: Session, user: User) -> None:
     profile = _profile(db, user, status=ProfileStatus.FINALIZED)
     enqueued: list[uuid.UUID] = []
-    service = MatchFilterService(
-        db, user_id=user.id, enqueue_backfill=enqueued.append
-    )
+    service = MatchFilterService(db, user_id=user.id, enqueue_backfill=enqueued.append)
 
     service.put(profile.id, ClusterFilters(seniority=[Seniority.SENIOR]))
 
@@ -154,9 +147,7 @@ def test_put_on_finalized_profile_enqueues_backfill(db: Session, user: User) -> 
 def test_put_on_non_finalized_profile_does_not_enqueue(db: Session, user: User) -> None:
     profile = _profile(db, user, status=ProfileStatus.READY)
     enqueued: list[uuid.UUID] = []
-    service = MatchFilterService(
-        db, user_id=user.id, enqueue_backfill=enqueued.append
-    )
+    service = MatchFilterService(db, user_id=user.id, enqueue_backfill=enqueued.append)
 
     service.put(profile.id, ClusterFilters(seniority=[Seniority.SENIOR]))
 
@@ -180,9 +171,7 @@ def test_deleting_profile_cascades_filter_row() -> None:
             owner = User(email="cascade@example.com", password_hash=TEST_PASSWORD_HASH)
             session.add(owner)
             session.flush()
-            profile = UserProfile(
-                user_id=owner.id, name="Main", status=ProfileStatus.READY
-            )
+            profile = UserProfile(user_id=owner.id, name="Main", status=ProfileStatus.READY)
             session.add(profile)
             session.flush()
             MatchFilterService(session, user_id=owner.id).put(

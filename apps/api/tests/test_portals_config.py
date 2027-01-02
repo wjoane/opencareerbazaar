@@ -7,6 +7,7 @@ DiscoveryService rather than configured per portal. ``portals.example.yml``
 is checked into the repo (unlike the real ``portals.yml``, which is
 gitignored), so it's what CI validates.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -35,6 +36,5 @@ def test_no_enabled_portal_has_max_listings_cap(portals):
 def test_no_enabled_portal_has_interval_minutes(portals):
     with_interval = [p.id for p in portals if p.discovery.interval_minutes is not None]
     assert not with_interval, (
-        f"portals with interval_minutes set (now controlled by settings): "
-        f"{with_interval}"
+        f"portals with interval_minutes set (now controlled by settings): {with_interval}"
     )

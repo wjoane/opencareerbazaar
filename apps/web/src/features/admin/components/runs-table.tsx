@@ -20,7 +20,11 @@ export function RunsTable({
   const { resolvedTheme } = useTheme();
   const mode = resolvedTheme === "dark" ? "dark" : "light";
   if (runs.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">No runs for this portal yet.</p>;
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">
+        No runs for this portal yet.
+      </p>
+    );
   }
   return (
     <div className="overflow-x-auto rounded-lg border">
@@ -47,7 +51,9 @@ export function RunsTable({
                 className={`cursor-pointer border-b last:border-b-0 hover:bg-accent ${selected ? "bg-accent" : ""}`}
                 onClick={() => onSelect(selected ? null : run.id)}
               >
-                <td className="px-3 py-2 whitespace-nowrap">{formatWhen(run.started_at)}</td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  {formatWhen(run.started_at)}
+                </td>
                 <td className="px-3 py-2">{run.mode}</td>
                 <td className="px-3 py-2">
                   <span className="inline-flex items-center gap-1.5">
@@ -59,11 +65,22 @@ export function RunsTable({
                     {run.status}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">{run.pages_crawled}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{run.listings_discovered}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{run.listings_enqueued}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{run.listings_failed}</td>
-                <td className="max-w-64 truncate px-3 py-2 text-muted-foreground" title={run.error ?? undefined}>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {run.pages_crawled}
+                </td>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {run.listings_discovered}
+                </td>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {run.listings_enqueued}
+                </td>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {run.listings_failed}
+                </td>
+                <td
+                  className="max-w-64 truncate px-3 py-2 text-muted-foreground"
+                  title={run.error ?? undefined}
+                >
                   {run.error ?? "—"}
                 </td>
               </tr>

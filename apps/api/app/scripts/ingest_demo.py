@@ -78,8 +78,11 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def _lease_for_demo(session_factory: sessionmaker[Session], job_id: uuid.UUID, now: datetime) -> None:
+def _lease_for_demo(
+    session_factory: sessionmaker[Session], job_id: uuid.UUID, now: datetime
+) -> None:
     from datetime import timedelta
+
     with session_factory() as s:
         job = s.get(ScrapeJob, job_id)
         if job and job.status == "queued":
@@ -90,38 +93,63 @@ def _lease_for_demo(session_factory: sessionmaker[Session], job_id: uuid.UUID, n
 
 
 def run_demo(
-    portal: PortalConfig, *, mode: str, session_factory: sessionmaker[Session],
-    http: HttpClient, store: RawArtifactStore, spool: SpoolStore,
+    portal: PortalConfig,
+    *,
+    mode: str,
+    session_factory: sessionmaker[Session],
+    http: HttpClient,
+    store: RawArtifactStore,
+    spool: SpoolStore,
     policy_factory: Any = None,
 ) -> dict[str, Any]:
     """Run the producer→drain flow for one portal in-process."""
     from app.models import IngestionPortal
+
     discovery = DiscoveryRunService(
-        session_factory=session_factory, http=http, spool=spool,
+        session_factory=session_factory,
+        http=http,
+        spool=spool,
         policy_factory=policy_factory,
     )
     try:
         summary = discovery.run_for_portal(portal, mode=mode)
     except Exception as exc:  # noqa: BLE001
-        return {"portal_id": portal.id, "mode": mode, "status": "error",
-                "run_id": None, "enqueued": 0, "completed": 0, "failed": 0,
-                "error": str(exc)}
+        return {
+            "portal_id": portal.id,
+            "mode": mode,
+            "status": "error",
+            "run_id": None,
+            "enqueued": 0,
+            "completed": 0,
+            "failed": 0,
+            "error": str(exc),
+        }
 
     worker = ScrapeWorkerService(
-        session_factory=session_factory, http=http, store=store, spool=spool,
-        worker_id="demo", policy_factory=policy_factory,
+        session_factory=session_factory,
+        http=http,
+        store=store,
+        spool=spool,
+        worker_id="demo",
+        policy_factory=policy_factory,
     )
     now = datetime.now(tz=timezone.utc)
     with session_factory() as s:
         portal_row = s.execute(
             select(IngestionPortal).where(IngestionPortal.portal_id == portal.id)
         ).scalar_one_or_none()
-        job_ids = list(s.scalars(
-            select(ScrapeJob.id).where(
-                ScrapeJob.portal_uid == portal_row.id,
-                ScrapeJob.status == "queued",
+        job_ids = (
+            list(
+                s.scalars(
+                    select(ScrapeJob.id).where(
+                        ScrapeJob.portal_uid == portal_row.id,
+                        ScrapeJob.status == "queued",
+                    )
+                )
             )
-        )) if portal_row else []
+            if portal_row
+            else []
+        )
 
     completed = failed = 0
     for jid in job_ids:
@@ -134,9 +162,15 @@ def run_demo(
             else:
                 failed += 1
 
-    return {"portal_id": portal.id, "mode": mode, "status": "completed",
-            "run_id": str(summary.run_id), "enqueued": summary.enqueued,
-            "completed": completed, "failed": failed}
+    return {
+        "portal_id": portal.id,
+        "mode": mode,
+        "status": "completed",
+        "run_id": str(summary.run_id),
+        "enqueued": summary.enqueued,
+        "completed": completed,
+        "failed": failed,
+    }
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -156,8 +190,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     runs: list[dict[str, Any]] = []
     for portal in selected:
         get_logger("ingestion", portal.id).info("running ingestion", mode=MODE)
-        result = run_demo(portal, mode=MODE,
-                          session_factory=session_factory, http=http, store=store, spool=spool)
+        result = run_demo(
+            portal, mode=MODE, session_factory=session_factory, http=http, store=store, spool=spool
+        )
         runs.append(result)
         if result["status"] == "completed":
             get_logger("ingestion", portal.id).info(

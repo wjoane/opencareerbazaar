@@ -162,16 +162,21 @@ class NormalizedJobVersion(BaseModel):
 
     @model_validator(mode="after")
     def _check_salary_range(self) -> "NormalizedJobVersion":
-        if (self.salary_min is not None and self.salary_max is not None
-                and self.salary_min > self.salary_max):
+        if (
+            self.salary_min is not None
+            and self.salary_max is not None
+            and self.salary_min > self.salary_max
+        ):
             raise ValueError("salary_min must be <= salary_max")
         return self
 
     @model_validator(mode="after")
     def _check_experience_range(self) -> "NormalizedJobVersion":
-        if (self.experience_min_years is not None
-                and self.experience_max_years is not None
-                and self.experience_min_years > self.experience_max_years):
+        if (
+            self.experience_min_years is not None
+            and self.experience_max_years is not None
+            and self.experience_min_years > self.experience_max_years
+        ):
             raise ValueError("experience_min_years must be <= experience_max_years")
         return self
 

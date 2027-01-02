@@ -17,9 +17,7 @@ CONTENT = {"title": "Senior Engineer", "description_plain": "Lead the backend te
 
 
 def _config(fields):
-    return EnhancementConfig.model_validate(
-        {"prompt_key": "enhancement/default", "fields": fields}
-    )
+    return EnhancementConfig.model_validate({"prompt_key": "enhancement/default", "fields": fields})
 
 
 def _pipeline(client):
@@ -101,9 +99,7 @@ def test_refusal_token_is_clean_null_without_error():
 
 
 def test_explicit_null_value_leaves_field_null_without_error():
-    client = DeterministicFakeCompletionClient(
-        default_response=json.dumps({"seniority": None})
-    )
+    client = DeterministicFakeCompletionClient(default_response=json.dumps({"seniority": None}))
     result = _pipeline(client).run(
         cluster_fields={"seniority": None},
         content=CONTENT,
@@ -136,11 +132,13 @@ def test_prompt_build_failure_is_swallowed(monkeypatch):
     client = DeterministicFakeCompletionClient(default_response="{}")
     pipe = _pipeline(client)
     monkeypatch.setattr(
-        pipe._builder, "build",
+        pipe._builder,
+        "build",
         lambda *a, **k: (_ for _ in ()).throw(PromptError("bad scaffold")),
     )
     result = pipe.run(
-        cluster_fields={"seniority": None}, content=CONTENT,
+        cluster_fields={"seniority": None},
+        content=CONTENT,
         config=_config(["seniority"]),
     )
     assert result.updated == {}
@@ -155,7 +153,8 @@ def test_transient_gateway_error_propagates_for_retry():
 
     with pytest.raises(CompletionError):
         _pipeline(_Boom()).run(
-            cluster_fields={"seniority": None}, content=CONTENT,
+            cluster_fields={"seniority": None},
+            content=CONTENT,
             config=_config(["seniority"]),
         )
 
@@ -166,7 +165,8 @@ def test_permanent_gateway_error_is_swallowed():
             raise CompletionError("bad request", provider_status=400)
 
     result = _pipeline(_Boom()).run(
-        cluster_fields={"seniority": None}, content=CONTENT,
+        cluster_fields={"seniority": None},
+        content=CONTENT,
         config=_config(["seniority"]),
     )
     assert result.updated == {}
@@ -208,7 +208,8 @@ def test_logs_prompt_length_and_response_at_debug_level(monkeypatch):
     response = json.dumps({"seniority": "senior"})
     client = DeterministicFakeCompletionClient(default_response=response)
     _pipeline(client).run(
-        cluster_fields={"seniority": None}, content=CONTENT,
+        cluster_fields={"seniority": None},
+        content=CONTENT,
         config=_config(["seniority"]),
     )
 
@@ -228,17 +229,17 @@ def test_non_debug_logs_never_contain_prompt_or_response(monkeypatch):
     recorder = _RecordingLogger()
     monkeypatch.setattr(pipeline_module, "log", recorder)
 
-    client = DeterministicFakeCompletionClient(
-        default_response=json.dumps({"seniority": "senior"})
-    )
+    client = DeterministicFakeCompletionClient(default_response=json.dumps({"seniority": "senior"}))
     _pipeline(client).run(
-        cluster_fields={"seniority": None}, content=CONTENT,
+        cluster_fields={"seniority": None},
+        content=CONTENT,
         config=_config(["seniority"]),
     )
 
     blob = " ".join(
         message + " " + " ".join(f"{k}={v}" for k, v in context.items())
-        for level, message, context in recorder.records if level != "debug"
+        for level, message, context in recorder.records
+        if level != "debug"
     )
     assert "Lead the backend team." not in blob  # description text
     assert "Senior Engineer" not in blob  # title text
@@ -265,8 +266,12 @@ def _fill(response: dict, cluster_fields: dict) -> EnhancementResult:
 
 def test_fills_a_stated_salary():
     result = _fill(
-        {"salary_min": 90000, "salary_max": "120000", "salary_currency": "usd",
-         "salary_period": "yearly"},
+        {
+            "salary_min": 90000,
+            "salary_max": "120000",
+            "salary_currency": "usd",
+            "salary_period": "yearly",
+        },
         dict.fromkeys(["salary_min", "salary_max", "salary_currency", "salary_period"]),
     )
     assert result.updated == {

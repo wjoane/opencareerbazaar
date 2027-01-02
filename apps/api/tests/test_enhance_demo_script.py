@@ -97,7 +97,8 @@ def test_happy_path_marks_completed_and_returns_0(_patched_factory, monkeypatch,
     _seed_enhancer_job(factory)
     _seed_enhancer_job(factory)
     monkeypatch.setattr(
-        enhance_demo, "enhance_cluster_callable",
+        enhance_demo,
+        "enhance_cluster_callable",
         _stub_callable_setting(factory, EnhancerJobStatus.COMPLETED),
     )
 
@@ -114,7 +115,8 @@ def test_skipped_counts_as_success(_patched_factory, monkeypatch, tmp_path):
     factory = _patched_factory
     _seed_enhancer_job(factory)
     monkeypatch.setattr(
-        enhance_demo, "enhance_cluster_callable",
+        enhance_demo,
+        "enhance_cluster_callable",
         _stub_callable_setting(factory, EnhancerJobStatus.SKIPPED),
     )
 
@@ -129,7 +131,8 @@ def test_any_failed_job_returns_1(_patched_factory, monkeypatch, tmp_path):
     factory = _patched_factory
     _seed_enhancer_job(factory)
     monkeypatch.setattr(
-        enhance_demo, "enhance_cluster_callable",
+        enhance_demo,
+        "enhance_cluster_callable",
         _stub_callable_setting(factory, EnhancerJobStatus.FAILED),
     )
 
@@ -164,7 +167,8 @@ def test_limit_caps_processed_count(_patched_factory, monkeypatch, tmp_path):
         _seed_enhancer_job(factory)
     seen: list[str] = []
     monkeypatch.setattr(
-        enhance_demo, "enhance_cluster_callable",
+        enhance_demo,
+        "enhance_cluster_callable",
         _stub_callable_setting(factory, EnhancerJobStatus.COMPLETED, record=seen),
     )
 
@@ -181,7 +185,8 @@ def test_retry_failed_includes_failed_rows(_patched_factory, monkeypatch, tmp_pa
     _seed_enhancer_job(factory, status=EnhancerJobStatus.FAILED)
     seen: list[str] = []
     monkeypatch.setattr(
-        enhance_demo, "enhance_cluster_callable",
+        enhance_demo,
+        "enhance_cluster_callable",
         _stub_callable_setting(factory, EnhancerJobStatus.COMPLETED, record=seen),
     )
 
@@ -202,7 +207,8 @@ def test_failed_job_is_retried_once_before_it_counts_as_failed(
     _seed_enhancer_job(factory)
     outcomes = iter([EnhancerJobStatus.FAILED, EnhancerJobStatus.COMPLETED])
     monkeypatch.setattr(
-        enhance_demo, "enhance_cluster_callable",
+        enhance_demo,
+        "enhance_cluster_callable",
         lambda **kwargs: _stub_callable_setting(factory, next(outcomes))(**kwargs),
     )
 

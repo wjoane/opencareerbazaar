@@ -8,9 +8,23 @@ from typing import Any
 
 _SENSITIVE: frozenset[str] = frozenset(
     {
-        "password", "passwd", "pwd", "secret", "token", "access_token",
-        "refresh_token", "api_key", "apikey", "authorization", "auth",
-        "credential", "credentials", "private_key", "cookie", "session", "ssn",
+        "password",
+        "passwd",
+        "pwd",
+        "secret",
+        "token",
+        "access_token",
+        "refresh_token",
+        "api_key",
+        "apikey",
+        "authorization",
+        "auth",
+        "credential",
+        "credentials",
+        "private_key",
+        "cookie",
+        "session",
+        "ssn",
     }
 )
 

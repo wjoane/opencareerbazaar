@@ -4,6 +4,7 @@ Revision ID: 0005_ingestion_decoupling
 Revises: 0004_add_portal_icon
 Create Date: 2026-05-30
 """
+
 from __future__ import annotations
 
 from typing import Union
@@ -44,12 +45,8 @@ def upgrade() -> None:
         sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True),
     )
     op.add_column("scrape_jobs", sa.Column("locked_by", sa.String(128), nullable=True))
-    op.add_column(
-        "scrape_jobs", sa.Column("source_page_url", sa.String(2048), nullable=True)
-    )
-    op.create_index(
-        "ix_scrape_jobs_dispatch", "scrape_jobs", ["status", "available_at"]
-    )
+    op.add_column("scrape_jobs", sa.Column("source_page_url", sa.String(2048), nullable=True))
+    op.create_index("ix_scrape_jobs_dispatch", "scrape_jobs", ["status", "available_at"])
     op.create_index(
         "uq_scrape_jobs_open_per_listing",
         "scrape_jobs",
@@ -65,9 +62,7 @@ def upgrade() -> None:
     )
     op.add_column(
         "ingestion_runs",
-        sa.Column(
-            "listings_enqueued", sa.Integer(), nullable=False, server_default="0"
-        ),
+        sa.Column("listings_enqueued", sa.Integer(), nullable=False, server_default="0"),
     )
 
 
@@ -77,7 +72,12 @@ def downgrade() -> None:
     op.drop_index("uq_scrape_jobs_open_per_listing", table_name="scrape_jobs")
     op.drop_index("ix_scrape_jobs_dispatch", table_name="scrape_jobs")
     for col in (
-        "source_page_url", "locked_by", "lease_expires_at",
-        "max_attempts", "available_at", "input_ref", "kind",
+        "source_page_url",
+        "locked_by",
+        "lease_expires_at",
+        "max_attempts",
+        "available_at",
+        "input_ref",
+        "kind",
     ):
         op.drop_column("scrape_jobs", col)

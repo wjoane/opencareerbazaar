@@ -20,6 +20,7 @@ from ..config import FieldStrategy
 from ._html import sanitize_html
 from .base import ExtractionResult, ExtractorContext, _resolve_path
 
+
 def _to_plain_text(html: str) -> str:
     """Convert sanitized HTML to plain text with collapsed whitespace."""
 
@@ -36,12 +37,15 @@ class HtmlToTextExtractor:
 
     def extract(self, spec: FieldStrategy, ctx: ExtractorContext) -> ExtractionResult:
         if not spec.path:
-            return ExtractionResult(found=False, strategy=self.name,
-                                    error="html_to_text strategy requires 'path'")
+            return ExtractionResult(
+                found=False, strategy=self.name, error="html_to_text strategy requires 'path'"
+            )
         html = _resolve_path(spec.path, ctx)
         if not isinstance(html, str) or not html.strip():
             return ExtractionResult(found=False, strategy=self.name, source_path=spec.path)
         return ExtractionResult(
-            found=True, raw_value=_to_plain_text(html), strategy=self.name,
+            found=True,
+            raw_value=_to_plain_text(html),
+            strategy=self.name,
             source_path=f"html_to_text:{spec.path}",
         )

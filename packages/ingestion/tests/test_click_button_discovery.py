@@ -25,7 +25,9 @@ class FakeListingPageBrowser:
     click_calls: list[tuple[str, str | None]] = field(default_factory=list)
     fail_click_after: int | None = None  # simulate disabled button
 
-    def navigate(self, url, *, wait_for_selector=None, wait_until="domcontentloaded", timeout_ms=30_000):
+    def navigate(
+        self, url, *, wait_for_selector=None, wait_until="domcontentloaded", timeout_ms=30_000
+    ):
         # Find the first page whose url matches; if not found use page[0]
         for i, (page_url, _html) in enumerate(self.pages):
             if page_url == url:
@@ -95,9 +97,11 @@ def _portal(tmp_path, yaml_text: str = _PORTAL_YAML):
 
 
 def _card_html(slugs: list[str], page_url: str) -> tuple[str, str]:
-    body = "<html><body>" + "".join(
-        f'<a class="card" href="/jobs/{s}">job</a>' for s in slugs
-    ) + "</body></html>"
+    body = (
+        "<html><body>"
+        + "".join(f'<a class="card" href="/jobs/{s}">job</a>' for s in slugs)
+        + "</body></html>"
+    )
     return page_url, body
 
 
@@ -216,7 +220,7 @@ def test_click_button_implies_browser_block(tmp_path) -> None:
     should still route through browser-driven discovery (defaults injected)."""
 
     yaml_text = _PORTAL_YAML.replace(
-        "      browser:\n        wait_for_selector: \"a.card\"\n        wait_until: domcontentloaded\n",
+        '      browser:\n        wait_for_selector: "a.card"\n        wait_until: domcontentloaded\n',
         "",
     )
     portal = _portal(tmp_path, yaml_text)

@@ -213,8 +213,6 @@ def test_reset_password_case_insensitive(db: Session, test_user: User) -> None:
     assert test_user.password_hash.startswith("$argon2id$")
 
 
-
-
 def test_promote_demote_roundtrip(db: Session, test_user: User) -> None:
     """promote then demote returns user to original role."""
     assert test_user.role == UserRole.USER

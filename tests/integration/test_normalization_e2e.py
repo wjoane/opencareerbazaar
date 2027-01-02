@@ -69,10 +69,13 @@ def test_normalization_e2e_against_postgres(engine, tmp_path: Path) -> None:
         http=HttpEnvelope(status_code=200, final_url="https://x/abc-e2e"),
         content_hash="sha256:e2e",
         raw={
-            "title": "Staff Engineer", "company": "Palantir",
+            "title": "Staff Engineer",
+            "company": "Palantir",
             "description_html": "<p>desc</p>",
-            "apply_url": "https://x/apply", "posted_at": 1776177179312,
-            "location": "Seattle, WA", "commitment": "Full-time",
+            "apply_url": "https://x/apply",
+            "posted_at": 1776177179312,
+            "location": "Seattle, WA",
+            "commitment": "Full-time",
         },
         source_trace=SourceTrace(),
     )
@@ -80,24 +83,33 @@ def test_normalization_e2e_against_postgres(engine, tmp_path: Path) -> None:
 
     with Local() as s:
         portal = ing.IngestionPortal(portal_id="lever-palantir", name="Lever Palantir")
-        s.add(portal); s.flush()
+        s.add(portal)
+        s.flush()
         listing = ing.SourceListingRef(
-            portal_uid=portal.id, external_id="abc-e2e",
-            canonical_url="https://x/abc-e2e", listing_url="https://x/abc-e2e",
+            portal_uid=portal.id,
+            external_id="abc-e2e",
+            canonical_url="https://x/abc-e2e",
+            listing_url="https://x/abc-e2e",
         )
-        s.add(listing); s.flush()
+        s.add(listing)
+        s.flush()
         snap = ing.RawListingSnapshot(
-            portal_uid=portal.id, source_listing_ref_uid=listing.id,
-            driver="json_api", storage_key=snapshot.storage_key,
+            portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
+            driver="json_api",
+            storage_key=snapshot.storage_key,
             content_hash="sha256:e2e",
             fetched_at=datetime.now(tz=timezone.utc),
         )
-        s.add(snap); s.flush()
+        s.add(snap)
+        s.flush()
         norm_job = ing.NormalizerJob(
-            portal_uid=portal.id, source_listing_ref_uid=listing.id,
+            portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
             raw_snapshot_uid=snap.id,
         )
-        s.add(norm_job); s.commit()
+        s.add(norm_job)
+        s.commit()
         norm_job_id = norm_job.id
 
     normalize_listing_callable(
@@ -113,7 +125,5 @@ def test_normalization_e2e_against_postgres(engine, tmp_path: Path) -> None:
         assert len(versions) == 1
         assert versions[0].title == "Staff Engineer"
         assert versions[0].is_current is True
-        job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
-        ).one()
+        job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)).one()
         assert job.status == "completed"

@@ -14,9 +14,12 @@ def _client(handler) -> LiteLLMCompletionClient:
 def test_happy_path_returns_text():
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/chat/completions"
-        return httpx.Response(200, json={
-            "choices": [{"message": {"content": "Yes unrestricted"}, "finish_reason": "stop"}]
-        })
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "Yes unrestricted"}, "finish_reason": "stop"}]
+            },
+        )
 
     with _client(handler) as client:
         assert client.complete_text(model="ollama/llama3.1", prompt="p") == "Yes unrestricted"

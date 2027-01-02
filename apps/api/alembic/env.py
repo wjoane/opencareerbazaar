@@ -55,9 +55,7 @@ def run_migrations_online() -> None:
     """Run migrations against a live database connection."""
 
     section = config.get_section(config.config_ini_section, {}) or {}
-    connectable = engine_from_config(
-        section, prefix="sqlalchemy.", poolclass=pool.NullPool
-    )
+    connectable = engine_from_config(section, prefix="sqlalchemy.", poolclass=pool.NullPool)
     with connectable.connect() as connection:
         context.configure(
             connection=connection,

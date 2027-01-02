@@ -34,7 +34,8 @@ def test_build_composes_field_specs_and_content():
 def test_build_unknown_field_raises():
     with pytest.raises(PromptError):
         EnhancementPromptBuilder().build(
-            "enhancement/default", ["not_a_real_field"],
+            "enhancement/default",
+            ["not_a_real_field"],
             {"title": "x", "description_plain": "y"},
         )
 
@@ -43,20 +44,34 @@ def test_build_missing_content_var_raises():
     # Scaffold needs `title`; omitting it must fail loudly, not render "{title}".
     with pytest.raises(PromptError):
         EnhancementPromptBuilder().build(
-            "enhancement/default", ["seniority"], {"description_plain": "y"},
+            "enhancement/default",
+            ["seniority"],
+            {"description_plain": "y"},
         )
 
 
 @pytest.mark.parametrize(
     "field",
-    ["relocation_offered", "visa_sponsorship", "salary_equity", "salary_commission",
-     "work_from_anywhere", "education_min"],
+    [
+        "relocation_offered",
+        "visa_sponsorship",
+        "salary_equity",
+        "salary_commission",
+        "work_from_anywhere",
+        "education_min",
+    ],
 )
 def test_negative_answers_are_reserved_for_postings_that_say_so(field):
     """The model used to answer "no" for topics the posting never mentioned."""
-    prompt = EnhancementPromptBuilder().build(
-        "enhancement/default", [field], {"title": "x", "description_plain": "y"},
-    ).prompt
+    prompt = (
+        EnhancementPromptBuilder()
+        .build(
+            "enhancement/default",
+            [field],
+            {"title": "x", "description_plain": "y"},
+        )
+        .prompt
+    )
     line = next(row for row in prompt.splitlines() if row.strip().startswith(f"- {field}:"))
     assert "null when the text" in line
     assert "only when the text" in line

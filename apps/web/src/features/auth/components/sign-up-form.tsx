@@ -28,7 +28,11 @@ export function SignUpForm() {
 
   const registerMutation = useMutation({
     mutationFn: async () => {
-      return register({ email, password, display_name: displayName || undefined });
+      return register({
+        email,
+        password,
+        display_name: displayName || undefined,
+      });
     },
     onSuccess: (user) => {
       setCurrentUser(user);
@@ -50,7 +54,7 @@ export function SignUpForm() {
   const validatePassword = (value: string) => {
     if (value.length < MIN_PASSWORD_LENGTH) {
       setPasswordError(
-        `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`
+        `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
       );
     } else {
       setPasswordError(null);
@@ -69,7 +73,7 @@ export function SignUpForm() {
 
     if (password.length < MIN_PASSWORD_LENGTH) {
       setPasswordError(
-        `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`
+        `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
       );
       return;
     }

@@ -1,4 +1,5 @@
 """Backend tests for M6 (search frontend) additive API changes."""
+
 from __future__ import annotations
 
 import pytest
@@ -89,12 +90,8 @@ def test_skills_exclude_guards_null_skills_on_postgresql() -> None:
     from app.models.cluster import JobCluster
 
     service = ClusterQueryService(None)  # type: ignore[arg-type]
-    stmt = service._apply_filters(
-        select(JobCluster.id), ClusterFilters(skills_exclude=["django"])
-    )
-    sql = str(
-        stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
-    )
+    stmt = service._apply_filters(select(JobCluster.id), ClusterFilters(skills_exclude=["django"]))
+    sql = str(stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
 
     assert "skills IS NULL" in sql
     assert "lower(CAST(job_clusters.skills AS TEXT))" in sql
@@ -112,9 +109,7 @@ def test_value_filter_excludes_unknown_by_default(db: Session) -> None:
     db.commit()
 
     result = ClusterQueryService(db).search(
-        ClusterSearchRequest(
-            filters=ClusterFilters(employment_type=[EmploymentType.FULL_TIME])
-        )
+        ClusterSearchRequest(filters=ClusterFilters(employment_type=[EmploymentType.FULL_TIME]))
     )
     assert [c.title for c in result.items] == ["FT"]
 
@@ -165,28 +160,36 @@ def test_value_filter_excludes_unknown_education_min(db: Session) -> None:
     db.commit()
 
     result = ClusterQueryService(db).search(
-        ClusterSearchRequest(
-            filters=ClusterFilters(education_min=EducationLevel.BACHELOR)
-        )
+        ClusterSearchRequest(filters=ClusterFilters(education_min=EducationLevel.BACHELOR))
     )
     assert [c.title for c in result.items] == ["Has Edu"]
 
 
 def test_value_filter_excludes_unknown_salary(db: Session) -> None:
-    _make_cluster(db, title="Matching", salary_min=Decimal("50000"), salary_currency="EUR", salary_period="yearly")
+    _make_cluster(
+        db,
+        title="Matching",
+        salary_min=Decimal("50000"),
+        salary_currency="EUR",
+        salary_period="yearly",
+    )
     _make_cluster(db, title="No salary")
     db.commit()
 
     result = ClusterQueryService(db).search(
-        ClusterSearchRequest(
-            filters=ClusterFilters(salary_currency="EUR", salary_period="yearly")
-        )
+        ClusterSearchRequest(filters=ClusterFilters(salary_currency="EUR", salary_period="yearly"))
     )
     assert [c.title for c in result.items] == ["Matching"]
 
 
 def test_include_unknown_salary(db: Session) -> None:
-    _make_cluster(db, title="Matching", salary_min=Decimal("50000"), salary_currency="EUR", salary_period="yearly")
+    _make_cluster(
+        db,
+        title="Matching",
+        salary_min=Decimal("50000"),
+        salary_currency="EUR",
+        salary_period="yearly",
+    )
     _make_cluster(db, title="No salary")
     db.commit()
 
@@ -303,8 +306,20 @@ def test_salary_currency_without_period_applies_no_filter(db: Session) -> None:
     the API; this pins the backend contract the frontend relies on."""
     from opencareerbazaar_shared.enums import SalaryPeriod
 
-    _make_cluster(db, title="EUR", salary_currency="EUR", salary_period=SalaryPeriod.YEARLY, salary_min=Decimal("50000"))
-    _make_cluster(db, title="USD", salary_currency="USD", salary_period=SalaryPeriod.YEARLY, salary_min=Decimal("60000"))
+    _make_cluster(
+        db,
+        title="EUR",
+        salary_currency="EUR",
+        salary_period=SalaryPeriod.YEARLY,
+        salary_min=Decimal("50000"),
+    )
+    _make_cluster(
+        db,
+        title="USD",
+        salary_currency="USD",
+        salary_period=SalaryPeriod.YEARLY,
+        salary_min=Decimal("60000"),
+    )
     _make_cluster(db, title="None")
     db.commit()
 

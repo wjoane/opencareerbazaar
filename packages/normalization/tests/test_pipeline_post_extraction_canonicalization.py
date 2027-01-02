@@ -27,20 +27,28 @@ def _envelope(commitment: str) -> dict:
 
 
 def _config() -> FieldMappingConfig:
-    return FieldMappingConfig.model_validate({
-        "fields": {
-            "title": [{"strategy": "jsonpath", "path": "raw.title"}],
-            "company_name": [{"strategy": "jsonpath", "path": "raw.company"}],
-            "employment_type_raw": [
-                {"strategy": "regex", "path": "raw.commitment_blob",
-                 "pattern": r"Type:\s+(\S+)"},
-            ],
-            "employment_type": [
-                {"strategy": "enum_mapping", "path": "extracted.employment_type_raw",
-                 "mapping": {"Full-time": "full_time"}},
-            ],
-        },
-    })
+    return FieldMappingConfig.model_validate(
+        {
+            "fields": {
+                "title": [{"strategy": "jsonpath", "path": "raw.title"}],
+                "company_name": [{"strategy": "jsonpath", "path": "raw.company"}],
+                "employment_type_raw": [
+                    {
+                        "strategy": "regex",
+                        "path": "raw.commitment_blob",
+                        "pattern": r"Type:\s+(\S+)",
+                    },
+                ],
+                "employment_type": [
+                    {
+                        "strategy": "enum_mapping",
+                        "path": "extracted.employment_type_raw",
+                        "mapping": {"Full-time": "full_time"},
+                    },
+                ],
+            },
+        }
+    )
 
 
 def test_chained_fuzzy_canonicalization() -> None:

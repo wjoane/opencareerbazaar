@@ -1,4 +1,5 @@
 """Tests for DiscoveryService's on_page callback and resume_state (browser path)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,7 +19,9 @@ class _FakeListingPageBrowser:
     index: int = 0
     click_calls: int = 0
 
-    def navigate(self, url, *, wait_for_selector=None, wait_until="domcontentloaded", timeout_ms=30_000):
+    def navigate(
+        self, url, *, wait_for_selector=None, wait_until="domcontentloaded", timeout_ms=30_000
+    ):
         for i, (page_url, _html) in enumerate(self.pages):
             if page_url == url:
                 self.index = i
@@ -40,8 +43,12 @@ class _FakeListingPageBrowser:
 
     def _current_response(self):
         url, html = self.pages[self.index]
-        return HttpResponse(status_code=200, final_url=url,
-                             headers={"content-type": "text/html"}, content=html.encode("utf-8"))
+        return HttpResponse(
+            status_code=200,
+            final_url=url,
+            headers={"content-type": "text/html"},
+            content=html.encode("utf-8"),
+        )
 
 
 _SPA_YAML = """
@@ -103,7 +110,11 @@ def _single_page_portal(tmp_path):
 
 
 def _spa_card(slugs: list[str], page_url: str) -> tuple[str, str]:
-    body = "<html><body>" + "".join(f'<a class="card" href="/jobs/{s}">job</a>' for s in slugs) + "</body></html>"
+    body = (
+        "<html><body>"
+        + "".join(f'<a class="card" href="/jobs/{s}">job</a>' for s in slugs)
+        + "</body></html>"
+    )
     return page_url, body
 
 
@@ -115,40 +126,55 @@ def _spa_portal(tmp_path):
 
 def _spa_service(browser: _FakeListingPageBrowser) -> DiscoveryService:
     return DiscoveryService(
-        FakeHttpClient(), clock=lambda: datetime(2026, 7, 1, tzinfo=timezone.utc),
-        run_id_factory=lambda: "r", listing_browser_factory=lambda portal: browser,
+        FakeHttpClient(),
+        clock=lambda: datetime(2026, 7, 1, tzinfo=timezone.utc),
+        run_id_factory=lambda: "r",
+        listing_browser_factory=lambda portal: browser,
     )
 
 
 def test_browser_on_page_reports_page_index_cursor(tmp_path) -> None:
     portal = _spa_portal(tmp_path)
-    browser = _FakeListingPageBrowser(pages=[
-        _spa_card(["a1"], "https://spa.example.com/board?page=1"),
-        _spa_card(["b1"], "https://spa.example.com/board?page=2"),
-    ])
+    browser = _FakeListingPageBrowser(
+        pages=[
+            _spa_card(["a1"], "https://spa.example.com/board?page=1"),
+            _spa_card(["b1"], "https://spa.example.com/board?page=2"),
+        ]
+    )
     resume_states: list[dict] = []
     service = _spa_service(browser)
     service.run_full(portal, on_page=lambda listings, resume: resume_states.append(resume))
     assert resume_states == [
-        {"start_url_index": 0, "page_index": 1,
-         "page": {"index": 0, "url": "https://spa.example.com/board?page=1"}},
-        {"start_url_index": 0, "page_index": 2,
-         "page": {"index": 1, "url": "https://spa.example.com/board?page=2"}},
+        {
+            "start_url_index": 0,
+            "page_index": 1,
+            "page": {"index": 0, "url": "https://spa.example.com/board?page=1"},
+        },
+        {
+            "start_url_index": 0,
+            "page_index": 2,
+            "page": {"index": 1, "url": "https://spa.example.com/board?page=2"},
+        },
     ]
 
 
 def test_browser_resume_fast_forwards_without_persisting(tmp_path) -> None:
     portal = _spa_portal(tmp_path)
-    browser = _FakeListingPageBrowser(pages=[
-        _spa_card(["a1"], "https://spa.example.com/board?page=1"),
-        _spa_card(["b1"], "https://spa.example.com/board?page=2"),
-        _spa_card(["c1"], "https://spa.example.com/board?page=3"),
-    ])
+    browser = _FakeListingPageBrowser(
+        pages=[
+            _spa_card(["a1"], "https://spa.example.com/board?page=1"),
+            _spa_card(["b1"], "https://spa.example.com/board?page=2"),
+            _spa_card(["c1"], "https://spa.example.com/board?page=3"),
+        ]
+    )
     calls: list[list[str]] = []
     service = _spa_service(browser)
     result = service.run_full(
-        portal, resume_state={"start_url_index": 0, "page_index": 1},
-        on_page=lambda listings, resume: calls.append([listing.external_id for listing in listings]),
+        portal,
+        resume_state={"start_url_index": 0, "page_index": 1},
+        on_page=lambda listings, resume: calls.append(
+            [listing.external_id for listing in listings]
+        ),
     )
     # Page 1 ("a1") was already processed before the kill — fast-forwarded
     # with no callback. Real work resumes at page 2.
@@ -166,22 +192,27 @@ def test_browser_resume_guards_against_missing_pagination(tmp_path) -> None:
     # AssertionError from _advance_browser_page instead of degrading
     # gracefully by skipping fast-forward and simply re-walking page 1.
     portal = _single_page_portal(tmp_path)
-    browser = _FakeListingPageBrowser(pages=[
-        _spa_card(["a1"], "https://single.example.com/board"),
-    ])
+    browser = _FakeListingPageBrowser(
+        pages=[
+            _spa_card(["a1"], "https://single.example.com/board"),
+        ]
+    )
     service = _spa_service(browser)
     result = service.run_full(
-        portal, resume_state={"start_url_index": 0, "page_index": 1},
+        portal,
+        resume_state={"start_url_index": 0, "page_index": 1},
     )
     assert [listing.external_id for listing in result.listings] == ["a1"]
 
 
 def test_no_resume_state_behaves_identically_to_today(tmp_path) -> None:
     portal = _spa_portal(tmp_path)
-    browser = _FakeListingPageBrowser(pages=[
-        _spa_card(["a1"], "https://spa.example.com/board?page=1"),
-        _spa_card(["b1"], "https://spa.example.com/board?page=2"),
-    ])
+    browser = _FakeListingPageBrowser(
+        pages=[
+            _spa_card(["a1"], "https://spa.example.com/board?page=1"),
+            _spa_card(["b1"], "https://spa.example.com/board?page=2"),
+        ]
+    )
     service = _spa_service(browser)
     result = service.run_full(portal)
     assert [listing.external_id for listing in result.listings] == ["a1", "b1"]

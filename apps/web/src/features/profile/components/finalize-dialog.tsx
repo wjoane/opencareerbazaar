@@ -40,14 +40,14 @@ export function FinalizeDialog({
           <DialogDescription asChild>
             <div className="space-y-3 text-left">
               <p>
-                Finalizing locks this profile: its content becomes immutable
-                and can no longer be edited or re-extracted. To keep
-                iterating, duplicate the profile and edit the copy.
+                Finalizing locks this profile: its content becomes immutable and
+                can no longer be edited or re-extracted. To keep iterating,
+                duplicate the profile and edit the copy.
               </p>
               <p>
                 Once finalized, job matching sends a redacted version of this
-                profile — with your name, email, phone number, and links
-                removed — to external LLM providers via the free-LLM pool.
+                profile — with your name, email, phone number, and links removed
+                — to external LLM providers via the free-LLM pool.
               </p>
             </div>
           </DialogDescription>

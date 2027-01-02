@@ -62,8 +62,7 @@ def test_empty_holdout_side_raises() -> None:
     # All cluster_ids forced into the train side -> no holdout.
     ids = _ids("train-only", 5, holdout=False)
     examples = [
-        TrainingExample(job=_job(cid, "Role", "python backend services"), label=0.3)
-        for cid in ids
+        TrainingExample(job=_job(cid, "Role", "python backend services"), label=0.3) for cid in ids
     ]
     with pytest.raises(InsufficientTrainingDataError):
         RidgeMatchTrainer().train(_PROFILE, examples)
@@ -117,9 +116,7 @@ def test_evaluate_mae_matches_the_trainer_holdout_mae() -> None:
     examples = _filler_examples()
     result = RidgeMatchTrainer().train(_PROFILE, examples)
 
-    assert evaluate_mae(result.pipeline, result.holdout) == pytest.approx(
-        result.holdout_mae
-    )
+    assert evaluate_mae(result.pipeline, result.holdout) == pytest.approx(result.holdout_mae)
 
 
 def test_evaluate_mae_rejects_empty_examples() -> None:

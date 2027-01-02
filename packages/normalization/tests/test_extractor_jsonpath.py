@@ -23,10 +23,10 @@ def test_simple_path() -> None:
 def test_indexed_path() -> None:
     ext = JsonPathExtractor()
     res = ext.extract(
-        FieldStrategy(strategy="jsonpath",
-                      path="raw.compensation.compensationTiers[0].components[0].minValue"),
-        _ctx({"compensation": {"compensationTiers": [
-            {"components": [{"minValue": 120000}]}]}}),
+        FieldStrategy(
+            strategy="jsonpath", path="raw.compensation.compensationTiers[0].components[0].minValue"
+        ),
+        _ctx({"compensation": {"compensationTiers": [{"components": [{"minValue": 120000}]}]}}),
     )
     assert res.found and res.raw_value == 120000
 

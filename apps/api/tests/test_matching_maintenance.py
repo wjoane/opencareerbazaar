@@ -31,8 +31,7 @@ from app.services.matching import MatchMaintenanceService
 from opencareerbazaar_deduplication import MatchReason
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 _MIN_LABELS = 3
@@ -73,9 +72,7 @@ def _add_cluster(s) -> JobCluster:
 
 
 def _new_profile(s, *, status: ProfileStatus = ProfileStatus.FINALIZED) -> UserProfile:
-    user = User(
-        email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH
-    )
+    user = User(email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH)
     s.add(user)
     s.flush()
     profile = UserProfile(user_id=user.id, name="Main", status=status)
@@ -124,9 +121,7 @@ def _add_score(
             profile_id=profile_id,
             cluster_id=cluster.id,
             score=Decimal(str(score)),
-            model_predicted=(
-                None if model_predicted is None else Decimal(str(model_predicted))
-            ),
+            model_predicted=(None if model_predicted is None else Decimal(str(model_predicted))),
             source=source,
             label_updated_at=label_updated_at,
             scored_at=_utcnow(),
@@ -228,7 +223,10 @@ def test_model_source_and_null_prediction_excluded(session):
         after = _BASE + timedelta(days=1)
         # source=model rows are the model's own predictions, not labels.
         _add_divergent_labels(
-            s, profile.id, count=_MIN_LABELS, label_updated_at=after,
+            s,
+            profile.id,
+            count=_MIN_LABELS,
+            label_updated_at=after,
             source=MatchScoreSource.MODEL,
         )
         # Labels with no recorded model prediction cannot be scored for drift.
@@ -252,9 +250,7 @@ def test_young_candidate_guard_skips_enqueue(session):
     with session() as s:
         profile = _new_profile(s)
         _add_model(s, profile.id, MatchModelStatus.ACTIVE, trained_at=_BASE)
-        _add_model(
-            s, profile.id, MatchModelStatus.CANDIDATE, created_at=_utcnow()
-        )
+        _add_model(s, profile.id, MatchModelStatus.CANDIDATE, created_at=_utcnow())
         _add_divergent_labels(
             s, profile.id, count=_MIN_LABELS, label_updated_at=_BASE + timedelta(days=1)
         )

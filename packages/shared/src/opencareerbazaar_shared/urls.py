@@ -78,7 +78,11 @@ def canonicalize_url(
     if path == "":
         path = "/"
 
-    kept = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if not _is_tracking_param(k)]
+    kept = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if not _is_tracking_param(k)
+    ]
     kept.sort(key=lambda kv: (kv[0], kv[1]))
     query = urlencode(kept, doseq=True)
 

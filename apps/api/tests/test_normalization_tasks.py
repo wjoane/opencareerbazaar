@@ -21,7 +21,11 @@ from opencareerbazaar_ingestion import (
     RawScrapeResult,
     SourceTrace,
 )
-from opencareerbazaar_normalization import NormalizationStatus, NormalizedCompany, NormalizedJobVersion
+from opencareerbazaar_normalization import (
+    NormalizationStatus,
+    NormalizedCompany,
+    NormalizedJobVersion,
+)
 
 
 def _config_path() -> Path:
@@ -42,9 +46,7 @@ def _config_path() -> Path:
         tried.append(str(candidate))
         if candidate.exists():
             return candidate
-    raise RuntimeError(
-        f"Could not locate config/portals.example.yml; tried: {tried}"
-    )
+    raise RuntimeError(f"Could not locate config/portals.example.yml; tried: {tried}")
 
 
 CONFIG_PATH = _config_path()
@@ -117,8 +119,10 @@ def _seed(session_factory, *, storage_key: str) -> tuple[uuid.UUID, uuid.UUID]:
         s.add(portal)
         s.flush()
         listing = ing.SourceListingRef(
-            portal_uid=portal.id, external_id="abc",
-            canonical_url="https://x/abc", listing_url="https://x/abc",
+            portal_uid=portal.id,
+            external_id="abc",
+            canonical_url="https://x/abc",
+            listing_url="https://x/abc",
         )
         s.add(listing)
         s.flush()
@@ -148,10 +152,13 @@ def test_skips_when_ats_detected(session, artifact_store, monkeypatch) -> None:
     import app.workers.normalization_tasks as nt
 
     monkeypatch.setattr(
-        nt, "_ats_detection_for",
+        nt,
+        "_ats_detection_for",
         lambda *_, **__: AtsDetectionResult(
-            skipped=True, reason="ATS link detected",
-            ats_system="ashby", ats_slug="Deel",
+            skipped=True,
+            reason="ATS link detected",
+            ats_system="ashby",
+            ats_slug="Deel",
         ),
     )
     storage_key = _put_raw(artifact_store)
@@ -171,9 +178,7 @@ def test_skips_when_ats_detected(session, artifact_store, monkeypatch) -> None:
         assert s.scalars(select(canonical.JobVersion)).all() == []
 
 
-def test_callable_persists_and_marks_job_completed(
-    session, artifact_store, monkeypatch
-) -> None:
+def test_callable_persists_and_marks_job_completed(session, artifact_store, monkeypatch) -> None:
     storage_key = _put_raw(artifact_store)
     norm_job_id, _ = _seed(session, storage_key=storage_key)
 
@@ -191,9 +196,7 @@ def test_callable_persists_and_marks_job_completed(
     )
 
     with session() as s:
-        job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
-        ).one()
+        job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)).one()
         assert job.status == "completed"
         versions = s.scalars(select(canonical.JobVersion)).all()
         assert len(versions) == 1 and versions[0].title == "Senior Engineer"
@@ -230,9 +233,7 @@ def test_callable_rolls_back_and_records_failure_when_persist_fails(
         )
 
     with session() as s:
-        job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
-        ).one()
+        job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)).one()
         assert job.status == "failed"
         assert "simulated DBAPI failure" in (job.last_error or "")
         # Bookkeeping committed before the work so attempts shows the run,
@@ -269,9 +270,7 @@ def test_pre_persist_failure_marks_job_failed_and_reraises(
         )
 
     with session() as s:
-        job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
-        ).one()
+        job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)).one()
         assert job.status == "failed"
         assert "artifact store unavailable" in (job.last_error or "")
         assert job.attempts == 1
@@ -301,18 +300,14 @@ def test_unreadable_config_file_marks_failed_and_reraises(
         )
 
     with session() as s:
-        job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
-        ).one()
+        job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)).one()
         assert job.status == "failed"
         assert job.last_error is not None
         assert job.attempts == 1
         assert job.completed_at is not None
 
 
-def test_successful_retry_clears_stale_last_error(
-    session, artifact_store, monkeypatch
-) -> None:
+def test_successful_retry_clears_stale_last_error(session, artifact_store, monkeypatch) -> None:
     """If a previous attempt failed and left ``last_error`` /
     ``completed_at`` set, a successful retry must clear them so the
     audit record reflects the final state, not the older failure."""
@@ -321,9 +316,7 @@ def test_successful_retry_clears_stale_last_error(
     norm_job_id, _ = _seed(session, storage_key=storage_key)
 
     with session() as s:
-        job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
-        ).one()
+        job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)).one()
         job.status = "failed"
         job.last_error = "old transient error"
         job.completed_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -344,9 +337,7 @@ def test_successful_retry_clears_stale_last_error(
     )
 
     with session() as s:
-        job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
-        ).one()
+        job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)).one()
         assert job.status == "completed"
         assert job.last_error is None
         assert job.attempts == 2
@@ -356,9 +347,7 @@ def test_successful_retry_clears_stale_last_error(
         )
 
 
-def test_missing_portal_config_marks_failed_without_reraise(
-    session, artifact_store
-) -> None:
+def test_missing_portal_config_marks_failed_without_reraise(session, artifact_store) -> None:
     """A NormalizerJob pointing at a portal absent from the config file is
     a permanent error: we record it as failed but DON'T re-raise — Celery
     autoretry would just burn the retry budget on a config bug."""
@@ -370,21 +359,26 @@ def test_missing_portal_config_marks_failed_without_reraise(
         s.add(portal)
         s.flush()
         listing = ing.SourceListingRef(
-            portal_uid=portal.id, external_id="abc",
-            canonical_url="https://x/abc", listing_url="https://x/abc",
+            portal_uid=portal.id,
+            external_id="abc",
+            canonical_url="https://x/abc",
+            listing_url="https://x/abc",
         )
         s.add(listing)
         s.flush()
         snap = ing.RawListingSnapshot(
-            portal_uid=portal.id, source_listing_ref_uid=listing.id,
-            driver="json_api", storage_key=storage_key,
+            portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
+            driver="json_api",
+            storage_key=storage_key,
             content_hash="sha256:abc",
             fetched_at=datetime.now(tz=timezone.utc),
         )
         s.add(snap)
         s.flush()
         norm_job = ing.NormalizerJob(
-            portal_uid=portal.id, source_listing_ref_uid=listing.id,
+            portal_uid=portal.id,
+            source_listing_ref_uid=listing.id,
             raw_snapshot_uid=snap.id,
         )
         s.add(norm_job)
@@ -401,17 +395,13 @@ def test_missing_portal_config_marks_failed_without_reraise(
     )
 
     with session() as s:
-        job = s.scalars(
-            select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)
-        ).one()
+        job = s.scalars(select(ing.NormalizerJob).where(ing.NormalizerJob.id == norm_job_id)).one()
         assert job.status == "failed"
         assert "not-in-config" in (job.last_error or "")
         assert job.attempts == 1
 
 
-def test_normalize_creates_dedup_job_and_skips_enqueue(
-    session, artifact_store, monkeypatch
-):
+def test_normalize_creates_dedup_job_and_skips_enqueue(session, artifact_store, monkeypatch):
     storage_key = _put_raw(artifact_store)
     norm_job_id, _ = _seed(session, storage_key=storage_key)
 
@@ -430,6 +420,7 @@ def test_normalize_creates_dedup_job_and_skips_enqueue(
 
     with session() as s:
         from app.models import cluster as cluster_models, enhancement as enh_models
+
         # M21: normalization hands off straight to dedup.
         assert s.scalars(select(cluster_models.DedupJob)).one() is not None
         assert s.scalars(select(enh_models.EnhancerJob)).all() == []
@@ -459,7 +450,8 @@ def test_ats_job_belongs_to_the_company_registered_for_its_board(
 ) -> None:
     """The board returns only its slug; the job still joins the known company."""
     config = tmp_path / "portals.yml"
-    config.write_text("""
+    config.write_text(
+        """
 version: 1
 portals:
   - id: lever-palantir
@@ -473,16 +465,27 @@ portals:
       fields:
         title: [{ strategy: jsonpath, path: raw.title }]
         company_name: [{ strategy: jsonpath, path: raw.company }]
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
     norm_job_id, snap_id = _seed(session, storage_key=_put_raw(artifact_store))
     with session() as s:
         snap = s.get(ing.RawListingSnapshot, snap_id)
         scrape_job = ing.ScrapeJob(
-            portal_uid=snap.portal_uid, source_listing_ref_uid=snap.source_listing_ref_uid,
-            driver="json_api", status="completed", input_ref="x", ats_slug="pltr-board")
+            portal_uid=snap.portal_uid,
+            source_listing_ref_uid=snap.source_listing_ref_uid,
+            driver="json_api",
+            status="completed",
+            input_ref="x",
+            ats_slug="pltr-board",
+        )
         owner = canonical.Company(
-            name_canonical="palantir technologies", display_name="Palantir Technologies",
-            match_key="palantir technologies", ats_portal="lever", ats_slug="pltr-board")
+            name_canonical="palantir technologies",
+            display_name="Palantir Technologies",
+            match_key="palantir technologies",
+            ats_portal="lever",
+            ats_slug="pltr-board",
+        )
         s.add_all([scrape_job, owner])
         s.flush()
         snap.scrape_job_uid = scrape_job.id
@@ -490,8 +493,11 @@ portals:
         s.commit()
 
     normalize_listing_callable(
-        normalizer_job_id=str(norm_job_id), session_factory=session,
-        artifact_store=artifact_store, config_path=config, enqueue_dedup_task=False,
+        normalizer_job_id=str(norm_job_id),
+        session_factory=session,
+        artifact_store=artifact_store,
+        config_path=config,
+        enqueue_dedup_task=False,
     )
 
     with session() as s:

@@ -1,0 +1,29 @@
+# Web entry of a server, see docs/specs/M35-ci-cd.md §9.2. Caddy gets the HTTPS
+# certificate by itself and replaces any X-Forwarded-For header of a visitor.
+{$SITE_ADDRESS} {
+	header X-Robots-Tag "noindex, nofollow"
+
+	basic_auth {
+		{$SITE_USER} {$SITE_PASSWORD_HASH}
+	}
+
+	# The deployment creates this file to close the site, and removes it to reopen.
+	@maintenance file {
+		root /etc/caddy
+		try_files /maintenance.on
+	}
+	handle @maintenance {
+		root * /etc/caddy
+		rewrite * /maintenance.html
+		file_server {
+			status 503
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

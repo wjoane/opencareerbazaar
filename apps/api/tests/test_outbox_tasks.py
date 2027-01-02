@@ -61,9 +61,13 @@ def recorders(monkeypatch):
 
 def _normalizer(s, *, status="queued", marker=OLD, attempts=0) -> uuid.UUID:
     row = ing.NormalizerJob(
-        portal_uid=uuid.uuid4(), source_listing_ref_uid=uuid.uuid4(),
-        raw_snapshot_uid=uuid.uuid4(), status=status, attempts=attempts,
-        created_at=marker, started_at=None,
+        portal_uid=uuid.uuid4(),
+        source_listing_ref_uid=uuid.uuid4(),
+        raw_snapshot_uid=uuid.uuid4(),
+        status=status,
+        attempts=attempts,
+        created_at=marker,
+        started_at=None,
         completed_at=marker if status in ("completed", "skipped", "failed") else None,
     )
     s.add(row)
@@ -71,28 +75,40 @@ def _normalizer(s, *, status="queued", marker=OLD, attempts=0) -> uuid.UUID:
     return row.id
 
 
-def _enhancer(s, *, status=enh_models.EnhancerJobStatus.QUEUED, marker=OLD, attempts=0) -> uuid.UUID:
+def _enhancer(
+    s, *, status=enh_models.EnhancerJobStatus.QUEUED, marker=OLD, attempts=0
+) -> uuid.UUID:
     cluster_id = uuid.uuid4()
     terminal = status in (
-        enh_models.EnhancerJobStatus.COMPLETED, enh_models.EnhancerJobStatus.SKIPPED,
+        enh_models.EnhancerJobStatus.COMPLETED,
+        enh_models.EnhancerJobStatus.SKIPPED,
         enh_models.EnhancerJobStatus.FAILED,
     )
-    s.add(enh_models.EnhancerJob(
-        cluster_id=cluster_id, status=status, attempts=attempts,
-        enqueued_at=marker, started_at=None,
-        completed_at=marker if terminal else None,
-    ))
+    s.add(
+        enh_models.EnhancerJob(
+            cluster_id=cluster_id,
+            status=status,
+            attempts=attempts,
+            enqueued_at=marker,
+            started_at=None,
+            completed_at=marker if terminal else None,
+        )
+    )
     s.flush()
     return cluster_id
 
 
 def _dedup(s, *, status=DedupJobStatus.PENDING, marker=OLD, attempts=0) -> uuid.UUID:
     version_id = uuid.uuid4()
-    s.add(cluster_models.DedupJob(
-        job_version_id=version_id, status=status, attempt_count=attempts,
-        enqueued_at=marker,
-        processed_at=marker if status == DedupJobStatus.DONE else None,
-    ))
+    s.add(
+        cluster_models.DedupJob(
+            job_version_id=version_id,
+            status=status,
+            attempt_count=attempts,
+            enqueued_at=marker,
+            processed_at=marker if status == DedupJobStatus.DONE else None,
+        )
+    )
     s.flush()
     return version_id
 
@@ -107,8 +123,12 @@ def _match_scoring(
         matching_models.MatchScoringJobStatus.FAILED,
     )
     row = matching_models.MatchScoringJob(
-        profile_id=profile_id, cluster_id=cluster_id, status=status, attempts=attempts,
-        enqueued_at=marker, started_at=None,
+        profile_id=profile_id,
+        cluster_id=cluster_id,
+        status=status,
+        attempts=attempts,
+        enqueued_at=marker,
+        started_at=None,
         completed_at=marker if terminal else None,
     )
     s.add(row)
@@ -123,8 +143,12 @@ def _is_now(ts: datetime) -> bool:
 
 def _drain(session_factory, **kw):
     return ot.drain_stalled_outboxes_callable(
-        session_factory=session_factory, now=NOW, stale_after_seconds=STALE_AFTER,
-        max_attempts=5, batch_size=100, **kw,
+        session_factory=session_factory,
+        now=NOW,
+        stale_after_seconds=STALE_AFTER,
+        max_attempts=5,
+        batch_size=100,
+        **kw,
     )
 
 
@@ -139,7 +163,10 @@ def test_redrives_one_stalled_row_per_outbox(session, recorders):
     counts = _drain(session)
 
     assert counts == {
-        "normalizer_jobs": 1, "enhancer_jobs": 1, "dedup_jobs": 1, "match_scoring_jobs": 1,
+        "normalizer_jobs": 1,
+        "enhancer_jobs": 1,
+        "dedup_jobs": 1,
+        "match_scoring_jobs": 1,
     }
     assert recorders["normalizer"].ids == [str(norm_id)]
     assert recorders["enhancer"].ids == [str(enh_cid)]
@@ -168,7 +195,10 @@ def test_fresh_rows_are_not_redriven(session, recorders):
     counts = _drain(session)
 
     assert counts == {
-        "normalizer_jobs": 0, "enhancer_jobs": 0, "dedup_jobs": 0, "match_scoring_jobs": 0,
+        "normalizer_jobs": 0,
+        "enhancer_jobs": 0,
+        "dedup_jobs": 0,
+        "match_scoring_jobs": 0,
     }
     assert recorders["enhancer"].ids == []
     assert recorders["match"].ids == []
@@ -206,8 +236,12 @@ def test_enqueue_false_requeues_row_without_dispatching(session, recorders):
         s.commit()
 
     counts = ot.drain_stalled_outboxes_callable(
-        session_factory=session, now=NOW, enqueue=False,
-        stale_after_seconds=STALE_AFTER, max_attempts=5, batch_size=100,
+        session_factory=session,
+        now=NOW,
+        enqueue=False,
+        stale_after_seconds=STALE_AFTER,
+        max_attempts=5,
+        batch_size=100,
     )
 
     assert counts["enhancer_jobs"] == 1
@@ -224,8 +258,11 @@ def test_batch_size_caps_redrives_per_tick(session, recorders):
         s.commit()
 
     counts = ot.drain_stalled_outboxes_callable(
-        session_factory=session, now=NOW, stale_after_seconds=STALE_AFTER,
-        max_attempts=5, batch_size=2,
+        session_factory=session,
+        now=NOW,
+        stale_after_seconds=STALE_AFTER,
+        max_attempts=5,
+        batch_size=2,
     )
 
     assert counts["enhancer_jobs"] == 2
@@ -267,9 +304,7 @@ def test_failed_match_scoring_row_redriven_only_under_attempt_cap(session, recor
     assert recorders["match"].ids == [str(under_cap)]
 
 
-def test_poison_match_scoring_row_stops_redriving_at_max_attempts(
-    session, recorders, monkeypatch
-):
+def test_poison_match_scoring_row_stops_redriving_at_max_attempts(session, recorders, monkeypatch):
     """A match_scoring_jobs row that fails every attempt is redriven exactly
     ``settings.outbox_drain_max_attempts`` times, then abandoned (M30-T5).
 
@@ -281,16 +316,16 @@ def test_poison_match_scoring_row_stops_redriving_at_max_attempts(
     monkeypatch.setattr(ot.settings, "outbox_drain_max_attempts", 3)
 
     with session() as s:
-        job_id = _match_scoring(
-            s, status=matching_models.MatchScoringJobStatus.FAILED, attempts=0
-        )
+        job_id = _match_scoring(s, status=matching_models.MatchScoringJobStatus.FAILED, attempts=0)
         s.commit()
 
     redrives = 0
     for _ in range(ot.settings.outbox_drain_max_attempts + 3):
         counts = ot.drain_stalled_outboxes_callable(
-            session_factory=session, now=NOW,
-            stale_after_seconds=STALE_AFTER, batch_size=100,
+            session_factory=session,
+            now=NOW,
+            stale_after_seconds=STALE_AFTER,
+            batch_size=100,
         )
         if counts["match_scoring_jobs"] == 0:
             break

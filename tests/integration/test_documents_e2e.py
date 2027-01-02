@@ -110,24 +110,16 @@ def _cleanup_after(resume_id: str):
             if resume is not None:
                 storage_key = resume.storage_key
             profile_ids = session.scalars(
-                select(ProfileSource.profile_id).where(
-                    ProfileSource.resume_id == resume_uid
-                )
+                select(ProfileSource.profile_id).where(ProfileSource.resume_id == resume_uid)
             ).all()
             if profile_ids:
                 session.execute(
-                    delete(ProfileVersion).where(
-                        ProfileVersion.profile_id.in_(profile_ids)
-                    )
+                    delete(ProfileVersion).where(ProfileVersion.profile_id.in_(profile_ids))
                 )
                 session.execute(
-                    delete(ProfileSource).where(
-                        ProfileSource.profile_id.in_(profile_ids)
-                    )
+                    delete(ProfileSource).where(ProfileSource.profile_id.in_(profile_ids))
                 )
-                session.execute(
-                    delete(UserProfile).where(UserProfile.id.in_(profile_ids))
-                )
+                session.execute(delete(UserProfile).where(UserProfile.id.in_(profile_ids)))
             if resume is not None:
                 session.execute(delete(Resume).where(Resume.id == resume_uid))
             session.commit()
@@ -135,9 +127,7 @@ def _cleanup_after(resume_id: str):
         if storage_key is not None:
             client = build_s3_client()
             try:
-                client.delete_object(
-                    Bucket=settings.s3_bucket_documents, Key=storage_key
-                )
+                client.delete_object(Bucket=settings.s3_bucket_documents, Key=storage_key)
             except Exception:  # noqa: BLE001 - best-effort cleanup
                 pass
 

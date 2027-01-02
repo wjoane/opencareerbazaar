@@ -67,8 +67,14 @@ def test_work_mode_before_a_country_is_not_a_city() -> None:
 
 @pytest.mark.parametrize(
     ("text", "country"),
-    [("US Only", "US"), ("UK Only", "GB"), ("United States (Remote)", "US"),
-     ("Remote-US", "US"), ("United States Remote", "US"), ("Remote (US)", "US")],
+    [
+        ("US Only", "US"),
+        ("UK Only", "GB"),
+        ("United States (Remote)", "US"),
+        ("Remote-US", "US"),
+        ("United States Remote", "US"),
+        ("Remote (US)", "US"),
+    ],
 )
 def test_wording_around_a_country(text, country) -> None:
     [location] = normalize_locations(text)
@@ -81,7 +87,10 @@ def test_a_country_named_twice_is_stored_once() -> None:
 
 def test_three_countries_stay_a_country_list() -> None:
     assert [loc.country_iso2 for loc in normalize_locations("USA, Canada, Mexico")] == [
-        "US", "CA", "MX"]
+        "US",
+        "CA",
+        "MX",
+    ]
 
 
 def test_semicolons_separate_places() -> None:
@@ -89,14 +98,18 @@ def test_semicolons_separate_places() -> None:
         "Remote, Ireland; Remote, Spain; San Jose, California, United States; Work From Home"
     )
     assert [(loc.city, loc.country_iso2, loc.is_primary) for loc in locations] == [
-        (None, "IE", True), (None, "ES", False), ("San Jose", "US", False),
+        (None, "IE", True),
+        (None, "ES", False),
+        ("San Jose", "US", False),
     ]
 
 
 @pytest.mark.parametrize(
     ("text", "city", "region", "country"),
-    [("Fort Worth, Texas", "Fort Worth", "Texas", "US"),
-     ("Toronto, Ontario", "Toronto", "Ontario", "CA")],
+    [
+        ("Fort Worth, Texas", "Fort Worth", "Texas", "US"),
+        ("Toronto, Ontario", "Toronto", "Ontario", "CA"),
+    ],
 )
 def test_city_with_a_full_state_name(text, city, region, country) -> None:
     [location] = normalize_locations(text)

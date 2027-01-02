@@ -10,9 +10,17 @@ export function ClusterRow({ data }: { data: ClusterSummary }) {
   const portals = data.source_portals ?? [];
   const visible = portals.slice(0, 3);
   const overflow = Math.max(0, data.member_count - visible.length);
-  const primaryLoc = data.locations.find((l) => l.is_primary) ?? data.locations[0];
-  const country = primaryLoc ? countryByCode(primaryLoc.country_iso2 ?? undefined) : undefined;
-  const salary = formatSalary(data.salary_min, data.salary_max, data.salary_currency, data.salary_period);
+  const primaryLoc =
+    data.locations.find((l) => l.is_primary) ?? data.locations[0];
+  const country = primaryLoc
+    ? countryByCode(primaryLoc.country_iso2 ?? undefined)
+    : undefined;
+  const salary = formatSalary(
+    data.salary_min,
+    data.salary_max,
+    data.salary_currency,
+    data.salary_period,
+  );
   const posted = relativeTime(data.posted_at);
 
   return (
@@ -27,7 +35,11 @@ export function ClusterRow({ data }: { data: ClusterSummary }) {
         <div className="flex items-center">
           {visible.map((p) => (
             <span key={p.portal_id} className="-ml-2 first:ml-0">
-              <PortalIcon filename={p.portal_icon_filename} portalId={p.portal_id} portalName={p.portal_name} />
+              <PortalIcon
+                filename={p.portal_icon_filename}
+                portalId={p.portal_id}
+                portalName={p.portal_name}
+              />
             </span>
           ))}
           {overflow > 0 && (
@@ -43,10 +55,26 @@ export function ClusterRow({ data }: { data: ClusterSummary }) {
         <div className="min-w-0">
           <p className="font-semibold truncate">{data.title}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {data.employment_type && <Badge variant="secondary">{labelEmployment(data.employment_type)}</Badge>}
-            {data.remote_policy && <Badge variant="secondary">{labelRemote(data.remote_policy)}</Badge>}
-            {data.seniority && <Badge variant="secondary">{labelSeniority(data.seniority)}</Badge>}
-            {country && <Badge variant="secondary">{country.flag} {country.code}</Badge>}
+            {data.employment_type && (
+              <Badge variant="secondary">
+                {labelEmployment(data.employment_type)}
+              </Badge>
+            )}
+            {data.remote_policy && (
+              <Badge variant="secondary">
+                {labelRemote(data.remote_policy)}
+              </Badge>
+            )}
+            {data.seniority && (
+              <Badge variant="secondary">
+                {labelSeniority(data.seniority)}
+              </Badge>
+            )}
+            {country && (
+              <Badge variant="secondary">
+                {country.flag} {country.code}
+              </Badge>
+            )}
           </div>
         </div>
         <div className="text-right sm:text-right text-sm">
@@ -61,6 +89,12 @@ export function ClusterRow({ data }: { data: ClusterSummary }) {
   );
 }
 
-function labelEmployment(v: string) { return v.replace("_", "-"); }
-function labelRemote(v: string) { return v.charAt(0).toUpperCase() + v.slice(1); }
-function labelSeniority(v: string) { return v.charAt(0).toUpperCase() + v.slice(1); }
+function labelEmployment(v: string) {
+  return v.replace("_", "-");
+}
+function labelRemote(v: string) {
+  return v.charAt(0).toUpperCase() + v.slice(1);
+}
+function labelSeniority(v: string) {
+  return v.charAt(0).toUpperCase() + v.slice(1);
+}

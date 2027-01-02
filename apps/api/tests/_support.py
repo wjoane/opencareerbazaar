@@ -3,6 +3,7 @@
 Kept out of ``conftest.py`` so it imports as a plain module: ``conftest`` is
 reserved for pytest fixtures and hooks, not utility functions.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -21,8 +22,7 @@ from app.models.auth import UserRole, UserSession
 from app.models.documents import User
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 

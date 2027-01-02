@@ -19,6 +19,7 @@ Revises: 0018_match_models
 Create Date: 2026-07-14 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union
@@ -34,13 +35,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     with op.batch_alter_table("match_scores", schema=None) as batch_op:
+        batch_op.add_column(sa.Column("model_predicted", sa.Numeric(4, 3), nullable=True))
         batch_op.add_column(
-            sa.Column("model_predicted", sa.Numeric(4, 3), nullable=True)
-        )
-        batch_op.add_column(
-            sa.Column(
-                "label_updated_at", sa.DateTime(timezone=True), nullable=True
-            )
+            sa.Column("label_updated_at", sa.DateTime(timezone=True), nullable=True)
         )
 
     op.create_table(
@@ -48,9 +45,7 @@ def upgrade() -> None:
         sa.Column("profile_id", sa.Uuid(), nullable=False),
         sa.Column("last_run_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("profile_id"),
-        sa.ForeignKeyConstraint(
-            ["profile_id"], ["user_profiles.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["profile_id"], ["user_profiles.id"], ondelete="CASCADE"),
     )
 
 

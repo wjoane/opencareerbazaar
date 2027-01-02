@@ -150,9 +150,7 @@ def test_dispatch_tick_to_scored_matches_round_trip(session_factory, monkeypatch
         mt.score_match_callable(str(job_id), session_factory=session_factory)
 
     with session_factory() as s:
-        scores = s.scalars(
-            select(MatchScore).where(MatchScore.cluster_id != ids["scored"])
-        ).all()
+        scores = s.scalars(select(MatchScore).where(MatchScore.cluster_id != ids["scored"])).all()
         assert {(row.profile_id, row.cluster_id) for row in scores} == {
             (ids["profile"], ids["enhanced"]),
             (ids["profile"], ids["skipped"]),

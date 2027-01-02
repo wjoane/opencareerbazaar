@@ -1,14 +1,14 @@
 # M35 — CI/CD: GitHub, automatic checks and deployment
 
-**Status:** Specified, not implemented (interview of 31 December 2026)
-**Branches:** `feature/M35-ci-cd` for the plan, T1 and T2; one branch per pull request
-from T4 on, see [§12](#12-tasks)
+**Status:** T1 to T3 done on 1 January 2027; T4 to T6 and the files of T7 and T8 are
+written and tested locally, and wait for their first run on GitHub and a server (interview of 31 December 2026)
+**Branch:** `feature/M35-ci-cd-deployment`, one pull request at the end, see [§12](#12-tasks)
 
 ## 1. Context
 
 The repository has never been pushed, no check runs automatically, and the
 application has never been deployed. A lost laptop would lose the project, and a
-broken change reaches `master` unless someone remembers to run `make lint`,
+broken change reaches `main` unless someone remembers to run `make lint`,
 `make test` and `make test-integration`.
 
 M35 publishes the code on GitHub, checks and formats every pull request, and
@@ -20,7 +20,7 @@ deploys every merge to a test server. **Production is deferred**
 - The code is public on GitHub under an open-source license.
 - Every pull request is formatted, linted and tested automatically. Formatting
   changes are committed to the branch by a bot.
-- A pull request can merge into `master` only when all checks pass.
+- A pull request can merge into `main` only when all checks pass.
 - Every merge builds the Docker images and deploys them to the test server.
 - A failed deployment puts back the previous version and its data without help.
 
@@ -43,13 +43,13 @@ were approved with the plan.
 
 | # | Decision | Choice |
 |---|---|---|
-| 1 | Repository | Public, personal account, GitHub Free |
-| 2 | First push | Only `master`. Older branches, including `production`, stay local |
-| 3 | License | AGPL-3.0, in place before the first push |
+| 1 | Repository | Public, `wjoane/opencareerbazaar`: personal account, GitHub Free |
+| 2 | First push | Only `main`. Older branches, including `production`, stay local |
+| 3 | License | AGPL, version 3 only (`AGPL-3.0-only`), in place before the first push |
 | 4 | Formatting | One commit formats the whole repository, then the bot is switched on |
 | 5 | Test server | A new rented VPS with Docker Compose |
 | 6 | Production | **Deferred.** Later the same deployment as test, with a manual trigger |
-| 7 | Test access | `test.opencareerbazaar.org`, automatic HTTPS, one shared password |
+| 7 | Test access | `test.opencareerbazaar.org`, automatic HTTPS, one shared password. Until that domain is registered, a subdomain of another domain of the owner |
 | 8 | Test data | Scheduler on, **all enabled portals** until production starts, separate AI keys |
 | 9 | Failed deployment | Previous images and the database dump are restored automatically |
 | 10 | Secrets | A separate encrypted `.secrets` file on the server; each later server gets its own |
@@ -73,7 +73,7 @@ flowchart TD
     B --> T[Tests] --> OK
     B --> I[Integration tests] --> OK
     OK -->|no| X[Merge blocked]
-    OK -->|yes| M[Squash merge to master]
+    OK -->|yes| M[Squash merge to main]
     M --> IMG[Build images, push to GHCR]
     IMG --> DT[Deploy to test]
     DT -->|success| LIVE[New version runs on test]
@@ -85,13 +85,15 @@ New files:
 | File | Purpose |
 |---|---|
 | `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md` | Open-source basics |
-| `.git-blame-ignore-revs` | Hides the formatting commit from `git blame` |
 | `.github/workflows/ci.yml` | Checks on pull requests |
+| `.github/rulesets/main.json` | Rules for `main`, to import in the GitHub settings |
+| `docker-compose.ci.yml` | Runs the checks on the code inside the images |
 | `.github/workflows/deploy.yml` | Build, deploy to test after a merge |
 | `docker-compose.server.yml` | Server overrides: registry images, proxy, no public service ports |
 | `infra/caddy/Caddyfile` | HTTPS, password, maintenance page |
 | `infra/deploy/ocb-deploy` | Small fixed entry point installed on the server |
 | `infra/deploy/deploy.sh` | The deployment itself |
+| `infra/deploy/server.env.example`, `infra/deploy/secrets.example` | Templates of the server settings; every name in them is required |
 | `docs/operations.md` | Server setup and runbook |
 
 ## 6. Repository setup
@@ -102,30 +104,36 @@ New files:
    `pyproject.toml` and in `apps/web/package.json`.
 2. Check that the licenses of all Python and npm dependencies are compatible with
    AGPL-3.0.
-3. Scan the history of `master` with gitleaks.
+3. Scan the history of `main` with gitleaks.
 
-A first check on 31 December 2026 found no real API keys, tokens or `.env` files.
-Two results need no action, but must be known:
+Results on 1 January 2027:
+
+- **Licenses:** every installed Python and npm dependency is compatible.
+- **Secrets:** gitleaks reports 13 findings, all false: prompt names (`prompt_key`) and
+  test values. Repeat the scan right before the push.
+- **Addresses:** all commits on `main` use `git@wjoane.me`.
+
+Two things need no action, but must be known:
 
 - `apps/api/tests/test_error_utils.py` contains a fake AWS key as test data.
 - Some default passwords from `.env-example` are in the history. **No server may
   use them.**
 
-Only `master` is pushed: `git push -u origin master`. Never use `--mirror` or
+Only `main` is pushed: `git push -u origin main`. Never use `--mirror` or
 `--all`: the other branches stay local.
 
 All commits use `git@wjoane.me`. In the GitHub
 account, this must also be the address for web-based commits, because GitHub
 writes the squash merges. Check before the push that no other personal address
-appears: `git log master --format='%ae%n%ce' | sort -u`.
+appears: `git log main --format='%ae%n%ce' | sort -u`.
 
-### 6.2 Rules for `master`
+### 6.2 Rules for `main`
 
 A repository ruleset, available for public repositories on GitHub Free:
 
 - Changes only through a pull request, with 0 required approvals.
-- Required checks: `format`, `lint`, `test`, `test-integration`.
-- The branch must be up to date with `master`.
+- Required checks: `format`, `images`, `lint`, `test`, `test-deploy`, `test-integration`.
+- The branch must be up to date with `main`.
 - Only squash merges. Force pushes and deletion are blocked.
 - The bypass list is empty, so the rules also apply to the owner.
 
@@ -141,29 +149,35 @@ scanning with push protection is on.
 | `DEPLOY_SSH_KEY` | Environment `test` | May only start the deploy entry point |
 | `SECRETS_AGE_KEY` | Environment `test` | Decrypts `.secrets` on the server |
 
-The environment also has the variables `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`
+The environment also has the variables `SITE_ADDRESS`, `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`
 (the server's SSH fingerprint, so that the connection cannot be redirected). It
-accepts only workflows started from `master`.
+accepts only workflows started from `main`.
 
 ## 7. Checks on pull requests (`ci.yml`)
 
-The workflow runs for each pull request against `master`. A newer commit cancels
+The workflow runs for each pull request against `main`. A newer commit cancels
 the older run. The deleted workflow is the starting point:
 `git show 9d1aaec^:.github/workflows/ci.yml`.
 
 | Check | What runs | Services |
 |---|---|---|
-| `format` | `make format` | None |
+| `format` | `make format-local` | None |
+| `test-deploy` | `make test-deploy` and ShellCheck on the deployment scripts | None |
+| `images` | Builds the API and web images into the build cache | None |
 | `lint` | `make lint` | API and web containers |
 | `test` | `make test` | API and web containers |
-| `test-integration` | `make db-migrate`, `make test-integration` | Adds Postgres and MinIO |
+| `test-integration` | `make db-migrate`, `make test-integration` | API container, Postgres, Redis and MinIO |
 
 The Makefile stays the only place that defines how a check runs. Two changes
 are needed:
 
-- `docker compose exec` must work without a terminal. A variable adds `-T` in CI.
-- `make format` must be able to run its tools directly, so that the format check
-  does not have to build the large backend image.
+- `docker compose exec` must work without a terminal: `EXEC_FLAGS=-T`.
+- `make format-local` runs the formatters directly, so that the format check does not
+  have to build the large backend image.
+
+The checks use the images from `images`. They must not run without it: GitHub counts a
+skipped required check as passed, so `images` is a required check itself. A merge to
+`main` also builds the images, because a pull request can only read the cache of `main`.
 
 The jobs share a build cache. No check calls a real AI provider or needs a secret.
 
@@ -171,16 +185,18 @@ The jobs share a build cache. No check calls a real AI provider or needs a secre
 
 1. Install the pinned formatters: `ruff`, and `prettier` through
    `npm ci --ignore-scripts`.
-2. Run `make format`.
+2. Run `make format-local`.
 3. No changes: the check passes.
-4. Changes: commit them as `style: apply automatic formatting` and push to the
-   branch. This starts a new run, in which the check passes.
+4. Changes: the check fails and passes them to a second job, `format-bot`. It commits
+   them as `style: apply automatic formatting` and pushes to the branch. This starts a
+   new run, in which the check passes.
 
 Rules:
 
 - The push uses `FORMAT_DEPLOY_KEY`. GitHub restricts new runs for pushes made
   with the default `GITHUB_TOKEN`, so required checks could stay missing.
-- The key is loaded only in the push step, never while code from the branch runs.
+- Only `format-bot` has the key. It runs no code from the branch and accepts changes
+  in `apps/`, `packages/`, `tests/` and `scripts/` only.
 - The bot stops without pushing when the branch received a newer commit.
 - **Pull requests from forks** get no secrets, so the bot cannot push there. The
   check fails and names the command to run: `make format`.
@@ -195,20 +211,41 @@ On 31 December 2026, 262 of 432 Python files did not match `ruff format`, and
 1. Pin `ruff` and `prettier` to one exact version everywhere.
 2. Extend `make format` to `packages/`, `tests/` and `scripts/`.
 3. Format everything in one commit that contains nothing else.
-4. Add that commit to `.git-blame-ignore-revs` in the next commit.
 
-This must reach `master` unsquashed, before the rules exist, because a squash merge
-would change the commit ID.
+The milestone is squash merged, so `main` has no separate formatting commit and `git blame`
+shows the M35 commit for the lines it reformatted. Git can hide whole commits only, and
+hiding this one would also hide the real changes of M35.
+
+### 7.3 AI review
+
+[CodeRabbit](https://www.coderabbit.ai/oss) reviews every pull request automatically when it
+is opened, and again after each push (T9). It is free for public repositories and needs no
+secret. It also works without a file in this repository: automatic review is its default,
+and it reads the rules in `AGENTS.md`.
+
+- It only advises. It is not a required check, and its automatic approvals stay off.
+- The owner reads every finding, and fixes it or answers it, before merging.
+- Code is sent to CodeRabbit. It is public anyway.
+
+Limits:
+
+- **Access:** the app asks for write access to code, workflows and pull requests, for
+  features that we do not use. Install it for this repository only. The rules for `main`
+  (§6.2) also apply to it.
+- **Size:** free reviews cover [100 to 300 files](https://docs.coderabbit.ai/management/plans.md#rate-limits)
+  per pull request. M35 changes about 430, but only about 55 of them by more than formatting.
+  For M35, open a second pull request against a temporary branch that is `main` plus the
+  formatting, ask for a review there with `@coderabbitai review`, and close it unmerged.
 
 ## 8. Images
 
-A merge to `master` builds and pushes three images:
+A merge to `main` builds and pushes three images:
 
 | Image | Used by |
 |---|---|
-| `ghcr.io/<owner>/opencareerbazaar-backend` | API, workers, scheduler, migrations |
-| `ghcr.io/<owner>/opencareerbazaar-frontend` | Web |
-| `ghcr.io/<owner>/opencareerbazaar-mlflow` | MLflow |
+| `ghcr.io/wjoane/opencareerbazaar-backend` | API, workers, scheduler, migrations |
+| `ghcr.io/wjoane/opencareerbazaar-frontend` | Web |
+| `ghcr.io/wjoane/opencareerbazaar-mlflow` | MLflow |
 
 Each image is tagged with the full commit ID. An unchanged image is rebuilt from
 the cache, so all three always exist for a version. There is no `latest` tag: a
@@ -216,7 +253,8 @@ server always runs one exact version. Nothing in an image depends on the server,
 so production can later use the images that were tested.
 
 The images are public, so they must not contain `.env`, `config/portals.yml` or
-any key. `.dockerignore` already excludes the first two; CI checks it.
+any key. GitHub builds them from a clean checkout, which has none of these, and
+`.dockerignore` excludes the first two in local builds.
 
 ### 8.1 Problems to fix first
 
@@ -224,21 +262,24 @@ any key. `.dockerignore` already excludes the first two; CI checks it.
 |---|---|---|
 | Next.js fixes the `/api` target when the image is built, so it would call `localhost:8088` | `apps/web/next.config.mjs` | On servers, Caddy sends `/api/*` directly to the API. Server-side requests keep using `API_BASE_URL` at runtime |
 | Login limits see the proxy's address instead of the visitor's | `apps/api/app/routers/auth.py` | The API trusts the forwarded address from Caddy. The API port is not published, so nobody else can set it |
-| Production image contains test and lint tools | `apps/api/Dockerfile` | Install `[dev]` and copy `tests/` only in the `development` stage |
-| Python dependencies have no lock file | `apps/api/Dockerfile` | A committed constraints file with exact versions |
-| `npm install` may change versions | `apps/web/Dockerfile` | `npm ci` |
-| Moving tags for MinIO, LiteLLM, Ollama and Qdrant | `docker-compose.yml` | Pin exact versions |
-| MinIO, LiteLLM and MLflow ports are public | `docker-compose.prod.yml` | Not published in `docker-compose.server.yml` |
+| Production image contains test and lint tools | `apps/api/Dockerfile` | Install `[dev]` and copy `tests/` only in the `development` stage. Their versions are in `constraints-dev.txt` |
+| Moving tags for MinIO, LiteLLM, Ollama and Qdrant | `docker-compose.yml` | Pin exact versions; see [`infra/README.md`](../../infra/README.md#image-versions) |
+| MinIO deleted its public images | `docker-compose.yml` | Use the maintained fork `pgsty/silo` |
+| MLflow server (3.14) is older than the client (3.19) | `infra/mlflow/Dockerfile` | Use 3.19 for both and pin the added packages |
+| The web container receives every password and key | `docker-compose.yml` | On servers it gets only `API_BASE_URL` |
+| MinIO, LiteLLM and MLflow ports are public | `docker-compose.prod.yml` | `docker-compose.server.yml` opens them on the server itself only, for SSH tunnels |
 
-`docker-compose.server.yml` replaces `docker-compose.prod.yml`, unless local use
-of `make prod-up` is still wanted. This is decided in T5.
+`docker-compose.server.yml` replaces `docker-compose.prod.yml`, `make prod-up` and
+`make prod-down`. It is used together with `docker-compose.yml` and reads `OCB_VERSION`,
+`OCB_HOME`, `SITE_ADDRESS`, `SITE_USER` and `SITE_PASSWORD_HASH` from `.env`. The hash
+contains `$` signs, so it must be in single quotes.
 
 ## 9. Server
 
 ### 9.1 Test server
 
-- One VPS with a current Debian or Ubuntu LTS. **Estimate:** 8 GB RAM and 40 GB
-  disk. The part of the development stack that was running used about 2 GB,
+- One OVHcloud VPS-2 (4 vCores, 8 GB RAM, 75 GB disk) with the current Ubuntu LTS.
+  **Estimate:** 8 GB RAM and 40 GB disk are enough. The part of the development stack that was running used about 2 GB,
   without workers, scheduler, Redis and MLflow. Collecting all portals needs more
   disk space over time: measure after the first full scan and watch the growth.
 - Open ports: 22, 80 and 443. SSH accepts keys only.
@@ -253,6 +294,7 @@ Folder `/opt/opencareerbazaar`:
 | `config/server.env` | Settings that are not secret |
 | `config/portals.yml` | All portals that are enabled in the owner's configuration (§9.4) |
 | `config/.secrets` | Encrypted secrets |
+| `caddy/` | Caddy configuration and maintenance page, copied from the release. The site is closed while `maintenance.on` exists here |
 | `dumps/` | Database dumps, the newest five |
 | `logs/` | Application and deployment logs |
 | `current` | Commit ID of the running version |
@@ -262,11 +304,10 @@ not be limited to HTTPS.
 
 ### 9.2 Access
 
-Caddy serves `test.opencareerbazaar.org`. The whole site asks for one shared user name
+Caddy serves the address in `SITE_ADDRESS`. The whole site asks for one shared user name
 and password, and tells search engines not to index it.
 
-`opencareerbazaar.org` is assumed to belong to the owner. The DNS entry must exist
-before Caddy can get a certificate.
+The DNS entry must exist before Caddy can get a certificate.
 
 ### 9.3 Secrets
 
@@ -317,9 +358,9 @@ Expect this:
   then stays `failed`, with gaps in its data, until it is retried by hand.
 - **Double load on the job sites** if the development machine scans the same
   portals. Keep its scheduler off while the test server collects.
-- **More free providers:** to handle this volume, the `free-llm-pool` in
-  `infra/litellm/config.yaml` gets more free providers. Today it has only OpenRouter
-  and Gemini. No local model is used.
+- **More free providers:** the `free-llm-pool` in `infra/litellm/config.yaml` has only
+  OpenRouter and Gemini. Whether it needs more is decided after measuring the test
+  server, in M40. No local model is used.
 - **AI limits** are counted per provider account or project. Separate keys only
   help if they belong to a separate project.
 
@@ -334,9 +375,11 @@ The `deploy` user's SSH key can only run `/usr/local/bin/ocb-deploy`. It belongs
 root and is not changed by deployments. It:
 
 1. accepts exactly one argument, a full commit ID, and refuses anything else;
-2. checks that the commit is part of `master` in the public repository;
-3. fetches that version into `releases/<commit>/`;
-4. starts `infra/deploy/deploy.sh` of that version.
+2. takes the lock, so that only one deployment runs;
+3. checks that the commit is part of `main` in the public repository, and comes after
+   the running version or is the same;
+4. fetches that version into `releases/<commit>/`;
+5. starts `infra/deploy/deploy.sh` of that version.
 
 The `deploy` user can control Docker, which is equal to root access. The fixed
 entry point is therefore what limits this key.
@@ -390,6 +433,7 @@ outbox tables are drained again by the scheduler.
 - A read through the API reaches the database.
 - `alembic current` equals `alembic heads`.
 - The web container serves the landing page.
+- LiteLLM and MLflow answer.
 - Celery can load its application with the new image.
 
 After reopening, the workflow checks the public address from outside: valid HTTPS,
@@ -397,7 +441,7 @@ and on test a request for the password.
 
 ### 10.4 Workflow
 
-`deploy.yml` starts after each push to `master`, builds the images and
+`deploy.yml` starts after each push to `main`, builds the images and
 deploys them to the test server. A running deployment is never cancelled. If several merges
 wait, only the newest is deployed.
 
@@ -413,7 +457,7 @@ names, results and the commit ID. Command output, container logs and errors go t
 |---|---|
 | A fork's pull request reads secrets | Only `pull_request` is used, never `pull_request_target`; outside runs need approval |
 | A changed third-party action runs our jobs | All actions are pinned to a commit ID; the workflow token is read-only unless a job needs more |
-| A stolen deploy key gives a shell | The key can only start `ocb-deploy`, with a commit from `master` |
+| A stolen deploy key gives a shell | The key can only start `ocb-deploy`, with a commit from `main` |
 | Build code takes over a server | Checks run on GitHub's machines. No self-hosted runner, which is unsafe for public repositories |
 | Known default passwords are used | Step 3 refuses the values from `.env-example` |
 | Resume data on the test server | Only fictional resumes on test, as in the [manual test guide](../manual-test-guide.md) |
@@ -427,17 +471,24 @@ Let's Encrypt; GitHub Actions to the servers over SSH.
 |---|---|---|
 | T1 | License, `CONTRIBUTING.md`, `SECURITY.md`; correct the outdated docs and unused settings listed in the [roadmap](../roadmap.md) | Agent |
 | T2 | Pin formatters and dependencies, extend `make format`, format everything (§7.2) | Agent |
-| T3 | Secret scan, create the GitHub repository, push `master` (§6.1) | Owner, with prepared commands |
+| T3 | Secret scan, create the GitHub repository, push `main` (§6.1) | Owner, with prepared commands |
 | T4 | `ci.yml`, format bot, ruleset (§6.2, §7) | Agent; owner adds key and settings |
-| T5 | Images, `docker-compose.server.yml`, Caddy (§8, §9.2); more free providers in the AI router (§9.4) | Agent; owner creates the provider accounts |
+| T5 | Images, `docker-compose.server.yml`, Caddy (§8, §9.2) | Agent |
 | T6 | `ocb-deploy`, `deploy.sh` and their tests (§10) | Agent |
 | T7 | Rent the VPS, DNS, server setup, `.secrets` (§9) | Owner, with a guide in `docs/operations.md` |
 | T8 | Deploy workflow, runbook, final checks | Agent; owner adds environment secrets |
+| T9 | Automatic AI review with CodeRabbit (§7.3) | Owner installs the app before the first pull request |
 
-Order: T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8. T1 and T2 are made on
-`feature/M35-ci-cd` and merged into `master` locally before the first push, while the
-rules do not exist yet. The formatting commit is added to `master` as its own commit,
-not squashed with other changes. T4 to T8 each go through a pull request. T7 can start at any time.
+Order: T1 → T2 → T3 → T4 → T5 → T6 → T9 → T7 → T8. T7 can start at any time.
+
+The whole milestone is made on one branch with one commit per task. `main` stays at the
+end of M43 until M35 is ready. Then the branch is pushed, one pull request is opened and
+reviewed, and it is squash merged. Consequences:
+
+- Proofs 1, 2 and 4 of §13 are shown on that pull request or on test pull requests that
+  are closed afterwards.
+- M35 is too large for a free AI review, so it is reviewed through a second pull request (§7.3).
+- `deploy.yml` runs for the first time with the merge, so the proofs on the server follow it.
 
 Also update: `README.md` ("There is no CI yet"), `infra/README.md`, `.env-example`,
 and the branch rules in `AGENTS.md`, which describe a local squash merge.
@@ -446,13 +497,18 @@ and the branch rules in `AGENTS.md`, which describe a local squash merge.
 
 M35 is done when each of these has been shown once:
 
+Proofs 6 (password), 8, 9 and 10 were rehearsed locally on 1 January 2027 with the real
+images and databases: a migration that deleted all users and then failed left the account
+and its session intact. A normal update closed the site for about 40 seconds. They are
+repeated on the real server.
+
 | # | Proof |
 |---|---|
 | 1 | A badly formatted pull request gets one bot commit, and all checks run on that commit |
 | 2 | A pull request with a failing test cannot be merged, also not by the owner |
-| 3 | A direct push to `master` is refused |
+| 3 | A direct push to `main` is refused |
 | 4 | A pull request from a fork runs without secrets, and the format check only reports |
-| 5 | A merge appears on `test.opencareerbazaar.org` without manual steps |
+| 5 | A merge appears on the test address without manual steps |
 | 6 | The site asks for the password; ports other than 22, 80 and 443 are closed |
 | 7 | Sign-up, resume upload and matching work on the test server, and every enabled portal has completed a scan, except company-based portals without a registered company |
 | 8 | A deliberately broken migration ends with the old version running and unchanged data |
@@ -470,7 +526,7 @@ the test server.
 |---|---|
 | CI takes too long because the backend image is about 3 GB | Measure in T4; the smaller production image and the build cache help |
 | The server is too small | Measure in T7 before choosing the final size |
-| The free AI provider refuses many requests, because all portals are collected | Add more free providers to the router (T5); watch failed rows on the admin dashboard |
+| The free AI provider refuses many requests, because all portals are collected | Watch failed rows on the admin dashboard; add more free providers to the router in M40 |
 | New AI providers receive job ads and resume content | Check each provider's terms on storing and training before adding it; update the egress notes in the docs and the UI; only fictional resumes on test |
 | Free models differ in quality | Check structured output with each new model before it joins the pool |
 | Collected data fills the disk | Check free space after the first full scan; step 4 stops a deployment when space is low |
@@ -479,10 +535,7 @@ the test server.
 
 To be confirmed during implementation:
 
-- the owner's GitHub account name, for the image addresses;
 - that the owner controls `opencareerbazaar.org`;
-- the VPS provider;
-- which free AI providers join the router;
 - that a deploy key push starts all required checks (T4);
 - that the shared password does not disturb the web app's own requests (T5).
 

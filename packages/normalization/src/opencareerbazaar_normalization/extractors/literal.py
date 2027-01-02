@@ -11,6 +11,8 @@ class LiteralExtractor:
 
     def extract(self, spec: FieldStrategy, ctx: ExtractorContext) -> ExtractionResult:  # noqa: ARG002
         return ExtractionResult(
-            found=True, raw_value=spec.value, strategy=self.name,
+            found=True,
+            raw_value=spec.value,
+            strategy=self.name,
             source_path="<literal>",
         )

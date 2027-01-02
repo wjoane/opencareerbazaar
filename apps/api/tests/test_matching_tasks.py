@@ -37,8 +37,7 @@ from opencareerbazaar_llm_gateway import CompletionError, DeterministicFakeCompl
 from opencareerbazaar_matching import MatchPrediction
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 # skills 0.9 * 0.30 + experience 0.8 * 0.20 + location_remote 0.7 * 0.15
@@ -89,9 +88,7 @@ def _seed(
     existing_feedback: MatchFeedback | None = None,
 ) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID | None]:
     with session_factory() as s:
-        user = User(
-            email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH
-        )
+        user = User(email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH)
         s.add(user)
         s.flush()
         profile = UserProfile(user_id=user.id, name="Main", status=status)
@@ -371,9 +368,7 @@ def test_model_load_failure_falls_back_to_llm(session, monkeypatch):
     def _registry_down(mid, uri):
         raise ConnectionError("mlflow unreachable")
 
-    mt.score_match_callable(
-        str(job_id), session_factory=session, load_predictor=_registry_down
-    )
+    mt.score_match_callable(str(job_id), session_factory=session, load_predictor=_registry_down)
 
     with session() as s:
         # Registry outage != scoring failure: the LLM path completed the row.
@@ -397,9 +392,7 @@ def test_model_load_failure_logs_warn(session, monkeypatch, log_records):
     def _registry_down(mid, uri):
         raise ConnectionError("mlflow unreachable")
 
-    mt.score_match_callable(
-        str(job_id), session_factory=session, load_predictor=_registry_down
-    )
+    mt.score_match_callable(str(job_id), session_factory=session, load_predictor=_registry_down)
 
     warns = [
         r
@@ -463,9 +456,7 @@ def test_llm_rescore_clears_model_provenance(session, monkeypatch):
         assert score.score == _EXPECTED_SCORE
 
 
-def test_llm_rescore_preserves_model_prediction_as_drift_datapoint(
-    session, monkeypatch
-):
+def test_llm_rescore_preserves_model_prediction_as_drift_datapoint(session, monkeypatch):
     import app.workers.matching_tasks as mt
 
     _fake_client(monkeypatch)
@@ -495,9 +486,7 @@ def test_llm_rescore_preserves_model_prediction_as_drift_datapoint(
         assert score.label_updated_at is not None
 
 
-def test_model_path_clears_model_predicted_and_leaves_label_untouched(
-    session, monkeypatch
-):
+def test_model_path_clears_model_predicted_and_leaves_label_untouched(session, monkeypatch):
     import app.workers.matching_tasks as mt
 
     _no_llm(monkeypatch)
@@ -552,9 +541,7 @@ def test_model_path_on_fresh_row_sets_no_label(session, monkeypatch):
         assert score.model_predicted is None
 
 
-def test_llm_score_on_fresh_row_stamps_label_without_prediction(
-    session, monkeypatch
-):
+def test_llm_score_on_fresh_row_stamps_label_without_prediction(session, monkeypatch):
     import app.workers.matching_tasks as mt
 
     _fake_client(monkeypatch)

@@ -22,6 +22,7 @@ Revises: 0016_profile_match_filters
 Create Date: 2026-07-12 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -36,12 +37,8 @@ down_revision: Union[str, None] = "0016_profile_match_filters"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-match_score_source = sa.Enum(
-    "llm", "model", "feedback", name="match_score_source_enum"
-)
-match_feedback = sa.Enum(
-    "up", "down", "dismissed", name="match_feedback_enum"
-)
+match_score_source = sa.Enum("llm", "model", "feedback", name="match_score_source_enum")
+match_feedback = sa.Enum("up", "down", "dismissed", name="match_feedback_enum")
 
 
 def upgrade() -> None:
@@ -66,18 +63,10 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["profile_id"], ["user_profiles.id"], ondelete="CASCADE"
-        ),
-        sa.ForeignKeyConstraint(
-            ["cluster_id"], ["job_clusters.id"], ondelete="CASCADE"
-        ),
-        sa.UniqueConstraint(
-            "profile_id", "cluster_id", name="uq_match_scores_profile_cluster"
-        ),
-        sa.CheckConstraint(
-            "score >= 0 AND score <= 1", name="ck_match_scores_score_range"
-        ),
+        sa.ForeignKeyConstraint(["profile_id"], ["user_profiles.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["cluster_id"], ["job_clusters.id"], ondelete="CASCADE"),
+        sa.UniqueConstraint("profile_id", "cluster_id", name="uq_match_scores_profile_cluster"),
+        sa.CheckConstraint("score >= 0 AND score <= 1", name="ck_match_scores_score_range"),
     )
     op.create_index(
         "ix_match_scores_profile_score",
@@ -90,28 +79,20 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("profile_id", sa.Uuid(), nullable=False),
         sa.Column("cluster_id", sa.Uuid(), nullable=False),
-        sa.Column(
-            "status", sa.String(length=32), nullable=False, server_default="queued"
-        ),
+        sa.Column("status", sa.String(length=32), nullable=False, server_default="queued"),
         sa.Column("attempts", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("last_error", sa.String(length=1000), nullable=True),
         sa.Column("enqueued_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["profile_id"], ["user_profiles.id"], ondelete="CASCADE"
-        ),
-        sa.ForeignKeyConstraint(
-            ["cluster_id"], ["job_clusters.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["profile_id"], ["user_profiles.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["cluster_id"], ["job_clusters.id"], ondelete="CASCADE"),
         sa.UniqueConstraint(
             "profile_id", "cluster_id", name="uq_match_scoring_jobs_profile_cluster"
         ),
     )
-    op.create_index(
-        "ix_match_scoring_jobs_status", "match_scoring_jobs", ["status"]
-    )
+    op.create_index("ix_match_scoring_jobs_status", "match_scoring_jobs", ["status"])
 
     op.create_table(
         "match_dispatch_state",

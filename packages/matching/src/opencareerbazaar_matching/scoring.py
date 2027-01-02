@@ -50,9 +50,7 @@ def compute_overall(subscores: MatchSubscores, weights: MatchWeights) -> Decimal
         weight_total += weight
 
     if weight_total == 0:
-        raise NoScorableDimensionsError(
-            "no subscore is both present and positively weighted"
-        )
+        raise NoScorableDimensionsError("no subscore is both present and positively weighted")
 
     return (weighted_sum / weight_total).quantize(_QUANTUM, rounding=ROUND_HALF_UP)
 

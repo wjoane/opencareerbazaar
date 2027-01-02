@@ -42,12 +42,12 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     subparsers.add_parser("list", help="List all users")
-    subparsers.add_parser(
-        "promote", help="Promote a user to admin"
-    ).add_argument("email", help="User email address")
-    subparsers.add_parser(
-        "demote", help="Demote an admin to regular user"
-    ).add_argument("email", help="User email address")
+    subparsers.add_parser("promote", help="Promote a user to admin").add_argument(
+        "email", help="User email address"
+    )
+    subparsers.add_parser("demote", help="Demote an admin to regular user").add_argument(
+        "email", help="User email address"
+    )
     subparsers.add_parser(
         "reset-password", help="Reset a user's password and print the temporary password"
     ).add_argument("email", help="User email address")

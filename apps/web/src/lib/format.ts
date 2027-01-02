@@ -13,25 +13,44 @@ export function formatSalary(
 }
 
 function compact(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (n >= 1_000_000)
+    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
   return n.toString();
 }
 
 function currencySymbol(c: string | null): string {
   if (!c) return "";
-  return ({ EUR: "€", USD: "$", GBP: "£", CAD: "CA$", CHF: "CHF " } as const)[c.toUpperCase() as "EUR" | "USD" | "GBP" | "CAD" | "CHF"] ?? `${c} `;
+  return (
+    ({ EUR: "€", USD: "$", GBP: "£", CAD: "CA$", CHF: "CHF " } as const)[
+      c.toUpperCase() as "EUR" | "USD" | "GBP" | "CAD" | "CHF"
+    ] ?? `${c} `
+  );
 }
 
 function periodShort(p: string): string {
-  return ({ yearly: "yr", monthly: "mo", weekly: "wk", daily: "d", hourly: "h" } as Record<string, string>)[p] ?? p;
+  return (
+    (
+      {
+        yearly: "yr",
+        monthly: "mo",
+        weekly: "wk",
+        daily: "d",
+        hourly: "h",
+      } as Record<string, string>
+    )[p] ?? p
+  );
 }
 
 export function absoluteDate(iso: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 export function relativeTime(iso: string | null): string | null {

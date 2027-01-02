@@ -30,6 +30,7 @@ def test_filesystem_delete_is_idempotent(tmp_path):
 
 class _S3NotFoundError(Exception):
     """Minimal boto3-style ClientError for a missing key (NoSuchKey / HTTP 404)."""
+
     def __init__(self, key: str) -> None:
         self.response = {
             "Error": {"Code": "NoSuchKey", "Message": f"Key {key!r} not found"},
@@ -40,6 +41,7 @@ class _S3NotFoundError(Exception):
 
 class _S3TransientError(Exception):
     """Simulates a transient S3 error (5xx / network) with no NoSuchKey marker."""
+
     def __init__(self) -> None:
         self.response = {
             "Error": {"Code": "InternalError", "Message": "internal service error"},
@@ -50,6 +52,7 @@ class _S3TransientError(Exception):
 
 class _S3NoSuchBucketError(Exception):
     """Simulates a bucket-level 404 (misconfigured bucket name / missing bucket)."""
+
     def __init__(self) -> None:
         self.response = {
             "Error": {"Code": "NoSuchBucket", "Message": "The specified bucket does not exist"},
@@ -76,19 +79,24 @@ class _FakeS3:
 
 class _FakeS3Transient(_FakeS3):
     """Always raises a transient 500 error on get_object."""
+
     def get_object(self, *, Bucket, Key):
         raise _S3TransientError()
 
 
 class _FakeS3NoSuchBucket(_FakeS3):
     """Always raises a bucket-level 404 — must not be confused with a missing key."""
+
     def get_object(self, *, Bucket, Key):
         raise _S3NoSuchBucketError()
 
 
 class _Body:
-    def __init__(self, data): self._data = data
-    def read(self): return self._data
+    def __init__(self, data):
+        self._data = data
+
+    def read(self):
+        return self._data
 
 
 def test_s3_spool_round_trip_and_delete():

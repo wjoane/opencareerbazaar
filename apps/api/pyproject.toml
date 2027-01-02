@@ -3,6 +3,7 @@ name = "opencareerbazaar-api"
 version = "0.1.0"
 description = "FastAPI backend for OpenCareerBazaar"
 requires-python = ">=3.12"
+license = "AGPL-3.0-only"
 dependencies = [
   "opencareerbazaar-shared",
   "opencareerbazaar-ingestion",
@@ -31,7 +32,7 @@ dev = [
   "pytest>=8.3.0",
   "pytest-asyncio>=0.23.0",
   "httpx2>=2.0.0",
-  "ruff>=0.6.0",
+  "ruff==0.17.8",
   "mypy>=1.11.0",
   "pylint>=3.2.0",
   "vulture>=2.11",
@@ -81,7 +82,7 @@ ignore_missing_imports = true
 
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

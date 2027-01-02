@@ -20,9 +20,13 @@ describe("<ProfileEditor>", () => {
     await userEvent.type(skills, ", Terraform, React Native");
     expect(skills).toHaveValue("CI/CD, Terraform, React Native");
 
-    await userEvent.click(screen.getByRole("button", { name: /save profile/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /save profile/i }),
+    );
     expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ skills: ["CI/CD", "Terraform", "React Native"] }),
+      expect.objectContaining({
+        skills: ["CI/CD", "Terraform", "React Native"],
+      }),
     );
   });
 
@@ -33,7 +37,14 @@ describe("<ProfileEditor>", () => {
         initial={{
           ...EMPTY_PROFILE_DATA,
           work_experience: [
-            { employer: "Acme", title: null, start_date: "2018", end_date: null, description: null, skills: [] },
+            {
+              employer: "Acme",
+              title: null,
+              start_date: "2018",
+              end_date: null,
+              description: null,
+              skills: [],
+            },
           ],
         }}
         saving={false}
@@ -79,27 +90,45 @@ describe("<ProfileEditor>", () => {
         },
       ],
       languages: [{ language: "French", level: "native" }],
-      certifications: [{ name: "Cloud Architect", issuer: "Example Org", year: 2022 }],
+      certifications: [
+        { name: "Cloud Architect", issuer: "Example Org", year: 2022 },
+      ],
     };
     render(<ProfileEditor initial={initial} saving={false} onSave={onSave} />);
 
-    expect(screen.getByPlaceholderText("Phone")).toHaveValue("+33 1 00 00 00 00");
-    expect(screen.getByPlaceholderText("Field of study")).toHaveValue("Computer Science");
+    expect(screen.getByPlaceholderText("Phone")).toHaveValue(
+      "+33 1 00 00 00 00",
+    );
+    expect(screen.getByPlaceholderText("Field of study")).toHaveValue(
+      "Computer Science",
+    );
     expect(screen.getByPlaceholderText("Notes")).toHaveValue("Honours");
     expect(screen.getByPlaceholderText("Start year")).toHaveValue(2012);
-    expect(screen.getByPlaceholderText("Certification")).toHaveValue("Cloud Architect");
+    expect(screen.getByPlaceholderText("Certification")).toHaveValue(
+      "Cloud Architect",
+    );
     expect(screen.getByPlaceholderText("Issuer")).toHaveValue("Example Org");
     expect(screen.getByPlaceholderText("Language")).toHaveValue("French");
 
     const location = screen.getByPlaceholderText("Location");
     await userEvent.clear(location);
     await userEvent.type(location, "Lyon");
-    await userEvent.type(screen.getByLabelText(/links/i), ", https://example.com/code");
+    await userEvent.type(
+      screen.getByLabelText(/links/i),
+      ", https://example.com/code",
+    );
     await userEvent.clear(screen.getByPlaceholderText("End year"));
-    await userEvent.click(screen.getByRole("button", { name: /add language/i }));
-    await userEvent.type(screen.getAllByPlaceholderText("Language")[1], "English");
+    await userEvent.click(
+      screen.getByRole("button", { name: /add language/i }),
+    );
+    await userEvent.type(
+      screen.getAllByPlaceholderText("Language")[1],
+      "English",
+    );
     await userEvent.type(screen.getAllByPlaceholderText(/^level/i)[1], "C1");
-    await userEvent.click(screen.getByRole("button", { name: /save profile/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /save profile/i }),
+    );
 
     expect(onSave).toHaveBeenCalledWith({
       ...initial,

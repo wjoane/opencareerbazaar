@@ -103,11 +103,19 @@ class NormalizationService:
                 dedup_job.last_error = None
                 dedup_job.processed_at = None
                 self._s.flush()
-                self._logger_for(nv.portal_id).info("failed dedup job reset to pending", portal_id=nv.portal_id,
-                         external_id=nv.external_id, version_id=str(existing.id))
+                self._logger_for(nv.portal_id).info(
+                    "failed dedup job reset to pending",
+                    portal_id=nv.portal_id,
+                    external_id=nv.external_id,
+                    version_id=str(existing.id),
+                )
                 return existing
-            self._logger_for(nv.portal_id).debug("normalization skipped (duplicate)", portal_id=nv.portal_id,
-                      external_id=nv.external_id, content_hash=nv.content_hash)
+            self._logger_for(nv.portal_id).debug(
+                "normalization skipped (duplicate)",
+                portal_id=nv.portal_id,
+                external_id=nv.external_id,
+                content_hash=nv.content_hash,
+            )
             return None
 
         self._s.execute(
@@ -180,9 +188,13 @@ class NormalizationService:
             self._s.add(self._language_row(version.id, lang))
 
         self._s.flush()
-        self._logger_for(nv.portal_id).info("job version persisted", portal_id=nv.portal_id, external_id=nv.external_id,
-                 version_id=str(version.id),
-                 normalization_status=nv.normalization_status.value)
+        self._logger_for(nv.portal_id).info(
+            "job version persisted",
+            portal_id=nv.portal_id,
+            external_id=nv.external_id,
+            version_id=str(version.id),
+            normalization_status=nv.normalization_status.value,
+        )
         return version
 
     def _upsert_company(

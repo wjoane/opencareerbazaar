@@ -10,6 +10,7 @@ Revises: 0011_cluster_enhancer_jobs
 Create Date: 2026-07-04 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 import uuid
@@ -27,15 +28,11 @@ depends_on: Union[str, Sequence[str], None] = None
 
 DEFAULT_USER_ID = "00000000-0000-0000-0000-000000000001"
 
-resume_parse_status = sa.Enum(
-    "uploaded", "parsed", "parse_failed", name="resume_parse_status_enum"
-)
+resume_parse_status = sa.Enum("uploaded", "parsed", "parse_failed", name="resume_parse_status_enum")
 profile_status = sa.Enum(
     "empty", "extracting", "extraction_failed", "ready", name="profile_status_enum"
 )
-profile_version_source = sa.Enum(
-    "extraction", "manual_edit", name="profile_version_source_enum"
-)
+profile_version_source = sa.Enum("extraction", "manual_edit", name="profile_version_source_enum")
 
 
 def upgrade() -> None:
@@ -58,9 +55,7 @@ def upgrade() -> None:
         sa.Column("file_size_bytes", sa.Integer(), nullable=False),
         sa.Column("storage_key", sa.String(length=500), nullable=False),
         sa.Column("parsed_text", sa.Text(), nullable=True),
-        sa.Column(
-            "parse_status", resume_parse_status, nullable=False, server_default="uploaded"
-        ),
+        sa.Column("parse_status", resume_parse_status, nullable=False, server_default="uploaded"),
         sa.Column("parse_error", sa.String(length=200), nullable=True),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -87,18 +82,14 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("profile_id", sa.Uuid(), nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
-        sa.Column(
-            "data", postgresql.JSONB().with_variant(sa.JSON(), "sqlite"), nullable=False
-        ),
+        sa.Column("data", postgresql.JSONB().with_variant(sa.JSON(), "sqlite"), nullable=False),
         sa.Column("source", profile_version_source, nullable=False),
         sa.Column("source_resume_id", sa.Uuid(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["profile_id"], ["user_profiles.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["source_resume_id"], ["resumes.id"], ondelete="SET NULL"),
-        sa.UniqueConstraint(
-            "profile_id", "version", name="uq_profile_versions_profile_version"
-        ),
+        sa.UniqueConstraint("profile_id", "version", name="uq_profile_versions_profile_version"),
     )
     op.create_table(
         "profile_sources",

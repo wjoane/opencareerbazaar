@@ -336,16 +336,15 @@ def _process(
         profile = s.get(doc_models.UserProfile, profile_id)
         if profile is None:
             raise _TargetMissing(f"profile {profile_id} not found for scoring job")
-        if (
-            profile.deleted_at is not None
-            or profile.status != doc_models.ProfileStatus.FINALIZED
-        ):
+        if profile.deleted_at is not None or profile.status != doc_models.ProfileStatus.FINALIZED:
             _mark_skipped(job)
             s.commit()
             log.info(
                 "match scoring skipped: profile deleted or not finalized",
-                profile_id=str(profile_id), cluster_id=str(cluster_id),
-                deleted=profile.deleted_at is not None, status=profile.status.value,
+                profile_id=str(profile_id),
+                cluster_id=str(cluster_id),
+                deleted=profile.deleted_at is not None,
+                status=profile.status.value,
             )
             return
         cluster = s.get(JobCluster, cluster_id)
@@ -370,7 +369,8 @@ def _process(
             s.commit()
             log.info(
                 "match scoring skipped: user feedback preserved",
-                profile_id=str(profile_id), cluster_id=str(cluster_id),
+                profile_id=str(profile_id),
+                cluster_id=str(cluster_id),
             )
             return
 
@@ -393,8 +393,10 @@ def _process(
         s.commit()
         log.info(
             "match scored",
-            profile_id=str(profile_id), cluster_id=str(cluster_id),
-            score=str(existing.score), source=existing.source.value,
+            profile_id=str(profile_id),
+            cluster_id=str(cluster_id),
+            score=str(existing.score),
+            source=existing.source.value,
         )
     except _PERMANENT_ERRORS as exc:
         s.rollback()
@@ -402,8 +404,10 @@ def _process(
         s.commit()
         log.error(
             "match scoring permanently failed (no retry)",
-            profile_id=str(profile_id), cluster_id=str(cluster_id),
-            error_type=type(exc).__name__, exc=exc,
+            profile_id=str(profile_id),
+            cluster_id=str(cluster_id),
+            error_type=type(exc).__name__,
+            exc=exc,
         )
     except Exception as exc:  # noqa: BLE001
         s.rollback()
@@ -411,7 +415,9 @@ def _process(
         s.commit()
         log.error(
             "match scoring failed",
-            profile_id=str(profile_id), cluster_id=str(cluster_id), exc=exc,
+            profile_id=str(profile_id),
+            cluster_id=str(cluster_id),
+            exc=exc,
         )
         raise
 
@@ -467,13 +473,15 @@ def _rescore(s: Session, score_id: uuid.UUID) -> None:
     if score.feedback is not None:
         log.info(
             "trickle rescore skipped: feedback appeared",
-            score_id=str(score_id), feedback=score.feedback.value,
+            score_id=str(score_id),
+            feedback=score.feedback.value,
         )
         return
     if score.source != matching_models.MatchScoreSource.MODEL:
         log.info(
             "trickle rescore skipped: row already re-labelled",
-            score_id=str(score_id), source=score.source.value,
+            score_id=str(score_id),
+            source=score.source.value,
         )
         return
 
@@ -483,13 +491,15 @@ def _rescore(s: Session, score_id: uuid.UUID) -> None:
         if profile is None or profile.deleted_at is not None:
             log.warn(
                 "trickle rescore skipped: profile vanished",
-                score_id=str(score_id), profile_id=str(profile_id),
+                score_id=str(score_id),
+                profile_id=str(profile_id),
             )
             return
         if profile.status != doc_models.ProfileStatus.FINALIZED:
             log.info(
                 "trickle rescore skipped: profile not finalized",
-                score_id=str(score_id), profile_id=str(profile_id),
+                score_id=str(score_id),
+                profile_id=str(profile_id),
                 status=profile.status.value,
             )
             return
@@ -497,7 +507,8 @@ def _rescore(s: Session, score_id: uuid.UUID) -> None:
         if cluster is None:
             log.warn(
                 "trickle rescore skipped: cluster vanished",
-                score_id=str(score_id), cluster_id=str(cluster_id),
+                score_id=str(score_id),
+                cluster_id=str(cluster_id),
             )
             return
 
@@ -506,22 +517,29 @@ def _rescore(s: Session, score_id: uuid.UUID) -> None:
         s.commit()
         log.info(
             "trickle rescored",
-            score_id=str(score_id), profile_id=str(profile_id),
-            cluster_id=str(cluster_id), score=str(score.score),
+            score_id=str(score_id),
+            profile_id=str(profile_id),
+            cluster_id=str(cluster_id),
+            score=str(score.score),
         )
     except _PERMANENT_ERRORS as exc:
         s.rollback()
         log.error(
             "trickle rescore permanently failed (no retry)",
-            score_id=str(score_id), profile_id=str(profile_id),
-            cluster_id=str(cluster_id), error_type=type(exc).__name__, exc=exc,
+            score_id=str(score_id),
+            profile_id=str(profile_id),
+            cluster_id=str(cluster_id),
+            error_type=type(exc).__name__,
+            exc=exc,
         )
     except Exception as exc:  # noqa: BLE001
         s.rollback()
         log.error(
             "trickle rescore failed",
-            score_id=str(score_id), profile_id=str(profile_id),
-            cluster_id=str(cluster_id), exc=exc,
+            score_id=str(score_id),
+            profile_id=str(profile_id),
+            cluster_id=str(cluster_id),
+            exc=exc,
         )
         raise
 

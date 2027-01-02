@@ -40,8 +40,7 @@ from opencareerbazaar_deduplication import MatchReason
 from opencareerbazaar_matching import LoggedModel, TrainingResult
 
 TEST_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "$argon2id$v=19$m=65540,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
 _PROFILE_DATA = {
@@ -81,9 +80,7 @@ def _seed_profile(
 ) -> uuid.UUID:
     """Create a profile with ``score_count`` LLM scores (``feedback_count`` fed back)."""
     with session_factory() as s:
-        user = User(
-            email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH
-        )
+        user = User(email=f"{uuid.uuid4().hex}@example.com", password_hash=TEST_PASSWORD_HASH)
         s.add(user)
         s.flush()
         profile = UserProfile(user_id=user.id, name="Main", status=status)
@@ -119,11 +116,7 @@ def _seed_profile(
                     profile_id=profile.id,
                     cluster_id=cluster.id,
                     score=Decimal(str(_LABEL)),
-                    source=(
-                        MatchScoreSource.FEEDBACK
-                        if is_feedback
-                        else MatchScoreSource.LLM
-                    ),
+                    source=(MatchScoreSource.FEEDBACK if is_feedback else MatchScoreSource.LLM),
                     scored_at=now,
                 )
             )
@@ -300,9 +293,7 @@ def test_worse_candidate_rejected_incumbent_stays_active(session):
     with session() as s:
         incumbent = s.get(MatchModel, incumbent_id)
         assert incumbent.status == MatchModelStatus.ACTIVE
-        candidate = s.scalars(
-            select(MatchModel).where(MatchModel.id != incumbent_id)
-        ).one()
+        candidate = s.scalars(select(MatchModel).where(MatchModel.id != incumbent_id)).one()
         assert candidate.status == MatchModelStatus.REJECTED
 
 
@@ -321,9 +312,7 @@ def test_better_candidate_retires_incumbent(session):
     with session() as s:
         incumbent = s.get(MatchModel, incumbent_id)
         assert incumbent.status == MatchModelStatus.RETIRED
-        candidate = s.scalars(
-            select(MatchModel).where(MatchModel.id != incumbent_id)
-        ).one()
+        candidate = s.scalars(select(MatchModel).where(MatchModel.id != incumbent_id)).one()
         assert candidate.status == MatchModelStatus.ACTIVE
         assert candidate.activated_at is not None
 
@@ -341,9 +330,7 @@ def test_incumbent_load_failure_rejects_candidate(session):
     with session() as s:
         incumbent = s.get(MatchModel, incumbent_id)
         assert incumbent.status == MatchModelStatus.ACTIVE
-        candidate = s.scalars(
-            select(MatchModel).where(MatchModel.id != incumbent_id)
-        ).one()
+        candidate = s.scalars(select(MatchModel).where(MatchModel.id != incumbent_id)).one()
         assert candidate.status == MatchModelStatus.REJECTED
 
 
@@ -375,9 +362,7 @@ def test_trainer_exception_rejects_candidate_incumbent_stays_active(session):
     with session() as s:
         incumbent = s.get(MatchModel, incumbent_id)
         assert incumbent.status == MatchModelStatus.ACTIVE
-        candidate = s.scalars(
-            select(MatchModel).where(MatchModel.id != incumbent_id)
-        ).one()
+        candidate = s.scalars(select(MatchModel).where(MatchModel.id != incumbent_id)).one()
         assert candidate.status == MatchModelStatus.REJECTED
 
 

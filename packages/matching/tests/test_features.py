@@ -51,7 +51,9 @@ def test_skills_neutral_when_job_lists_none() -> None:
 def test_experience_fit_meets_and_partial() -> None:
     job = _job(experience_min_years=4.0)
     assert compute_fit_features(ProfileDoc(years_experience=6.0), job)["experience"] == 1.0
-    assert compute_fit_features(ProfileDoc(years_experience=2.0), job)["experience"] == pytest.approx(0.5)
+    assert compute_fit_features(ProfileDoc(years_experience=2.0), job)[
+        "experience"
+    ] == pytest.approx(0.5)
     assert compute_fit_features(ProfileDoc(), job)["experience"] == pytest.approx(0.5)
 
 
@@ -59,7 +61,9 @@ def test_language_fit_uses_cefr_order() -> None:
     job = _job(languages=[LanguageProficiency(language_iso639_1="de", level=CefrLevel.B2)])
     covers = ProfileDoc(languages=[LanguageProficiency(language_iso639_1="de", level=CefrLevel.C1)])
     below = ProfileDoc(languages=[LanguageProficiency(language_iso639_1="de", level=CefrLevel.A2)])
-    missing = ProfileDoc(languages=[LanguageProficiency(language_iso639_1="fr", level=CefrLevel.C2)])
+    missing = ProfileDoc(
+        languages=[LanguageProficiency(language_iso639_1="fr", level=CefrLevel.C2)]
+    )
     assert compute_fit_features(covers, job)["languages"] == 1.0
     # A2 is rank 1, B2 is rank 3 -> 1/3
     assert compute_fit_features(below, job)["languages"] == pytest.approx(1 / 3)
@@ -68,28 +72,43 @@ def test_language_fit_uses_cefr_order() -> None:
 
 def test_location_remote_fit() -> None:
     remote_job = _job(remote_policy=RemotePolicy.REMOTE, country_iso2=["de"])
-    assert compute_fit_features(ProfileDoc(country_iso2=["us"]), remote_job)["location_remote"] == 1.0
+    assert (
+        compute_fit_features(ProfileDoc(country_iso2=["us"]), remote_job)["location_remote"] == 1.0
+    )
 
     onsite_job = _job(remote_policy=RemotePolicy.ONSITE, country_iso2=["de"])
-    assert compute_fit_features(ProfileDoc(country_iso2=["de"]), onsite_job)["location_remote"] == 1.0
-    assert compute_fit_features(ProfileDoc(country_iso2=["us"]), onsite_job)["location_remote"] == 0.0
+    assert (
+        compute_fit_features(ProfileDoc(country_iso2=["de"]), onsite_job)["location_remote"] == 1.0
+    )
+    assert (
+        compute_fit_features(ProfileDoc(country_iso2=["us"]), onsite_job)["location_remote"] == 0.0
+    )
 
     hybrid_job = _job(remote_policy=RemotePolicy.HYBRID, country_iso2=["de"])
-    assert compute_fit_features(ProfileDoc(country_iso2=["us"], open_to_remote=True), hybrid_job)["location_remote"] == pytest.approx(0.5)
+    assert compute_fit_features(ProfileDoc(country_iso2=["us"], open_to_remote=True), hybrid_job)[
+        "location_remote"
+    ] == pytest.approx(0.5)
 
 
 def test_education_fit_uses_education_order() -> None:
     job = _job(education_min=EducationLevel.BACHELOR)
-    assert compute_fit_features(ProfileDoc(education_level=EducationLevel.MASTER), job)["education"] == 1.0
+    assert (
+        compute_fit_features(ProfileDoc(education_level=EducationLevel.MASTER), job)["education"]
+        == 1.0
+    )
     # associate rank 2, bachelor rank 3 -> 2/3
-    assert compute_fit_features(ProfileDoc(education_level=EducationLevel.ASSOCIATE), job)["education"] == pytest.approx(2 / 3)
+    assert compute_fit_features(ProfileDoc(education_level=EducationLevel.ASSOCIATE), job)[
+        "education"
+    ] == pytest.approx(2 / 3)
     assert compute_fit_features(ProfileDoc(), job)["education"] == pytest.approx(0.5)
 
 
 def test_salary_fit_ratio() -> None:
     job = _job(salary_max=100000.0, salary_min=80000.0)
     assert compute_fit_features(ProfileDoc(desired_salary_min=80000.0), job)["salary_fit"] == 1.0
-    assert compute_fit_features(ProfileDoc(desired_salary_min=200000.0), job)["salary_fit"] == pytest.approx(0.5)
+    assert compute_fit_features(ProfileDoc(desired_salary_min=200000.0), job)[
+        "salary_fit"
+    ] == pytest.approx(0.5)
     assert compute_fit_features(ProfileDoc(), job)["salary_fit"] == pytest.approx(0.5)
 
 

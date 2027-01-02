@@ -119,14 +119,11 @@ def test_user_session_fk_defined(db: Session) -> None:
         if fk.column.table.name == "users":
             # Found the FK to users; verify CASCADE is set
             assert fk.ondelete.lower() == "cascade", (
-                f"user_sessions.user_id FK should have ON DELETE CASCADE, "
-                f"but has {fk.ondelete}"
+                f"user_sessions.user_id FK should have ON DELETE CASCADE, but has {fk.ondelete}"
             )
             return
 
-    raise AssertionError(
-        "Could not find foreign key from user_sessions to users table"
-    )
+    raise AssertionError("Could not find foreign key from user_sessions to users table")
 
 
 def test_user_password_hash_not_null(db: Session) -> None:

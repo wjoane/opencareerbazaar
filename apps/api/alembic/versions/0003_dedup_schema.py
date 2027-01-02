@@ -5,6 +5,7 @@ Revises: 0002_canonical_schema
 Create Date: 2026-05-18 10:00:00.000000
 
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -26,9 +27,14 @@ _DEDUP_STATUS = ("pending", "in_progress", "done", "failed")
 
 # Enums already created by 0002 that we reuse on job_clusters:
 _REUSED_ENUMS = (
-    "employment_type_enum", "contract_term_enum", "seniority_enum",
-    "remote_policy_enum", "wfa_policy_enum", "visa_sponsorship_enum",
-    "salary_period_enum", "education_level_enum",
+    "employment_type_enum",
+    "contract_term_enum",
+    "seniority_enum",
+    "remote_policy_enum",
+    "wfa_policy_enum",
+    "visa_sponsorship_enum",
+    "salary_period_enum",
+    "education_level_enum",
 )
 
 
@@ -51,8 +57,7 @@ def _norm(s: object) -> str:
     return _WS_RE.sub(" ", str(s).strip().lower())
 
 
-def _loose_fp(title: str | None, company: str | None,
-              country: str | None, city: str | None) -> str:
+def _loose_fp(title: str | None, company: str | None, country: str | None, city: str | None) -> str:
     parts = ["loose", _norm(title), _norm(company), _norm(country), _norm(city)]
     digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
     return f"sha256:{digest}"
@@ -135,8 +140,10 @@ def upgrade() -> None:
         "job_cluster_locations",
         sa.Column("id", sa.Uuid(), primary_key=True),
         sa.Column(
-            "cluster_id", sa.Uuid(),
-            sa.ForeignKey("job_clusters.id", ondelete="CASCADE"), nullable=False,
+            "cluster_id",
+            sa.Uuid(),
+            sa.ForeignKey("job_clusters.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("country_iso2", sa.String(2), nullable=True),
         sa.Column("region", sa.String(255), nullable=True),
@@ -145,7 +152,9 @@ def upgrade() -> None:
         sa.Column("is_primary", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
     op.create_index(
-        "ix_job_cluster_locations_cluster", "job_cluster_locations", ["cluster_id"],
+        "ix_job_cluster_locations_cluster",
+        "job_cluster_locations",
+        ["cluster_id"],
     )
     if is_pg:
         op.execute(
@@ -158,8 +167,10 @@ def upgrade() -> None:
         "job_cluster_languages",
         sa.Column("id", sa.Uuid(), primary_key=True),
         sa.Column(
-            "cluster_id", sa.Uuid(),
-            sa.ForeignKey("job_clusters.id", ondelete="CASCADE"), nullable=False,
+            "cluster_id",
+            sa.Uuid(),
+            sa.ForeignKey("job_clusters.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("language_iso639_1", sa.String(2), nullable=False),
         sa.Column("level", _existing_enum("cefr_level_enum"), nullable=True),
@@ -175,12 +186,15 @@ def upgrade() -> None:
         ),
         sa.Column("raw_text", sa.Text(), nullable=False),
         sa.UniqueConstraint(
-            "cluster_id", "language_iso639_1",
+            "cluster_id",
+            "language_iso639_1",
             name="uq_job_cluster_languages_cluster_lang",
         ),
     )
     op.create_index(
-        "ix_job_cluster_languages_cluster", "job_cluster_languages", ["cluster_id"],
+        "ix_job_cluster_languages_cluster",
+        "job_cluster_languages",
+        ["cluster_id"],
     )
 
     # dedup_jobs outbox
@@ -188,12 +202,16 @@ def upgrade() -> None:
         "dedup_jobs",
         sa.Column("id", sa.Uuid(), primary_key=True),
         sa.Column(
-            "job_version_id", sa.Uuid(),
+            "job_version_id",
+            sa.Uuid(),
             sa.ForeignKey("job_versions.id", ondelete="CASCADE"),
-            nullable=False, unique=True,
+            nullable=False,
+            unique=True,
         ),
         sa.Column(
-            "status", _existing_enum("dedup_job_status_enum"), nullable=False,
+            "status",
+            _existing_enum("dedup_job_status_enum"),
+            nullable=False,
         ),
         sa.Column("attempt_count", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("last_error", sa.Text(), nullable=True),
@@ -201,18 +219,26 @@ def upgrade() -> None:
         sa.Column("processed_at", sa.DateTime(timezone=True), nullable=True),
     )
     op.create_index(
-        "ix_dedup_jobs_status_enqueued", "dedup_jobs", ["status", "enqueued_at"],
+        "ix_dedup_jobs_status_enqueued",
+        "dedup_jobs",
+        ["status", "enqueued_at"],
     )
 
     # jobs.cluster_id + jobs.cluster_match_reason
     with op.batch_alter_table("jobs") as batch:
         batch.add_column(sa.Column("cluster_id", sa.Uuid(), nullable=True))
-        batch.add_column(sa.Column(
-            "cluster_match_reason",
-            _existing_enum("match_reason_enum"), nullable=True,
-        ))
+        batch.add_column(
+            sa.Column(
+                "cluster_match_reason",
+                _existing_enum("match_reason_enum"),
+                nullable=True,
+            )
+        )
         batch.create_foreign_key(
-            "fk_jobs_cluster_id", "job_clusters", ["cluster_id"], ["id"],
+            "fk_jobs_cluster_id",
+            "job_clusters",
+            ["cluster_id"],
+            ["id"],
             ondelete="SET NULL",
         )
     op.create_index("ix_jobs_cluster_id", "jobs", ["cluster_id"])
@@ -243,9 +269,7 @@ def upgrade() -> None:
     for row in rows:
         fp = _loose_fp(row.title, row.company_name, row.country, row.city)
         bind.execute(
-            sa.text(
-                "UPDATE job_versions SET fingerprint_loose = :fp WHERE id = :id"
-            ),
+            sa.text("UPDATE job_versions SET fingerprint_loose = :fp WHERE id = :id"),
             {"fp": fp, "id": row.id},
         )
 

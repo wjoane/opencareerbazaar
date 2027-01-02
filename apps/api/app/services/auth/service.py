@@ -154,9 +154,7 @@ class AuthService:
         # Always run the hasher, even for an unknown email, so response timing
         # does not reveal whether the account exists.
         dummy_hash = self.hasher.dummy_hash()
-        password_matches = self.hasher.verify(
-            user.password_hash if user else dummy_hash, password
-        )
+        password_matches = self.hasher.verify(user.password_hash if user else dummy_hash, password)
 
         if not user or not password_matches:
             raise InvalidCredentials("invalid email or password")

@@ -165,9 +165,7 @@ def to_language_list(value: Any) -> list[NormalizedLanguage] | None:
         languages[code] = NormalizedLanguage(
             language_iso639_1=code,
             level=to_level(level.lower()) if isinstance(level, str) else None,
-            requirement=(
-                to_requirement(item.get("requirement")) or LanguageRequirement.REQUIRED
-            ),
+            requirement=(to_requirement(item.get("requirement")) or LanguageRequirement.REQUIRED),
             raw_text=str(item["language"]),
         )
     return list(languages.values()) or None

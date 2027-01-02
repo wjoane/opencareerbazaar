@@ -11,8 +11,12 @@ from app.services.ingestion.dispatch import ScrapeDispatchService, eligible_remo
 
 
 def _sf():
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True,
-                           connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     with engine.begin() as c:
         c.exec_driver_sql("PRAGMA foreign_keys = ON")
     Base.metadata.create_all(engine)
@@ -29,13 +33,23 @@ def _seed(sf, n, kind="remote"):
         s.flush()
         ids = []
         for i in range(n):
-            ref = SourceListingRef(portal_uid=portal.id, external_id=f"x{i}",
-                                   canonical_url=f"https://e/x{i}", listing_url=f"https://e/x{i}")
+            ref = SourceListingRef(
+                portal_uid=portal.id,
+                external_id=f"x{i}",
+                canonical_url=f"https://e/x{i}",
+                listing_url=f"https://e/x{i}",
+            )
             s.add(ref)
             s.flush()
-            job = ScrapeJob(portal_uid=portal.id, source_listing_ref_uid=ref.id, driver="json_api",
-                            status="queued", kind=kind, input_ref="u",
-                            available_at=_NOW - timedelta(seconds=1))
+            job = ScrapeJob(
+                portal_uid=portal.id,
+                source_listing_ref_uid=ref.id,
+                driver="json_api",
+                status="queued",
+                kind=kind,
+                input_ref="u",
+                available_at=_NOW - timedelta(seconds=1),
+            )
             s.add(job)
             s.flush()
             ids.append(job.id)
@@ -48,17 +62,19 @@ def _portal_cfg(concurrency=1, rpm=60):
         def __init__(self):
             self.concurrency = concurrency
             self.requests_per_minute = rpm
+
     class _P:
         id = "lever"
         enabled = True
+
         def __init__(self):
             self.rate_limit = _RL()
+
     return _P()
 
 
 def test_postgres_claim_uses_skip_locked():
-    sql = str(eligible_remote_query(portal_uid=None, limit=5).compile(
-        dialect=postgresql.dialect()))
+    sql = str(eligible_remote_query(portal_uid=None, limit=5).compile(dialect=postgresql.dialect()))
     assert "FOR UPDATE SKIP LOCKED" in sql.upper()
 
 
@@ -67,9 +83,13 @@ def test_dispatch_respects_concurrency(tmp_path):
     now = _NOW
     portal_uid, ids = _seed(sf, 3)
     dispatched = []
-    svc = ScrapeDispatchService(session_factory=sf, clock=lambda: now,
-                                lease_seconds=600, batch_size=50,
-                                send=lambda jid: dispatched.append(jid))
+    svc = ScrapeDispatchService(
+        session_factory=sf,
+        clock=lambda: now,
+        lease_seconds=600,
+        batch_size=50,
+        send=lambda jid: dispatched.append(jid),
+    )
     svc.dispatch([_portal_cfg(concurrency=1, rpm=60)])
     assert len(dispatched) == 1  # concurrency cap = 1
     with sf() as s:
@@ -77,7 +97,9 @@ def test_dispatch_respects_concurrency(tmp_path):
         assert len(in_prog) == 1
         lease = in_prog[0].lease_expires_at
         # SQLite strips timezone; compare naive datetimes
-        lease_naive = lease.replace(tzinfo=None) if hasattr(lease, 'tzinfo') and lease.tzinfo else lease
+        lease_naive = (
+            lease.replace(tzinfo=None) if hasattr(lease, "tzinfo") and lease.tzinfo else lease
+        )
         assert lease_naive == (now + timedelta(seconds=600)).replace(tzinfo=None)
 
 
@@ -91,8 +113,13 @@ def test_reclaim_expired_lease(tmp_path):
         job.lease_expires_at = now - timedelta(seconds=1)
         s.commit()
     dispatched = []
-    svc = ScrapeDispatchService(session_factory=sf, clock=lambda: now, lease_seconds=600,
-                                batch_size=50, send=lambda jid: dispatched.append(jid))
+    svc = ScrapeDispatchService(
+        session_factory=sf,
+        clock=lambda: now,
+        lease_seconds=600,
+        batch_size=50,
+        send=lambda jid: dispatched.append(jid),
+    )
     svc.dispatch([_portal_cfg(concurrency=1, rpm=60)])
     # reclaimed → queued → re-dispatched
     assert len(dispatched) == 1
@@ -107,12 +134,18 @@ def test_remote_dispatch_logs_under_portal_domain(log_records):
     """
     sf = _sf()
     _seed(sf, 3)
-    svc = ScrapeDispatchService(session_factory=sf, clock=lambda: _NOW, lease_seconds=600,
-                                batch_size=50, send=lambda jid: None)
+    svc = ScrapeDispatchService(
+        session_factory=sf,
+        clock=lambda: _NOW,
+        lease_seconds=600,
+        batch_size=50,
+        send=lambda jid: None,
+    )
     svc.dispatch([_portal_cfg(concurrency=1, rpm=60)])
 
     remote_logs = [
-        r for r in log_records
+        r
+        for r in log_records
         if r.component == "ingestion" and r.message == "remote batch dispatched"
     ]
     assert remote_logs, "expected a remote-batch-dispatched log line"
@@ -123,8 +156,13 @@ def test_spool_dispatch_stays_general_domain(log_records):
     """Spool dispatch is cross-portal (ungated) and must remain in the general folder."""
     sf = _sf()
     _seed(sf, 2, kind="spool")
-    svc = ScrapeDispatchService(session_factory=sf, clock=lambda: _NOW, lease_seconds=600,
-                                batch_size=50, send=lambda jid: None)
+    svc = ScrapeDispatchService(
+        session_factory=sf,
+        clock=lambda: _NOW,
+        lease_seconds=600,
+        batch_size=50,
+        send=lambda jid: None,
+    )
     svc.dispatch([_portal_cfg(concurrency=1, rpm=60)])
 
     spool_logs = [r for r in log_records if r.message == "spool batch dispatched"]
@@ -137,8 +175,13 @@ def test_spool_jobs_are_ungated(tmp_path):
     now = _NOW
     portal_uid, ids = _seed(sf, 5, kind="spool")
     dispatched = []
-    svc = ScrapeDispatchService(session_factory=sf, clock=lambda: now, lease_seconds=600,
-                                batch_size=50, send=lambda jid: dispatched.append(jid))
+    svc = ScrapeDispatchService(
+        session_factory=sf,
+        clock=lambda: now,
+        lease_seconds=600,
+        batch_size=50,
+        send=lambda jid: dispatched.append(jid),
+    )
     svc.dispatch([_portal_cfg(concurrency=1, rpm=60)])
     assert len(dispatched) == 5  # spool ignores per-portal concurrency
 
@@ -194,8 +237,9 @@ def test_due_times_are_compared_with_a_time_zone():
         params = state.statement.compile().params.values()
         compared.extend(p for p in params if isinstance(p, datetime))
 
-    ScrapeDispatchService(session_factory=sf, clock=lambda: _NOW,
-                          send=lambda _: None).dispatch([_portal_cfg()])
+    ScrapeDispatchService(session_factory=sf, clock=lambda: _NOW, send=lambda _: None).dispatch(
+        [_portal_cfg()]
+    )
 
     assert compared
     assert all(value.tzinfo is not None for value in compared)

@@ -59,7 +59,9 @@ def test_log_and_load_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
     loaded = load_pipeline(logged.model_uri, tracking_uri=tracking_uri)
 
-    probe = JobDoc(cluster_id="probe", title="Backend Engineer", description="python fastapi services")
+    probe = JobDoc(
+        cluster_id="probe", title="Backend Engineer", description="python fastapi services"
+    )
     original = MatchPredictor(result.pipeline).predict(probe)
     restored = MatchPredictor(loaded).predict(probe)
     assert restored.score == original.score

@@ -15,9 +15,17 @@ async function submit() {
       <ChangePasswordForm />
     </QueryClientProvider>,
   );
-  await userEvent.type(screen.getByLabelText("Current password"), "old-password-123");
-  await userEvent.type(screen.getByLabelText("New password"), "new-password-123");
-  await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+  await userEvent.type(
+    screen.getByLabelText("Current password"),
+    "old-password-123",
+  );
+  await userEvent.type(
+    screen.getByLabelText("New password"),
+    "new-password-123",
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Change password" }),
+  );
 }
 
 describe("<ChangePasswordForm>", () => {
@@ -30,13 +38,19 @@ describe("<ChangePasswordForm>", () => {
       current_password: "old-password-123",
       new_password: "new-password-123",
     });
-    expect(await screen.findByRole("status")).toHaveTextContent("Password changed.");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Password changed.",
+    );
     expect(screen.getByLabelText("Current password")).toHaveValue("");
   });
 
   it("says when the current password is wrong", async () => {
-    vi.mocked(changePassword).mockRejectedValue(new ApiError(403, "403 Forbidden"));
+    vi.mocked(changePassword).mockRejectedValue(
+      new ApiError(403, "403 Forbidden"),
+    );
     await submit();
-    expect(await screen.findByRole("alert")).toHaveTextContent(/current password is incorrect/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /current password is incorrect/i,
+    );
   });
 });

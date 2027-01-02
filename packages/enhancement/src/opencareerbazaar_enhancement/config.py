@@ -62,10 +62,7 @@ class EnhancementConfig(BaseModel):
     def _fields_known_and_non_empty(cls, v: list[str]) -> list[str]:
         if not v:
             raise ValueError("enhancement 'fields' must declare at least one field")
-        unknown = [
-            f for f in v
-            if f not in ENHANCEMENT_FIELD_COERCERS or f in _NON_CLUSTER_FIELDS
-        ]
+        unknown = [f for f in v if f not in ENHANCEMENT_FIELD_COERCERS or f in _NON_CLUSTER_FIELDS]
         if unknown:
             raise ValueError(
                 f"unknown or non-cluster enhancement field(s) {unknown}; allowed: "

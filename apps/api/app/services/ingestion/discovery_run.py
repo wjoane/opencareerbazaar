@@ -4,6 +4,7 @@ Paginates a portal, upserts source_listing_refs, and commits queued
 scrape_jobs. For feed_split portals it splits the fetched feed into per-listing
 spool parts and enqueues spool-backed jobs. It performs no detail scraping.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -55,9 +56,14 @@ class DiscoverySummary:
 
 class DiscoveryRunService:
     def __init__(
-        self, *, session_factory: sessionmaker[Session], http: HttpClient,
-        spool: SpoolStore, clock: Callable[[], datetime] = _utcnow,
-        policy_factory: PolicyFactory | None = None, max_attempts: int = 5,
+        self,
+        *,
+        session_factory: sessionmaker[Session],
+        http: HttpClient,
+        spool: SpoolStore,
+        clock: Callable[[], datetime] = _utcnow,
+        policy_factory: PolicyFactory | None = None,
+        max_attempts: int = 5,
     ) -> None:
         self._sf = session_factory
         self._http = http
@@ -91,8 +97,9 @@ class DiscoveryRunService:
                 dangling.started_at = now
                 session.commit()
             else:
-                run = IngestionRun(portal_uid=portal_row.id, mode=mode, status="running",
-                                   started_at=now)
+                run = IngestionRun(
+                    portal_uid=portal_row.id, mode=mode, status="running", started_at=now
+                )
                 session.add(run)
                 session.commit()
                 run_id, portal_uid = run.id, portal_row.id
@@ -113,21 +120,36 @@ class DiscoveryRunService:
                 run_row.resume_state = None
                 discovered, enqueued = run_row.listings_discovered, run_row.listings_enqueued
                 session.commit()
-            log.info("discovery run completed", portal_id=portal.id, mode=mode, run_id=str(run_id),
-                     discovered=discovered, enqueued=enqueued)
+            log.info(
+                "discovery run completed",
+                portal_id=portal.id,
+                mode=mode,
+                run_id=str(run_id),
+                discovered=discovered,
+                enqueued=enqueued,
+            )
         except Exception as exc:  # noqa: BLE001 - boundary: record + reraise
-            log.error("discovery run failed", portal_id=portal.id, mode=mode,
-                      run_id=str(run_id), exc=exc)
+            log.error(
+                "discovery run failed", portal_id=portal.id, mode=mode, run_id=str(run_id), exc=exc
+            )
             self._fail_run(run_id, str(exc))
             raise
 
-        return DiscoverySummary(run_id=run_id, portal_id=portal.id, mode=mode,
-                                discovered=discovered, enqueued=enqueued)
+        return DiscoverySummary(
+            run_id=run_id, portal_id=portal.id, mode=mode, discovered=discovered, enqueued=enqueued
+        )
 
     def _discover_one(
-        self, portal: PortalConfig, portal_uid: uuid.UUID, run_id: uuid.UUID, mode: str,
-        id_namespace: str | None = None, resume_state: dict[str, Any] | None = None,
-        *, ats_slug: str | None = None, ats_slug_index: int | None = None,
+        self,
+        portal: PortalConfig,
+        portal_uid: uuid.UUID,
+        run_id: uuid.UUID,
+        mode: str,
+        id_namespace: str | None = None,
+        resume_state: dict[str, Any] | None = None,
+        *,
+        ats_slug: str | None = None,
+        ats_slug_index: int | None = None,
     ) -> tuple[int, int]:
         """Run discovery + enqueue for one concrete (non-template) portal.
 
@@ -166,12 +188,19 @@ class DiscoveryRunService:
             page = resume.pop("page", None)
             page_resume = (
                 {**resume, "ats_slug_index": ats_slug_index}
-                if ats_slug_index is not None else resume
+                if ats_slug_index is not None
+                else resume
             )
             enqueued = self._enqueue(
-                portal, portal_uid, run_id, new_listings, discovery.fetch_cache,
-                id_namespace=id_namespace, ats_slug=ats_slug,
-                resume_state=page_resume, open_refs=open_refs,
+                portal,
+                portal_uid,
+                run_id,
+                new_listings,
+                discovery.fetch_cache,
+                id_namespace=id_namespace,
+                ats_slug=ats_slug,
+                resume_state=page_resume,
+                open_refs=open_refs,
                 page=page,
             )
             totals["discovered"] += len(new_listings)
@@ -183,12 +212,18 @@ class DiscoveryRunService:
             seen = self._seen_external_ids(portal_uid)
             if id_namespace:
                 prefix = f"{id_namespace}:"
-                seen = {e[len(prefix):] for e in seen if e.startswith(prefix)}
-            discovery.run_incremental(portal, seen_external_ids=seen, on_page=on_page, resume_state=resume_state)
+                seen = {e[len(prefix) :] for e in seen if e.startswith(prefix)}
+            discovery.run_incremental(
+                portal, seen_external_ids=seen, on_page=on_page, resume_state=resume_state
+            )
         return totals["discovered"], totals["enqueued"]
 
     def _discover_ats(
-        self, portal: PortalConfig, portal_uid: uuid.UUID, run_id: uuid.UUID, mode: str,
+        self,
+        portal: PortalConfig,
+        portal_uid: uuid.UUID,
+        run_id: uuid.UUID,
+        mode: str,
         resume_state: dict[str, Any] | None = None,
     ) -> tuple[int, int]:
         """Expand an ATS template portal across its registered companies.
@@ -216,10 +251,14 @@ class DiscoveryRunService:
             concrete = materialize_ats_portal(portal, slug)
             try:
                 discovered, enqueued = self._discover_one(
-                    concrete, portal_uid, run_id, mode,
+                    concrete,
+                    portal_uid,
+                    run_id,
+                    mode,
                     id_namespace=slug if system in _NAMESPACED_ATS_SYSTEMS else None,
                     resume_state=resume_state if index == resume_slug_index else None,
-                    ats_slug=slug, ats_slug_index=index,
+                    ats_slug=slug,
+                    ats_slug_index=index,
                 )
             except DiscoveryFetchError as exc:
                 log.warn("ats board unreachable", ats_slug=slug, exc=exc)
@@ -227,14 +266,17 @@ class DiscoveryRunService:
             total_discovered += discovered
             total_enqueued += enqueued
             self._record_board_state(system, slug, mode=mode, has_listings=discovered > 0)
-            log.info("ats company discovered", portal_id=portal.id, ats_slug=slug,
-                     discovered=discovered, enqueued=enqueued)
+            log.info(
+                "ats company discovered",
+                portal_id=portal.id,
+                ats_slug=slug,
+                discovered=discovered,
+                enqueued=enqueued,
+            )
             self._advance_ats_slug_cursor(run_id, index + 1)
         return total_discovered, total_enqueued
 
-    def _record_board_state(
-        self, system: str, slug: str, *, mode: str, has_listings: bool
-    ) -> None:
+    def _record_board_state(self, system: str, slug: str, *, mode: str, has_listings: bool) -> None:
         """Mark a board verified when it returned jobs, unverified when it is empty.
 
         An incremental run reports only new listings, so finding none says nothing
@@ -259,19 +301,28 @@ class DiscoveryRunService:
 
     def _ats_slugs(self, system: str) -> list[str]:
         with self._sf() as session:
-            return list(session.scalars(
-                select(Company.ats_slug)
-                .where(Company.ats_portal == system, Company.ats_slug.is_not(None))
-                .distinct()
-                .order_by(Company.ats_slug)
-            ))
+            return list(
+                session.scalars(
+                    select(Company.ats_slug)
+                    .where(Company.ats_portal == system, Company.ats_slug.is_not(None))
+                    .distinct()
+                    .order_by(Company.ats_slug)
+                )
+            )
 
     def _enqueue(  # pylint: disable=too-many-locals,too-many-arguments
-        self, portal: PortalConfig, portal_uid: uuid.UUID, run_id: uuid.UUID,
-        listings: list[DiscoveredListing], feed_cache: dict[str, HttpResponse],
-        id_namespace: str | None = None, *, ats_slug: str | None = None,
+        self,
+        portal: PortalConfig,
+        portal_uid: uuid.UUID,
+        run_id: uuid.UUID,
+        listings: list[DiscoveredListing],
+        feed_cache: dict[str, HttpResponse],
+        id_namespace: str | None = None,
+        *,
+        ats_slug: str | None = None,
         resume_state: dict[str, Any] | None = None,
-        open_refs: set[uuid.UUID], page: dict[str, Any] | None = None,
+        open_refs: set[uuid.UUID],
+        page: dict[str, Any] | None = None,
     ) -> int:
         """Insert one queued ScrapeJob per listing that has no open job.
 
@@ -299,29 +350,44 @@ class DiscoveryRunService:
         with self._sf() as session:
             for listing in listings:
                 ref = P.upsert_listing_ref(
-                    session, portal_uid=portal_uid,
+                    session,
+                    portal_uid=portal_uid,
                     external_id=_namespaced(id_namespace, listing.external_id),
-                    canonical_url=listing.canonical_url, listing_url=listing.listing_url, now=now,
+                    canonical_url=listing.canonical_url,
+                    listing_url=listing.listing_url,
+                    now=now,
                 )
                 session.flush()
                 if ref.id in open_refs:
                     log.debug("job skipped (open job exists)", external_id=listing.external_id)
                     continue
                 kind, input_ref, source_page_url, spool_bytes = self._job_input_plan(
-                    portal, listing, run_id, feed_cache, id_namespace=id_namespace)
+                    portal, listing, run_id, feed_cache, id_namespace=id_namespace
+                )
                 if spool_bytes is not None:
-                    self._spool.put_part(input_ref, spool_bytes, content_type="application/octet-stream")
+                    self._spool.put_part(
+                        input_ref, spool_bytes, content_type="application/octet-stream"
+                    )
                     written_spool_keys.append(input_ref)
                     log.debug("spool part written", key=input_ref)
                 try:
                     sp = session.begin_nested()
-                    session.add(ScrapeJob(
-                        portal_uid=portal_uid, source_listing_ref_uid=ref.id, run_uid=run_id,
-                        driver=portal.scraping.driver, status="queued", kind=kind,
-                        input_ref=input_ref, source_page_url=source_page_url,
-                        ats_slug=ats_slug,
-                        scheduled_at=now, available_at=now, max_attempts=self._max_attempts,
-                    ))
+                    session.add(
+                        ScrapeJob(
+                            portal_uid=portal_uid,
+                            source_listing_ref_uid=ref.id,
+                            run_uid=run_id,
+                            driver=portal.scraping.driver,
+                            status="queued",
+                            kind=kind,
+                            input_ref=input_ref,
+                            source_page_url=source_page_url,
+                            ats_slug=ats_slug,
+                            scheduled_at=now,
+                            available_at=now,
+                            max_attempts=self._max_attempts,
+                        )
+                    )
                     session.flush()
                     sp.commit()
                 except Exception as err:  # noqa: BLE001
@@ -331,7 +397,9 @@ class DiscoveryRunService:
                         with contextlib.suppress(Exception):
                             self._spool.delete_part(input_ref)
                     if isinstance(err, IntegrityError):
-                        log.debug("job skipped (concurrent enqueue)", external_id=listing.external_id)
+                        log.debug(
+                            "job skipped (concurrent enqueue)", external_id=listing.external_id
+                        )
                     else:
                         log.warn("job enqueue failed", external_id=listing.external_id, exc=err)
                     continue
@@ -344,12 +412,15 @@ class DiscoveryRunService:
                 run_row.listings_enqueued += enqueued
                 if page is not None:
                     run_row.pages_crawled += 1
-                    run_row.page_stats = [*(run_row.page_stats or []), {
-                        "index": page.get("index"),
-                        "url": page.get("url"),
-                        "listings_new": len(listings),
-                        "fetched_at": now.isoformat(),
-                    }]
+                    run_row.page_stats = [
+                        *(run_row.page_stats or []),
+                        {
+                            "index": page.get("index"),
+                            "url": page.get("url"),
+                            "listings_new": len(listings),
+                            "fetched_at": now.isoformat(),
+                        },
+                    ]
                 run_row.resume_state = resume_state
                 session.commit()
             except Exception:
@@ -361,8 +432,11 @@ class DiscoveryRunService:
         return enqueued
 
     def _job_input_plan(
-        self, portal: PortalConfig, listing: DiscoveredListing,
-        run_id: uuid.UUID, feed_cache: dict[str, HttpResponse],
+        self,
+        portal: PortalConfig,
+        listing: DiscoveredListing,
+        run_id: uuid.UUID,
+        feed_cache: dict[str, HttpResponse],
         id_namespace: str | None = None,
     ) -> tuple[str, str, str | None, bytes | None]:
         """Compute job kind, input_ref, source_page_url, and spool bytes (if any).
@@ -402,18 +476,24 @@ class DiscoveryRunService:
 
     def _seen_external_ids(self, portal_uid: uuid.UUID) -> set[str]:
         with self._sf() as session:
-            return set(session.scalars(
-                select(SourceListingRef.external_id).where(SourceListingRef.portal_uid == portal_uid)
-            ))
+            return set(
+                session.scalars(
+                    select(SourceListingRef.external_id).where(
+                        SourceListingRef.portal_uid == portal_uid
+                    )
+                )
+            )
 
     @staticmethod
     def _listings_with_open_jobs(session: Session, portal_uid: uuid.UUID) -> set[uuid.UUID]:
-        return set(session.scalars(
-            select(ScrapeJob.source_listing_ref_uid).where(
-                ScrapeJob.portal_uid == portal_uid,
-                ScrapeJob.status.in_(("queued", "in_progress")),
+        return set(
+            session.scalars(
+                select(ScrapeJob.source_listing_ref_uid).where(
+                    ScrapeJob.portal_uid == portal_uid,
+                    ScrapeJob.status.in_(("queued", "in_progress")),
+                )
             )
-        ))
+        )
 
     def _fail_run(self, run_id: uuid.UUID, error: str) -> None:
         with self._sf() as session:

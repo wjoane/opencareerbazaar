@@ -2,6 +2,7 @@
 
 Browser-path callback/resume behavior lives in test_discovery_resume_browser.py.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -84,8 +85,10 @@ portals:
 
 def _html_response(url: str, body: str) -> HttpResponse:
     return HttpResponse(
-        status_code=200, final_url=url,
-        headers={"content-type": "text/html"}, content=body.encode("utf-8"),
+        status_code=200,
+        final_url=url,
+        headers={"content-type": "text/html"},
+        content=body.encode("utf-8"),
     )
 
 
@@ -117,7 +120,9 @@ def _http_with_three_pages() -> FakeHttpClient:
 
 
 def _service(http: FakeHttpClient) -> DiscoveryService:
-    return DiscoveryService(http, clock=lambda: datetime(2026, 7, 1, tzinfo=timezone.utc), run_id_factory=lambda: "r")
+    return DiscoveryService(
+        http, clock=lambda: datetime(2026, 7, 1, tzinfo=timezone.utc), run_id_factory=lambda: "r"
+    )
 
 
 def test_on_page_is_invoked_once_per_page_with_only_that_pages_listings(tmp_path) -> None:
@@ -125,7 +130,12 @@ def test_on_page_is_invoked_once_per_page_with_only_that_pages_listings(tmp_path
     http = _http_with_three_pages()
     calls: list[list[str]] = []
     service = _service(http)
-    service.run_full(portal, on_page=lambda listings, resume: calls.append([listing.external_id for listing in listings]))
+    service.run_full(
+        portal,
+        on_page=lambda listings, resume: calls.append(
+            [listing.external_id for listing in listings]
+        ),
+    )
     # Page 3 yields nothing new but still fires, so per-page stats can
     # record the empty page that terminated the walk.
     assert calls == [["a", "b"], ["c"], []]
@@ -138,7 +148,9 @@ def test_on_page_resume_state_carries_the_next_url(tmp_path) -> None:
     service = _service(http)
     service.run_full(portal, on_page=lambda listings, resume: resume_states.append(resume))
     assert resume_states[0] == {
-        "start_url_index": 0, "next_url": "https://board.example.com/page/2", "page_index": 1,
+        "start_url_index": 0,
+        "next_url": "https://board.example.com/page/2",
+        "page_index": 1,
         "page": {"index": 0, "url": "https://board.example.com/"},
     }
     # PageParamStrategy is pure — it computes the next templated URL from
@@ -147,11 +159,15 @@ def test_on_page_resume_state_carries_the_next_url(tmp_path) -> None:
     # (one harmless extra request), rather than needing a look-ahead fetch
     # to pre-verify emptiness.
     assert resume_states[1] == {
-        "start_url_index": 0, "next_url": "https://board.example.com/page/3", "page_index": 2,
+        "start_url_index": 0,
+        "next_url": "https://board.example.com/page/3",
+        "page_index": 2,
         "page": {"index": 1, "url": "https://board.example.com/page/2"},
     }
     assert resume_states[2] == {
-        "start_url_index": 0, "next_url": None, "page_index": 3,
+        "start_url_index": 0,
+        "next_url": None,
+        "page_index": 3,
         "page": {"index": 2, "url": "https://board.example.com/page/3"},
     }
 
@@ -162,7 +178,8 @@ def test_resume_state_starts_the_walk_at_the_given_next_url(tmp_path) -> None:
     http = _http_with_three_pages()
     service = _service(http)
     result = service.run_full(
-        portal, resume_state={"start_url_index": 0, "next_url": "https://board.example.com/page/3"},
+        portal,
+        resume_state={"start_url_index": 0, "next_url": "https://board.example.com/page/3"},
     )
     assert result.fetched_urls == ["https://board.example.com/page/3"]
     assert result.listings == []
@@ -198,8 +215,14 @@ def test_resume_continues_pagination_past_the_first_recovered_page(tmp_path) -> 
 def test_resume_skips_fully_completed_start_urls(tmp_path) -> None:
     portal = _portal(tmp_path, _MULTI_START_YAML)
     http = FakeHttpClient()
-    http.register("https://board.example.com/eng", _html_response("https://board.example.com/eng", _card("e1")))
-    http.register("https://board.example.com/sales", _html_response("https://board.example.com/sales", _card("s1")))
+    http.register(
+        "https://board.example.com/eng",
+        _html_response("https://board.example.com/eng", _card("e1")),
+    )
+    http.register(
+        "https://board.example.com/sales",
+        _html_response("https://board.example.com/sales", _card("s1")),
+    )
     service = _service(http)
     result = service.run_full(portal, resume_state={"start_url_index": 1, "next_url": None})
     assert [listing.external_id for listing in result.listings] == ["s1"]
@@ -219,7 +242,9 @@ def test_resume_mid_pagination_within_a_non_first_start_url(tmp_path) -> None:
     )
     http.register(
         "https://board.example.com/sales/page/3",
-        _html_response("https://board.example.com/sales/page/3", "<html><body>nothing</body></html>"),
+        _html_response(
+            "https://board.example.com/sales/page/3", "<html><body>nothing</body></html>"
+        ),
     )
     service = _service(http)
     result = service.run_full(

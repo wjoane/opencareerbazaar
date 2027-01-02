@@ -1,6 +1,14 @@
 import type {
-  EmploymentType, RemotePolicy, Seniority, ContractTerm,
-  VisaSponsorship, EducationLevel, CefrLevel, SalaryPeriod, SortField, SortDirection,
+  EmploymentType,
+  RemotePolicy,
+  Seniority,
+  ContractTerm,
+  VisaSponsorship,
+  EducationLevel,
+  CefrLevel,
+  SalaryPeriod,
+  SortField,
+  SortDirection,
 } from "./api";
 
 type Option<T extends string> = { value: T; label: string };
@@ -11,7 +19,10 @@ type Option<T extends string> = { value: T; label: string };
  * or drops becomes a compile error here rather than silent UI drift.
  */
 const toOptions = <T extends string>(labels: Record<T, string>): Option<T>[] =>
-  (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
+  (Object.entries(labels) as [T, string][]).map(([value, label]) => ({
+    value,
+    label,
+  }));
 
 const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   full_time: "Full-time",
@@ -85,7 +96,15 @@ const LANGUAGE_LEVEL_LABELS: Record<CefrLevel, string> = {
 };
 export const LANGUAGE_LEVEL_OPTIONS = toOptions(LANGUAGE_LEVEL_LABELS);
 
-export const CURRENCY_OPTIONS = ["EUR", "USD", "GBP", "CAD", "CHF", "AUD", "JPY"];
+export const CURRENCY_OPTIONS = [
+  "EUR",
+  "USD",
+  "GBP",
+  "CAD",
+  "CHF",
+  "AUD",
+  "JPY",
+];
 
 /**
  * The salary-period filter dropdown lists recurring periods only; `one_time`
@@ -101,7 +120,10 @@ const PERIOD_LABELS: Record<Exclude<SalaryPeriod, "one_time">, string> = {
 };
 export const PERIOD_OPTIONS = Object.keys(PERIOD_LABELS) as SalaryPeriod[];
 
-export const SORT_OPTIONS: { value: `${SortField}.${SortDirection}`; label: string }[] = [
+export const SORT_OPTIONS: {
+  value: `${SortField}.${SortDirection}`;
+  label: string;
+}[] = [
   { value: "posted_at.desc", label: "Newest" },
   { value: "member_count.desc", label: "Most sources" },
   { value: "salary_min.desc", label: "Highest salary" },

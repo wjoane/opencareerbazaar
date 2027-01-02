@@ -11,7 +11,10 @@ interface LoadErrorProps {
 export function LoadError({ error, subject, onRetry }: LoadErrorProps) {
   const forbidden = error instanceof ApiError && error.status === 403;
   return (
-    <div role="alert" className="rounded border border-destructive/60 bg-destructive/10 p-4 text-sm">
+    <div
+      role="alert"
+      className="rounded border border-destructive/60 bg-destructive/10 p-4 text-sm"
+    >
       {forbidden ? (
         "Access denied. You need an administrator account to view this page."
       ) : (

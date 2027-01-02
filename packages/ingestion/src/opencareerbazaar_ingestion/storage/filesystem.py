@@ -38,10 +38,7 @@ class FilesystemArtifactStore:
         # Independent of the config-loader's slug check: the store must
         # refuse anything that could escape its root.
         if not is_valid_portal_id(result.portal_id):
-            raise ValueError(
-                f"refusing to store artifact: invalid portal_id "
-                f"{result.portal_id!r}"
-            )
+            raise ValueError(f"refusing to store artifact: invalid portal_id {result.portal_id!r}")
         snapshot_id = self._snapshot_id_factory()
         fetched = result.fetched_at
         key = (
@@ -69,9 +66,7 @@ class FilesystemArtifactStore:
         root_resolved = self._root.resolve()
         candidate = (self._root / storage_key).resolve()
         if candidate != root_resolved and root_resolved not in candidate.parents:
-            raise ValueError(
-                f"storage key {storage_key!r} escapes artifact root"
-            )
+            raise ValueError(f"storage key {storage_key!r} escapes artifact root")
         return candidate
 
 

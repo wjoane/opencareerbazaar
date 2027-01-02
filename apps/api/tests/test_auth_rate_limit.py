@@ -20,7 +20,9 @@ class _Clock:
         self.now += timedelta(seconds=seconds)
 
 
-def _make_limiter(max_attempts: int = 3, window_seconds: int = 60) -> tuple[InMemoryFixedWindowLimiter, _Clock]:
+def _make_limiter(
+    max_attempts: int = 3, window_seconds: int = 60
+) -> tuple[InMemoryFixedWindowLimiter, _Clock]:
     clock = _Clock(datetime(2026, 1, 1, tzinfo=timezone.utc))
     limiter = InMemoryFixedWindowLimiter(
         max_attempts=max_attempts, window_seconds=window_seconds, now_fn=clock

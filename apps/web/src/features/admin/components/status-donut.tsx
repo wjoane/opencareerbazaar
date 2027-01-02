@@ -42,7 +42,10 @@ export function StatusDonut({
                 isAnimationActive={false}
               >
                 {slices.map((slice) => (
-                  <Cell key={slice.status} fill={statusColor(slice.status, mode)} />
+                  <Cell
+                    key={slice.status}
+                    fill={statusColor(slice.status, mode)}
+                  />
                 ))}
               </Pie>
               <Tooltip
@@ -70,7 +73,9 @@ export function StatusDonut({
               className="h-2.5 w-2.5 shrink-0 rounded-sm"
               style={{ background: statusColor(slice.status, mode) }}
             />
-            <span className="text-muted-foreground">{slice.status.replaceAll("_", " ")}</span>
+            <span className="text-muted-foreground">
+              {slice.status.replaceAll("_", " ")}
+            </span>
             <span className="ml-auto tabular-nums">{slice.count}</span>
           </li>
         ))}

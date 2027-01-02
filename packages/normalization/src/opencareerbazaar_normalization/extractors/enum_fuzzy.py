@@ -80,11 +80,13 @@ def _resolve_rules(field: EnumFieldMapping) -> list[_ResolvedRule]:
                 f"{normalized!r}; deduplicate or disambiguate the mapping."
             )
         seen[normalized] = source
-        rules.append(_ResolvedRule(
-            source_normalized=normalized,
-            source_original=source,
-            canonical=rule.canonical,
-        ))
+        rules.append(
+            _ResolvedRule(
+                source_normalized=normalized,
+                source_original=source,
+                canonical=rule.canonical,
+            )
+        )
     return rules
 
 
@@ -146,7 +148,9 @@ class EnumFuzzyMatcher:
         best: tuple[int, _ResolvedRule] | None = None
         for rule in self._rules:
             distance = bounded_distance(
-                candidate, rule.source_normalized, max_distance=self._max_l_dist,
+                candidate,
+                rule.source_normalized,
+                max_distance=self._max_l_dist,
             )
             if distance > self._max_l_dist:
                 continue

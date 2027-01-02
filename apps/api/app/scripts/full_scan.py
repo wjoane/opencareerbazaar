@@ -29,7 +29,11 @@ from typing import Sequence
 from opencareerbazaar_ingestion import load_portal_config
 from opencareerbazaar_shared.logging import get_logger
 
-from app.scripts._demo_utils import add_portal_filter_args, configure_logging, select_enabled_portals
+from app.scripts._demo_utils import (
+    add_portal_filter_args,
+    configure_logging,
+    select_enabled_portals,
+)
 from app.workers.ingestion_tasks import run_portal_full_discovery
 
 log = get_logger("ingestion", "general")

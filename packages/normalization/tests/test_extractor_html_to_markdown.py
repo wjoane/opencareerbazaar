@@ -24,8 +24,7 @@ def test_sanitizes_scripts_and_iframes() -> None:
     ext = HtmlToMarkdownExtractor()
     res = ext.extract(
         FieldStrategy(strategy="html_to_markdown", path="raw.description_html"),
-        _ctx({"description_html": "<p>safe</p><script>alert(1)</script>"
-                                 "<iframe src='x'></iframe>"}),
+        _ctx({"description_html": "<p>safe</p><script>alert(1)</script><iframe src='x'></iframe>"}),
     )
     assert res.found
     assert "alert" not in res.raw_value

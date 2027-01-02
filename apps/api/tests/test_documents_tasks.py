@@ -30,8 +30,12 @@ def stored(db: Session) -> tuple[Resume, UserProfile]:
     db.flush()
     profile = UserProfile(user_id=user.id, name="Main", status=ProfileStatus.EXTRACTING)
     resume = Resume(
-        user_id=user.id, original_filename="cv.pdf", content_type="application/pdf",
-        file_size_bytes=1, storage_key="k", parsed_text="Jane Doe, Engineer at Acme",
+        user_id=user.id,
+        original_filename="cv.pdf",
+        content_type="application/pdf",
+        file_size_bytes=1,
+        storage_key="k",
+        parsed_text="Jane Doe, Engineer at Acme",
         parse_status=ResumeParseStatus.PARSED,
     )
     db.add_all([profile, resume])
@@ -64,7 +68,8 @@ def test_success_appends_extraction_version(db: Session, stored) -> None:
     resume, profile = stored
     result = ProfileExtractionResult(profile=ProfileData(summary="Engineer"))
     extract_profile_callable(
-        resume_id=str(resume.id), profile_id=str(profile.id),
+        resume_id=str(resume.id),
+        profile_id=str(profile.id),
         session_factory=_session_factory(db),
         pipeline_factory=lambda: _FakePipeline(result),
     )
@@ -80,7 +85,8 @@ def test_permanent_failure_marks_profile_failed(db: Session, stored) -> None:
     resume, profile = stored
     result = ProfileExtractionResult(error="response was not a JSON object")
     extract_profile_callable(
-        resume_id=str(resume.id), profile_id=str(profile.id),
+        resume_id=str(resume.id),
+        profile_id=str(profile.id),
         session_factory=_session_factory(db),
         pipeline_factory=lambda: _FakePipeline(result),
     )
@@ -92,27 +98,23 @@ def test_transient_failure_marks_failed_and_reraises(db: Session, stored) -> Non
     resume, profile = stored
     with pytest.raises(CompletionError):
         extract_profile_callable(
-            resume_id=str(resume.id), profile_id=str(profile.id),
+            resume_id=str(resume.id),
+            profile_id=str(profile.id),
             session_factory=_session_factory(db),
-            pipeline_factory=lambda: _FakePipeline(
-                CompletionError("timeout", provider_status=503)
-            ),
+            pipeline_factory=lambda: _FakePipeline(CompletionError("timeout", provider_status=503)),
         )
     assert profile.status == ProfileStatus.EXTRACTION_FAILED
     assert db.query(ProfileVersion).count() == 0
 
 
-def test_transient_failure_keeps_extracting_while_a_retry_follows(
-    db: Session, stored
-) -> None:
+def test_transient_failure_keeps_extracting_while_a_retry_follows(db: Session, stored) -> None:
     resume, profile = stored
     with pytest.raises(CompletionError):
         extract_profile_callable(
-            resume_id=str(resume.id), profile_id=str(profile.id),
+            resume_id=str(resume.id),
+            profile_id=str(profile.id),
             session_factory=_session_factory(db),
-            pipeline_factory=lambda: _FakePipeline(
-                CompletionError("timeout", provider_status=503)
-            ),
+            pipeline_factory=lambda: _FakePipeline(CompletionError("timeout", provider_status=503)),
             will_retry=True,
         )
     assert profile.status == ProfileStatus.EXTRACTING
@@ -166,15 +168,14 @@ def test_missing_profile_writes_nothing_and_does_not_raise(db: Session, stored) 
     assert db.query(ProfileVersion).count() == 0
 
 
-def test_unparsed_resume_marks_failed_without_running_pipeline(
-    db: Session, stored
-) -> None:
+def test_unparsed_resume_marks_failed_without_running_pipeline(db: Session, stored) -> None:
     resume, profile = stored
     resume.parsed_text = None
     db.commit()
     result = ProfileExtractionResult(profile=ProfileData(summary="Engineer"))
     extract_profile_callable(
-        resume_id=str(resume.id), profile_id=str(profile.id),
+        resume_id=str(resume.id),
+        profile_id=str(profile.id),
         session_factory=_session_factory(db),
         pipeline_factory=lambda: _FakePipeline(result),
     )
@@ -182,15 +183,14 @@ def test_unparsed_resume_marks_failed_without_running_pipeline(
     assert db.query(ProfileVersion).count() == 0
 
 
-def test_soft_deleted_resume_marks_failed_without_running_pipeline(
-    db: Session, stored
-) -> None:
+def test_soft_deleted_resume_marks_failed_without_running_pipeline(db: Session, stored) -> None:
     resume, profile = stored
     resume.deleted_at = datetime.now(timezone.utc)
     db.commit()
     result = ProfileExtractionResult(profile=ProfileData(summary="Engineer"))
     extract_profile_callable(
-        resume_id=str(resume.id), profile_id=str(profile.id),
+        resume_id=str(resume.id),
+        profile_id=str(profile.id),
         session_factory=_session_factory(db),
         pipeline_factory=lambda: _FakePipeline(result),
     )
@@ -198,15 +198,14 @@ def test_soft_deleted_resume_marks_failed_without_running_pipeline(
     assert db.query(ProfileVersion).count() == 0
 
 
-def test_soft_deleted_profile_writes_nothing_and_does_not_raise(
-    db: Session, stored
-) -> None:
+def test_soft_deleted_profile_writes_nothing_and_does_not_raise(db: Session, stored) -> None:
     resume, profile = stored
     profile.deleted_at = datetime.now(timezone.utc)
     db.commit()
     result = ProfileExtractionResult(profile=ProfileData(summary="Engineer"))
     extract_profile_callable(
-        resume_id=str(resume.id), profile_id=str(profile.id),
+        resume_id=str(resume.id),
+        profile_id=str(profile.id),
         session_factory=_session_factory(db),
         pipeline_factory=lambda: _FakePipeline(result),
     )
@@ -251,7 +250,8 @@ def test_result_is_discarded_when_profile_was_closed_meanwhile(
 ) -> None:
     resume, profile = stored
     extract_profile_callable(
-        resume_id=str(resume.id), profile_id=str(profile.id),
+        resume_id=str(resume.id),
+        profile_id=str(profile.id),
         session_factory=_session_factory(db),
         pipeline_factory=lambda: _ClosingPipeline(db, profile, closing, _FakePipeline(result)),
     )
@@ -264,7 +264,8 @@ def test_already_finalized_profile_is_not_extracted(db: Session, stored) -> None
     profile.status = ProfileStatus.FINALIZED
     db.commit()
     extract_profile_callable(
-        resume_id=str(resume.id), profile_id=str(profile.id),
+        resume_id=str(resume.id),
+        profile_id=str(profile.id),
         session_factory=_session_factory(db),
         pipeline_factory=lambda: pytest.fail("pipeline must not run"),
     )

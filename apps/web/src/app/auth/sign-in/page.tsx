@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { SignInForm } from "@/features/auth/components/sign-in-form";
 import { Container } from "@/components/layout/container";
 import { Header } from "@/components/layout/header";
@@ -17,7 +18,9 @@ export default function Page() {
                 Enter your credentials to access OpenCareerBazaar
               </p>
             </div>
-            <SignInForm />
+            <Suspense>
+              <SignInForm />
+            </Suspense>
           </div>
         </Container>
       </main>

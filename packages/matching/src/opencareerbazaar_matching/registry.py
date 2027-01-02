@@ -69,9 +69,7 @@ def log_training_result(
                 "n_holdout": result.n_holdout,
             }
         )
-        mlflow.log_metrics(
-            {"holdout_mae": result.holdout_mae, "holdout_r2": result.holdout_r2}
-        )
+        mlflow.log_metrics({"holdout_mae": result.holdout_mae, "holdout_r2": result.holdout_r2})
         with tempfile.TemporaryDirectory() as tmp_dir:
             artifact_path = os.path.join(tmp_dir, _ARTIFACT_FILE)
             with open(artifact_path, "wb") as handle:

@@ -54,7 +54,10 @@ export function toStatusSlices(counts: Record<string, number>): StatusSlice[] {
     .sort(([a], [b]) => {
       const ia = STATUS_ORDER.indexOf(a);
       const ib = STATUS_ORDER.indexOf(b);
-      return (ia === -1 ? STATUS_ORDER.length : ia) - (ib === -1 ? STATUS_ORDER.length : ib);
+      return (
+        (ia === -1 ? STATUS_ORDER.length : ia) -
+        (ib === -1 ? STATUS_ORDER.length : ib)
+      );
     })
     .map(([status, count]) => ({ status, count }));
 }

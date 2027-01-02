@@ -310,9 +310,7 @@ def test_merge_creates_and_resets_cluster_enhancer_outbox(session) -> None:
 
     assert cluster_id is not None
     outbox = session.execute(
-        select(enh_models.EnhancerJob).where(
-            enh_models.EnhancerJob.cluster_id == cluster_id
-        )
+        select(enh_models.EnhancerJob).where(enh_models.EnhancerJob.cluster_id == cluster_id)
     ).scalar_one()
     assert outbox.status == enh_models.EnhancerJobStatus.QUEUED
 

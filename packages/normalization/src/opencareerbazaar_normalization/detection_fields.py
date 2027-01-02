@@ -5,6 +5,7 @@ Runs the existing extractor strategies for ``company_name`` / ``apply_url`` /
 a model call before deciding whether to skip normalization entirely. Pure and
 SQLAlchemy-free, matching the package boundary.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -51,9 +52,7 @@ def extract_detection_fields(
     )
 
 
-def _first_non_llm(
-    field: str, config: FieldMappingConfig, ctx: ExtractorContext
-) -> str | None:
+def _first_non_llm(field: str, config: FieldMappingConfig, ctx: ExtractorContext) -> str | None:
     for spec in config.fields.get(field, []):
         extractor = _NON_LLM.get(spec.strategy)
         if extractor is None:

@@ -112,9 +112,7 @@ class LlmMatchScorer:
             }
         )
         model = template.model or self._model
-        text = self._client.complete_text(
-            model=model, prompt=prompt, timeout_seconds=self._timeout
-        )
+        text = self._client.complete_text(model=model, prompt=prompt, timeout_seconds=self._timeout)
 
         parsed = parse_json_object(text or "")
         if parsed is None:

@@ -41,7 +41,13 @@ export function ScoreBreakdown({
   );
 }
 
-function SubscoreBar({ label, value }: { label: string; value: number | null }) {
+function SubscoreBar({
+  label,
+  value,
+}: {
+  label: string;
+  value: number | null;
+}) {
   const pct = value === null ? 0 : Math.round(value * 100);
   return (
     <div className="flex items-center gap-2 text-xs">

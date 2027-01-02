@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 
 import { FinalizeDialog } from "@/features/profile/components/finalize-dialog";
 
-function renderDialog(overrides: Partial<Parameters<typeof FinalizeDialog>[0]> = {}) {
+function renderDialog(
+  overrides: Partial<Parameters<typeof FinalizeDialog>[0]> = {},
+) {
   const onConfirm = vi.fn();
   const onOpenChange = vi.fn();
   render(
@@ -32,13 +34,17 @@ describe("<FinalizeDialog>", () => {
     const disclosure = screen.getByText(/external llm providers/i);
     expect(disclosure).toBeInTheDocument();
     expect(disclosure.textContent).toMatch(/redacted/i);
-    expect(disclosure.textContent).toMatch(/name, email, phone number, and links/i);
+    expect(disclosure.textContent).toMatch(
+      /name, email, phone number, and links/i,
+    );
     expect(disclosure.textContent).toMatch(/free-llm pool/i);
   });
 
   it("confirms only via the finalize button and cancels via the cancel button", async () => {
     const { onConfirm, onOpenChange } = renderDialog();
-    await userEvent.click(screen.getByRole("button", { name: /finalize profile/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /finalize profile/i }),
+    );
     expect(onConfirm).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
     expect(onOpenChange).toHaveBeenCalledWith(false);

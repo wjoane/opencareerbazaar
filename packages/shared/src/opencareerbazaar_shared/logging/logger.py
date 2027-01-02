@@ -36,7 +36,9 @@ class Logger:
         ctx = redact(ctx)
         self._log.bind(
             domain=self._domain or current_domain(),
-            correlationId=get_correlation_id(), context=ctx, exc=exc
+            correlationId=get_correlation_id(),
+            context=ctx,
+            exc=exc,
         ).log(level.name, message)
 
     def trace(self, message: str, *, exc: BaseException | None = None, **context: Any) -> None:

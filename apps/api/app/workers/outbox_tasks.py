@@ -211,7 +211,8 @@ def _drain_one(
             except Exception:  # noqa: BLE001
                 log.warn(
                     "outbox redrive enqueue failed; row will be retried next tick",
-                    outbox=spec.label, task_id=task_id,
+                    outbox=spec.label,
+                    task_id=task_id,
                 )
     return len(task_ids)
 
@@ -229,30 +230,30 @@ def drain_stalled_outboxes_callable(
     session_factory = session_factory or get_session_factory()
     now = now or _utcnow()
     stale_after = (
-        settings.outbox_stale_after_seconds
-        if stale_after_seconds is None
-        else stale_after_seconds
+        settings.outbox_stale_after_seconds if stale_after_seconds is None else stale_after_seconds
     )
-    max_attempts = (
-        settings.outbox_drain_max_attempts if max_attempts is None else max_attempts
-    )
-    batch_size = (
-        settings.outbox_drain_batch_size if batch_size is None else batch_size
-    )
+    max_attempts = settings.outbox_drain_max_attempts if max_attempts is None else max_attempts
+    batch_size = settings.outbox_drain_batch_size if batch_size is None else batch_size
     cutoff = now - timedelta(seconds=stale_after)
 
     counts: dict[str, int] = {}
     with session_factory() as s:
         for spec in _OUTBOX_SPECS:
             counts[spec.label] = _drain_one(
-                s, spec, now=now, cutoff=cutoff,
-                max_attempts=max_attempts, batch_size=batch_size, enqueue=enqueue,
+                s,
+                spec,
+                now=now,
+                cutoff=cutoff,
+                max_attempts=max_attempts,
+                batch_size=batch_size,
+                enqueue=enqueue,
             )
 
     total = sum(counts.values())
     if total:
         log.info(
-            "outbox drain redriven", total=total,
+            "outbox drain redriven",
+            total=total,
             normalizer_jobs=counts["normalizer_jobs"],
             dedup_jobs=counts["dedup_jobs"],
             enhancer_jobs=counts["enhancer_jobs"],

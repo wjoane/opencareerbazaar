@@ -5,6 +5,7 @@ FOR UPDATE SKIP LOCKED, leases them (status=in_progress + lease), and calls
 ``send(job_id)`` (scrape_listing.delay). Only kind='remote' jobs are gated by
 per-portal concurrency + requests/minute; kind='spool' jobs are ungated.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -58,8 +59,13 @@ class ScrapeDispatchService:
     _loggers: dict[str, Logger] = {}
 
     def __init__(
-        self, *, session_factory: sessionmaker[Session], send: Callable[[uuid.UUID], None],
-        clock: Callable[[], datetime] = _utcnow, lease_seconds: int = 600, batch_size: int = 50,
+        self,
+        *,
+        session_factory: sessionmaker[Session],
+        send: Callable[[uuid.UUID], None],
+        clock: Callable[[], datetime] = _utcnow,
+        lease_seconds: int = 600,
+        batch_size: int = 50,
     ) -> None:
         self._sf = session_factory
         self._send = send
@@ -87,8 +93,9 @@ class ScrapeDispatchService:
         """Wait before the next remote job: the batch cooldown, at least one spacing."""
         with self._sf() as session:
             release_at = session.scalar(
-                select(IngestionPortal.next_remote_release_at)
-                .where(IngestionPortal.portal_id == portal.id)
+                select(IngestionPortal.next_remote_release_at).where(
+                    IngestionPortal.portal_id == portal.id
+                )
             )
         spacing = request_spacing_seconds(portal)
         if release_at is None:
@@ -111,8 +118,7 @@ class ScrapeDispatchService:
     def _dispatch_spool(self) -> int:
         now = self._clock()
         with self._sf() as session:
-            stmt = eligible_spool_query(limit=self._batch_size).where(
-                ScrapeJob.available_at <= now)
+            stmt = eligible_spool_query(limit=self._batch_size).where(ScrapeJob.available_at <= now)
             ids = list(session.scalars(stmt))
             self._lease(session, ids, now)
             session.commit()
@@ -133,12 +139,16 @@ class ScrapeDispatchService:
             ).scalar_one_or_none()
             if portal_row is None:
                 return 0
-            if portal_row.next_remote_release_at is not None \
-                    and _as_utc(portal_row.next_remote_release_at) > now:
+            if (
+                portal_row.next_remote_release_at is not None
+                and _as_utc(portal_row.next_remote_release_at) > now
+            ):
                 plog.debug("portal skipped (rate-limited)", portal_id=portal.id)
                 return 0
             in_flight_count = session.scalar(
-                select(func.count()).select_from(ScrapeJob).where(
+                select(func.count())
+                .select_from(ScrapeJob)
+                .where(
                     ScrapeJob.portal_uid == portal_row.id,
                     ScrapeJob.kind == "remote",
                     ScrapeJob.status == "in_progress",
@@ -146,11 +156,15 @@ class ScrapeDispatchService:
             )
             slots = max(0, portal.rate_limit.concurrency - in_flight_count)
             if slots == 0:
-                plog.debug("portal skipped (concurrency full)", portal_id=portal.id,
-                           in_flight=in_flight_count)
+                plog.debug(
+                    "portal skipped (concurrency full)",
+                    portal_id=portal.id,
+                    in_flight=in_flight_count,
+                )
                 return 0
             stmt = eligible_remote_query(portal_uid=portal_row.id, limit=slots).where(
-                ScrapeJob.available_at <= now)
+                ScrapeJob.available_at <= now
+            )
             ids = list(session.scalars(stmt))
             self._lease(session, ids, now)
             if ids:
@@ -167,9 +181,13 @@ class ScrapeDispatchService:
         if not ids:
             return
         session.execute(
-            update(ScrapeJob).where(ScrapeJob.id.in_(ids)).values(
-                status="in_progress", locked_by="dispatcher",
-                lease_expires_at=now + timedelta(seconds=self._lease_seconds), started_at=now,
+            update(ScrapeJob)
+            .where(ScrapeJob.id.in_(ids))
+            .values(
+                status="in_progress",
+                locked_by="dispatcher",
+                lease_expires_at=now + timedelta(seconds=self._lease_seconds),
+                started_at=now,
             )
         )
 

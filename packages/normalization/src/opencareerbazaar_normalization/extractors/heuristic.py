@@ -39,19 +39,26 @@ class HeuristicExtractor:
         heuristic_id = spec.value
         if not isinstance(heuristic_id, str) or heuristic_id not in _HEURISTICS:
             return ExtractionResult(
-                found=False, strategy=self.name,
+                found=False,
+                strategy=self.name,
                 error=f"unknown heuristic {heuristic_id!r}; allowed: {sorted(_HEURISTICS)}",
             )
         if not spec.path:
-            return ExtractionResult(found=False, strategy=self.name,
-                                    error="heuristic strategy requires 'path'")
+            return ExtractionResult(
+                found=False, strategy=self.name, error="heuristic strategy requires 'path'"
+            )
         haystack = _resolve_path(spec.path, ctx)
         if not isinstance(haystack, str):
-            return ExtractionResult(found=False, strategy=self.name,
-                                    source_path=spec.path,
-                                    error=f"path {spec.path!r} did not resolve to a string")
+            return ExtractionResult(
+                found=False,
+                strategy=self.name,
+                source_path=spec.path,
+                error=f"path {spec.path!r} did not resolve to a string",
+            )
         value = _HEURISTICS[heuristic_id](haystack)
         return ExtractionResult(
-            found=value is not None, raw_value=value, strategy=self.name,
+            found=value is not None,
+            raw_value=value,
+            strategy=self.name,
             source_path=f"heuristic:{heuristic_id} on {spec.path}",
         )

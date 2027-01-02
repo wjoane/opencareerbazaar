@@ -70,7 +70,8 @@ class NormalizationPipeline:
     """Stateless orchestrator. Construct once, run many."""
 
     def __init__(
-        self, *,
+        self,
+        *,
         normalizer_version: str,
         enum_fuzzy_defaults: EnumFuzzyDefaults | None = None,
         completion_client: CompletionClient | None = None,
@@ -90,7 +91,10 @@ class NormalizationPipeline:
         }
 
     def run(
-        self, *, envelope: dict[str, Any], config: FieldMappingConfig,
+        self,
+        *,
+        envelope: dict[str, Any],
+        config: FieldMappingConfig,
         company_name: str | None = None,
     ) -> NormalizedJobVersion:
         """Normalize one listing; all its log lines go to the listing's portal.
@@ -100,12 +104,13 @@ class NormalizationPipeline:
         which would give the job a different fingerprint than its aggregator copy.
         """
         with portal_log_scope(envelope["portal_id"]):
-            return self._normalize(
-                envelope=envelope, config=config, company_name=company_name
-            )
+            return self._normalize(envelope=envelope, config=config, company_name=company_name)
 
     def _normalize(
-        self, *, envelope: dict[str, Any], config: FieldMappingConfig,
+        self,
+        *,
+        envelope: dict[str, Any],
+        config: FieldMappingConfig,
         company_name: str | None,
     ) -> NormalizedJobVersion:
         raw = envelope.get("raw") or {}
@@ -121,40 +126,45 @@ class NormalizationPipeline:
             for field, mapping in config.enum_mappings.items()
         }
         enum_mapping_per_field: dict[str, EnumMappingExtractor] = {
-            field: EnumMappingExtractor(matcher)
-            for field, matcher in matchers.items()
+            field: EnumMappingExtractor(matcher) for field, matcher in matchers.items()
         }
 
         for field, strategies in config.fields.items():
             result, attempts = self._try_strategies(
-                field, strategies, ctx, enum_mapping_per_field,
+                field,
+                strategies,
+                ctx,
+                enum_mapping_per_field,
             )
             meta[field] = {
                 "strategy": result.strategy,
                 "raw_value": _shorten(result.raw_value),
                 "source_path": result.source_path,
-                "validation_status":
-                    ValidationStatus.VALID.value if result.found
-                    else ValidationStatus.MISSING.value,
+                "validation_status": ValidationStatus.VALID.value
+                if result.found
+                else ValidationStatus.MISSING.value,
                 "attempts": attempts,
                 "processed_at": datetime.now(tz=timezone.utc).isoformat(),
             }
             if result.found:
                 extracted[field] = result.raw_value
             else:
-                errors.append(ExtractionError(
-                    field=field,
-                    strategies_attempted=[s.strategy for s in strategies],
-                    reason=result.error or "no strategy matched",
-                ))
+                errors.append(
+                    ExtractionError(
+                        field=field,
+                        strategies_attempted=[s.strategy for s in strategies],
+                        reason=result.error or "no strategy matched",
+                    )
+                )
 
         meta["_meta"] = {"normalizer_version": self._version}
 
         assembled = self._assemble(
             envelope=envelope, extracted=extracted, company_name=company_name
         )
-        self._validate(meta=meta, assembled=assembled, errors=errors,
-                       extracted=extracted, config=config)
+        self._validate(
+            meta=meta, assembled=assembled, errors=errors, extracted=extracted, config=config
+        )
         partial = bool(errors)
 
         nv = NormalizedJobVersion(
@@ -211,10 +221,10 @@ class NormalizationPipeline:
             fingerprint_hash=compute_fingerprint(
                 title=assembled["title"],
                 company_name=assembled["company_name"],
-                primary_country=(assembled["locations"][0].country_iso2
-                                  if assembled["locations"] else None),
-                primary_city=(assembled["locations"][0].city
-                               if assembled["locations"] else None),
+                primary_country=(
+                    assembled["locations"][0].country_iso2 if assembled["locations"] else None
+                ),
+                primary_city=(assembled["locations"][0].city if assembled["locations"] else None),
                 salary_min=assembled["salary_min"],
                 salary_max=assembled["salary_max"],
                 salary_currency=assembled["salary_currency"],
@@ -222,10 +232,10 @@ class NormalizationPipeline:
             fingerprint_loose=compute_loose_fingerprint(
                 title=assembled["title"],
                 company_name=assembled["company_name"],
-                primary_country=(assembled["locations"][0].country_iso2
-                                  if assembled["locations"] else None),
-                primary_city=(assembled["locations"][0].city
-                               if assembled["locations"] else None),
+                primary_country=(
+                    assembled["locations"][0].country_iso2 if assembled["locations"] else None
+                ),
+                primary_city=(assembled["locations"][0].city if assembled["locations"] else None),
             ),
         )
 
@@ -240,8 +250,10 @@ class NormalizationPipeline:
             )
         else:
             fields_ok = sum(
-                1 for v in meta.values()
-                if isinstance(v, dict) and v.get("validation_status") == ValidationStatus.VALID.value
+                1
+                for v in meta.values()
+                if isinstance(v, dict)
+                and v.get("validation_status") == ValidationStatus.VALID.value
             )
             log.info(
                 "normalization complete",
@@ -269,19 +281,23 @@ class NormalizationPipeline:
                 else self._strategies.get(spec.strategy)
             )
             if extractor is None:
-                res = ExtractionResult(found=False, strategy=spec.strategy,
-                                       error=f"unknown strategy {spec.strategy!r}")
+                res = ExtractionResult(
+                    found=False, strategy=spec.strategy, error=f"unknown strategy {spec.strategy!r}"
+                )
             else:
                 res = extractor.extract(spec, ctx)
             outcome = _classify(res)
-            log.trace("field extraction attempt",
-                      field=field, strategy=spec.strategy, outcome=outcome)
-            attempts.append({
-                "strategy": spec.strategy,
-                "source_path": res.source_path,
-                "outcome": outcome,
-                "error": res.error,
-            })
+            log.trace(
+                "field extraction attempt", field=field, strategy=spec.strategy, outcome=outcome
+            )
+            attempts.append(
+                {
+                    "strategy": spec.strategy,
+                    "source_path": res.source_path,
+                    "outcome": outcome,
+                    "error": res.error,
+                }
+            )
             if outcome == "ok":
                 return res, attempts
             last = res
@@ -296,13 +312,14 @@ class NormalizationPipeline:
         return last, attempts
 
     def _assemble(
-        self, *, envelope: dict[str, Any], extracted: dict[str, Any],
+        self,
+        *,
+        envelope: dict[str, Any],
+        extracted: dict[str, Any],
         company_name: str | None,
     ) -> dict[str, Any]:
         """Apply transformers + normalizers, return the dict consumed by the contract."""
-        raw_company_name = (
-            company_name or extracted.get("company_name") or extracted.get("company")
-        )
+        raw_company_name = company_name or extracted.get("company_name") or extracted.get("company")
         raw_locations = extracted.get("primary_location")
         country_hint = "BE" if envelope.get("portal_id") == "actiris-brussels" else None
 
@@ -328,9 +345,8 @@ class NormalizationPipeline:
                 raw_max=extracted.get("salary_max_raw"),
                 currency_code=extracted.get("salary_currency_raw"),
                 currency_symbol="€" if envelope.get("portal_id") == "actiris-brussels" else None,
-                period_hint=extracted.get("salary_period_raw") or (
-                    "hourly" if envelope.get("portal_id") == "actiris-brussels" else None
-                ),
+                period_hint=extracted.get("salary_period_raw")
+                or ("hourly" if envelope.get("portal_id") == "actiris-brussels" else None),
             )
 
         languages = []
@@ -339,15 +355,11 @@ class NormalizationPipeline:
 
         emp_type = extracted.get("employment_type")
         emp_enum = (
-            EmploymentType(emp_type)
-            if emp_type in {e.value for e in EmploymentType}
-            else None
+            EmploymentType(emp_type) if emp_type in {e.value for e in EmploymentType} else None
         )
         ct_value = extracted.get("contract_term")
         contract_term = (
-            ContractTerm(ct_value)
-            if ct_value in {c.value for c in ContractTerm}
-            else None
+            ContractTerm(ct_value) if ct_value in {c.value for c in ContractTerm} else None
         )
 
         assembled: dict[str, Any] = {
@@ -384,7 +396,6 @@ class NormalizationPipeline:
         if assembled["skills"] is None:
             assembled["skills"] = to_skill_list(assembled["skills_raw"])
         return assembled
-
 
     def _validate(  # noqa: PLR0913
         self,
@@ -433,14 +444,14 @@ class NormalizationPipeline:
             if invalid_reason is not None:
                 meta[field]["validation_status"] = ValidationStatus.INVALID.value
                 strategies = config.fields.get(field, [])
-                errors.append(ExtractionError(
-                    field=field,
-                    strategies_attempted=[s.strategy for s in strategies] or [
-                        meta[field].get("strategy", "(none)")
-                    ],
-                    reason=invalid_reason,
-                ))
-
+                errors.append(
+                    ExtractionError(
+                        field=field,
+                        strategies_attempted=[s.strategy for s in strategies]
+                        or [meta[field].get("strategy", "(none)")],
+                        reason=invalid_reason,
+                    )
+                )
 
     @staticmethod
     def _ensure_derived_meta(

@@ -21,6 +21,7 @@ Revises: 0017_matching_scores_outbox
 Create Date: 2026-07-13 00:00:00.000000
 
 """
+
 from __future__ import annotations
 
 from typing import Sequence, Union
@@ -47,9 +48,7 @@ def upgrade() -> None:
         sa.Column("feature_extractor", sa.String(), nullable=False),
         sa.Column("mlflow_run_id", sa.String(), nullable=True),
         sa.Column("mlflow_model_uri", sa.String(), nullable=True),
-        sa.Column(
-            "label_count", sa.Integer(), nullable=False, server_default=sa.text("0")
-        ),
+        sa.Column("label_count", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column(
             "feedback_label_count",
             sa.Integer(),
@@ -63,9 +62,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
-        sa.ForeignKeyConstraint(
-            ["profile_id"], ["user_profiles.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["profile_id"], ["user_profiles.id"], ondelete="CASCADE"),
     )
     op.create_index(
         "uq_match_models_active_per_profile",
@@ -93,8 +90,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     with op.batch_alter_table("match_scores", schema=None) as batch_op:
         batch_op.drop_column("model_version_id")
-    op.drop_index(
-        "uq_match_models_active_per_profile", table_name="match_models"
-    )
+    op.drop_index("uq_match_models_active_per_profile", table_name="match_models")
     op.drop_table("match_models")
     match_model_status.drop(op.get_bind(), checkfirst=True)

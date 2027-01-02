@@ -95,9 +95,7 @@ def _passthrough_policy(portal, http):
 
 def _wire_http() -> FakeHttpClient:
     http = FakeHttpClient()
-    http.register_json(
-        "https://api.lever.co/v0/postings/integration-test?mode=json", _BOARD
-    )
+    http.register_json("https://api.lever.co/v0/postings/integration-test?mode=json", _BOARD)
     for item in _BOARD:
         http.register_json(
             f"https://api.lever.co/v0/postings/integration-test/{item['id']}?mode=json",
@@ -112,9 +110,7 @@ def s3_settings() -> dict[str, object]:
         "endpoint_url": os.environ.get("S3_ENDPOINT_URL"),
         "region_name": os.environ.get("S3_REGION", "us-east-1"),
         "aws_access_key_id": os.environ.get("S3_ACCESS_KEY_ID", "minioadmin"),
-        "aws_secret_access_key": os.environ.get(
-            "S3_SECRET_ACCESS_KEY", "minioadmin"
-        ),
+        "aws_secret_access_key": os.environ.get("S3_SECRET_ACCESS_KEY", "minioadmin"),
         "use_ssl": os.environ.get("S3_USE_SSL", "false").lower() == "true",
         "bucket": os.environ.get("S3_BUCKET_RAW", "opencareerbazaar-raw"),
         "prefix": os.environ.get("INGESTION_ARTIFACT_PREFIX", "ingestion"),
@@ -233,9 +229,7 @@ def test_full_run_persists_to_postgres_and_minio(
 
         with session_factory() as session:
             portal_row = session.execute(
-                select(IngestionPortal).where(
-                    IngestionPortal.portal_id == _PORTAL_ID
-                )
+                select(IngestionPortal).where(IngestionPortal.portal_id == _PORTAL_ID)
             ).scalar_one()
             run_rows = session.scalars(
                 select(IngestionRun).where(IngestionRun.portal_uid == portal_row.id)
@@ -245,23 +239,17 @@ def test_full_run_persists_to_postgres_and_minio(
             assert run_rows[0].listings_enqueued == 2
 
             listing_rows = session.scalars(
-                select(SourceListingRef).where(
-                    SourceListingRef.portal_uid == portal_row.id
-                )
+                select(SourceListingRef).where(SourceListingRef.portal_uid == portal_row.id)
             ).all()
             assert {r.external_id for r in listing_rows} == {"int-1", "int-2"}
 
             snap_rows = session.scalars(
-                select(RawListingSnapshot).where(
-                    RawListingSnapshot.portal_uid == portal_row.id
-                )
+                select(RawListingSnapshot).where(RawListingSnapshot.portal_uid == portal_row.id)
             ).all()
             assert len(snap_rows) == 2
 
             norm_rows = session.scalars(
-                select(NormalizerJob).where(
-                    NormalizerJob.portal_uid == portal_row.id
-                )
+                select(NormalizerJob).where(NormalizerJob.portal_uid == portal_row.id)
             ).all()
             assert len(norm_rows) == 2
 
@@ -286,6 +274,7 @@ def test_celery_task_callable_runs_end_to_end(
 
     from app.core.config import settings
     from app.db import session as db_session
+
     monkeypatch.setattr(settings, "portals_config_path", str(cfg_path))
     # scrape_listing's _portal_id_for_job() reaches for the module-level
     # get_session_factory() singleton directly rather than going through
@@ -317,6 +306,7 @@ def test_celery_task_callable_runs_end_to_end(
     )
 
     import app.workers.ingestion_tasks as tasks
+
     monkeypatch.setattr(tasks, "build_discovery_service", lambda: discovery_svc)
     monkeypatch.setattr(tasks, "build_scrape_worker", lambda **_: worker_svc)
 
@@ -346,13 +336,9 @@ def test_celery_task_callable_runs_end_to_end(
 
         with session_factory() as session:
             portal_row = session.execute(
-                select(IngestionPortal).where(
-                    IngestionPortal.portal_id == _PORTAL_ID
-                )
+                select(IngestionPortal).where(IngestionPortal.portal_id == _PORTAL_ID)
             ).scalar_one()
             snap_rows = session.scalars(
-                select(RawListingSnapshot).where(
-                    RawListingSnapshot.portal_uid == portal_row.id
-                )
+                select(RawListingSnapshot).where(RawListingSnapshot.portal_uid == portal_row.id)
             ).all()
             assert len(snap_rows) == 2

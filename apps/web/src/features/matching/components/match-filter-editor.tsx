@@ -7,7 +7,11 @@ import type { ClusterFilters } from "@/features/jobs/api";
 import { FilterFields } from "@/features/jobs/components/filter-form";
 import { validateFilters } from "@/features/jobs/filter-schema";
 
-import { useDeleteMatchFilter, useMatchFilter, usePutMatchFilter } from "../hooks";
+import {
+  useDeleteMatchFilter,
+  useMatchFilter,
+  usePutMatchFilter,
+} from "../hooks";
 
 /**
  * Editor for a finalized profile's persisted match filter. Loads the saved
@@ -22,7 +26,9 @@ export function MatchFilterEditor({ profileId }: { profileId: string }) {
   const [draft, setDraft] = useState<ClusterFilters | null>(null);
 
   if (filterQuery.isPending) {
-    return <p className="text-sm text-muted-foreground">Loading match filter…</p>;
+    return (
+      <p className="text-sm text-muted-foreground">Loading match filter…</p>
+    );
   }
   if (filterQuery.isError) {
     return (
@@ -39,7 +45,10 @@ export function MatchFilterEditor({ profileId }: { profileId: string }) {
   const busy = saveMutation.isPending || clearMutation.isPending;
 
   return (
-    <section aria-label="Match filter" className="space-y-4 rounded-md border p-4">
+    <section
+      aria-label="Match filter"
+      className="space-y-4 rounded-md border p-4"
+    >
       <div>
         <h3 className="font-semibold">Match filter</h3>
         <p className="text-sm text-muted-foreground">
@@ -50,11 +59,7 @@ export function MatchFilterEditor({ profileId }: { profileId: string }) {
         </p>
       </div>
       <div className="space-y-6">
-        <FilterFields
-          filters={filters}
-          errors={errors}
-          onChange={setDraft}
-        />
+        <FilterFields filters={filters} errors={errors} onChange={setDraft} />
       </div>
       <div className="flex items-center gap-2">
         <Button
@@ -70,7 +75,10 @@ export function MatchFilterEditor({ profileId }: { profileId: string }) {
           disabled={busy || (saved === null && draft === null)}
           onClick={() => {
             if (saved === null) setDraft(null);
-            else clearMutation.mutate(undefined, { onSuccess: () => setDraft(null) });
+            else
+              clearMutation.mutate(undefined, {
+                onSuccess: () => setDraft(null),
+              });
           }}
         >
           {clearMutation.isPending ? "Clearing…" : "Clear filter"}
