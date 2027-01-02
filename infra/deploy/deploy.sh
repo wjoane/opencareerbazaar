@@ -168,6 +168,7 @@ wait_until_healthy() {
 check_workers() {
   local name deadline=$((SECONDS + health_timeout))
   for name in worker scraper-worker; do
+    # shellcheck disable=SC2016  # expands in the container
     until compose "$commit" exec -T "$name" sh -c \
       'celery -A app.workers.celery_app inspect ping --destination "celery@$(hostname)"'; do
       [ "$SECONDS" -lt "$deadline" ] || return 1
