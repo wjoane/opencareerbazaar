@@ -4,9 +4,8 @@
 The canonical implementation lives in ``apps/api/app/scripts/dedup_demo.py``
 and is invoked inside the API container via
 ``python -m app.scripts.dedup_demo``. This shim is kept so existing
-callers — including ``tests/integration/test_dedup_e2e.py`` — that run
-the script directly from the host continue to work without an import
-path rewrite.
+callers that run the script directly from the host continue to work
+without an import path rewrite.
 
 Usage from the repo root:
 

@@ -367,6 +367,9 @@ def test_demo_flow_chains_ingestion_normalization_dedup_enhancement(
             "dedup_demo did not assign cluster_id to every completed Job"
         )
         cluster_ids = [job.cluster_id for job in jobs]
+        for cluster_id in set(cluster_ids):
+            cluster = s.get_one(cluster_models.JobCluster, cluster_id)
+            assert cluster.member_count == cluster_ids.count(cluster_id)
 
         # dedup_demo hands off to enhancement: one queued enhancer_jobs row
         # per cluster it (re)merged.
