@@ -1,6 +1,6 @@
 """Tests of the deployment scripts in infra/deploy with a fake docker and a fake age.
 
-They need bash, git and Python only: ``make test-deploy``.
+They need Linux with bash, git, flock, GNU df and Python: ``make test-deploy``.
 """
 
 import fcntl
@@ -199,6 +199,16 @@ class DeployTest(unittest.TestCase):
         self.assert_unchanged(result)
         self.assertIn(": POSTGRES_PASSWORD, LITELLM_MASTER_KEY (public", result.stdout)
 
+    def test_example_password_with_a_comment_is_refused(self) -> None:
+        self.deploy_old_first()
+        secrets = self.secrets.replace(
+            "POSTGRES_PASSWORD=generated", "POSTGRES_PASSWORD=opencareerbazaar # change me", 1
+        )
+        (self.home / "config" / ".secrets").write_text(secrets)
+        result = self.deploy(self.new)
+        self.assert_unchanged(result)
+        self.assertIn(": POSTGRES_PASSWORD (public", result.stdout)
+
     def test_wrong_key_changes_nothing(self) -> None:
         self.deploy_old_first()
         self.assert_unchanged(self.deploy(self.new, key="wrong"))
@@ -214,8 +224,15 @@ class DeployTest(unittest.TestCase):
         self.assertIn("The previous version is running again", result.stdout)
         self.assertEqual(self.current(), self.old)
         self.assertFalse(self.closed())
-        self.assertTrue(self.calls(f"{self.old[:7]} compose"))
-        self.assertTrue(self.calls("up -d --no-deps scheduler"))
+        lines = self.calls_file.read_text().splitlines()
+        started = [
+            line.partition(" up -d --no-deps ")[2]
+            for line in lines
+            if line.startswith(self.old[:7]) and " up -d --no-deps " in line
+        ]
+        self.assertEqual(
+            started[-3:], ["litellm mlflow api web", "worker scraper-worker", "scheduler"]
+        )
         self.assert_no_secrets_left()
 
     def test_failure_before_the_migration_keeps_the_databases(self) -> None:
@@ -242,6 +259,16 @@ class DeployTest(unittest.TestCase):
         self.assertTrue(self.closed())
         self.assertEqual(self.calls("litellm mlflow api web"), [])
         self.assertEqual(len(list((self.home / "dumps").glob(f"*{self.new}/*.dump"))), 3)
+
+    def test_failed_worker_start_while_going_back_keeps_the_site_closed(self) -> None:
+        self.deploy_old_first()
+        old, new = self.old[:7], self.new[:7]
+        result = self.deploy(
+            self.new, fail=f"{new} .*alembic upgrade|{old} .*up -d --no-deps worker"
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("GOING BACK FAILED TOO", result.stdout)
+        self.assertTrue(self.closed())
 
     def test_failed_first_deployment_keeps_the_site_closed(self) -> None:
         result = self.deploy(self.new, fail="alembic upgrade")

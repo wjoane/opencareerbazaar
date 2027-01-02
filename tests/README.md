@@ -8,7 +8,7 @@ This folder contains cross-service and integration tests.
 - Frontend tests: `apps/web`.
 - Integration tests: `tests/integration`.
 - Deployment scripts: `tests/deploy`, with a fake Docker. `make test-deploy` runs them on
-  this machine and needs only bash, git and Python.
+  this machine and needs Linux with bash, git, flock, GNU df and Python.
 - AI evaluation tests: add under `tests/evals` when prompt and RAG workflows are implemented.
 
 ## Docker usage

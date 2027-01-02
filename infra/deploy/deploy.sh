@@ -40,8 +40,12 @@ compose() {
 
 # --- settings -----------------------------------------------------------------
 
+# Reads a value as Compose does: without quotes, and without a comment after it.
 value_of() { # file, name
-  sed -n "s/^$2=//p" "$1" | tail -n 1 | sed -E "s/^'(.*)'\$/\1/; s/^\"(.*)\"\$/\1/"
+  sed -n "s/^$2=//p" "$1" | tail -n 1 | sed -E \
+    -e "s/^[[:space:]]*'([^']*)'.*/\1/; t" \
+    -e 's/^[[:space:]]*"([^"]*)".*/\1/; t' \
+    -e 's/[[:space:]]+#.*//; s/^[[:space:]]+//; s/[[:space:]]+$//'
 }
 
 names_in() {
@@ -207,8 +211,9 @@ restart_previous() {
   start_data_services "$previous"
   start_site "$previous"
   wait_until_healthy "$previous"
-  open_site
+  # Last, because the message for a failed recovery says that the site is closed.
   start_workers "$previous"
+  open_site
 }
 
 restore_previous() {

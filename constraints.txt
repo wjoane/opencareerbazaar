@@ -1,6 +1,7 @@
 # Exact versions of the Python dependencies of the running application. Tools for tests
 # and checks are in constraints-dev.txt. apps/api/Dockerfile uses both files.
-# To update: remove the lines to change, rebuild the image, compare both files with
+# To update: remove the version after the names to change, but keep the names, because the
+# image installs this list without looking up dependencies. Rebuild it, compare both files with
 #   pip freeze --exclude-editable
 # from the new image, and run all tests.
 aiohappyeyeballs==2.7.1

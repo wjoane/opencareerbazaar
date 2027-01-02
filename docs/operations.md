@@ -174,12 +174,20 @@ The workflow output says which case it is:
 | `The site was not changed` | Settings, download or disk space | Fix the cause, re-run |
 | `The previous version is running again` | The new version failed and was rolled back | Read the log, fix it in a pull request |
 | `FAILED after reopening` | The site works, but a worker does not | Check `docker ps` and the worker logs |
-| `GOING BACK FAILED TOO` | The maintenance page is on, nobody can use the site | Restore by hand, see below |
+| `GOING BACK FAILED TOO` | The maintenance page is on, nobody can use the site | See below |
 | `This was the first deployment` | There is no older version | Fix the cause, re-run |
 
-### Restore by hand
+### When going back failed too
 
-The dump folder is named in the message. For each of its three files:
+First look for `Updating the database` in the workflow output:
+
+- **It is not there:** the databases were not changed. Do not restore them: the dumps can be
+  incomplete, and restoring one would damage a good database. Fix the cause and re-run the
+  workflow of the version in `/opt/opencareerbazaar/current`.
+- **It is there:** restore the databases by hand as described here.
+
+Stop the application containers, because a database in use cannot be replaced. The dump
+folder is named in the message. For each of its three files:
 
 ```bash
 docker exec -i opencareerbazaar-postgres-1 sh -c \
@@ -187,9 +195,8 @@ docker exec -i opencareerbazaar-postgres-1 sh -c \
   < /opt/opencareerbazaar/dumps/FOLDER/POSTGRES_DB.dump
 ```
 
-Stop the application containers first: a database in use cannot be replaced. Afterwards
-re-run the workflow of the version in `/opt/opencareerbazaar/current`. Only if the site must
-open before that, remove `/opt/opencareerbazaar/caddy/maintenance.on`.
+Then re-run the workflow of the version in `/opt/opencareerbazaar/current`. Only if the site
+must open before that, remove `/opt/opencareerbazaar/caddy/maintenance.on`.
 
 Dumps stay on the same server. They protect against a failed deployment, not against the
 loss of the server; real backups are planned in M40.
